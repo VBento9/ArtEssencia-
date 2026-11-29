@@ -1,0 +1,10 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const C=require('../promotions/core.cjs');
+for(const n of [50,100,500])test('unique cryptographic batch '+n,()=>{const codes=C.codes('NAT26',n);assert.equal(new Set(codes).size,n);assert.ok(codes.every(c=>/^NAT26-[A-HJ-NP-Z2-9]{10}$/.test(c)));});
+test('physical layout and automatic pagination',()=>{assert.equal(C.layout().capacity,72);assert.equal(C.layout({columns:0,rows:0}).capacity,72);assert.throws(()=>C.layout({width:500}));const pdf=Buffer.from(C.pdf(Array.from({length:100},()=>({prize:'10% DE DESCONTO',code:'NAT26-123456789ABC',expires:'28/02/2027'})))).toString('latin1');assert.match(pdf,/\/Count 2/);assert.match(pdf,/130\.394 36\.850 re S/);assert.match(pdf,/MediaBox \[0 0 595\.276 841\.890\]/);fs.writeFileSync('/tmp/artessencia-label-test.pdf',Buffer.from(pdf,'latin1'));});
+test('discount rounding, caps and invalid amounts',()=>{assert.equal(C.discount('percent',1000,1999),200);assert.equal(C.discount('fixed',500,200),200);assert.throws(()=>C.discount('percent',10001,100));assert.throws(()=>C.discount('fixed',-1,100));});
+test('strict validity boundaries',()=>{assert.equal(C.validDates('2026-11-29','2027-02-28'),true);assert.equal(C.validDates('2027-02-30','2027-03-01'),false);assert.equal(C.validDates('2027-03-01','2027-02-28'),false);});
+test('print text overflow fails visibly',()=>{assert.throws(()=>C.pdf([{prize:'a'.repeat(300),code:'TEST',expires:'2027'}]),/Texto demasiado longo/);});
+
+for(const n of [50,100,500])test('PDF pagination '+n,()=>{const raw=Buffer.from(C.pdf(Array.from({length:n},()=>({prize:'OFERTA',code:'NAT26-123456789ABC',expires:'28/02/2027'})))).toString('latin1');assert.ok(raw.includes('/Count '+Math.ceil(n/72)));});
+
+test('wide Helvetica glyphs stay inside the physical label',()=>{const raw=Buffer.from(C.pdf([{prize:'W'.repeat(24),code:'TEST-123456789ABC',expires:'28/02/2027'}])).toString('latin1');const pointSize=Number(raw.match(/BT \/F1 ([0-9.]+) Tf/)[1]);assert.ok(pointSize*24*.944<=46*72/25.4-8+.02);});

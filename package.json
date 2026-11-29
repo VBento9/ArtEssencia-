@@ -6,8 +6,18 @@
     "node": ">=20"
   },
   "dependencies": {
+    "@vercel/functions": "3.12.0",
     "@vercel/oidc": "4.0.1",
-    "imapflow": "^1.0.181",
-    "@vercel/functions": "3.12.0"
+    "imapflow": "^1.0.181"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
+    "jsdom": "26.1.0"
+  },
+  "scripts": {
+    "test:promotions": "node --test tests/promotional-*.test.cjs",
+    "test:promotions:sql": "node tests/promotional-redemptions-local.cjs",
+    "test:promotions:pos": "node tests/promotional-pos-local.cjs",
+    "test:promotions:production": "node tests/promotional-production-local.cjs"
   }
 }

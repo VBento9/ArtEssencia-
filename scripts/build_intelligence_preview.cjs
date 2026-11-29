@@ -7,14 +7,20 @@ const {isolatedProjectUrl} = require('../intelligence/worker-transport.cjs');
 let html = fs.readFileSync('index.html', 'utf8');
 if (process.env.VERCEL_ENV === 'preview') {
   const env = process.env;
-  const permitted = env.VERCEL_GIT_COMMIT_REF === 'feature/intelligence-hybrid-foundation-20261126'
+  const intelligencePermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/intelligence-hybrid-foundation-20261126'
     && ['simulation','trial'].includes(env.INTELLIGENCE_EXECUTION_MODE)
     && env.INTELLIGENCE_SUPABASE_URL === isolatedProjectUrl
     && env.INTELLIGENCE_ISOLATED_PROJECT_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY || '');
-  const config = permitted
-    ? {url: isolatedProjectUrl, key: env.INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY}
-    : {url: '', key: ''};
+  const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
+    && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
+    && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
+  const permitted = intelligencePermitted || promoPermitted;
+  const config = promoPermitted
+    ? {url: isolatedProjectUrl, key: env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
+    : intelligencePermitted
+      ? {url: isolatedProjectUrl, key: env.INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY}
+      : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
   html = html.replace(marker, 'const isolatedPreviewConfig=' + JSON.stringify(config) + ';');
@@ -33,7 +39,7 @@ if (process.env.VERCEL_ENV === 'preview') {
 
 // Only ship browser assets. Vercel packages the API functions separately.
 const path = require('node:path');
-for (const directory of ['.', 'security', 'intelligence']) {
+for (const directory of ['.', 'security', 'intelligence', 'promotions']) {
   if (!fs.existsSync(directory)) continue;
   const out = path.join('public', directory);
   fs.mkdirSync(out, {recursive:true});
