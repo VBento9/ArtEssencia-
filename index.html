@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.203">
+<meta name="artessencia-version" content="1.9.204">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6498,7 +6498,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.203';
+const APP_VERSION='1.9.204';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -8648,18 +8648,38 @@ async function saveOrder(){
   if(validatedPromo){
    const cloudBase=relClone(order);cloudBase.promoCode='';cloudBase.discountTotal=0;cloudBase.subtotal=subtotal;cloudBase.total=subtotal;
    await syncSingleOrderToCloud(cloudBase);
-   const {data:redeem,error:redeemError}=await cloudClient.rpc('artessencia_redeem_promo_direct_v1',{p_code:validatedPromo.code,p_backoffice_order_id:order._rid,p_subtotal:subtotal,p_phone:clientContact,p_email:clientEmail||null});
+   const {data:campaignResult,error:campaignError}=validatedPromo._campaign
+    ?await cloudClient.rpc('artessencia_promo_checkout_v1',{p_code:validatedPromo.code,p_order:order._rid,p_action:'reserve'})
+    :{data:null,error:null};
+   const legacyResult=validatedPromo._campaign?null:await cloudClient.rpc('artessencia_redeem_promo_direct_v1',{p_code:validatedPromo.code,p_backoffice_order_id:order._rid,p_subtotal:subtotal,p_phone:clientContact,p_email:clientEmail||null});
+   const redeemError=validatedPromo._campaign?campaignError:legacyResult.error;
+   const redeem=validatedPromo._campaign?(campaignResult?.ok?{ok:true,code:campaignResult.application.code,discount_total:campaignResult.application.discount,total:campaignResult.application.total}:null):legacyResult.data;
+   if(campaignResult?.ok&&campaignResult.order)Object.assign(order,campaignResult.order);
    if(redeemError||!redeem?.ok)throw redeemError||new Error('voucher não consumido');
    redeemed=true;order.promoCode=String(redeem.code||validatedPromo.code);order.discountTotal=Math.max(0,Number(redeem.discount_total)||0);order.subtotal=subtotal;order.total=Math.max(0,Number.isFinite(Number(redeem.total))?Number(redeem.total):subtotal-order.discountTotal);localStorage.setItem(KEY,JSON.stringify(db));
    // A RPC já atualizou a encomenda na Cloud. Esta sincronização apenas alinha o snapshot local/relacional.
    await syncSingleOrderToCloud(order);
    const u=cloudUser||await ensureCloudSession();if(u&&cloudClient&&navigator.onLine)await pushOperationalCloudStateV139(u);
-   cloudLogMsg('Voucher '+order.promoCode+' consumido na venda direta '+id);cloudLogMsg('Encomenda e estado operacional confirmados na Cloud: '+id);
+   cloudLogMsg('Código '+order.promoCode+(validatedPromo._campaign?' associado à encomenda ':' consumido na venda direta ')+id);cloudLogMsg('Encomenda e estado operacional confirmados na Cloud: '+id);
   }else{
    const synced=await syncOrderBusinessStateV1757(order,'criação da encomenda');if(synced)cloudLogMsg('Encomenda e estado operacional confirmados na Cloud: '+id)
   }
   renderCloudUI()
  }catch(e){
+  if(validatedPromo?._campaign&&!redeemed){
+   // A lost response does not prove that the transaction failed. Read the canonical order first.
+   try{
+    const {data:confirmed,error:reconcileError}=await cloudClient.from(REL_TABLES.orders).select('data').eq('user_id',cloudUser.id).eq('id',order._rid).single();
+    if(reconcileError)throw reconcileError;
+    if(confirmed?.data?.campaignPromo?.code===validatedPromo.code){Object.assign(order,confirmed.data);redeemed=true;}
+   }catch(reconcileFailure){
+    order.promoReconciliationPending={code:validatedPromo.code,orderId:order._rid};
+    localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(REL_DIRTY,'1');
+    setCloudMeta({dirty:true,verified:false,conflict:true});renderCloudUI();
+    toast('Resposta Cloud por confirmar. Recebe os dados Cloud antes de alterar esta encomenda.');
+    cloudLogMsg('Promoção por reconciliar '+id+' · '+cloudErrText(reconcileFailure));return;
+   }
+  }
   if(validatedPromo&&!redeemed){
    order.promoCode='';order.discountTotal=0;order.subtotal=subtotal;order.total=subtotal;localStorage.setItem(KEY,JSON.stringify(db));await syncSingleOrderToCloud(order).catch(()=>{});
    toast('A encomenda foi guardada sem desconto. O voucher não foi consumido e continua disponível.');cloudLogMsg('Voucher não consumido '+id+' · '+cloudErrText(e))
@@ -14333,7 +14353,7 @@ function salePromoContextV1813(){
  const client=String(document.getElementById('saleClient')?.value||'').trim().toLocaleLowerCase('pt-PT');
  let phone=String(document.getElementById('saleContact')?.value||'').replace(/[^0-9]/g,'');if(phone.length===9)phone='351'+phone;
  const email=String(document.getElementById('saleEmail')?.value||'').trim().toLocaleLowerCase('pt-PT');
- return JSON.stringify({subtotal:Number(saleSubtotalV1813().toFixed(2)),client,phone,email});
+ return JSON.stringify({subtotal:Number(saleSubtotalV1813().toFixed(2)),client,phone,email,items:cart.map(x=>({code:x.code,qty:x.qty,price:x.price,color:x.color,fragrance:x.fragrance}))});
 }
 function salePromoContextValidV1813(){return !!salePromoV1813&&salePromoV1813._context===salePromoContextV1813()}
 function saleFinalTotalV1813(){const sub=saleSubtotalV1813(),disc=salePromoContextValidV1813()?Math.max(0,Number(salePromoV1813.discount_total)||0):0;return Math.max(0,sub-disc)}
@@ -17696,6 +17716,13 @@ async function syncSingleOrderToCloud(order){
    }
  }
  if(error)throw error;
+ if(order.campaignPromo||order.promoReconciliationPending){
+   const {data:canonical,error:readbackError}=await cloudClient.from(REL_TABLES.orders).select('data').eq('user_id',u.id).eq('id',order._rid).single();
+   if(readbackError||!canonical?.data)throw readbackError||new Error('Não foi possível confirmar o estado promocional Cloud');
+   if(relOrderFingerprint(order)!==relOrderFingerprint(row.data))throw new Error('Encomenda editada durante a confirmação promocional. Reconciliar com a Cloud.');
+   for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete order[key];
+   Object.assign(order,canonical.data);
+ }
 
  relShadowRememberOrder(order);
  relClearOrderPending(order);
@@ -18037,7 +18064,11 @@ async function relationalSyncCore(showToast=false){
 
    clearConfirmedProductEditsV19102(productsToWriteV19100);
    const pendingOrders=relOrderPendingSet();
-   const ordersToSync=db.orders.filter(o=>relIsOrderPending(o,pendingOrders));
+   // Promotion cancellation can restore totals in a trigger: read its canonical result before snapshots.
+   for(const promoOrder of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.campaignPromo||o.promoReconciliationPending))){
+     await syncSingleOrderToCloud(promoOrder);
+   }
+   const ordersToSync=db.orders.filter(o=>relIsOrderPending(o,relOrderPendingSet()));
    const orderRows=ordersToSync.map(o=>{
      const cc=calcOrder(o);
      return {
@@ -19086,3 +19117,9 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <link rel="stylesheet" href="/intelligence/central-ui.css">
 <script src="/intelligence/meeting-room.js" defer></script>
 <script src="/intelligence/central-ui.js" defer></script>
+
+<link rel="stylesheet" href="promotions/campaigns.css">
+<script src="promotions/core.js" defer></script>
+<script src="promotions/campaigns.js" defer></script>
+
+<script src="promotions/order-integration.js" defer></script>
