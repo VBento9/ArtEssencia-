@@ -2,5 +2,5 @@
 const db={products:[{code:'TEST-VELA',name:'Vela de ensaio',price:10}],orders:[]};
 function effectiveProduct(){return {cost:3};}
 const sample={id:'TEST-CAMPAIGN',created_at:'2026-11-29',data:{name:'Natal — ensaio fictício',description:'Campanha de teste',start:'2026-11-29',end:'2027-02-28',quantity:50,prefix:'NAT26',state:'draft',budgetCents:10000,minimumCents:2000,prizes:[{kind:'percent',label:'10% DE DESCONTO',value:1000,quantity:50,costCents:0}]}};
-function initCloudClient(){return {from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:table==='ae_promo_campaigns_v1'?[sample]:table==='ae_promo_codes_v1'?[{code:'NAT26-123456789ABC',prize:sample.data.prizes[0],expires:'2027-02-28',state:'generated'}]:[],error:null}}}}};}
+function initCloudClient(){return {rpc:async()=>({data:{expired:0},error:null}),from(table){return {select(){return this},eq(){return this},order(){return this},async range(){return {data:table==='ae_promo_campaigns_v1'?[sample]:table==='ae_promo_codes_v1'?[{code:'NAT26-123456789ABC',prize:sample.data.prizes[0],expires:'2027-02-28',state:'generated'}]:[],error:null}}}}};}
 </script><script src="../promotions/core.js"></script><script src="../promotions/campaigns.js"></script></body></html>

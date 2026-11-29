@@ -13,8 +13,8 @@ O artigo 161.º admite determinados concursos publicitários de promoção de be
 Interpretação de trabalho: um benefício conhecido, garantido e igual para todos os destinatários, sem componente de sorte, é diferente de um concurso com prémios aleatórios. Esta distinção não constitui autorização administrativa.
 
 Regras da implementação:
-- Distribuição aleatória bloqueada no servidor nesta versão.
-- Campanhas com prémios diferentes só ativam com referência de validação legal registada. O texto é um registo do proprietário, não uma validação automática da autenticidade da autorização.
+- Distribuição aleatória e ativação de campanhas com prémios diferentes ficam bloqueadas no servidor até existir declaração explícita do proprietário de revisão externa, entidade/referência e validade que cubra a campanha. A aplicação não emite, verifica nem substitui autorização administrativa.
+- A confirmação externa fica num registo separado com histórico. Alterações à especificação do rascunho invalidam a confirmação; a revogação suspende a campanha. Nenhuma confirmação de campanha real foi criada durante os testes. Os exemplos de teste são fictícios e revertidos.
 - Identificar promotor, campanha, vigência e data limite, prémios e quantidades, elegibilidade, compra mínima, exclusões, acumulação, limite por cliente, forma de resgate e cancelamento.
 - Código de utilização única, sem conversão em dinheiro. Vales desta implementação são consumidos integralmente uma vez; não mantêm saldo e o desconto não excede o valor elegível da compra. Explicitar esta condição antes da entrega.
 - Não ativar campanha de sorte apenas porque todas as etiquetas já têm prémio impresso. Pedir enquadramento à autoridade competente e apoio profissional sobre o caso específico.

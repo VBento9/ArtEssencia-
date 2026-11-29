@@ -17,7 +17,7 @@
   return {id:identity.id,_rid:identity.rid,source:'direct_sale',created:day,client:'',clientId:null,contact:'',email:'',delivery:'',status:'Entregue',deliveredAt:now,payment:method,paid:total,total,subtotal:total,discountTotal:0,box:'',boxes:0,boxCostSnapshot:0,notes:'Venda presencial · consumidor final',stockPolicy:'materials_already_accounted',items,paymentHistory:[{id:paymentId,date:now,localDate:day,amount:total,method,type:'payment',source:'direct_sale'}]};
  }
  function refundOrder(o,now,paymentId,day=now.slice(0,10)){
-  if(!o||o.source!=='direct_sale'||o.status!=='Entregue'||o.voidedAt||!(o.paid>0))throw Error('Venda já anulada ou inválida.');
+  if(!o||o.source!=='direct_sale'||o.status!=='Entregue'||o.voidedAt||!(o.paid>0||(o.campaignPromo&&o.total===0&&o.paid===0)))throw Error('Venda já anulada ou inválida.');
   const paid=o.paid;
   if(Math.round(paid*100)!==Math.round(o.total*100))throw Error('Pagamento não coincide com o total da venda.');
   return {...o,status:'Cancelado',voidedAt:now,voidedFrom:'Entregue',voidedPaid:paid,paid:0,paymentHistory:[...o.paymentHistory,{id:paymentId,date:now,localDate:day,amount:-paid,method:o.payment,type:'correction',source:'direct_sale',note:'Devolução integral confirmada'}]};
@@ -34,7 +34,7 @@
   return {orders:previous?orders.map(o=>o===previous?order:o):[...orders,order],cash:[...cash,move]};
  }
  if(typeof module!=='undefined'&&module.exports){module.exports={buildOrder,refundOrder,cashForPayment,stageSale};return}
- let lines=[],busy=false,dialog,externalWrite=false;
+ let lines=[],busy=false,dialog,externalWrite=false,promoQuote=null;
  window.addEventListener('storage',e=>{if(e.key===KEY||e.key===null)externalWrite=true});
  const h=v=>escapeHtml(String(v??''));
  const get=id=>document.getElementById(id);
@@ -43,14 +43,14 @@
  function mount(){
   if(dialog)return;
   dialog=document.createElement('dialog');dialog.id='directSalePOS';
-  dialog.innerHTML='<header><div><small>PONTO DE VENDA</small><h2>Venda direta</h2></div><button class="btn" data-pos-close type="button">Fechar</button></header><div class="pos-body"><nav><button class="btn" data-pos-new>Nova venda</button><button class="btn" data-pos-history>Histórico de vendas diretas</button></nav><section data-pos-entry><div class="pos-layout"><div class="pos-catalog"><p class="muted">Consumidor final · sem ficha de cliente.</p><label>Pesquisar produto<input id="posSearch" placeholder="Nome ou código" autocomplete="off"></label><label>Categoria<select id="posCategory"><option value="">Todas as categorias</option></select></label><div id="posProducts" class="pos-products"></div></div><div class="pos-checkout"><h3>Artigos selecionados</h3><div id="posLines"></div><label>Método de pagamento<select id="posMethod">'+methods.map(m=>'<option>'+h(m)+'</option>').join('')+'</select></label><div class="pos-total"><strong>Total</strong><strong id="posTotal">0 €</strong></div><label class="pos-confirm"><input type="checkbox" id="posStockConfirmed"> As peças estão prontas e os materiais já foram contabilizados.</label><button type="button" class="btn primary" id="posFinish">Confirmar pagamento e finalizar</button></div></div></section><section data-pos-list hidden></section></div>';
+  dialog.innerHTML='<header><div><small>PONTO DE VENDA</small><h2>Venda direta</h2></div><button class="btn" data-pos-close type="button">Fechar</button></header><div class="pos-body"><nav><button class="btn" data-pos-new>Nova venda</button><button class="btn" data-pos-history>Histórico de vendas diretas</button></nav><section data-pos-entry><div class="pos-layout"><div class="pos-catalog"><p class="muted">Consumidor final · sem ficha de cliente.</p><label>Pesquisar produto<input id="posSearch" placeholder="Nome ou código" autocomplete="off"></label><label>Categoria<select id="posCategory"><option value="">Todas as categorias</option></select></label><div id="posProducts" class="pos-products"></div></div><div class="pos-checkout"><h3>Artigos selecionados</h3><div id="posLines"></div><label>Método de pagamento<select id="posMethod">'+methods.map(m=>'<option>'+h(m)+'</option>').join('')+'</select></label><label>Código promocional<input id="posPromoCode" maxlength="24" autocomplete="off" placeholder="NAT26-…"></label><label>Telemóvel (se a campanha limitar por cliente)<input id="posPromoContact" type="tel" autocomplete="off"></label><button type="button" class="btn" id="posPromoValidate">Validar código</button><p id="posPromoStatus" role="status"></p><label id="posCustomPreparedLabel" hidden><input id="posCustomPrepared" type="checkbox"> Confirmei a preparação e entrega da oferta personalizada.</label><div class="pos-total"><strong>Total</strong><strong id="posTotal">0 €</strong></div><label class="pos-confirm"><input type="checkbox" id="posStockConfirmed"> As peças estão prontas e os materiais já foram contabilizados.</label><button type="button" class="btn primary" id="posFinish">Confirmar pagamento e finalizar</button></div></div></section><section data-pos-list hidden></section></div>';
   document.body.append(dialog);
   dialog.querySelector('[data-pos-close]').onclick=()=>{if(!busy)dialog.close()};
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   dialog.querySelector('[data-pos-new]').onclick=()=>viewEntry();
   dialog.querySelector('[data-pos-history]').onclick=()=>viewHistory();
   get('posSearch').oninput=renderProducts;get('posCategory').onchange=renderProducts;
-  get('posFinish').onclick=finish;
+  get('posFinish').onclick=finish;get('posPromoValidate').onclick=()=>validatePromo().catch(e=>{renderLines();const text=promoError(e);get('posPromoStatus').textContent=text;toast(text);});for(const id of ['posPromoCode','posPromoContact'])get(id).oninput=()=>{promoQuote=null;renderLines();};
   renderProducts();renderLines();
  }
  function viewEntry(){dialog.querySelector('[data-pos-entry]').hidden=false;dialog.querySelector('[data-pos-list]').hidden=true;renderProducts();renderLines();get('posSearch').focus()}
@@ -79,8 +79,25 @@
   }
   if(!lines.length)host.textContent='Adicione artigos.';
   const tracked=lines.length&&lines.every(l=>window.readyStockInventory?.().has(l.code));get('posStockConfirmed').closest('label').hidden=!!tracked;
-  get('posTotal').textContent=euro(lines.reduce((n,l)=>n+Math.round(l.price*100)*l.qty,0)/100);
+  const gross=lines.reduce((n,l)=>n+Math.round(l.price*100)*l.qty,0)/100;
+  if(promoQuote&&promoQuote.context!==promoContext())promoQuote=null;
+  get('posTotal').textContent=euro(promoQuote?promoQuote.application.total:gross);
+  get('posPromoStatus').textContent=promoQuote?promoQuote.application.prize.label+' · total '+euro(promoQuote.application.total):get('posPromoCode').value.trim()?'Valida o código antes de confirmar o pagamento.':'';
+  get('posCustomPreparedLabel').hidden=promoQuote?.application.prize.kind!=='custom';get('posCustomPrepared').disabled=busy;get('posPromoValidate').disabled=busy||!lines.length;for(const id of ['posPromoCode','posPromoContact','posMethod'])get(id).disabled=busy;
   get('posFinish').disabled=busy||!lines.length;
+ }
+ function promoError(e){const messages={NO_SHIPPING_FEE:'Esta venda não tem portes cobrados.',CUSTOMER_REQUIRED:'Esta campanha exige um telemóvel para verificar o limite por cliente.',CUSTOMER_LIMIT:'Este cliente já atingiu o limite da campanha.',CODE_UNAVAILABLE:'O código está reservado, utilizado ou anulado.',CODE_NOT_FOUND:'Código não encontrado.',CAMPAIGN_NOT_VALID:'A campanha está inativa ou fora da validade.',ORDER_NOT_ELIGIBLE:'A compra não cumpre o valor mínimo ou os produtos elegíveis.',INSUFFICIENT_READY_GIFT_STOCK:'A oferta não tem peças prontas suficientes.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento disponível da campanha não chega para este benefício.',PRODUCT_CHANGED:'Um produto ou preço foi alterado. Atualiza os dados.',MANUAL_BENEFIT_NOT_YET_SUPPORTED:'Este benefício ainda não está disponível na venda direta.'};return messages[e?.message]||'Não foi possível validar o código. Confirma a ligação Cloud e os dados da campanha.';}
+ function promoContext(){return JSON.stringify({code:get('posPromoCode').value.trim().toUpperCase(),contact:get('posPromoContact').value.trim(),lines:lines.map(l=>({code:l.code,qty:l.qty,price:l.price}))});}
+ async function validatePromo(){
+  const code=get('posPromoCode').value.trim().toUpperCase();promoQuote=null;get('posCustomPrepared').checked=false;renderLines();
+  if(!code){renderLines();return null;}
+  if(!navigator.onLine)throw Error('Liga a internet para validar o código.');
+  const user=await ensureCloudSession();if(!user||!authorized())throw Error('Sessão Cloud necessária.');
+  const context=promoContext(),gross=lines.reduce((n,l)=>n+Math.round(l.price*100)*l.qty,0)/100;
+  const {data,error}=await cloudClient.rpc('artessencia_promo_pos_quote_v1',{p_code:code,p_draft:{source:'direct_sale',items:lines,subtotal:gross,total:gross,discountTotal:0,paid:0,contact:get('posPromoContact').value.trim()}});
+  if(error||!data?.ok)throw error||Error('O código não foi validado.');
+  if(context!==promoContext())throw Error('Carrinho ou código alterado. Valida novamente.');
+  promoQuote={...data,context};renderLines();return promoQuote;
  }
  async function commitSale(order){
   if(externalWrite)throw Error('Dados alterados noutra janela. Atualize a aplicação.');
@@ -103,6 +120,8 @@
   if(busy||!authorized())return;
   if(lines.some(l=>!window.readyStockInventory?.().has(l.code))&&!get('posStockConfirmed').checked)return toast('Confirme que os materiais das peças prontas não registadas já foram contabilizados.');
   if(productionBlockedV1926())return toast('Resolva primeiro a produção pendente.');
+  if(get('posPromoCode').value.trim()&&(!promoQuote||promoQuote.context!==promoContext()))return toast('Valida o código e confirma o total antes de finalizar.');
+  if(promoQuote?.application.prize.kind==='custom'&&!get('posCustomPrepared').checked)return toast('Confirma a preparação da oferta personalizada.');
   busy=true;renderLines();
   try{
    const prepared=lines.map(l=>{
@@ -114,9 +133,10 @@
    });
    const rid=relUuid({}),day=todayISO(),now=new Date().toISOString(),identity={rid,id:'VD-'+day.replace(/-/g,'')+'-'+rid.replace(/-/g,'').slice(0,16).toUpperCase()};
    const order=buildOrder(prepared,get('posMethod').value,identity,day,now,'PAY-'+rid+'-SALE');
+   if(promoQuote){order.promoCode=promoQuote.application.code;order.promoExpectedTotal=promoQuote.application.total;order.contact=get('posPromoContact').value.trim();order.promoCustomPrepared=get('posCustomPrepared').checked;}
    if((db.orders||[]).some(o=>o.id===order.id))throw Error('Identificador já utilizado.');
    const accepted=await commitSale(order);if(!accepted&&!productionPendingV1926())return;
-   lines=[];get('posStockConfirmed').checked=false;get('posSearch').value='';renderProducts();if(!productionPendingV1926())toast('Venda direta guardada: '+euro(order.total));
+   lines=[];promoQuote=null;get('posPromoCode').value='';get('posPromoContact').value='';get('posStockConfirmed').checked=false;get('posSearch').value='';renderProducts();if(!productionPendingV1926())toast('Venda direta confirmada na Cloud.');
   }catch(e){toast(e.message||'Não foi possível guardar a venda.')}
   finally{busy=false;renderLines()}
  }

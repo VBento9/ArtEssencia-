@@ -16,6 +16,8 @@
   },
   "scripts": {
     "test:promotions": "node --test tests/promotional-*.test.cjs",
-    "test:promotions:sql": "node tests/promotional-redemptions-local.cjs"
+    "test:promotions:sql": "node tests/promotional-redemptions-local.cjs",
+    "test:promotions:pos": "node tests/promotional-pos-local.cjs",
+    "test:promotions:production": "node tests/promotional-production-local.cjs"
   }
 }

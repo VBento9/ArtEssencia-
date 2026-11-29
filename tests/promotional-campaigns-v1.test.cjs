@@ -6,3 +6,5 @@ test('strict validity boundaries',()=>{assert.equal(C.validDates('2026-11-29','2
 test('print text overflow fails visibly',()=>{assert.throws(()=>C.pdf([{prize:'a'.repeat(300),code:'TEST',expires:'2027'}]),/Texto demasiado longo/);});
 
 for(const n of [50,100,500])test('PDF pagination '+n,()=>{const raw=Buffer.from(C.pdf(Array.from({length:n},()=>({prize:'OFERTA',code:'NAT26-123456789ABC',expires:'28/02/2027'})))).toString('latin1');assert.ok(raw.includes('/Count '+Math.ceil(n/72)));});
+
+test('wide Helvetica glyphs stay inside the physical label',()=>{const raw=Buffer.from(C.pdf([{prize:'W'.repeat(24),code:'TEST-123456789ABC',expires:'28/02/2027'}])).toString('latin1');const pointSize=Number(raw.match(/BT \/F1 ([0-9.]+) Tf/)[1]);assert.ok(pointSize*24*.944<=46*72/25.4-8+.02);});
