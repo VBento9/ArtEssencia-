@@ -6,6 +6,9 @@ Data: 29/11/2026. Estado: implementação parcial em desenvolvimento, não pront
 - Repositório: VBento9/ArtEssencia-
 - Branch: feature/promo-campaigns-20261129
 - Base confirmada: ad4f543a0b50ff2c044df953b4c4af726ef77dfb (igual a main na abertura).
+- Pull Request: #287 (rascunho), https://github.com/VBento9/ArtEssencia-/pull/287
+- Último commit remoto funcional: c1f554c675daddcf38d0d87b19600d91c898039c. Um commit documental posterior atualiza este relatório; consultar HEAD ao retomar.
+- Vercel: pré-visualização automática READY para c1f554c675daddcf38d0d87b19600d91c898039c, dpl_DtpVyShxtTv86EdQFcvSzLXLUXh4. Não é deploy de produção nem teste funcional autenticado.
 - Commit local da implementação: 65cbfa3. O commit remoto pode diferir: o push Git não tem credenciais, pelo que a transferência usa o conector GitHub. Conferir HEAD da branch e o PR antes de retomar; comparar os hashes dos blobs.
 - Versão candidata: 1.9.204. Não publicada.
 - Supabase isolado: thqhyetvxledlgjdtmzp. Principal: ihtsonqnnlrxvorfrarl, sem alterações.
