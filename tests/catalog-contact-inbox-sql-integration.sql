@@ -20,9 +20,9 @@ GRANT USAGE ON SCHEMA auth TO authenticated;
 GRANT SELECT ON public.artessencia_shop_event_requests TO authenticated;
 INSERT INTO public.store_owner(user_id) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 INSERT INTO public.store_products(code,name) VALUES ('AE-TEST-001','Vela de ensaio');
-CREATE FUNCTION public.store_public_catalog_v1() RETURNS jsonb LANGUAGE sql STABLE AS $
+CREATE FUNCTION public.store_public_catalog_v1() RETURNS jsonb LANGUAGE sql STABLE AS $catalog_fixture$
  SELECT '{"products":[{"code":"AE-TEST-001","name":"Vela de ensaio","price_direct":8.5,"customizable":true,"personalization":{"colors":{"max":2,"palette":[{"name":"Bege"},{"name":"Branco"}]},"fragrance":{"enabled":true,"options":["Baunilha","Lavanda"]},"pricing":{"mode":"fixed"}}}]}'::jsonb
-$;
+$catalog_fixture$;
 \i migrations/catalog_contact_requests_v1.sql
 BEGIN;
 SET ROLE anon;
