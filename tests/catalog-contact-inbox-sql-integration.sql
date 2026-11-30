@@ -168,3 +168,41 @@ END $$;
 RESET ROLE;
 ROLLBACK;
 \echo 'PASS: structured customer order preserved, price and variants verified, changes rejected'
+
+BEGIN;
+SET ROLE anon;
+DO $$
+DECLARE
+ line jsonb:='{"version":1,"product_ref":"AE-TEST-001","quantity":2,"colors":["Bege"],"fragrance":"Baunilha","price_mode":"fixed","unit_price":8.5}';
+ payload jsonb:='{"kind":"order","name":"Ensaio multiartigo","phone":"912345681","message":"Encomenda de ensaio isolado","privacy_consent":true,"client_request_id":"41111111-1111-4111-8111-111111111111"}';
+ req uuid;
+BEGIN
+ payload:=payload||jsonb_build_object('requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(line,line||'{"quantity":1,"fragrance":"Lavanda"}'::jsonb)));
+ req:=public.catalog_submit_contact_request_v1(payload);
+ IF public.catalog_submit_contact_request_v1(payload)<>req THEN RAISE EXCEPTION 'Pedido duplicado'; END IF;
+ PERFORM set_config('test.cart_request',req::text,true);
+END $$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+DO $$
+DECLARE req uuid:=current_setting('test.cart_request')::uuid;
+ item jsonb:='{"code":"AE-TEST-001","name":"Vela","qty":2,"price":8.5,"color":"Bege","fragrance":"Baunilha"}';
+ payload jsonb:=jsonb_build_object('id','AS-2026-9004','delivery',current_date+7,'payment','MB Way');
+ second_item jsonb:=item||'{"qty":1,"fragrance":"Lavanda"}'::jsonb;
+ invalid jsonb; blocked boolean; result jsonb;
+BEGIN
+ FOR invalid IN SELECT value FROM jsonb_array_elements(jsonb_build_array(jsonb_build_array(item),jsonb_build_array(second_item,item),jsonb_build_array(item,item))) LOOP
+  blocked:=false;
+  BEGIN PERFORM public.artessencia_confirm_catalog_order_v1(req,payload||jsonb_build_object('items',invalid));
+  EXCEPTION WHEN raise_exception THEN blocked:=true;END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Linhas alteradas aceites';END IF;
+ END LOOP;
+ payload:=payload||jsonb_build_object('items',jsonb_build_array(item,second_item));
+ result:=public.artessencia_confirm_catalog_order_v1(req,payload);
+ IF result#>'{order,items}' IS DISTINCT FROM payload->'items' OR (result#>>'{order,total}')::numeric IS DISTINCT FROM 25.5 THEN RAISE EXCEPTION 'Encomenda incompleta';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.artessencia_shop_event_requests WHERE request_id=req AND status='converted') THEN RAISE EXCEPTION 'Pedido por converter';END IF;
+ IF public.artessencia_confirm_catalog_order_v1(req,payload)->>'reused' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Conversão duplicada';END IF;
+END $$;
+RESET ROLE;
+ROLLBACK;
