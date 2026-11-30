@@ -60,6 +60,7 @@
    line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status==='converted'?'Encomenda associada':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
+   if(orderGroup){const requested=requestedOrder(r);if(requested.qty!==null)line(card,'Quantidade:',requested.qty);if(requested.colors)line(card,'Cores:',requested.colors);if(requested.fragrance)line(card,'Fragrância:',requested.fragrance);if(requested.price!==null)line(card,'Preço unitário solicitado:',euro(requested.price));}
    line(card,'Mensagem:',r.notes||'');
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
@@ -93,9 +94,23 @@
   }
  }
  let confirming=false;
+ function requestedOrder(r){
+  const submitted=r.personalization?.requested_order;
+  if(submitted&&typeof submitted==='object'&&submitted.version===1){
+   return {structured:true,qty:Number.isInteger(submitted.quantity)&&submitted.quantity>0?submitted.quantity:null,
+    colors:Array.isArray(submitted.colors)?submitted.colors.map(String).join(', '):'',fragrance:String(submitted.fragrance||''),
+    price:submitted.price_mode==='fixed'&&typeof submitted.unit_price==='number'&&Number.isFinite(submitted.unit_price)&&submitted.unit_price>=0?submitted.unit_price:null};
+  }
+  // Old requests contain free text. Only recognise explicit labels, never infer an unknown choice.
+  const notes=String(r.notes||'');
+  const label=name=>{const re=new RegExp('(?:^|\\n)'+name+':[ \\t]*([^\\n]+)','i');return notes.match(re)?.[1]?.trim()||'';};
+  const q=label('Quantidade');
+  return {structured:false,qty:/^[1-9][0-9]{0,3}$/.test(q)?Number(q):null,colors:label('Cores pretendidas'),fragrance:label('Fragrância pretendida'),price:null};
+ }
  function reviewOrder(r){
   if(confirming||document.getElementById('catalogOrderReviewV1'))return;
   const ref=String(r.personalization?.product_ref||'').trim();
+  const requested=requestedOrder(r);
   const products=(db.products||[]).filter(p=>!productArchivedV1803(p));
   const product=products.find(p=>String(p.code).toUpperCase()===ref.toUpperCase());
   if(ref&&!product){setState('O artigo original não está disponível. Revê a ficha do produto antes de confirmar.');return;}
@@ -103,26 +118,27 @@
   dialog.style.cssText='max-width:min(580px,94vw);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d8cbbd;border-radius:12px;width:100%';
   const form=element('form');form.style.cssText='display:grid;gap:12px';
   form.append(element('h2','Confirmar encomenda do catálogo'));
-  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);line(form,'Pedido original:',r.notes);
+  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);
+  form.append(element('p',requested.structured?'Dados enviados pelo cliente. As opções solicitadas estão bloqueadas para evitar alterações involuntárias.':'Pedido antigo: os dados explícitos foram recuperados da mensagem. Confirma os elementos que não foram registados.','font-size:13px;color:#735f50'));
   const field=(title,input)=>{const label=element('label',undefined,'display:grid;gap:4px');label.append(element('strong',title),input);form.append(label);return input;};
   const select=field('Produto',element('select'));select.required=true;
   const blank=element('option','Seleciona o artigo');blank.value='';select.append(blank);
   for(const p of products){const option=element('option',p.code+' — '+p.name);option.value=p.code;select.append(option);}
   if(product){select.value=product.code;select.disabled=true;}
-  const qty=field('Quantidade confirmada',element('input'));qty.type='number';qty.min='1';qty.max='10000';qty.step='1';qty.required=true;
+  const qty=field('Quantidade confirmada',element('input'));qty.type='number';qty.min='1';qty.max='10000';qty.step='1';qty.required=true;if(requested.qty!==null){qty.value=String(requested.qty);qty.readOnly=requested.structured;}
   const price=field('Preço unitário (€)',element('input'));price.type='number';price.min='0';price.max='100000';price.step='0.01';price.required=true;
-  function setPrice(){const p=products.find(p=>p.code===select.value);price.value=p&&Number.isFinite(Number(p.price))?String(Number(p.price)):'';}
+  function setPrice(){price.value=requested.price!==null?String(requested.price):'';price.readOnly=requested.price!==null;}
   select.addEventListener('change',setPrice);setPrice();
-  const colors=field('Cor(es) acordada(s)',element('input'));colors.maxLength=200;
-  const fragrance=field('Fragrância acordada',element('input'));fragrance.maxLength=200;
+  const colors=field('Cor(es) acordada(s)',element('input'));colors.maxLength=200;colors.value=requested.colors;colors.readOnly=requested.structured;
+  const fragrance=field('Fragrância acordada',element('input'));fragrance.maxLength=200;fragrance.value=requested.fragrance;fragrance.readOnly=requested.structured;
   const delivery=field('Data de entrega acordada',element('input'));delivery.type='date';delivery.required=true;delivery.min=todayISO();
   const payment=field('Meio de pagamento acordado',element('select'));payment.required=true;
   for(const v of ['','Dinheiro','MB Way','Transferência','Outro']){const o=element('option',v||'Seleciona');o.value=v;payment.append(o);}
   const notes=field('Notas adicionais',element('textarea'));notes.maxLength=1000;
-  form.append(element('small','A encomenda ficará confirmada e por pagar. Regista o pagamento na ficha após o receber.'));
+  form.append(element('small','A encomenda ficará confirmada e por pagar. Os campos em falta devem ser acordados com o cliente antes da confirmação.'));
   const total=element('strong','Total: —');
   function refreshTotal(){total.textContent=qty.value&&price.value?'Total: '+euro(Number(qty.value)*Number(price.value)):'Total: —';}
-  qty.addEventListener('input',refreshTotal);price.addEventListener('input',refreshTotal);select.addEventListener('change',refreshTotal);form.append(total);
+  qty.addEventListener('input',refreshTotal);price.addEventListener('input',refreshTotal);select.addEventListener('change',refreshTotal);form.append(total);refreshTotal();
   const consent=element('input');consent.type='checkbox';consent.required=true;
   const label=element('label',undefined,'display:flex;align-items:center;gap:8px');label.append(consent,document.createTextNode('Confirmei com o cliente os artigos, personalização, preço, pagamento e entrega.'));form.append(label);
   const result=element('p');result.setAttribute('role','status');form.append(result);

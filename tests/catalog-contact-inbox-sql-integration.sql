@@ -20,6 +20,9 @@ GRANT USAGE ON SCHEMA auth TO authenticated;
 GRANT SELECT ON public.artessencia_shop_event_requests TO authenticated;
 INSERT INTO public.store_owner(user_id) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 INSERT INTO public.store_products(code,name) VALUES ('AE-TEST-001','Vela de ensaio');
+CREATE FUNCTION public.store_public_catalog_v1() RETURNS jsonb LANGUAGE sql STABLE AS $catalog_fixture$
+ SELECT '{"products":[{"code":"AE-TEST-001","name":"Vela de ensaio","price_direct":8.5,"customizable":true,"personalization":{"colors":{"max":2,"palette":[{"name":"Bege"},{"name":"Branco"}]},"fragrance":{"enabled":true,"options":["Baunilha","Lavanda"]},"pricing":{"mode":"fixed"}}}]}'::jsonb
+$catalog_fixture$;
 \i migrations/catalog_contact_requests_v1.sql
 BEGIN;
 SET ROLE anon;
@@ -127,3 +130,41 @@ END $$;
 RESET ROLE;
 ROLLBACK;
 \echo 'PASS: owner-only confirmation, invalid payload rejection, order uniqueness, zero paid and linked request'
+
+BEGIN;
+SET ROLE anon;
+DO $$
+DECLARE p jsonb:='{"name":"Cliente Sintético","phone":"912345680","message":"Pretendo encomendar três velas.","kind":"order","product_ref":"AE-TEST-001","client_request_id":"33333333-3333-4333-8333-333333333333","privacy_consent":true,"website":"","requested_order":{"version":1,"quantity":3,"colors":["Bege","Branco"],"fragrance":"Baunilha","price_mode":"fixed","unit_price":8.5}}';
+ bad jsonb; blocked boolean;
+BEGIN
+ FOR bad IN SELECT value FROM jsonb_array_elements('[{"quantity":0},{"quantity":2.5},{"colors":["Cor inexistente"]},{"colors":["Bege","Bege"]},{"fragrance":"Inexistente"},{"unit_price":0.01}]') LOOP
+  blocked:=false;
+  BEGIN PERFORM public.catalog_submit_contact_request_v1(jsonb_set(p,'{requested_order}',(p->'requested_order')||bad)); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Invalid customer order accepted: %',bad; END IF;
+ END LOOP;
+ PERFORM set_config('test.structured_request',public.catalog_submit_contact_request_v1(p)::text,true);
+ IF public.catalog_submit_contact_request_v1(p)::text<>current_setting('test.structured_request') THEN RAISE EXCEPTION 'Structured request duplicated'; END IF;
+END $$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+DO $$
+DECLARE req uuid:=current_setting('test.structured_request')::uuid;
+ item jsonb:='{"code":"AE-TEST-001","name":"Vela de ensaio","qty":3,"price":8.5,"color":"Bege, Branco","fragrance":"Baunilha"}';
+ p jsonb:=jsonb_build_object('id','AS-2026-9003','delivery',current_date+7,'payment','MB Way','notes','Ensaio');
+ bad jsonb; blocked boolean; confirmed jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.artessencia_shop_event_requests WHERE request_id=req AND unidade_qty=3 AND personalization->'requested_order'->'colors'='["Bege","Branco"]'::jsonb AND personalization->'requested_order'->>'fragrance'='Baunilha' AND personalization->'requested_order'->'unit_price'='8.5'::jsonb) THEN RAISE EXCEPTION 'Original customer selections not persisted'; END IF;
+ FOR bad IN SELECT value FROM jsonb_array_elements('[{"qty":2},{"price":9},{"color":"Branco"},{"fragrance":"Lavanda"},{"code":"OTHER"}]') LOOP
+  blocked:=false;
+  BEGIN PERFORM public.artessencia_confirm_catalog_order_v1(req,p||jsonb_build_object('items',jsonb_build_array(item||bad))); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Changed customer order confirmed: %',bad; END IF;
+ END LOOP;
+ IF EXISTS(SELECT 1 FROM public.artessencia_v1_orders) THEN RAISE EXCEPTION 'Rejected confirmation created an order'; END IF;
+ confirmed:=public.artessencia_confirm_catalog_order_v1(req,p||jsonb_build_object('items',jsonb_build_array(item)));
+ IF (confirmed#>>'{order,total}')::numeric IS DISTINCT FROM 25.5 THEN RAISE EXCEPTION 'Incorrect total';END IF;
+ IF confirmed#>>'{order,requestedCatalogOrder,fragrance}' IS DISTINCT FROM 'Baunilha' OR confirmed#>>'{order,items,0,color}' IS DISTINCT FROM 'Bege, Branco' THEN RAISE EXCEPTION 'Original preferences lost';END IF;
+END $$;
+RESET ROLE;
+ROLLBACK;
+\echo 'PASS: structured customer order preserved, price and variants verified, changes rejected'
