@@ -13,11 +13,15 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>r.abort());
    const row={request_id:request,user_id:owner,customer_name:'Cliente sintético',phone:'912345679',products:['TEST — Vela'],personalization:{intent:'order',product_ref:'TEST',requested_order:{version:1,quantity:2,colors:['Bege'],fragrance:'Baunilha',price_mode:'fixed',unit_price:8.5}},status:'new',notes:'Duas velas de ensaio.'};
+   const original={...row.personalization.requested_order,product_ref:'TEST'};
+   row.personalization.requested_order={version:2,items:[original,{...original,quantity:1,fragrance:'Lavanda'}]};
    const info={...row,request_id:'info',customer_name:'Informação sintética',personalization:{intent:'information'}};
    await page.exposeFunction('testRead',()=>[canonical?{...row,status:'converted',personalization:{...row.personalization,linked_order_id:canonical.id}}:row,info]);
    await page.exposeFunction('testRpc',(name,args)=>{
     assert.equal(name,'artessencia_confirm_catalog_order_v1');assert.equal(args.p_request,request);
     assert.equal(args.p_order.items[0].qty,2);assert.equal(args.p_order.items[0].price,8.5);assert.equal(args.p_order.items[0].color,'Bege');assert.equal(args.p_order.items[0].fragrance,'Baunilha');
+    assert.equal(args.p_order.items.length,2);
+    assert.equal(args.p_order.items[1].fragrance,'Lavanda');assert.equal(args.p_order.items[1].qty,1);
     calls++;
     const reused=!!canonical;
     if(!canonical)canonical={...args.p_order,_rid:'rid-test',sourceCatalogRequestId:request,status:'Confirmada',paid:0,client:row.customer_name};
@@ -49,8 +53,9 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     await page.getByRole('button',{name:'Rever e confirmar encomenda'}).click();
     const d=page.locator('#catalogOrderReviewV1');
     for(const [label,value] of [['Quantidade confirmada','2'],['Preço unitário (€)','8.5'],['Cor(es) acordada(s)','Bege'],['Fragrância acordada','Baunilha']]){
-     const input=d.getByLabel(label);assert.equal(await input.inputValue(),value);assert.equal(await input.getAttribute('readonly'),'');
+     const input=d.getByLabel(label).first();assert.equal(await input.inputValue(),value);assert.equal(await input.getAttribute('readonly'),'');
     }
+    assert.equal(await d.getByLabel('Fragrância acordada').nth(1).inputValue(),'Lavanda');
     await d.getByLabel('Data de entrega acordada').fill('2026-12-07');
     await d.getByLabel('Meio de pagamento acordado').selectOption('MB Way');
     const submit=d.getByRole('button',{name:'Confirmar encomenda',exact:true});
