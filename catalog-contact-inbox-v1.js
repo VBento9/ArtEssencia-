@@ -57,7 +57,7 @@
    const header=element('strong',(r.customer_name||'Cliente')+' · '+message(kind));
    const date=element('small',r.created_at?new Date(r.created_at).toLocaleString('pt-PT'):'');
    summary.append(header,date);card.append(summary);
-   line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status==='converted'?'Encomenda associada':r.status);
+   line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status==='converted'?'Convertida em encomenda':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
    if(orderGroup){const requested=requestedOrder(r);if(requested.qty!==null)line(card,'Quantidade:',requested.qty);if(requested.colors)line(card,'Cores:',requested.colors);if(requested.fragrance)line(card,'Fragrância:',requested.fragrance);if(requested.price!==null)line(card,'Preço unitário solicitado:',euro(requested.price));}
