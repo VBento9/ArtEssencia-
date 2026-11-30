@@ -154,8 +154,9 @@
      captureOrderTechnicalSnapshotV1757(data.order,false);
      db.orders.push(data.order);
      ensureClientsFromOrders();
-     if(!save())throw Error('Encomenda confirmada na Cloud; falta concluir a gravação local.');
     }
+    // A repetição após falha local também tem de tentar persistir a encomenda.
+    if(!save())throw Error('Encomenda confirmada na Cloud; falta concluir a gravação local.');
     r.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id};
     dialog.close();render();go('orders');showOrder(data.order.id);
     setState((data.reused?'Encomenda já confirmada: ':'Encomenda confirmada: ')+data.order.id+' · sincroniza a Cloud para atualizar os restantes dispositivos.');
@@ -176,6 +177,7 @@
   pending=true;button.disabled=true;if(orderButton)orderButton.disabled=true;setState('A carregar pedidos do catálogo…');
   try{
    const {c,user}=await client();
+   if(records.some(r=>r.user_id!==user.id)){records=[];render();}
    const {data,error}=await c.from('artessencia_shop_event_requests')
     .select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at')
     .eq('user_id',user.id)
@@ -185,7 +187,7 @@
    records=Array.isArray(data)?data:[];render();
    state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
-  }catch(e){setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
+  }catch(e){records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
   finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
  }
  async function changeStatus(row,status){
