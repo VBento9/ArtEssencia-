@@ -10,10 +10,12 @@ declare
  v_name text; v_phone text; v_email text; v_message text;
  v_kind text; v_code text; v_product text; v_token text;
  v_requested jsonb; v_public_product jsonb; v_quantity numeric; v_colors jsonb; v_fragrance text; v_mode text; v_price numeric; v_color jsonb;
+ v_multi boolean:=p_payload#>'{requested_order,version}'='2'::jsonb;
+ v_lines jsonb:='[]'; v_source jsonb; v_catalog jsonb; v_total integer:=0;
  v_personalization jsonb; v_products jsonb := '[]'::jsonb;
 begin
  if jsonb_typeof(p_payload) is distinct from 'object' then raise exception 'Pedido inválido'; end if;
- if pg_catalog.octet_length(p_payload::text)>5000 then raise exception 'Pedido demasiado extenso'; end if;
+ if pg_catalog.octet_length(p_payload::text)>(case when v_multi then 64000 else 5000 end) then raise exception 'Pedido demasiado extenso'; end if;
  if coalesce(p_payload->>'website','') <> '' then raise exception 'Pedido inválido'; end if;
  if coalesce(p_payload->>'privacy_consent','false') <> 'true' then raise exception 'Consentimento obrigatório'; end if;
  select user_id into v_owner from public.store_owner where active is true order by created_at limit 1;
@@ -34,7 +36,11 @@ begin
  if length(v_code)>45 then raise exception 'Referência demasiado extensa'; end if;
  if v_token !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
  then raise exception 'Identificador de pedido inválido'; end if;
- if v_code <> '' then
+ if v_multi then
+  if v_kind<>'order' or jsonb_typeof(p_payload#>'{requested_order,items}') is distinct from 'array' then raise exception 'Lista de artigos inválida';end if;
+  if jsonb_array_length(p_payload#>'{requested_order,items}') not between 1 and 50 then raise exception 'Seleciona entre 1 e 50 linhas';end if;
+ end if;
+ if v_code <> '' and not coalesce(v_multi,false) then
   select name into v_product from public.store_products
   where upper(code)=v_code and active=true limit 1;
   if v_product is null then raise exception 'Artigo não encontrado no catálogo'; end if;
@@ -42,14 +48,18 @@ begin
  end if;
  -- New structured orders use the same public catalog source as the customer.
  if p_payload ? 'requested_order' then
-  v_requested:=p_payload->'requested_order';
+  v_catalog:=public.store_public_catalog_v1()->'products';
+  for v_source in select value from jsonb_array_elements(case when v_multi then p_payload#>'{requested_order,items}' else jsonb_build_array(p_payload->'requested_order') end) loop
+  v_price:=null;
+  v_requested:=v_source;
+  if v_multi then v_code:=upper(btrim(coalesce(v_source->>'product_ref','')));end if;
   if v_kind<>'order' or v_code='' or jsonb_typeof(v_requested) is distinct from 'object' or v_requested->'version' is distinct from '1'::jsonb
     or jsonb_typeof(v_requested->'quantity') is distinct from 'number'
     or jsonb_typeof(v_requested->'colors') is distinct from 'array'
     or jsonb_typeof(v_requested->'fragrance') is distinct from 'string' then raise exception 'Dados de encomenda inválidos'; end if;
   v_quantity:=(v_requested->>'quantity')::numeric;
   if v_quantity not between 1 and 9999 or trunc(v_quantity)<>v_quantity then raise exception 'Quantidade inválida'; end if;
-  select value into v_public_product from jsonb_array_elements(public.store_public_catalog_v1()->'products') where upper(value->>'code')=v_code limit 1;
+  select value into v_public_product from jsonb_array_elements(v_catalog) where upper(value->>'code')=v_code limit 1;
   if v_public_product is null then raise exception 'Artigo indisponível no catálogo'; end if;
   v_colors:=v_requested->'colors'; v_fragrance:=v_requested->>'fragrance';
   if jsonb_array_length(v_colors)>coalesce((v_public_product#>>'{personalization,colors,max}')::int,0)
@@ -71,6 +81,16 @@ begin
    raise exception 'O preço do catálogo mudou. Atualiza o artigo e revê a encomenda.';
   end if;
   v_requested:=jsonb_build_object('version',1,'quantity',v_quantity,'colors',v_colors,'fragrance',v_fragrance,'price_mode',v_mode,'unit_price',v_price);
+  if v_multi then
+   v_lines:=v_lines||jsonb_build_array(v_requested||jsonb_build_object('product_ref',v_code));
+   v_products:=v_products||jsonb_build_array(v_code||' — '||coalesce(v_public_product->>'name',v_code));
+   v_total:=v_total+v_quantity::int;
+  end if;
+  end loop;
+  if v_multi then
+   v_requested:=jsonb_build_object('version',2,'items',v_lines);
+   v_quantity:=v_total; v_code:='';
+  end if;
  end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text||':'||v_phone,0));
  select request_id into v_existing from public.artessencia_shop_event_requests
