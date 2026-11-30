@@ -8,6 +8,7 @@
  const button=document.getElementById('catalogDirectInboxRefreshV1');
  if(!root||!state||!button)return;
  let pending=false,records=[];
+ let noticeOwner='',noticeSeen=new Set();
  function element(tag,text,css){
   const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);
   if(css)node.style.cssText=css;return node;
@@ -224,6 +225,8 @@
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
    records=Array.isArray(data)?data:[];render();
+   if(noticeOwner!==user.id){noticeOwner=user.id;noticeSeen=new Set();}
+   notifyNewOrder();
    state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
   }catch(e){records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
@@ -243,11 +246,26 @@
    row.status=status;render();setState('Estado guardado na Cloud.');return true;
   }catch(e){setState('Não foi possível guardar: '+String(e?.message||e));return false;}
  }
+ function notifyNewOrder(){
+  if(!orders||document.visibilityState==='hidden'||confirming||document.querySelector('dialog[open], [aria-modal="true"]'))return;
+  const row=records.filter(r=>isOrder(r)&&r.status==='new'&&!noticeSeen.has(r.request_id)).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')))[0];
+  if(!row)return;
+  const d=element('dialog');d.id='catalogNewOrderNoticeV1';d.style.cssText='max-width:min(460px,90vw);border:1px solid #d8cbbd;border-radius:12px;padding:20px';
+  d.append(element('h2','Nova encomenda do Catálogo'));
+  line(d,'Cliente:',row.customer_name);line(d,'Data pretendida:',requestedDate(row)||'Não indicada (pedido anterior)');line(d,'Artigos:',(row.products||[]).join(', '));
+  const actions=element('div',undefined,'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px');
+  const later=element('button','Rever mais tarde'),review=element('button','Rever encomenda');for(const b of [later,review]){b.type='button';b.className='btn';}review.className='btn primary';
+  later.onclick=()=>d.close();review.onclick=()=>{d.close();orderFilter='new';go('orders');render();reviewOrder(row);};
+  actions.append(later,review);d.append(actions);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);
+  try{d.showModal();noticeSeen.add(row.request_id);}catch(e){d.remove();}
+ }
  let lastRefresh=0;
  function refreshIfVisible(){
   const visible=screen=>screen&&!screen.classList.contains('hidden')&&screen.getClientRects().length;
-  if(document.visibilityState==='hidden'||(!visible(quotes)&&!visible(orders)))return;
-  if(pending||Date.now()-lastRefresh<90000)return;
+  if(document.visibilityState==='hidden')return;
+  if(!visible(quotes)&&!visible(orders)&&!(typeof cloudUser!=='undefined'&&cloudUser?.id))return;
+  notifyNewOrder();
+  if(pending||confirming||Date.now()-lastRefresh<90000)return;
   lastRefresh=Date.now();
   void load();
  }
