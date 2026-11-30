@@ -1,5 +1,5 @@
-/* ArtEssencia — Inbox de pedidos diretos do catálogo.
-   Não escreve no estado operacional e não cria encomendas automaticamente. */
+/* ArtEssencia — Receção do catálogo: encomendas em Vendas, contactos em Orçamentos.
+   Não cria encomendas operacionais automaticamente. */
 (()=>{
  'use strict';
  const root=document.getElementById('catalogDirectInboxV1');
@@ -12,6 +12,28 @@
   const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);
   if(css)node.style.cssText=css;return node;
  }
+ const orders=document.getElementById('orders');
+ const quotes=document.getElementById('quotes');
+ let orderRoot,orderState,orderCount,orderButton;
+ if(orders){
+  const section=element('section',undefined,'padding:16px;margin-bottom:14px');
+  section.id='catalogOrderInboxSectionV1';section.className='card';
+  const heading=element('div',undefined,'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap');
+  const title=element('div');
+  const h=element('h2','Encomendas recebidas do Catálogo Digital');h.className='section-title';h.style.margin='0';
+  title.append(h,element('small','Pedidos de compra pendentes de confirmação. Ainda não integram a produção nem os movimentos financeiros.'));
+  const controls=element('div',undefined,'display:flex;gap:8px;align-items:center');
+  orderCount=element('span','—');orderCount.className='badge';
+  orderButton=element('button','Atualizar encomendas');orderButton.type='button';orderButton.className='btn';
+  controls.append(orderCount,orderButton);heading.append(title,controls);
+  orderState=element('p','Seleciona Atualizar encomendas para consultar a Cloud.');orderState.setAttribute('role','status');orderState.setAttribute('aria-live','polite');orderState.className='muted';
+  orderRoot=element('div');orderRoot.id='catalogOrderInboxV1';
+  section.append(heading,orderState,orderRoot);
+  const toolbar=orders.querySelector('.orders-toolbar');
+  if(toolbar)toolbar.after(section);else orders.prepend(section);
+ }
+ const isOrder=r=>r?.personalization?.intent==='order';
+ function setState(text){state.textContent=text;if(orderState)orderState.textContent=text}
  function line(parent,title,value){
   const p=element('p',undefined,'margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45');
   const label=element('strong',title+' ');p.append(label,document.createTextNode(String(value||'—')));parent.append(p);
@@ -20,18 +42,22 @@
   return kind==='order'?'Interesse em encomendar':kind==='favorites'?'Informações sobre favoritos':kind==='general'?'Contacto geral':'Pedido de informação';
  }
  function render(){
-  root.replaceChildren();
-  const active=records.filter(r=>['new','reviewing'].includes(r.status));
-  count.textContent=active.length?active.length+' por tratar':'0 por tratar';
-  if(!records.length){root.append(element('p','Não existem contactos diretos recebidos do catálogo.','color:#735f50;padding:10px 0'));return}
-  for(const r of records){
+  renderGroup(root,count,records.filter(r=>!isOrder(r)),false);
+  if(orderRoot)renderGroup(orderRoot,orderCount,records.filter(isOrder),true);
+ }
+ function renderGroup(target,total,rows,orderGroup){
+  target.replaceChildren();
+  const active=rows.filter(r=>['new','reviewing'].includes(r.status));
+  total.textContent=active.length+' por tratar';
+  if(!rows.length){target.append(element('p',orderGroup?'Não existem encomendas recebidas do catálogo.':'Não existem contactos diretos recebidos do catálogo.','color:#735f50;padding:10px 0'));return}
+  for(const r of rows){
    const card=element('article',undefined,'padding:12px;border:1px solid #d8cbbd;border-radius:10px;margin:9px 0;background:#fffaf5');
    const summary=element('div',undefined,'display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px');
    const kind=String(r.personalization?.intent||'information');
    const header=element('strong',(r.customer_name||'Cliente')+' · '+message(kind));
    const date=element('small',r.created_at?new Date(r.created_at).toLocaleString('pt-PT'):'');
    summary.append(header,date);card.append(summary);
-   line(card,'Estado:',r.status==='new'?'Novo':r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status);
+   line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status==='converted'?'Encomenda associada':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
    line(card,'Mensagem:',r.notes||'');
@@ -53,7 +79,7 @@
     b.onclick=()=>changeStatus(r,status);
     actions.append(b);
    }
-   card.append(actions);root.append(card);
+   card.append(actions);target.append(card);
   }
  }
  async function client(){
@@ -64,7 +90,7 @@
  }
  async function load(){
   if(pending)return;
-  pending=true;button.disabled=true;state.textContent='A carregar contactos do catálogo…';
+  pending=true;button.disabled=true;if(orderButton)orderButton.disabled=true;setState('A carregar pedidos do catálogo…');
   try{
    const {c,user}=await client();
    const {data,error}=await c.from('artessencia_shop_event_requests')
@@ -74,9 +100,10 @@
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
    records=Array.isArray(data)?data:[];render();
-   state.textContent='Pedidos enviados diretamente pelo formulário do Catálogo Digital. Não são encomendas.';
-  }catch(e){state.textContent='Não foi possível consultar contactos: '+String(e?.message||e)}
-  finally{pending=false;button.disabled=false}
+   state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
+   if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. A confirmação operacional ainda não está disponível nesta versão.';
+  }catch(e){setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
+  finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
  }
  async function changeStatus(row,status){
   if(!['reviewing','dismissed'].includes(status))return;
@@ -88,25 +115,25 @@
     .eq('personalization->>request_kind','catalog_contact')
     .select('request_id,status').single();
    if(error||!data)throw error||Error('Sem confirmação da Cloud');
-   row.status=status;render();state.textContent='Estado guardado na Cloud.';
-  }catch(e){state.textContent='Não foi possível guardar: '+String(e?.message||e)}
+   row.status=status;render();setState('Estado guardado na Cloud.');
+  }catch(e){setState('Não foi possível guardar: '+String(e?.message||e))}
  }
  let lastRefresh=0;
- const quotes=document.getElementById('quotes');
  function refreshIfVisible(){
-  if(!quotes||document.visibilityState==='hidden'||quotes.classList.contains('hidden')||!quotes.getClientRects().length)return;
+  const visible=screen=>screen&&!screen.classList.contains('hidden')&&screen.getClientRects().length;
+  if(document.visibilityState==='hidden'||(!visible(quotes)&&!visible(orders)))return;
   if(pending||Date.now()-lastRefresh<90000)return;
   lastRefresh=Date.now();
   void load();
  }
- button.addEventListener('click',()=>{
-  lastRefresh=Date.now();
-  void load();
- });
+ const refresh=()=>{lastRefresh=Date.now();void load()};
+ button.addEventListener('click',refresh);
+ if(orderButton)orderButton.addEventListener('click',refresh);
  // Atualizar ao entrar no módulo; a verificação periódica é apenas uma salvaguarda.
  if(quotes&&typeof MutationObserver!=='undefined'){
   const observer=new MutationObserver(refreshIfVisible);
   observer.observe(quotes,{attributes:true,attributeFilter:['class','hidden','style']});
+  if(orders)observer.observe(orders,{attributes:true,attributeFilter:['class','hidden','style']});
  }
  document.addEventListener('visibilitychange',refreshIfVisible);
  setInterval(refreshIfVisible,30000);
