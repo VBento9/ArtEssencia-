@@ -21,7 +21,7 @@ GRANT SELECT ON public.artessencia_shop_event_requests TO authenticated;
 INSERT INTO public.store_owner(user_id) VALUES ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
 INSERT INTO public.store_products(code,name) VALUES ('AE-TEST-001','Vela de ensaio');
 CREATE FUNCTION public.store_public_catalog_v1() RETURNS jsonb LANGUAGE sql STABLE AS $catalog_fixture$
- SELECT '{"products":[{"code":"AE-TEST-001","name":"Vela de ensaio","price_direct":8.5,"customizable":true,"personalization":{"colors":{"max":2,"palette":[{"name":"Bege"},{"name":"Branco"}]},"fragrance":{"enabled":true,"options":["Baunilha","Lavanda"]},"pricing":{"mode":"fixed"}}}]}'::jsonb
+ SELECT '{"products":[{"code":"AE-TEST-001","name":"Vela de ensaio","price_direct":8.5,"customizable":true,"personalization":{"colors":{"max":2,"palette":[{"name":"Bege"},{"name":"Branco"}]},"fragrance":{"enabled":true,"options":["Baunilha","Lavanda"]},"pricing":{"mode":"fixed"}}},{"code":"AE-TEST-002","name":"Base","price_direct":4,"personalization":{"pricing":{"mode":"fixed"}}}]}'::jsonb
 $catalog_fixture$;
 \i migrations/catalog_contact_requests_v1.sql
 BEGIN;
@@ -177,7 +177,7 @@ DECLARE
  payload jsonb:='{"kind":"order","name":"Ensaio multiartigo","phone":"912345681","message":"Encomenda de ensaio isolado","privacy_consent":true,"client_request_id":"41111111-1111-4111-8111-111111111111"}';
  req uuid;
 BEGIN
- payload:=payload||jsonb_build_object('requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(line,line||'{"quantity":1,"fragrance":"Lavanda"}'::jsonb)));
+ payload:=payload||jsonb_build_object('requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(line,line||'{"quantity":1,"fragrance":"Lavanda"}'::jsonb,line||'{"product_ref":"AE-TEST-002","quantity":1,"colors":[],"fragrance":"","unit_price":4}'::jsonb)));
  req:=public.catalog_submit_contact_request_v1(payload);
  IF public.catalog_submit_contact_request_v1(payload)<>req THEN RAISE EXCEPTION 'Pedido duplicado'; END IF;
  PERFORM set_config('test.cart_request',req::text,true);
@@ -198,9 +198,9 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN blocked:=true;END;
   IF NOT blocked THEN RAISE EXCEPTION 'Linhas alteradas aceites';END IF;
  END LOOP;
- payload:=payload||jsonb_build_object('items',jsonb_build_array(item,second_item));
+ payload:=payload||jsonb_build_object('items',jsonb_build_array(item,second_item,item||'{"code":"AE-TEST-002","name":"Base","qty":1,"price":4,"color":"","fragrance":""}'::jsonb));
  result:=public.artessencia_confirm_catalog_order_v1(req,payload);
- IF result#>'{order,items}' IS DISTINCT FROM payload->'items' OR (result#>>'{order,total}')::numeric IS DISTINCT FROM 25.5 THEN RAISE EXCEPTION 'Encomenda incompleta';END IF;
+ IF result#>'{order,items}' IS DISTINCT FROM payload->'items' OR (result#>>'{order,total}')::numeric IS DISTINCT FROM 29.5 THEN RAISE EXCEPTION 'Encomenda incompleta';END IF;
  IF NOT EXISTS(SELECT 1 FROM public.artessencia_shop_event_requests WHERE request_id=req AND status='converted') THEN RAISE EXCEPTION 'Pedido por converter';END IF;
  IF public.artessencia_confirm_catalog_order_v1(req,payload)->>'reused' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Conversão duplicada';END IF;
 END $$;
