@@ -9,6 +9,7 @@ declare
  v_owner uuid; v_id uuid; v_existing uuid;
  v_name text; v_phone text; v_email text; v_message text;
  v_kind text; v_code text; v_product text; v_token text;
+ v_requested jsonb; v_public_product jsonb; v_quantity numeric; v_colors jsonb; v_fragrance text; v_mode text; v_price numeric; v_color jsonb;
  v_personalization jsonb; v_products jsonb := '[]'::jsonb;
 begin
  if jsonb_typeof(p_payload) is distinct from 'object' then raise exception 'Pedido inválido'; end if;
@@ -39,6 +40,38 @@ begin
   if v_product is null then raise exception 'Artigo não encontrado no catálogo'; end if;
   v_products := pg_catalog.jsonb_build_array(v_code || ' — ' || v_product);
  end if;
+ -- New structured orders use the same public catalog source as the customer.
+ if p_payload ? 'requested_order' then
+  v_requested:=p_payload->'requested_order';
+  if v_kind<>'order' or v_code='' or jsonb_typeof(v_requested) is distinct from 'object' or v_requested->'version' is distinct from '1'::jsonb
+    or jsonb_typeof(v_requested->'quantity') is distinct from 'number'
+    or jsonb_typeof(v_requested->'colors') is distinct from 'array'
+    or jsonb_typeof(v_requested->'fragrance') is distinct from 'string' then raise exception 'Dados de encomenda inválidos'; end if;
+  v_quantity:=(v_requested->>'quantity')::numeric;
+  if v_quantity not between 1 and 9999 or trunc(v_quantity)<>v_quantity then raise exception 'Quantidade inválida'; end if;
+  select value into v_public_product from jsonb_array_elements(public.store_public_catalog_v1()->'products') where upper(value->>'code')=v_code limit 1;
+  if v_public_product is null then raise exception 'Artigo indisponível no catálogo'; end if;
+  v_colors:=v_requested->'colors'; v_fragrance:=v_requested->>'fragrance';
+  if jsonb_array_length(v_colors)>coalesce((v_public_product#>>'{personalization,colors,max}')::int,0)
+    or length(v_fragrance)>200 then raise exception 'Personalização inválida'; end if;
+  for v_color in select value from jsonb_array_elements(v_colors) loop
+   if jsonb_typeof(v_color)<>'string' or not exists(select 1 from jsonb_array_elements(coalesce(v_public_product#>'{personalization,colors,palette}','[]'::jsonb)) c where c->'name'=v_color)
+   then raise exception 'Cor indisponível'; end if;
+  end loop;
+  if jsonb_array_length(v_colors)<>(select count(distinct value) from jsonb_array_elements(v_colors)) then raise exception 'Cores repetidas'; end if;
+  if v_fragrance<>'' and (coalesce(v_public_product#>>'{personalization,fragrance,enabled}','false')<>'true'
+    or not (coalesce(v_public_product#>'{personalization,fragrance,options}','[]'::jsonb) ? v_fragrance)) then raise exception 'Fragrância indisponível'; end if;
+  v_mode:=coalesce(v_public_product#>>'{personalization,pricing,mode}','fixed');
+  if v_mode not in ('fixed','from','quote') then v_mode:='fixed'; end if;
+  if v_mode='fixed' then
+   if jsonb_typeof(v_public_product->'price_direct')='number' then v_price:=(v_public_product->>'price_direct')::numeric; end if;
+   if v_price is null or v_price<0 then v_price:=null;v_mode:='quote';end if;
+  end if;
+  if v_requested->>'price_mode' is distinct from v_mode or v_requested->'unit_price' is distinct from coalesce(to_jsonb(v_price),'null'::jsonb) then
+   raise exception 'O preço do catálogo mudou. Atualiza o artigo e revê a encomenda.';
+  end if;
+  v_requested:=jsonb_build_object('version',1,'quantity',v_quantity,'colors',v_colors,'fragrance',v_fragrance,'price_mode',v_mode,'unit_price',v_price);
+ end if;
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text||':'||v_phone,0));
  select request_id into v_existing from public.artessencia_shop_event_requests
  where user_id=v_owner and personalization->>'source'='catalog'
@@ -60,6 +93,7 @@ begin
    'product_ref',nullif(v_code,''),'client_request_id',v_token,
    'privacy_consent',true
  );
+ if v_requested is not null then v_personalization:=v_personalization||jsonb_build_object('requested_order',v_requested); end if;
  insert into public.artessencia_shop_event_requests (
   user_id,customer_name,phone,email,event_type,event_date,unidade_qty,
   products,personalization,notes,status,created_at,updated_at
@@ -68,7 +102,7 @@ begin
   case v_kind when 'order' then 'Interesse em encomendar'
   when 'favorites' then 'Informação sobre favoritos'
   else 'Pedido de informação' end,
-  null,null,v_products,v_personalization,v_message,'new',now(),now()
+  null,v_quantity::integer,v_products,v_personalization,v_message,'new',now(),now()
  ) returning request_id into v_id;
  return v_id;
 end;
