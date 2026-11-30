@@ -76,3 +76,54 @@ END $$;
 RESET ROLE;
 ROLLBACK;
 \echo 'PASS: public RPC, deduplication, data persistence and RLS'
+
+-- Confirmation transaction: same disposable database; no production credentials.
+CREATE TABLE public.artessencia_v1_orders(
+ id uuid PRIMARY KEY,user_id uuid NOT NULL,client_id uuid,status text,order_date date,
+ due_at timestamptz,subtotal numeric,total numeric,notes text,data jsonb);
+ALTER TABLE public.artessencia_v1_orders ENABLE ROW LEVEL SECURITY;
+CREATE POLICY own_orders ON public.artessencia_v1_orders TO authenticated
+ USING(auth.uid()=user_id) WITH CHECK(auth.uid()=user_id);
+GRANT SELECT,INSERT,UPDATE ON public.artessencia_v1_orders TO authenticated;
+GRANT UPDATE ON public.artessencia_shop_event_requests TO authenticated;
+\i sql/catalog_order_confirmation_once_v1.sql
+BEGIN;
+SET ROLE anon;
+SELECT set_config('test.order_request_id', public.catalog_submit_contact_request_v1(
+ '{"name":"Cliente Sintético","phone":"912345679","message":"Pretendo encomendar duas velas.","kind":"order","product_ref":"AE-TEST-001","client_request_id":"22222222-2222-4222-8222-222222222222","privacy_consent":true,"website":""}'::jsonb)::text,true);
+DO $$ DECLARE denied boolean:=false; BEGIN
+ BEGIN PERFORM public.artessencia_confirm_catalog_order_v1(current_setting('test.order_request_id')::uuid,'{}'); 
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Anonymous confirmation allowed'; END IF;
+END $$;
+RESET ROLE;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',true);
+DO $$ DECLARE denied boolean:=false; BEGIN
+ BEGIN PERFORM public.artessencia_confirm_catalog_order_v1(current_setting('test.order_request_id')::uuid,'{}');
+ EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Cross-account confirmation allowed'; END IF;
+END $$;
+SELECT set_config('request.jwt.claim.sub','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',true);
+DO $$
+DECLARE
+ req uuid:=current_setting('test.order_request_id')::uuid;
+ p jsonb:=jsonb_build_object('id','AS-2026-9001','delivery',current_date+7,'payment','MB Way','notes','Notas sintéticas',
+ 'items',jsonb_build_array(jsonb_build_object('code','AE-TEST-001','name','Vela de ensaio','qty',2,'price',8.5,'color','Bege','fragrance','Baunilha')));
+ first_order jsonb; repeated jsonb; denied boolean:=false;
+BEGIN
+ BEGIN PERFORM public.artessencia_confirm_catalog_order_v1(req,p||jsonb_build_object('items','[]'::jsonb));
+ EXCEPTION WHEN raise_exception THEN denied:=true; END;
+ IF NOT denied OR EXISTS(SELECT 1 FROM public.artessencia_v1_orders) THEN RAISE EXCEPTION 'Invalid order created'; END IF;
+ first_order:=public.artessencia_confirm_catalog_order_v1(req,p);
+ repeated:=public.artessencia_confirm_catalog_order_v1(req,p||'{"id":"AS-2026-9002"}'::jsonb);
+ IF first_order->'order' IS DISTINCT FROM repeated->'order' OR repeated->>'reused'<>'true' THEN RAISE EXCEPTION 'Duplicate or inconsistent response'; END IF;
+ IF (SELECT count(*) FROM public.artessencia_v1_orders)<>1 THEN RAISE EXCEPTION 'Duplicate order'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.artessencia_v1_orders WHERE total=17 AND status='Confirmada' AND data->>'paid'='0' AND data->>'sourceCatalogRequestId'=req::text AND data->'items'->0->>'fragrance'='Baunilha') THEN RAISE EXCEPTION 'Incorrect saved order'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.artessencia_shop_event_requests WHERE request_id=req AND status='converted' AND personalization->>'linked_order_id'='AS-2026-9001') THEN RAISE EXCEPTION 'Missing source link'; END IF;
+ BEGIN INSERT INTO public.artessencia_v1_orders(id,user_id,data) VALUES(gen_random_uuid(),auth.uid(),jsonb_build_object('sourceCatalogRequestId',req)); 
+ RAISE EXCEPTION 'Missing uniqueness guard'; EXCEPTION WHEN unique_violation THEN NULL; END;
+END $$;
+RESET ROLE;
+ROLLBACK;
+\echo 'PASS: owner-only confirmation, invalid payload rejection, order uniqueness, zero paid and linked request'
