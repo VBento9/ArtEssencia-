@@ -38,3 +38,23 @@ test('Inbox refreshes on entering Orçamentos without excessive polling',()=>{
  assert.match(inboxSource,/Date\.now\(\)-lastRefresh<90000/);
  assert.match(inboxSource,/refreshIfVisible\(\);/);
 });
+
+test('Purchase requests are shown under orders and not under quotes',()=>{
+ assert.match(inboxSource,/personalization\?\.intent==='order'/);
+ assert.match(inboxSource,/renderGroup\(root,count,records\.filter\(r=>!isOrder\(r\)\),false\)/);
+ assert.match(inboxSource,/renderGroup\(orderRoot,orderCount,records\.filter\(isOrder\),true\)/);
+ assert.match(inboxSource,/catalogOrderInboxSectionV1/);
+ assert.match(inboxSource,/observer\.observe\(orders/);
+ assert.match(inboxSource,/Pendente de confirmação/);
+ assert.doesNotMatch(inboxSource,/convertQuoteToOrder|saveOrder\(/);
+});
+
+test('Confirmation requires explicit review and a canonical Cloud order',()=>{
+ assert.match(inboxSource,/consent\.required=true/);
+ assert.match(inboxSource,/form\.reportValidity\(\)/);
+ assert.match(inboxSource,/user\.id!==r\.user_id/);
+ assert.match(inboxSource,/c\.rpc\('artessencia_confirm_catalog_order_v1'/);
+ assert.match(inboxSource,/data\?\.order\?\.sourceCatalogRequestId!==r\.request_id/);
+ assert.match(inboxSource,/captureOrderTechnicalSnapshotV1757\(data\.order,false\)/);
+ assert.match(inboxSource,/if\(!save\(\)\)/);
+});

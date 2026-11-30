@@ -1,5 +1,5 @@
-/* ArtEssencia — Inbox de pedidos diretos do catálogo.
-   Não escreve no estado operacional e não cria encomendas automaticamente. */
+/* ArtEssencia — Receção do catálogo: encomendas em Vendas, contactos em Orçamentos.
+   Não cria encomendas operacionais automaticamente. */
 (()=>{
  'use strict';
  const root=document.getElementById('catalogDirectInboxV1');
@@ -12,6 +12,28 @@
   const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);
   if(css)node.style.cssText=css;return node;
  }
+ const orders=document.getElementById('orders');
+ const quotes=document.getElementById('quotes');
+ let orderRoot,orderState,orderCount,orderButton;
+ if(orders){
+  const section=element('section',undefined,'padding:16px;margin-bottom:14px');
+  section.id='catalogOrderInboxSectionV1';section.className='card';
+  const heading=element('div',undefined,'display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap');
+  const title=element('div');
+  const h=element('h2','Encomendas recebidas do Catálogo Digital');h.className='section-title';h.style.margin='0';
+  title.append(h,element('small','Pedidos de compra pendentes de confirmação. Ainda não integram a produção nem os movimentos financeiros.'));
+  const controls=element('div',undefined,'display:flex;gap:8px;align-items:center');
+  orderCount=element('span','—');orderCount.className='badge';
+  orderButton=element('button','Atualizar encomendas');orderButton.type='button';orderButton.className='btn';
+  controls.append(orderCount,orderButton);heading.append(title,controls);
+  orderState=element('p','Seleciona Atualizar encomendas para consultar a Cloud.');orderState.setAttribute('role','status');orderState.setAttribute('aria-live','polite');orderState.className='muted';
+  orderRoot=element('div');orderRoot.id='catalogOrderInboxV1';
+  section.append(heading,orderState,orderRoot);
+  const toolbar=orders.querySelector('.orders-toolbar');
+  if(toolbar)toolbar.after(section);else orders.prepend(section);
+ }
+ const isOrder=r=>r?.personalization?.intent==='order';
+ function setState(text){state.textContent=text;if(orderState)orderState.textContent=text}
  function line(parent,title,value){
   const p=element('p',undefined,'margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45');
   const label=element('strong',title+' ');p.append(label,document.createTextNode(String(value||'—')));parent.append(p);
@@ -20,18 +42,22 @@
   return kind==='order'?'Interesse em encomendar':kind==='favorites'?'Informações sobre favoritos':kind==='general'?'Contacto geral':'Pedido de informação';
  }
  function render(){
-  root.replaceChildren();
-  const active=records.filter(r=>['new','reviewing'].includes(r.status));
-  count.textContent=active.length?active.length+' por tratar':'0 por tratar';
-  if(!records.length){root.append(element('p','Não existem contactos diretos recebidos do catálogo.','color:#735f50;padding:10px 0'));return}
-  for(const r of records){
+  renderGroup(root,count,records.filter(r=>!isOrder(r)),false);
+  if(orderRoot)renderGroup(orderRoot,orderCount,records.filter(isOrder),true);
+ }
+ function renderGroup(target,total,rows,orderGroup){
+  target.replaceChildren();
+  const active=rows.filter(r=>['new','reviewing'].includes(r.status));
+  total.textContent=active.length+' por tratar';
+  if(!rows.length){target.append(element('p',orderGroup?'Não existem encomendas recebidas do catálogo.':'Não existem contactos diretos recebidos do catálogo.','color:#735f50;padding:10px 0'));return}
+  for(const r of rows){
    const card=element('article',undefined,'padding:12px;border:1px solid #d8cbbd;border-radius:10px;margin:9px 0;background:#fffaf5');
    const summary=element('div',undefined,'display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px');
    const kind=String(r.personalization?.intent||'information');
    const header=element('strong',(r.customer_name||'Cliente')+' · '+message(kind));
    const date=element('small',r.created_at?new Date(r.created_at).toLocaleString('pt-PT'):'');
    summary.append(header,date);card.append(summary);
-   line(card,'Estado:',r.status==='new'?'Novo':r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status);
+   line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?'Arquivado':r.status==='converted'?'Encomenda associada':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
    line(card,'Mensagem:',r.notes||'');
@@ -47,14 +73,98 @@
      actions.append(link);
     }
    }
+   if(orderGroup&&['new','reviewing'].includes(r.status)){
+    const review=element('button','Rever e confirmar encomenda');review.className='btn primary';review.type='button';
+    review.onclick=()=>reviewOrder(r);actions.append(review);
+   }
+   if(orderGroup&&r.status==='converted'&&r.personalization?.linked_order_id){
+    const view=element('button','Ver encomenda '+r.personalization.linked_order_id);view.className='btn';view.type='button';
+    view.onclick=()=>{const id=r.personalization.linked_order_id;if(db.orders.some(o=>o.id===id))showOrder(id);else toast('Sincroniza a Cloud para abrir esta encomenda.');};
+    actions.append(view);
+   }
    for(const [status,label] of [['reviewing','Em análise'],['dismissed','Arquivar']]){
+    if(r.status==='converted')continue;
     if(status===r.status)continue;
     const b=element('button',label);b.className='btn';b.type='button';
     b.onclick=()=>changeStatus(r,status);
     actions.append(b);
    }
-   card.append(actions);root.append(card);
+   card.append(actions);target.append(card);
   }
+ }
+ let confirming=false;
+ function reviewOrder(r){
+  if(confirming||document.getElementById('catalogOrderReviewV1'))return;
+  const ref=String(r.personalization?.product_ref||'').trim();
+  const products=(db.products||[]).filter(p=>!productArchivedV1803(p));
+  const product=products.find(p=>String(p.code).toUpperCase()===ref.toUpperCase());
+  if(ref&&!product){setState('O artigo original não está disponível. Revê a ficha do produto antes de confirmar.');return;}
+  const dialog=element('dialog');dialog.id='catalogOrderReviewV1';
+  dialog.style.cssText='max-width:min(580px,94vw);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d8cbbd;border-radius:12px;width:100%';
+  const form=element('form');form.style.cssText='display:grid;gap:12px';
+  form.append(element('h2','Confirmar encomenda do catálogo'));
+  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);line(form,'Pedido original:',r.notes);
+  const field=(title,input)=>{const label=element('label',undefined,'display:grid;gap:4px');label.append(element('strong',title),input);form.append(label);return input;};
+  const select=field('Produto',element('select'));select.required=true;
+  const blank=element('option','Seleciona o artigo');blank.value='';select.append(blank);
+  for(const p of products){const option=element('option',p.code+' — '+p.name);option.value=p.code;select.append(option);}
+  if(product){select.value=product.code;select.disabled=true;}
+  const qty=field('Quantidade confirmada',element('input'));qty.type='number';qty.min='1';qty.max='10000';qty.step='1';qty.required=true;
+  const price=field('Preço unitário (€)',element('input'));price.type='number';price.min='0';price.max='100000';price.step='0.01';price.required=true;
+  function setPrice(){const p=products.find(p=>p.code===select.value);price.value=p&&Number.isFinite(Number(p.price))?String(Number(p.price)):'';}
+  select.addEventListener('change',setPrice);setPrice();
+  const colors=field('Cor(es) acordada(s)',element('input'));colors.maxLength=200;
+  const fragrance=field('Fragrância acordada',element('input'));fragrance.maxLength=200;
+  const delivery=field('Data de entrega acordada',element('input'));delivery.type='date';delivery.required=true;delivery.min=todayISO();
+  const payment=field('Meio de pagamento acordado',element('select'));payment.required=true;
+  for(const v of ['','Dinheiro','MB Way','Transferência','Outro']){const o=element('option',v||'Seleciona');o.value=v;payment.append(o);}
+  const notes=field('Notas adicionais',element('textarea'));notes.maxLength=1000;
+  form.append(element('small','A encomenda ficará confirmada e por pagar. Regista o pagamento na ficha após o receber.'));
+  const total=element('strong','Total: —');
+  function refreshTotal(){total.textContent=qty.value&&price.value?'Total: '+euro(Number(qty.value)*Number(price.value)):'Total: —';}
+  qty.addEventListener('input',refreshTotal);price.addEventListener('input',refreshTotal);select.addEventListener('change',refreshTotal);form.append(total);
+  const consent=element('input');consent.type='checkbox';consent.required=true;
+  const label=element('label',undefined,'display:flex;align-items:center;gap:8px');label.append(consent,document.createTextNode('Confirmei com o cliente os artigos, personalização, preço, pagamento e entrega.'));form.append(label);
+  const result=element('p');result.setAttribute('role','status');form.append(result);
+  const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap');
+  const cancel=element('button','Cancelar');cancel.type='button';cancel.className='btn';cancel.onclick=()=>dialog.close();
+  const submit=element('button','Confirmar encomenda');submit.type='submit';submit.className='btn primary';actions.append(cancel,submit);form.append(actions);
+  dialog.addEventListener('cancel',e=>{if(confirming)e.preventDefault();});
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  form.addEventListener('submit',async e=>{
+   e.preventDefault();if(confirming||!form.reportValidity())return;
+   const p=(db.products||[]).find(p=>p.code===select.value&&!productArchivedV1803(p));
+   if(!p){result.textContent='Artigo indisponível. Volta a verificar.';return;}
+   const q=Number(qty.value),pr=Number(price.value);
+   if(!Number.isInteger(q)||q<1||q>10000||!Number.isFinite(pr)||pr<0||!delivery.value||delivery.value<todayISO()){result.textContent='Revê quantidade, preço e data.';return;}
+   confirming=true;submit.disabled=true;cancel.disabled=true;
+   try{
+    if(!navigator.onLine)throw Error('É necessária ligação à Cloud.');
+    const {c,user}=await client();if(user.id!==r.user_id)throw Error('A conta mudou. Atualiza os pedidos.');
+    const orderId=await nextManualOrderId();
+    const item=ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({code:p.code,name:p.name,category:p.category||'',qty:q,price:pr,color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
+    const orderNotes=['Pedido do catálogo '+r.request_id,r.notes,colors.value?'Cores: '+colors.value:'',fragrance.value?'Fragrância: '+fragrance.value:'',notes.value].filter(Boolean).join('\n');
+    const {data,error}=await c.rpc('artessencia_confirm_catalog_order_v1',{p_request:r.request_id,p_order:{id:orderId,items:[item],delivery:delivery.value,payment:payment.value,notes:orderNotes}});
+    if(error)throw error;
+    if(data?.order?.sourceCatalogRequestId!==r.request_id||!data.order.id)throw Error('Resposta da Cloud por confirmar.');
+    if(cloudUser?.id!==user.id)throw Error('A conta mudou. Atualiza os pedidos.');
+    const local=db.orders.find(o=>o.id===data.order.id||o._rid===data.order._rid);
+    if(local&&local.sourceCatalogRequestId!==r.request_id)throw Error('Conflito de referência; sincroniza a Cloud.');
+    if(!local){
+     captureOrderTechnicalSnapshotV1757(data.order,false);
+     db.orders.push(data.order);
+     ensureClientsFromOrders();
+    }
+    // A repetição após falha local também tem de tentar persistir a encomenda.
+    if(!save())throw Error('Encomenda confirmada na Cloud; falta concluir a gravação local.');
+    r.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id};
+    dialog.close();render();go('orders');showOrder(data.order.id);
+    setState((data.reused?'Encomenda já confirmada: ':'Encomenda confirmada: ')+data.order.id+' · sincroniza a Cloud para atualizar os restantes dispositivos.');
+    void load();
+   }catch(error){result.textContent='Confirmação por verificar: '+String(error?.message||error)+'. Podes repetir sem criar uma segunda encomenda.';}
+   finally{confirming=false;submit.disabled=false;cancel.disabled=false;}
+  });
+  dialog.append(form);document.body.append(dialog);dialog.showModal();
  }
  async function client(){
   if(typeof cloudClient==='undefined'||!cloudClient)throw Error('Cloud desligada');
@@ -64,9 +174,10 @@
  }
  async function load(){
   if(pending)return;
-  pending=true;button.disabled=true;state.textContent='A carregar contactos do catálogo…';
+  pending=true;button.disabled=true;if(orderButton)orderButton.disabled=true;setState('A carregar pedidos do catálogo…');
   try{
    const {c,user}=await client();
+   if(records.some(r=>r.user_id!==user.id)){records=[];render();}
    const {data,error}=await c.from('artessencia_shop_event_requests')
     .select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at')
     .eq('user_id',user.id)
@@ -74,9 +185,10 @@
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
    records=Array.isArray(data)?data:[];render();
-   state.textContent='Pedidos enviados diretamente pelo formulário do Catálogo Digital. Não são encomendas.';
-  }catch(e){state.textContent='Não foi possível consultar contactos: '+String(e?.message||e)}
-  finally{pending=false;button.disabled=false}
+   state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
+   if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
+  }catch(e){records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
+  finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
  }
  async function changeStatus(row,status){
   if(!['reviewing','dismissed'].includes(status))return;
@@ -85,28 +197,28 @@
    const {data,error}=await c.from('artessencia_shop_event_requests')
     .update({status,updated_at:new Date().toISOString()})
     .eq('user_id',user.id).eq('request_id',row.request_id)
-    .eq('personalization->>request_kind','catalog_contact')
+    .eq('personalization->>request_kind','catalog_contact').neq('status','converted')
     .select('request_id,status').single();
    if(error||!data)throw error||Error('Sem confirmação da Cloud');
-   row.status=status;render();state.textContent='Estado guardado na Cloud.';
-  }catch(e){state.textContent='Não foi possível guardar: '+String(e?.message||e)}
+   row.status=status;render();setState('Estado guardado na Cloud.');
+  }catch(e){setState('Não foi possível guardar: '+String(e?.message||e))}
  }
  let lastRefresh=0;
- const quotes=document.getElementById('quotes');
  function refreshIfVisible(){
-  if(!quotes||document.visibilityState==='hidden'||quotes.classList.contains('hidden')||!quotes.getClientRects().length)return;
+  const visible=screen=>screen&&!screen.classList.contains('hidden')&&screen.getClientRects().length;
+  if(document.visibilityState==='hidden'||(!visible(quotes)&&!visible(orders)))return;
   if(pending||Date.now()-lastRefresh<90000)return;
   lastRefresh=Date.now();
   void load();
  }
- button.addEventListener('click',()=>{
-  lastRefresh=Date.now();
-  void load();
- });
+ const refresh=()=>{lastRefresh=Date.now();void load()};
+ button.addEventListener('click',refresh);
+ if(orderButton)orderButton.addEventListener('click',refresh);
  // Atualizar ao entrar no módulo; a verificação periódica é apenas uma salvaguarda.
  if(quotes&&typeof MutationObserver!=='undefined'){
   const observer=new MutationObserver(refreshIfVisible);
   observer.observe(quotes,{attributes:true,attributeFilter:['class','hidden','style']});
+  if(orders)observer.observe(orders,{attributes:true,attributeFilter:['class','hidden','style']});
  }
  document.addEventListener('visibilitychange',refreshIfVisible);
  setInterval(refreshIfVisible,30000);

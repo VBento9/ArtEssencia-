@@ -8,6 +8,8 @@ on:
       - 'catalog-contact-inbox-v1.js'
       - 'tests/catalog-contact-inbox-v1.test.cjs'
       - 'migrations/catalog_contact_requests_v1.sql'
+      - 'sql/catalog_order_confirmation_once_v1.sql'
+      - 'scripts/test_catalog_order_browser.cjs'
       - 'tests/catalog-contact-inbox-sql-integration.sql'
       - 'tests/catalog-contact-http-integration.cjs'
       - '.github/workflows/catalog-contact-inbox.yml'
@@ -16,7 +18,7 @@ permissions:
   contents: read
 jobs:
   secure-inbox:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
       postgres:
@@ -56,3 +58,9 @@ jobs:
             -e PGRST_DB_ANON_ROLE=anon \
             postgrest/postgrest:v12.2.0
           node tests/catalog-contact-http-integration.cjs
+
+      - name: Testar formulário em Chromium isolado
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/test_catalog_order_browser.cjs
