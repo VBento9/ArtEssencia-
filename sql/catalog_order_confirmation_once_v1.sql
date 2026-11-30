@@ -16,6 +16,7 @@ declare
  product_ref text;
  matched boolean:=false;
  payload jsonb;
+ requested jsonb; expected_colors text;
 begin
  if u is null then raise exception 'Inicia sessão para confirmar a encomenda.'; end if;
  select * into r from public.artessencia_shop_event_requests
@@ -46,12 +47,24 @@ begin
  amount:=amount+(item->>'qty')::numeric*(item->>'price')::numeric;
  end loop;
  if product_ref is not null and not matched then raise exception 'O artigo original deve constar da encomenda.';end if;
+ requested:=r.personalization->'requested_order';
+ if requested->'version'='1'::jsonb then
+  if jsonb_array_length(p_order->'items')<>1 then raise exception 'Confirma apenas o artigo solicitado pelo cliente.';end if;
+  item:=p_order->'items'->0;
+  select coalesce(string_agg(value,', ' order by ord),'') into expected_colors from jsonb_array_elements_text(requested->'colors') with ordinality as c(value,ord);
+  if upper(item->>'code') is distinct from upper(product_ref)
+    or item->'qty' is distinct from requested->'quantity'
+    or (expected_colors<>'' and coalesce(item->>'color','')<>expected_colors)
+    or (coalesce(requested->>'fragrance','')<>'' and coalesce(item->>'fragrance','')<>requested->>'fragrance')
+    or (requested->>'price_mode'='fixed' and item->'price' is distinct from requested->'unit_price')
+  then raise exception 'Os dados da confirmação divergem do pedido original. Contacta o cliente.';end if;
+ end if;
  amount:=round(amount,2);
  rid:=gen_random_uuid();
  payload:=jsonb_build_object('_rid',rid,'id',p_order->>'id','client',r.customer_name,'contact',coalesce(r.phone,''),'email',coalesce(r.email,''),
  'created',current_date,'delivery',delivery_date,'payment',p_order->>'payment','status','Confirmada',
  'source','catalog_contact','sourceCatalogRequestId',p_request,'notes',left(coalesce(p_order->>'notes',''),4000),
- 'items',p_order->'items','subtotal',amount,'total',amount,'discountTotal',0,'paid',0,
+ 'requestedCatalogOrder',requested,'items',p_order->'items','subtotal',amount,'total',amount,'discountTotal',0,'paid',0,
  'box','','boxes',0,'boxCostSnapshot',0,'paymentHistory','[]'::jsonb);
  insert into public.artessencia_v1_orders(id,user_id,client_id,status,order_date,due_at,subtotal,total,notes,data)
  values(rid,u,null,'Confirmada',current_date,(delivery_date::text||'T12:00:00Z')::timestamptz,amount,amount,payload->>'notes',payload)
