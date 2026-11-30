@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.210">
+<meta name="artessencia-version" content="1.9.211">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6498,7 +6498,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.210';
+const APP_VERSION='1.9.211';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -15395,7 +15395,7 @@ let currentEventLeadDecisionV1283=null;
 let editingEventRequestDateIdV1284=null;
 async function loadEventRequestsV1276(showToast=false){
  const root=document.getElementById('eventRequestsV1276'),st=document.getElementById('eventRequestsStatusV1276');if(!root||!st)return;
- try{const c=cloudClient;if(!c)throw new Error('Cloud desligada');const auth=await c.auth.getUser();if(!auth.data?.user)throw new Error('Sessão Cloud não autenticada');st.textContent='A atualizar…';const {data,error}=await c.from('artessencia_shop_event_requests').select('*').in('status',['new','reviewing']).order('created_at',{ascending:false}).limit(50);if(error)throw error;eventRequestsV1276=Array.isArray(data)?data:[];renderEventRequestsV1276();if(showToast)toast('Pedidos de eventos atualizados')}catch(e){console.error('event requests',e);st.textContent='Não foi possível carregar os pedidos de eventos. Confirma a migração Supabase e a ligação Cloud.';root.innerHTML=''}
+ try{const c=cloudClient;if(!c)throw new Error('Cloud desligada');const auth=await c.auth.getUser();if(!auth.data?.user)throw new Error('Sessão Cloud não autenticada');st.textContent='A atualizar…';const {data,error}=await c.from('artessencia_shop_event_requests').select('*').eq('user_id',auth.data.user.id).or('personalization->>request_kind.is.null,personalization->>request_kind.neq.catalog_contact').in('status',['new','reviewing']).order('created_at',{ascending:false}).limit(50);if(error)throw error;eventRequestsV1276=Array.isArray(data)?data.filter(r=>r?.personalization?.request_kind!=='catalog_contact'):[];renderEventRequestsV1276();if(showToast)toast('Pedidos de eventos atualizados')}catch(e){console.error('event requests',e);st.textContent='Não foi possível carregar os pedidos de eventos. Confirma a migração Supabase e a ligação Cloud.';root.innerHTML=''}
 }
 function eventLeadActionsV1283(){db.settings=db.settings||{};db.settings.eventLeadActionsV1283=db.settings.eventLeadActionsV1283||{};return db.settings.eventLeadActionsV1283}
 function eventLeadDaysAvailableV1283(value){if(!value)return null;const eventDate=new Date(String(value).slice(0,10)+'T12:00:00'),today=new Date();today.setHours(12,0,0,0);if(Number.isNaN(eventDate.getTime()))return null;return Math.round((eventDate-today)/86400000)}
