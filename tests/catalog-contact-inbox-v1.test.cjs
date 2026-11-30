@@ -42,7 +42,7 @@ test('Inbox refreshes on entering Orçamentos without excessive polling',()=>{
 test('Purchase requests are shown under orders and not under quotes',()=>{
  assert.match(inboxSource,/personalization\?\.intent==='order'/);
  assert.match(inboxSource,/renderGroup\(root,count,records\.filter\(r=>!isOrder\(r\)\),false\)/);
- assert.match(inboxSource,/renderGroup\(orderRoot,orderCount,records\.filter\(isOrder\),true\)/);
+ assert.match(inboxSource,/renderGroup\(orderRoot,orderCount,purchases\.filter\(r=>r.status===orderFilter\),true\)/);
  assert.match(inboxSource,/catalogOrderInboxSectionV1/);
  assert.match(inboxSource,/observer\.observe\(orders/);
  assert.match(inboxSource,/Pendente de confirmação/);
@@ -57,4 +57,23 @@ test('Confirmation requires explicit review and a canonical Cloud order',()=>{
  assert.match(inboxSource,/data\?\.order\?\.sourceCatalogRequestId!==r\.request_id/);
  assert.match(inboxSource,/captureOrderTechnicalSnapshotV1757\(data\.order,false\)/);
  assert.match(inboxSource,/if\(!save\(\)\)/);
+});
+
+test('legacy events exclude direct catalog contacts and orders have separate histories',()=>{
+ assert.ok(html.includes("personalization->>request_kind.is.null,personalization->>request_kind.neq.catalog_contact"));
+ assert.ok(html.includes("data.filter(r=>r?.personalization?.request_kind!=='catalog_contact')"));
+ assert.match(inboxSource,/orderFilter='new'/);
+ assert.match(inboxSource,/\['converted','Confirmadas'\]/);
+ assert.match(inboxSource,/\['dismissed','Recusadas \/ arquivadas'\]/);
+ assert.match(inboxSource,/\.eq\('status',row.status\)/);
+ assert.match(inboxSource,/Recusar encomenda/);
+});
+test('requested delivery date and new order notice are available',()=>{
+ const source=inboxSource.slice(inboxSource.indexOf(' function requestedDate('),inboxSource.indexOf(' function renderRequested('));
+ const date=vm.runInNewContext(source+';requestedDate');
+ assert.equal(date({personalization:{requested_delivery_date:'2027-01-15'}}),'2027-01-15');
+ assert.equal(date({}),'');
+ assert.match(inboxSource,/catalogNewOrderNoticeV1/);
+ assert.match(inboxSource,/noticeSeen.add\(row.request_id\)/);
+ assert.match(inboxSource,/delivery.value=requestedDate\(r\)/);
 });

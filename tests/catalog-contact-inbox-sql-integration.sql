@@ -206,3 +206,29 @@ BEGIN
 END $$;
 RESET ROLE;
 ROLLBACK;
+
+\i sql/catalog_submit_order_v2.sql
+BEGIN;
+SET ROLE anon;
+DO $date_test$
+DECLARE
+ p jsonb:=jsonb_build_object('kind','order','name','Ensaio data','phone','912345682','message','Encomenda de ensaio isolado','privacy_consent',true,'client_request_id','51111111-1111-4111-8111-111111111111','requested_order',jsonb_build_object('version',2,'items',jsonb_build_array('{"version":1,"product_ref":"AE-TEST-001","quantity":2,"colors":["Bege"],"fragrance":"Baunilha","price_mode":"fixed","unit_price":8.5}'::jsonb)));
+ d date:=(now() at time zone 'Europe/Lisbon')::date+7;
+ bad text; blocked boolean; req uuid;
+BEGIN
+ FOREACH bad IN ARRAY ARRAY['','2026-02-30','not-a-date',((now() at time zone 'Europe/Lisbon')::date-1)::text] LOOP
+  blocked:=false;
+  BEGIN PERFORM public.catalog_submit_order_v2(p||jsonb_build_object('delivery_date',bad)); EXCEPTION WHEN raise_exception THEN blocked:=true; END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Invalid date accepted: %',bad; END IF;
+ END LOOP;
+ req:=public.catalog_submit_order_v2(p||jsonb_build_object('delivery_date',d));
+ IF public.catalog_submit_order_v2(p||jsonb_build_object('delivery_date',d))<>req THEN RAISE EXCEPTION 'Duplicate date order'; END IF;
+ PERFORM set_config('test.date_request',req::text,true);
+END $date_test$;
+RESET ROLE;
+DO $persist$
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.artessencia_shop_event_requests WHERE request_id=current_setting('test.date_request')::uuid AND event_date=(now() at time zone 'Europe/Lisbon')::date+7 AND personalization->>'requested_delivery_date'=event_date::text AND status='new') THEN RAISE EXCEPTION 'Requested date not persisted'; END IF;
+END $persist$;
+ROLLBACK;
+\echo 'PASS: mandatory date, invalid dates, retry and persistence'
