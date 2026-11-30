@@ -16,7 +16,7 @@ declare
  product_ref text;
  matched boolean:=false;
  payload jsonb;
- requested jsonb; expected_colors text;
+ line_index integer; original jsonb; requested jsonb; expected_colors text;
 begin
  if u is null then raise exception 'Inicia sessão para confirmar a encomenda.'; end if;
  select * into r from public.artessencia_shop_event_requests
@@ -48,16 +48,20 @@ begin
  end loop;
  if product_ref is not null and not matched then raise exception 'O artigo original deve constar da encomenda.';end if;
  requested:=r.personalization->'requested_order';
- if requested->'version'='1'::jsonb then
-  if jsonb_array_length(p_order->'items')<>1 then raise exception 'Confirma apenas o artigo solicitado pelo cliente.';end if;
-  item:=p_order->'items'->0;
-  select coalesce(string_agg(value,', ' order by ord),'') into expected_colors from jsonb_array_elements_text(requested->'colors') with ordinality as c(value,ord);
-  if upper(item->>'code') is distinct from upper(product_ref)
-    or item->'qty' is distinct from requested->'quantity'
+ if requested->'version' in ('1'::jsonb,'2'::jsonb) then
+  if jsonb_array_length(p_order->'items')<>(case when requested->'version'='2'::jsonb then jsonb_array_length(requested->'items') else 1 end)
+  then raise exception 'Confirma todas as linhas do pedido original.';end if;
+  for line_index in 0..jsonb_array_length(p_order->'items')-1 loop
+   original:=case when requested->'version'='2'::jsonb then requested->'items'->line_index else requested end;
+   item:=p_order->'items'->line_index;
+  select coalesce(string_agg(value,', ' order by ord),'') into expected_colors from jsonb_array_elements_text(original->'colors') with ordinality as c(value,ord);
+  if upper(item->>'code') is distinct from upper(coalesce(original->>'product_ref',product_ref))
+    or item->'qty' is distinct from original->'quantity'
     or (expected_colors<>'' and coalesce(item->>'color','')<>expected_colors)
-    or (coalesce(requested->>'fragrance','')<>'' and coalesce(item->>'fragrance','')<>requested->>'fragrance')
-    or (requested->>'price_mode'='fixed' and item->'price' is distinct from requested->'unit_price')
+    or (coalesce(original->>'fragrance','')<>'' and coalesce(item->>'fragrance','')<>original->>'fragrance')
+    or (original->>'price_mode'='fixed' and item->'price' is distinct from original->'unit_price')
   then raise exception 'Os dados da confirmação divergem do pedido original. Contacta o cliente.';end if;
+  end loop;
  end if;
  amount:=round(amount,2);
  rid:=gen_random_uuid();
