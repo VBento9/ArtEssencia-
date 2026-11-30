@@ -100,7 +100,9 @@ begin
  limit 1;
  if v_existing is not null then return v_existing; end if;
  v_delivery_text:=coalesce(p_payload->>'delivery_date','');
- if v_delivery_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}
+ if v_delivery_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Indica a data pretendida de entrega'; end if;
+ begin v_delivery:=v_delivery_text::date; exception when datetime_field_overflow or invalid_datetime_format then raise exception 'Data pretendida inválida'; end;
+ if v_delivery < (now() at time zone 'Europe/Lisbon')::date then raise exception 'A data pretendida não pode estar no passado'; end if;
  if exists(select 1 from public.artessencia_shop_event_requests
    where user_id=v_owner and phone=v_phone and created_at>now()-interval '90 seconds')
  then raise exception 'Já recebemos um pedido deste contacto. Aguarda antes de enviar outro.'; end if;
@@ -125,42 +127,6 @@ begin
   when 'favorites' then 'Informação sobre favoritos'
   else 'Pedido de informação' end,
   v_delivery,v_quantity::integer,v_products,v_personalization,v_message,'new',now(),now()
- ) returning request_id into v_id;
- return v_id;
-end;
-$$;
-revoke all on function public.catalog_submit_order_v2(jsonb) from public;
-revoke all on function public.catalog_submit_order_v2(jsonb) from anon;
-revoke all on function public.catalog_submit_order_v2(jsonb) from authenticated;
-grant execute on function public.catalog_submit_order_v2(jsonb) to anon;
--- Não são concedidas permissões de leitura pública sobre pedidos.
- then raise exception 'Indica a data pretendida de entrega'; end if;
- begin v_delivery:=v_delivery_text::date; exception when datetime_field_overflow or invalid_datetime_format then raise exception 'Data pretendida inválida'; end;
- if v_delivery < (now() at time zone 'Europe/Lisbon')::date then raise exception 'A data pretendida não pode estar no passado'; end if;
- if exists(select 1 from public.artessencia_shop_event_requests
-   where user_id=v_owner and phone=v_phone and created_at>now()-interval '90 seconds')
- then raise exception 'Já recebemos um pedido deste contacto. Aguarda antes de enviar outro.'; end if;
- if (select count(*) from public.artessencia_shop_event_requests
-   where user_id=v_owner and phone=v_phone and created_at>now()-interval '15 minutes')>=3
- then raise exception 'Demasiados pedidos num curto período.'; end if;
- if (select count(*) from public.artessencia_shop_event_requests
-   where user_id=v_owner and phone=v_phone and created_at>now()-interval '24 hours')>=8
- then raise exception 'Limite diário de pedidos atingido.'; end if;
- v_personalization := pg_catalog.jsonb_build_object(
-   'source','catalog','request_kind','catalog_contact','intent',v_kind,
-   'product_ref',nullif(v_code,''),'client_request_id',v_token,
-   'privacy_consent',true
- );
- if v_requested is not null then v_personalization:=v_personalization||jsonb_build_object('requested_order',v_requested); end if;
- insert into public.artessencia_shop_event_requests (
-  user_id,customer_name,phone,email,event_type,event_date,unidade_qty,
-  products,personalization,notes,status,created_at,updated_at
- ) values (
-  v_owner,v_name,v_phone,nullif(v_email,''),
-  case v_kind when 'order' then 'Interesse em encomendar'
-  when 'favorites' then 'Informação sobre favoritos'
-  else 'Pedido de informação' end,
-  null,v_quantity::integer,v_products,v_personalization,v_message,'new',now(),now()
  ) returning request_id into v_id;
  return v_id;
 end;
