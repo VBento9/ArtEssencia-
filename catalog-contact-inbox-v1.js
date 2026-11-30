@@ -83,7 +83,7 @@
     actions.append(view);
    }
    for(const [status,label] of [['reviewing','Em análise'],['dismissed','Arquivar']]){
-    if(orderGroup&&r.status==='converted')continue;
+    if(r.status==='converted')continue;
     if(status===r.status)continue;
     const b=element('button',label);b.className='btn';b.type='button';
     b.onclick=()=>changeStatus(r,status);
@@ -150,7 +150,12 @@
     if(cloudUser?.id!==user.id)throw Error('A conta mudou. Atualiza os pedidos.');
     const local=db.orders.find(o=>o.id===data.order.id||o._rid===data.order._rid);
     if(local&&local.sourceCatalogRequestId!==r.request_id)throw Error('Conflito de referência; sincroniza a Cloud.');
-    if(!local)db.orders.push(data.order);
+    if(!local){
+     captureOrderTechnicalSnapshotV1757(data.order,false);
+     db.orders.push(data.order);
+     ensureClientsFromOrders();
+     if(!save())throw Error('Encomenda confirmada na Cloud; falta concluir a gravação local.');
+    }
     r.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id};
     dialog.close();render();go('orders');showOrder(data.order.id);
     setState((data.reused?'Encomenda já confirmada: ':'Encomenda confirmada: ')+data.order.id+' · sincroniza a Cloud para atualizar os restantes dispositivos.');
