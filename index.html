@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.213">
+<meta name="artessencia-version" content="1.9.214">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -5206,8 +5206,9 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="field span2"><label>Título</label><input id="campaignTitleV12626" maxlength="60" placeholder="Ex.: 🎄 Natal ArtEssencia chegou"></div>
           <div class="field span2"><label>Mensagem</label><textarea id="campaignBodyV12626" maxlength="180" rows="4" placeholder="Ex.: Descobre a nossa nova coleção ArtEssencia."></textarea></div>
           <div class="field"><label>Tipo</label><select id="campaignKindV1796"><option value="news">Novidade</option><option value="collection">Nova coleção</option><option value="flash">Coleção relâmpago</option><option value="promo">Promoção</option><option value="last_days">Últimos dias</option><option value="custom" selected>Personalizada</option></select></div>
-          <div class="field"><label>Público</label><select id="campaignAudienceV1796"><option value="shop">Loja</option><option value="catalog">Catálogo</option><option value="both" selected>Loja + Catálogo</option></select></div>
-          <div class="field"><label>Abrir ao tocar</label><select id="campaignDestinationV12626"><option value="home">Início</option><option value="collection">Coleções / Edições Especiais</option><option value="product">Produto</option><option value="catalog">Catálogo</option><option value="shop">Loja</option></select></div>
+          <div class="field"><label>Público</label><select id="campaignAudienceV1796"><option value="catalog" selected>Catálogo Digital</option></select></div>
+          <div class="field"><label>Abrir ao tocar</label><select id="campaignDestinationV12626"><option value="home">Início</option><option value="collection">Coleções / Edições Especiais</option><option value="product">Produto</option><option value="catalog">Catálogo</option></select></div>
+          <div class="field span2" id="campaignProductFieldV214" hidden><label for="campaignProductV214">Produto do Catálogo</label><select id="campaignProductV214" disabled><option value="">Carrega primeiro os produtos</option></select><button class="btn" type="button" id="campaignProductLoadV214" onclick="loadCampaignProductsV214()">Consultar produtos do Catálogo</button><small id="campaignProductStatusV214" role="status">Consulta de leitura; não altera a publicação.</small></div>
           <div class="field"><label>Etiqueta interna</label><input id="campaignLabelV12626" maxlength="40" placeholder="Ex.: Natal 2026"></div>
         </div>
         <div class="campaign-note"><b>Marketing e gestão ficam separados.</b> Clientes recebem apenas campanhas que autorizarem; novas encomendas continuam exclusivas dos dispositivos ArtEssencia de administração. O envio Push aos clientes só fica ativo depois de configuradas as chaves VAPID seguras no Supabase.</div>
@@ -5216,7 +5217,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="card campaign-card">
         <div class="section-title">Pré-visualização</div>
         <div class="campaign-preview"><div id="campaignPreviewTitleV12626" class="campaign-preview-title">🕯️ ArtEssencia</div><div id="campaignPreviewBodyV12626" class="campaign-preview-body">Escreve uma mensagem para visualizar a notificação.</div></div>
-        <div class="campaign-note">Antes de uma campanha real, usa sempre “Testar só nos dispositivos de gestão”. O envio aos clientes só alcança quem tiver autorizado notificações na loja.</div>
+        <div class="campaign-note">Antes de uma campanha real, usa sempre “Testar só nos dispositivos de gestão”. O envio aos clientes só alcança quem tiver autorizado notificações no Catálogo Digital.</div>
       </div>
     </div>
     <div class="card" style="margin-top:10px"><div class="row"><div><div class="section-title" style="margin:0">Histórico</div><small>Últimas campanhas enviadas.</small></div></div><div id="campaignHistoryV12626" class="campaign-history"></div></div>
@@ -6498,7 +6499,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.213';
+const APP_VERSION='1.9.214';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7349,19 +7350,57 @@ window.addEventListener('pageshow',()=>setTimeout(renderPushStatusV12625,350));
 let campaignBusyV12626=false;
 const CAMPAIGN_PRESETS_V183={
  catalog_launch:{title:'📲 O Catálogo ArtEssencia já está disponível',body:'Instala a app, guarda os teus favoritos e ativa notificações para acompanhares todas as novidades.',kind:'news',audience:'catalog',destination:'catalog',label:'Lançamento do Catálogo'},
- new_collection:{title:'✨ Nova coleção ArtEssencia',body:'Já podes descobrir a nova coleção ArtEssencia e os artigos disponíveis nesta edição especial.',kind:'collection',audience:'both',destination:'collection',label:'Nova coleção'},
- flash_collection:{title:'⚡ Coleção relâmpago ArtEssencia',body:'Uma edição especial por tempo limitado acaba de chegar. Descobre os artigos enquanto estão disponíveis.',kind:'flash',audience:'both',destination:'collection',label:'Coleção relâmpago'},
- promo:{title:'🎁 Promoção ArtEssencia',body:'Temos uma condição especial disponível por tempo limitado. Consulta as novidades e aproveita enquanto está ativa.',kind:'promo',audience:'both',destination:'home',label:'Promoção'},
- last_days:{title:'⏳ Últimos dias desta edição',body:'Esta edição ArtEssencia está quase a terminar. Consulta os artigos disponíveis antes de encerrarem.',kind:'last_days',audience:'both',destination:'collection',label:'Últimos dias'}
+ new_collection:{title:'✨ Nova coleção ArtEssencia',body:'Já podes descobrir a nova coleção ArtEssencia e os artigos disponíveis nesta edição especial.',kind:'collection',audience:'catalog',destination:'collection',label:'Nova coleção'},
+ flash_collection:{title:'⚡ Coleção relâmpago ArtEssencia',body:'Uma edição especial por tempo limitado acaba de chegar. Descobre os artigos enquanto estão disponíveis.',kind:'flash',audience:'catalog',destination:'collection',label:'Coleção relâmpago'},
+ promo:{title:'🎁 Promoção ArtEssencia',body:'Temos uma condição especial disponível por tempo limitado. Consulta as novidades e aproveita enquanto está ativa.',kind:'promo',audience:'catalog',destination:'home',label:'Promoção'},
+ last_days:{title:'⏳ Últimos dias desta edição',body:'Esta edição ArtEssencia está quase a terminar. Consulta os artigos disponíveis antes de encerrarem.',kind:'last_days',audience:'catalog',destination:'collection',label:'Últimos dias'}
 };
 function applyCampaignPresetV183(){
  const key=$('campaignPresetV183')?.value||'',p=CAMPAIGN_PRESETS_V183[key];if(!p)return toast('Escolhe primeiro um modelo predefinido');
  [['campaignTitleV12626',p.title],['campaignBodyV12626',p.body],['campaignKindV1796',p.kind],['campaignAudienceV1796',p.audience],['campaignDestinationV12626',p.destination],['campaignLabelV12626',p.label]].forEach(([id,v])=>{const el=$(id);if(el)el.value=v||''});
+ syncCampaignProductV214();
  updateCampaignPreviewV12626();
  toast('Modelo aplicado · revê antes de enviar');
 }
-function campaignFormV12626(){return {title:($('campaignTitleV12626')?.value||'').trim(),body:($('campaignBodyV12626')?.value||'').trim(),kind:$('campaignKindV1796')?.value||'custom',audience:$('campaignAudienceV1796')?.value||'both',destination:$('campaignDestinationV12626')?.value||'home',label:($('campaignLabelV12626')?.value||'').trim()}}
+function campaignFormV12626(){return {title:($('campaignTitleV12626')?.value||'').trim(),body:($('campaignBodyV12626')?.value||'').trim(),kind:$('campaignKindV1796')?.value||'custom',audience:'catalog',destination:$('campaignDestinationV12626')?.value||'home',destination_value:$('campaignDestinationV12626')?.value==='product'?String($('campaignProductV214')?.value||'').trim():'',label:($('campaignLabelV12626')?.value||'').trim()}}
 
+let campaignProductsV214=new Set();
+let campaignProductsBusyV214=false;
+function syncCampaignProductV214(){
+ const el=$('campaignProductFieldV214'),select=$('campaignProductV214');
+ const show=$('campaignDestinationV12626')?.value==='product';
+ if(el)el.hidden=!show;
+ if(select){select.disabled=!show||!campaignProductsV214.size;if(!show)select.value='';}
+}
+function normalizeCampaignProductsV214(data){
+ if(!Array.isArray(data?.products))throw Error('Lista pública indisponível');
+ const map=new Map();
+ for(const p of data.products){
+  const code=String(p?.code||'').trim();
+  if(code&&p?.active!==false&&p?.available!==false&&!map.has(code))map.set(code,String(p?.name||code));
+ }
+ return [...map].map(([code,name])=>({code,name})).sort((a,b)=>a.name.localeCompare(b.name,'pt')||a.code.localeCompare(b.code));
+}
+async function loadCampaignProductsV214(){
+ if(campaignProductsBusyV214)return false;
+ const select=$('campaignProductV214'),status=$('campaignProductStatusV214'),button=$('campaignProductLoadV214');
+ if(!select||!status||!button)return false;
+ campaignProductsBusyV214=true;button.disabled=true;select.disabled=true;
+ const previous=select.value;
+ campaignProductsV214=new Set();status.textContent='A consultar…';
+ select.replaceChildren(new Option('Seleciona um produto',''));
+ try{
+  const cl=initCloudClient();if(!cl)throw Error('Cloud indisponível');
+  const {data,error}=await cl.rpc('store_public_catalog_v1');if(error)throw error;
+  const rows=normalizeCampaignProductsV214(data);
+  for(const p of rows){campaignProductsV214.add(p.code);select.add(new Option(p.name+' · '+p.code,p.code));}
+  if(campaignProductsV214.has(previous))select.value=previous;
+  status.textContent=rows.length?rows.length+' produto(s) devolvidos pelo Catálogo. Confirma a disponibilidade pública antes de enviar.':'Não existem produtos disponíveis para seleção.';
+  return true;
+ }catch(e){status.textContent='Não foi possível confirmar os produtos. Volta a consultar.';return false;}
+ finally{campaignProductsBusyV214=false;button.disabled=false;syncCampaignProductV214();}
+}
+function campaignProductReadyV214(x){return x.destination!=='product'||!!x.destination_value&&campaignProductsV214.has(x.destination_value)&&!campaignProductsBusyV214;}
 // V12.6.37 — gestão central da Homepage ArtEssencia
 const HOME_CATEGORY_DEFAULTS_V170=['Velas em molde','Velas em recipiente','Wax melts'];
 const HOME_DEFAULTS_V12637={eyebrow:'AROMAS E PEÇAS COM ALMA',title:'Feito à mão para dar alma aos teus espaços',subtitle:'Velas, aromas, sabonetes e peças decorativas feitas artesanalmente.',cta1:'ENCOMENDAR AGORA',cta2:'CRIAR UM CONJUNTO',heroImage:'',catalogNoticeEnabled:false,catalogNoticeTitle:'Catálogo em atualização',catalogNoticeText:'Estamos a concluir o Catálogo ArtEssencia e a adicionar novas criações.',catalogInstallNoteEnabled:false,catalogInstallNoteText:'Instala a app para receberes novidades, novos produtos e lançamentos.',featuredProductIds:[],benefits:[{icon:'✦',text:'Produção artesanal'},{icon:'🚚',text:'Levantamento ou entrega'},{icon:'♡',text:'Feitos por encomenda'}],featuredCategories:HOME_CATEGORY_DEFAULTS_V170.map(name=>({name,text:'',image:''})),categories:{Classic:{text:'Velas em molde',image:''},Special:{text:'Velas em recipiente',image:''},Premium:{text:'Wax melts',image:''}},publicEditorial:{enabled:false,aboutTitle:'Sobre a ArtEssencia',aboutText:'',orderingTitle:'Como encomendar',orderingIntro:'',orderingSteps:['','','','',''],customizationTitle:'Feito ao teu gosto',customizationText:'',faqTitle:'Perguntas frequentes',faq:[{q:'',a:''},{q:'',a:''},{q:'',a:''},{q:'',a:''},{q:'',a:''}],footerText:''}};
@@ -7479,10 +7518,11 @@ document.getElementById('legal')?.addEventListener('input',()=>{legalAdminV1286.
 
 function updateCampaignPreviewV12626(){const x=campaignFormV12626();const t=$('campaignPreviewTitleV12626'),b=$('campaignPreviewBodyV12626');if(t)t.textContent=x.title||'🕯️ ArtEssencia';if(b)b.textContent=x.body||'Escreve uma mensagem para visualizar a notificação.'}
 ['campaignTitleV12626','campaignBodyV12626','campaignDestinationV12626','campaignKindV1796','campaignAudienceV1796'].forEach(id=>setTimeout(()=>$ (id)?.addEventListener('input',updateCampaignPreviewV12626),0));
+setTimeout(()=>{$('campaignDestinationV12626')?.addEventListener('change',syncCampaignProductV214);syncCampaignProductV214()},0);
 async function campaignInvokeV12626(action,payload={}){const u=cloudUser||await ensureCloudSession();if(!u||!cloudClient)throw new Error('Liga primeiro a ArtEssencia Cloud');const {data,error}=await cloudClient.functions.invoke('artessencia-push-campaign-admin',{body:{action,...payload}});if(error){let msg=String(error?.message||error);try{const r=error?.context;if(r&&typeof r.clone==='function'){const x=await r.clone().json();if(x?.error)msg=String(x.error)}}catch(_){}throw new Error(msg)}if(!data?.ok)throw new Error(data?.error||'Falha na campanha');return data}
 async function loadCampaignDashboardV12626(showToast=false){try{const d=await campaignInvokeV12626('dashboard');const k=$('campaignKpisV12626');if(k)k.innerHTML=`<div class="campaign-kpi"><small>Clientes com Push</small><b>${Number(d.marketingActive||0)}</b></div><div class="campaign-kpi"><small>Dispositivos gestão</small><b>${Number(d.adminActive||0)}</b></div><div class="campaign-kpi"><small>Campanhas enviadas</small><b>${Number(d.sentCount||0)}</b></div>`;const h=$('campaignHistoryV12626'),rows=Array.isArray(d.campaigns)?d.campaigns:[];if(h)h.innerHTML=rows.length?rows.map(x=>`<div class="campaign-row"><div class="row"><b>${escapeHtml(x.title||'Campanha')}</b><span class="campaign-status ${x.status==='sent'?'sent':x.status==='failed'?'failed':''}">${escapeHtml(x.status||'')}</span></div><small>${escapeHtml(x.body||'')}</small><small>${new Date(x.created_at).toLocaleString('pt-PT')} · enviados ${Number(x.sent||0)} · falhas ${Number(x.failed||0)}</small></div>`).join(''):'<div class="muted">Ainda não existem campanhas.</div>';if(showToast)toast('Campanhas atualizadas')}catch(e){if(showToast)toast('Campanhas: '+String(e?.message||e))}}
 async function sendCampaignTestV12626(){if(campaignBusyV12626)return;const x=campaignFormV12626();if(!x.title||!x.body)return toast('Preenche título e mensagem');campaignBusyV12626=true;try{const d=await campaignInvokeV12626('test_admin',{campaign:x});if(d?.warning)return toast(d.warning);toast(`🔔 Teste enviado · ${Number(d.sent||0)} dispositivo(s)`)}catch(e){toast('Teste: '+String(e?.message||e))}finally{campaignBusyV12626=false}}
-async function sendCampaignV12626(){if(campaignBusyV12626)return;const x=campaignFormV12626();if(!x.title||!x.body)return toast('Preenche título e mensagem');if(!confirm('Enviar esta campanha aos clientes que aceitaram notificações?'))return;campaignBusyV12626=true;try{const d=await campaignInvokeV12626('send_marketing',{campaign:x});if(d?.warning)toast(d.warning);else toast(`📣 Campanha enviada · ${Number(d.sent||0)} dispositivo(s)`);await loadCampaignDashboardV12626(false)}catch(e){toast('Campanha: '+String(e?.message||e))}finally{campaignBusyV12626=false}}
+async function sendCampaignV12626(){if(campaignBusyV12626)return;const x=campaignFormV12626();if(!x.title||!x.body)return toast('Preenche título e mensagem');if(!campaignProductReadyV214(x))return toast('Consulta e seleciona um produto do Catálogo');if(!confirm('Enviar esta campanha aos clientes que aceitaram notificações?'))return;campaignBusyV12626=true;try{const d=await campaignInvokeV12626('send_marketing',{campaign:x});if(d?.warning)toast(d.warning);else toast(`📣 Campanha enviada · ${Number(d.sent||0)} dispositivo(s)`);await loadCampaignDashboardV12626(false)}catch(e){toast('Campanha: '+String(e?.message||e))}finally{campaignBusyV12626=false}}
 
 
 // ArtEssencia V1.7.9 — Comunicações · Email · responder + conversas
