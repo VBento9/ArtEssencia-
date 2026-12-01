@@ -9,6 +9,7 @@ on:
       - 'tests/catalog-contact-inbox-v1.test.cjs'
       - 'migrations/catalog_contact_requests_v1.sql'
       - 'sql/catalog_order_confirmation_once_v1.sql'
+      - 'sql/catalog_submit_order_v2.sql'
       - 'scripts/test_catalog_order_browser.cjs'
       - 'tests/catalog-contact-inbox-sql-integration.sql'
       - 'tests/catalog-contact-http-integration.cjs'
