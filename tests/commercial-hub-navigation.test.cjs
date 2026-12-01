@@ -1,0 +1,75 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {JSDOM}=require('jsdom');
+const source=fs.readFileSync(path.join(__dirname,'..','module-search-shortcut.js'),'utf8');
+const ids=['catalogDigital','publication','specialEditions','homepage','visualCatalogs','catalogs','delivery','legal'];
+function setup(account=false,missing=false){
+ const pages=['dashboard','products','orders','commercialCalendar',...ids];
+ const buttons=pages.filter(id=>!missing||id!=='legal').map(id=>'<button data-page="'+id+'"><span class="nav-label">'+id+'</span></button>').join('');
+ const dom=new JSDOM('<div class="sidebar"><nav class="nav" id="nav"><details><summary>Original</summary>'+buttons+'</details></nav><div class="ae-ux-quickbar"><button>Início</button><button>Voltar</button><button>Módulos</button></div></div><div class="page-heading"></div><div id="pageContext"></div><div class="ae-ux-module-panel" hidden><input><button data-close>Fechar</button><div class="ae-ux-module-list"></div></div>'+pages.map(id=>'<section class="screen" id="'+id+'"><input value="preservar"></section>').join(''),{runScripts:'outside-only',url:'https://example.test/'+(account?'conta':'')});
+ const w=dom.window,d=w.document;
+ w.pages=pages.map(id=>[id,id]);
+ w.matchMedia=()=>({matches:false});
+ w.go=id=>{d.querySelectorAll('.screen').forEach(el=>el.classList.toggle('active',el.id===id));d.dispatchEvent(new w.CustomEvent('ae-intelligence-navigation',{detail:{page:id}}));d.getElementById('pageContext').textContent='GESTÃO';};
+ for(const btn of d.querySelectorAll('#nav button'))btn.addEventListener('click',()=>w.go(btn.dataset.page));
+ const panel=d.querySelector('.ae-ux-module-panel'),list=panel.querySelector('.ae-ux-module-list');
+ d.querySelector('.ae-ux-quickbar').lastElementChild.addEventListener('click',()=>{panel.hidden=false;list.replaceChildren()});
+ panel.querySelector('input').addEventListener('input',()=>list.replaceChildren());
+ panel.querySelector('[data-close]').addEventListener('click',()=>{panel.hidden=true});
+ const original=ids.map(id=>d.querySelector('#nav button[data-page="'+id+'"]'));
+ w.eval(source);
+ d.dispatchEvent(new w.Event('DOMContentLoaded'));
+ return {dom,w,d,original,panel,list};
+}
+test('centraliza oito módulos e preserva os botões e formulários originais',()=>{
+ const {dom,d,original,w}=setup();
+ try{
+  const group=d.querySelector('#nav button[data-page="commercialHub"]').closest('details');
+  assert.equal(group.querySelectorAll('button[data-page]').length,9);
+  for(const [i,id] of ids.entries()){
+   assert.equal(group.querySelector('button[data-page="'+id+'"]'),original[i]);
+   original[i].click();
+   assert.equal(d.querySelector('.screen.active').id,id);
+   assert.equal(d.querySelector('#'+id+' input').value,'preservar');
+   d.querySelector('#'+id+' .btnrow button').click();
+   assert.equal(d.querySelector('.screen.active').id,'commercialHub');
+  }
+  assert.equal(w.pages.filter(p=>p[0]==='commercialHub').length,1);
+ }finally{dom.window.close()}
+});
+test('abre o centro pela pesquisa de módulos do telemóvel',async()=>{
+ const {dom,d,w,panel,list}=setup();
+ try{
+  d.querySelector('.ae-ux-quickbar').lastElementChild.click();
+  const search=panel.querySelector('input');
+  search.value='loja';search.dispatchEvent(new w.Event('input'));
+  assert.equal(list.querySelectorAll('[data-commercial-hub-link]').length,1);
+  search.value='stock';search.dispatchEvent(new w.Event('input'));
+  assert.equal(list.querySelector('[data-commercial-hub-link]'),null);
+  search.value='';search.dispatchEvent(new w.Event('input'));
+  list.querySelector('[data-commercial-hub-link]').click();
+  assert.equal(panel.hidden,true);
+  assert.equal(d.querySelector('.screen.active').id,'commercialHub');
+  await Promise.resolve();
+  assert.equal(d.getElementById('pageContext').textContent,'CATÁLOGO & LOJA');
+ }finally{dom.window.close()}
+});
+test('pesquisa global encontra Catálogo & Loja',()=>{
+ const {dom,d,w}=setup();
+ try{
+  d.getElementById('aeJumpModule').click();
+  const search=d.getElementById('aeModulePaletteInput');
+  search.value='catálogo & loja';search.dispatchEvent(new w.Event('input'));
+  const row=d.querySelector('.ae-palette-result');
+  assert.equal(row.textContent,'Catálogo & Loja');
+  row.click();assert.equal(d.querySelector('.screen.active').id,'commercialHub');
+ }finally{dom.window.close()}
+});
+test('não altera Conta nem configurações incompletas',()=>{
+ for(const args of [[true,false],[false,true]]){
+  const {dom,d}=setup(...args);
+  try{assert.equal(d.getElementById('commercialHub'),null)}finally{dom.window.close()}
+ }
+});
