@@ -45,7 +45,7 @@
   const sourceGroups=new Set(entries.map(entry=>entry.button.closest('details')).filter(Boolean));
   const group=make('details','ae-ux-nav-group'),summary=make('summary','','Catálogo & Loja');
   const navButton=make('button');navButton.type='button';navButton.dataset.page='commercialHub';
-  navButton.append(make('span','nav-icon','🌐'),make('span','nav-label','Centro de gestão'),make('span','nav-active-dot'));
+  navButton.append(make('span','nav-icon','🌐'),make('span','nav-label','Catálogo & Loja'),make('span','nav-active-dot'));
   navButton.addEventListener('click',()=>go('commercialHub'));
   group.append(summary,navButton);
   const firstGroup=entries[0].button.closest('details');
@@ -57,13 +57,25 @@
    entry.screen.prepend(back);
   }
   for(const old of sourceGroups)if(!old.querySelector('button[data-page]'))old.remove();
-  // Preserve the mobile shortcut list (built before this script) and expose the
-  // new center from each existing route, including the Catálogo Digital.
+  // The existing mobile picker captures its destinations before this script runs.
+  // Add a direct shortcut using the same navigation handler; keep the picker intact.
+  const quickbar=document.querySelector('.ae-ux-quickbar');
+  if(quickbar){
+   const shortcut=action('commercialHub','Catálogo & Loja');
+   shortcut.className='';shortcut.id='aeCommercialQuickLink';
+   shortcut.setAttribute('aria-controls','commercialHub');
+   quickbar.before(shortcut);
+  }
+  // Keep the new group accessible through the original sidebar and palette.
   group.open=window.matchMedia('(max-width:650px)').matches||entries.some(e=>e.screen.classList.contains('active'));
   document.addEventListener('ae-intelligence-navigation',event=>{
    if(event.detail?.page==='commercialHub'){
-    const context=document.getElementById('pageContext');
-    if(context)context.textContent='CATÁLOGO & LOJA';
+    // go() sets the context after dispatching the navigation event.
+    queueMicrotask(()=>{
+     if(!hub.classList.contains('active'))return;
+     const context=document.getElementById('pageContext');
+     if(context)context.textContent='CATÁLOGO & LOJA';
+    });
    }
   });
  }
