@@ -99,6 +99,14 @@ begin
  and personalization->>'client_request_id'=v_token
  limit 1;
  if v_existing is not null then return v_existing; end if;
+ -- Encerramento do Catálogo impede novas encomendas; não consulta o estado da Loja.
+ -- Uma repetição de um pedido já recebido mantém a referência original.
+ if v_kind='order' and exists (
+  select 1 from public.store_settings
+  where key='catalog_status'
+    and (lower(btrim(coalesce(value->>'mode','open')))='closed'
+         or value->'enabled'='false'::jsonb)
+ ) then raise exception 'Catálogo temporariamente fechado a novas encomendas'; end if;
  if exists(select 1 from public.artessencia_shop_event_requests
    where user_id=v_owner and phone=v_phone and created_at>now()-interval '90 seconds')
  then raise exception 'Já recebemos um pedido deste contacto. Aguarda antes de enviar outro.'; end if;

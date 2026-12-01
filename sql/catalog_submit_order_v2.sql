@@ -99,6 +99,14 @@ begin
  and personalization->>'client_request_id'=v_token
  limit 1;
  if v_existing is not null then return v_existing; end if;
+ -- Encerramento do Catálogo impede novas encomendas; não consulta o estado da Loja.
+ -- Uma repetição de um pedido já recebido mantém a referência original.
+ if v_kind='order' and exists (
+  select 1 from public.store_settings
+  where key='catalog_status'
+    and (lower(btrim(coalesce(value->>'mode','open')))='closed'
+         or value->'enabled'='false'::jsonb)
+ ) then raise exception 'Catálogo temporariamente fechado a novas encomendas'; end if;
  v_delivery_text:=coalesce(p_payload->>'delivery_date','');
  if v_delivery_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Indica a data pretendida de entrega'; end if;
  begin v_delivery:=v_delivery_text::date; exception when datetime_field_overflow or invalid_datetime_format then raise exception 'Data pretendida inválida'; end;
