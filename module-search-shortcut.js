@@ -58,13 +58,24 @@
   }
   for(const old of sourceGroups)if(!old.querySelector('button[data-page]'))old.remove();
   // The existing mobile picker captures its destinations before this script runs.
-  // Add a direct shortcut using the same navigation handler; keep the picker intact.
+  // Extend its results after the original render, without changing its layout.
   const quickbar=document.querySelector('.ae-ux-quickbar');
-  if(quickbar){
-   const shortcut=action('commercialHub','Catálogo & Loja');
-   shortcut.className='';shortcut.id='aeCommercialQuickLink';
-   shortcut.setAttribute('aria-controls','commercialHub');
-   quickbar.before(shortcut);
+  const panel=document.querySelector('.ae-ux-module-panel');
+  const search=panel?.querySelector('input'),list=panel?.querySelector('.ae-ux-module-list');
+  const close=panel?.querySelector('[data-close]');
+  if(quickbar&&search&&list&&close){
+   const refresh=()=>{
+    list.querySelector('[data-commercial-hub-link]')?.remove();
+    const label='Catálogo & Loja';
+    if(!label.toLocaleLowerCase('pt-PT').includes(search.value.trim().toLocaleLowerCase('pt-PT')))return;
+    const link=make('button','',label);
+    link.type='button';link.dataset.commercialHubLink='true';
+    if(hub.classList.contains('active'))link.setAttribute('aria-current','page');
+    link.addEventListener('click',()=>{close.click();go('commercialHub')});
+    list.prepend(link);
+   };
+   quickbar.lastElementChild?.addEventListener('click',refresh);
+   search.addEventListener('input',refresh);
   }
   // Keep the new group accessible through the original sidebar and palette.
   group.open=window.matchMedia('(max-width:650px)').matches||entries.some(e=>e.screen.classList.contains('active'));
