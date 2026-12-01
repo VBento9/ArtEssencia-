@@ -67,6 +67,29 @@
    grid.append(item);
   }
   hub.append(card);
+  // One canonical editor per configuration. These shortcuts open the existing
+  // controls rather than cloning inputs, saving settings or copying data.
+  const shortcuts=[
+   ['catalogFamiliesCardV1823','Famílias públicas','Organizar os filtros e famílias sem modificar as categorias técnicas.'],
+   ['catalogAppearanceCardV1864','Aparência do Catálogo','Personalizar o fundo geral, independentemente da homepage.']
+  ].filter(([id])=>document.getElementById(id));
+  if(shortcuts.length){
+   const config=make('section','card'),configGrid=make('div','form-grid');
+   config.append(make('div','section-title','Organização e aparência'),configGrid);
+   for(const [id,label,description] of shortcuts){
+    const item=make('div','card'),button=make('button','btn','Gerir '+label);
+    button.type='button';button.setAttribute('aria-controls',id);
+    button.addEventListener('click',()=>{
+     go('catalogDigital');
+     requestAnimationFrame(()=>{
+      if(anchor.classList.contains('active'))document.getElementById(id)?.scrollIntoView?.({block:'start',behavior:'auto'});
+     });
+    });
+    item.append(make('h3','',label),make('p','muted',description),button);
+    configGrid.append(item);
+   }
+   hub.append(config);
+  }
   const related=make('section','card'),buttons=make('div','btnrow');
   related.append(make('div','section-title','Módulos relacionados'),buttons);
   for(const [id,label] of [['products','Produtos'],['orders','Encomendas'],['commercialCalendar','Calendário Comercial']]){
