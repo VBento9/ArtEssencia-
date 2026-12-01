@@ -226,3 +226,55 @@ test('consulta coleções pela RPC existente e mantém a distinção entre plane
   assert.deepEqual(errors,[]);
  }
 });
+
+test('integra o menu e o seletor móvel reais do index.html',async()=>{
+ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ const start=html.indexOf("const pages=[['dashboard','Dashboard']");
+ const end=html.indexOf('function updateTopDateTimeV1906()',start);
+ const goStart=html.indexOf('function go(id){');
+ const goEnd=html.indexOf('// Owner RPCs already used by the delivery module',goStart);
+ assert.ok(start>=0&&end>start&&goStart>=0&&goEnd>goStart);
+ const errors=[],virtualConsole=new VirtualConsole();
+ virtualConsole.on('jsdomError',error=>errors.push(error));
+ const all=['dashboard','products','orders','commercialCalendar',...ids];
+ const dom=new JSDOM('<div class="sidebar"><nav class="nav" id="nav"></nav></div><div class="page-heading"><span id="pageTitle"></span><span id="pageContext"></span></div>'+all.map(id=>'<section class="screen" id="'+id+'"></section>').join(''),{virtualConsole,runScripts:'dangerously',url:'https://example.test/'});
+ const w=dom.window,d=w.document;
+ w.matchMedia=()=>({matches:false});
+ w.scrollTo=()=>{};
+ w.HTMLElement.prototype.scrollIntoView=()=>{};
+ w.requestAnimationFrame=callback=>callback();
+ w.businessAccountMode=false;
+ w.renderAll=()=>{};
+ w.toast=message=>{throw Error(message)};
+ for(const name of ['renderPublicationCenterV1812','loadPublicationRemoteV1812','loadCatalogDigitalCenterV160','renderSpecialEditionProductPicker','loadSpecialEditionsAdmin','loadHomepageAdminV12637','loadLegalAdminV1286','renderShopDeliverySettings','renderShopCapacityAgenda','loadDeliveryZonesV197','renderCommercialCalendarV1850'])w[name]=async()=>{};
+ try{
+  w.eval(html.slice(goStart,goEnd));
+  // Persist the actual lexical pages variable in the same scope as the script.
+  const script=d.createElement('script');script.textContent=html.slice(start,end);d.body.append(script);
+  const external=d.createElement('script');external.textContent=source;d.body.append(external);
+  if(d.readyState==='loading')await new Promise(resolve=>d.addEventListener('DOMContentLoaded',resolve,{once:true}));
+  const nav=d.getElementById('nav');
+  const hubButton=nav.querySelector('[data-page="commercialHub"]');
+  assert.ok(hubButton);
+  hubButton.click();
+  await Promise.resolve();
+  assert.equal(d.getElementById('pageTitle').textContent,'Catálogo & Loja');
+  assert.equal(d.getElementById('pageContext').textContent,'CATÁLOGO & LOJA');
+  assert.ok(hubButton.closest('details').open);
+  nav.querySelector('[data-page="publication"]').click();
+  assert.equal(d.querySelector('.screen.active').id,'publication');
+  const quick=d.querySelector('.ae-ux-quickbar');
+  quick.lastElementChild.click();
+  const panel=d.querySelector('.ae-ux-module-panel');
+  const input=panel.querySelector('input');input.value='loja';input.dispatchEvent(new w.Event('input'));
+  panel.querySelector('[data-commercial-hub-link]').click();
+  assert.equal(d.querySelector('.screen.active').id,'commercialHub');
+  assert.equal(panel.hidden,true);
+  quick.children[1].click();
+  assert.equal(d.querySelector('.screen.active').id,'publication');
+ }finally{
+  await new Promise(resolve=>setImmediate(resolve));
+  dom.window.close();
+  assert.deepEqual(errors,[]);
+ }
+});
