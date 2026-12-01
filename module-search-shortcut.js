@@ -25,6 +25,40 @@
   const hero=make('div','catalog-center-hero'),intro=make('div');
   intro.append(make('div','dashboard-kicker','GESTÃO COMERCIAL'),make('h2','','Catálogo & Loja'),make('p','','Gerir os canais públicos num único local. A disponibilidade do Catálogo e da Loja continua independente.'));
   hero.append(intro);hub.append(hero);
+  // A read-only view of the existing Cloud states. Never infer availability
+  // from unsaved form values or write a public-channel status here.
+  const statusCard=make('section','card'),statusGrid=make('div','form-grid');
+  statusCard.append(make('div','section-title','Disponibilidade dos canais'),make('p','muted','Estados confirmados pela Cloud. A consulta não abre a Loja nem altera formulários.'),statusGrid);
+  const channelStates=[['catalog','Catálogo Digital','catalogDigital'],['store','Loja Online','delivery']].map(([channel,label,route])=>{
+   const item=make('div','card'),value=make('p','muted','Por consultar');
+   value.setAttribute('role','status');value.dataset.channelStatus=channel;
+   item.append(make('h3','',label),value,action(route,'Gerir '+label));
+   statusGrid.append(item);
+   return {channel,value};
+  });
+  const refreshStatus=make('button','btn','Consultar estados na Cloud');
+  refreshStatus.type='button';
+  refreshStatus.addEventListener('click',async()=>{
+   if(refreshStatus.disabled)return;
+   refreshStatus.disabled=true;
+   for(const {value} of channelStates)value.textContent='A consultar…';
+   try{
+    const client=typeof initCloudClient==='function'?initCloudClient():null;
+    const user=typeof cloudUser!=='undefined'&&cloudUser?cloudUser:typeof ensureCloudSession==='function'?await ensureCloudSession():null;
+    if(!client||!user)throw Error('Cloud indisponível');
+    await Promise.all(channelStates.map(async({channel,value})=>{
+     try{
+      const {data,error}=await client.rpc('artessencia_public_channel_status_admin_v1',{p_channel:channel});
+      if(error)throw error;
+      const labels={open:'Aberto',updating:'Em atualização',closed:'Fechado'};
+      const mode=data?.mode;
+      value.textContent=Object.prototype.hasOwnProperty.call(labels,mode)?labels[mode]+' · confirmado pela Cloud':'Estado não confirmado';
+     }catch(e){value.textContent='Estado não confirmado';}
+    }));
+   }catch(e){for(const {value} of channelStates)value.textContent='Estado não confirmado';}
+   finally{refreshStatus.disabled=false;}
+  });
+  statusCard.append(refreshStatus);hub.append(statusCard);
   const card=make('section','card'),grid=make('div','form-grid');
   card.append(make('div','section-title','Canais públicos'),grid);
   for(const entry of entries){
