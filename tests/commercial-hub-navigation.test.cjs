@@ -73,3 +73,28 @@ test('não altera Conta nem configurações incompletas',()=>{
   try{assert.equal(d.getElementById('commercialHub'),null)}finally{dom.window.close()}
  }
 });
+
+test('consulta estados independentes sem gravar dados ou modificar formulários',async()=>{
+ const {dom,w,d}=setup();
+ try{
+  const calls=[];
+  w.cloudUser={id:'isolated-test-user'};
+  w.initCloudClient=()=>({rpc:async(name,args)=>{
+   calls.push({name,args});
+   return {data:{mode:args.p_channel==='catalog'?'open':'closed'}};
+  }});
+  const refresh=[...d.querySelectorAll('#commercialHub button')].find(b=>b.textContent==='Consultar estados na Cloud');
+  refresh.click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(d.querySelector('[data-channel-status="catalog"]').textContent,'Aberto · confirmado pela Cloud');
+  assert.equal(d.querySelector('[data-channel-status="store"]').textContent,'Fechado · confirmado pela Cloud');
+  assert.deepEqual(calls.map(c=>c.name),['artessencia_public_channel_status_admin_v1','artessencia_public_channel_status_admin_v1']);
+  assert.equal(d.querySelector('#catalogDigital input').value,'preservar');
+  assert.equal(d.querySelector('#delivery input').value,'preservar');
+  w.initCloudClient=()=>({rpc:async()=>({error:new Error('offline')})});
+  refresh.click();
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(d.querySelector('[data-channel-status="store"]').textContent,'Estado não confirmado');
+  assert.equal(refresh.disabled,false);
+ }finally{dom.window.close()}
+});
