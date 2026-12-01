@@ -27,6 +27,11 @@ async function setup(account=false,missing=false){
   const input=d.createElement('input');input.value='original';section.append(input);
   d.getElementById('catalogDigital').append(section);
  }
+ const pub=d.getElementById('publication');
+ for(const id of ['publicationSyncTitleV1812','publicationSyncDetailV1812']){
+  const p=d.createElement('p');p.id=id;pub.append(p);
+ }
+ w.loadPublicationRemoteV1812=async()=>{};
  w.eval(source);
  // Allow the real DOMContentLoaded event, rather than dispatching a synthetic
  // event and destroying the document while its native events are queued.
@@ -144,6 +149,37 @@ test('atalhos de famílias e aparência reutilizam os editores existentes',async
    assert.equal(section.querySelector('input').value,'original');
    assert.equal(scrolled,true);
   }
+ }finally{
+  await new Promise(resolve=>setImmediate(resolve));
+  dom.window.close();
+  assert.deepEqual(errors,[]);
+ }
+});
+
+test('diagnóstico central reutiliza a verificação de publicação e não publica produtos',async()=>{
+ const {dom,w,d,errors}=await setup();
+ try{
+  const calls=[];
+  w.loadPublicationRemoteV1812=async force=>{
+   calls.push(force);
+   d.getElementById('publicationSyncTitleV1812').textContent='1 divergência de publicação';
+   d.getElementById('publicationSyncDetailV1812').textContent='Visíveis hoje: 2';
+  };
+  const host=d.getElementById('commercialPublicationOverview');
+  const verify=[...host.querySelectorAll('button')].find(b=>b.textContent==='Verificar publicação');
+  verify.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,[true]);
+  assert.equal(host.querySelector('[role="status"]').textContent,'1 divergência de publicação');
+  assert.match(host.textContent,/Visíveis hoje: 2/);
+  w.loadPublicationRemoteV1812=async()=>{throw Error('offline')};
+  verify.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(host.querySelector('[role="status"]').textContent,'Estado não confirmado');
+  assert.equal(verify.disabled,false);
+  const review=[...host.querySelectorAll('button')].find(b=>b.textContent==='Rever produtos');
+  review.click();
+  assert.equal(d.querySelector('.screen.active').id,'publication');
  }finally{
   await new Promise(resolve=>setImmediate(resolve));
   dom.window.close();
