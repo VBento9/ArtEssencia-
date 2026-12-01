@@ -32,6 +32,8 @@ async function setup(account=false,missing=false){
   const p=d.createElement('p');p.id=id;pub.append(p);
  }
  w.loadPublicationRemoteV1812=async()=>{};
+ w.commercialEditionStateV1850=ed=>({key:ed.fixtureState,label:ed.fixtureState,rank:ed.fixtureState==='live'?0:1});
+ w.commercialReadinessV1850=ed=>({label:ed.fixtureReadiness});
  w.eval(source);
  // Allow the real DOMContentLoaded event, rather than dispatching a synthetic
  // event and destroying the document while its native events are queued.
@@ -180,6 +182,44 @@ test('diagnóstico central reutiliza a verificação de publicação e não publ
   const review=[...host.querySelectorAll('button')].find(b=>b.textContent==='Rever produtos');
   review.click();
   assert.equal(d.querySelector('.screen.active').id,'publication');
+ }finally{
+  await new Promise(resolve=>setImmediate(resolve));
+  dom.window.close();
+  assert.deepEqual(errors,[]);
+ }
+});
+
+test('consulta coleções pela RPC existente e mantém a distinção entre planeamento e visibilidade',async()=>{
+ const {dom,w,d,errors}=await setup();
+ try{
+  const calls=[];
+  w.cloudUser={id:'isolated-test-user'};
+  w.initCloudClient=()=>({rpc:async(name)=>{
+   calls.push(name);
+   return {data:[
+    {name:'Coleção atual',fixtureState:'live',fixtureReadiness:'sem produtos associados'},
+    {name:'Coleção futura',fixtureState:'planned',fixtureReadiness:'Datas e produtos definidos'},
+    {name:'Coleção terminada',fixtureState:'ended',fixtureReadiness:'Datas e produtos definidos'},
+    {name:'Coleção inativa',fixtureState:'off',fixtureReadiness:'fora do Catálogo'}
+   ]};
+  }});
+  const host=d.getElementById('commercialCollectionsOverview');
+  const refresh=[...host.querySelectorAll('button')].find(b=>b.textContent==='Consultar coleções');
+  refresh.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,['artessencia_list_shop_special_editions_admin_v1']);
+  assert.match(host.querySelector('[role="status"]').textContent,/A decorrer: 1 · Agendadas: 1 · Terminadas: 1 · Inativas: 1/);
+  assert.match(host.textContent,/Coleção atual/);
+  assert.match(host.textContent,/sem produtos associados/);
+  assert.match(host.textContent,/Coleção futura/);
+  assert.doesNotMatch(host.textContent,/Coleção terminada/);
+  assert.doesNotMatch(host.textContent,/Coleção inativa/);
+  w.initCloudClient=()=>({rpc:async()=>({error:new Error('offline')})});
+  refresh.click();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(host.querySelector('[role="status"]').textContent,'Coleções não confirmadas');
+  assert.doesNotMatch(host.textContent,/Coleção atual/);
+  assert.equal(refresh.disabled,false);
  }finally{
   await new Promise(resolve=>setImmediate(resolve));
   dom.window.close();
