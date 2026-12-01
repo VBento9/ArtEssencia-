@@ -21,3 +21,16 @@ test('admin notifications and authentication retained; no old shop URLs',()=>{
  assert.match(campaign,/ownerFromRequest\(req\)/);
  assert.match(event,/ALLOWED_KEYS\.has/);
 });
+
+test('catalogue push preserves deep links on both verified origins',()=>{
+ const helper=campaign.match(/function recipientTargetUrl\(c:any,source:string\)\{[\s\S]*?\n\}/)[0].replace('c:any,source:string','c,source');
+ ctx.URL=URL;vm.runInContext(helper,ctx);
+ for(const origin of ['https://catalogo.artessenciatlier.pt','https://art-essencia-catalogo.vercel.app']){
+  const relative=ctx.recipientTargetUrl({destination:'product',destination_value:'AE 001'},'catalog');
+  assert.equal(relative,'/#produto=AE%20001');
+  assert.equal(new URL(relative,origin).href,origin+'/#produto=AE%20001');
+  assert.equal(ctx.recipientTargetUrl({destination:'collection'},'catalog'),'/#colecoes');
+ }
+ assert.equal(ctx.recipientTargetUrl({destination:'shop'},'shop'),base);
+ assert.match(campaign,/JSON\.stringify\(\{\.\.\.payload,url:kind==="marketing"\?recipientTargetUrl/);
+});
