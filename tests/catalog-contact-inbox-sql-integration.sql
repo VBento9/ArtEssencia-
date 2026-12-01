@@ -7,6 +7,8 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS
 $$ SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 CREATE TABLE public.store_owner(user_id uuid PRIMARY KEY,active boolean DEFAULT true,created_at timestamptz DEFAULT now());
 CREATE TABLE public.store_products(code text PRIMARY KEY,name text NOT NULL,active boolean DEFAULT true);
+CREATE TABLE public.store_settings(key text PRIMARY KEY,value jsonb);
+INSERT INTO public.store_settings VALUES ('catalog_status','{"mode":"open","enabled":true}'),('store_status','{"mode":"closed","enabled":false,"accepting_orders":false}');
 CREATE TABLE public.artessencia_shop_event_requests(
  request_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id uuid NOT NULL,
  customer_name text NOT NULL,phone text,email text,event_type text,event_date date,
@@ -267,3 +269,51 @@ BEGIN
 END $check$;
 ROLLBACK;
 \echo 'PASS: lead time thresholds 1/4/5/10/11/25, summed units, invalid date rejection and retry'
+
+-- Separate channel controls; new requests are blocked only by catalogue closure.
+BEGIN;
+DO $channel$
+DECLARE
+ state jsonb; shop jsonb; endpoint text; err text; blocked boolean;
+ seq integer:=0; req uuid; payload jsonb;
+ line jsonb:='{"version":1,"product_ref":"AE-TEST-001","quantity":1,"colors":["Bege"],"fragrance":"Baunilha","price_mode":"fixed","unit_price":8.5}';
+BEGIN
+ FOR shop IN SELECT value FROM jsonb_array_elements('[{"mode":"closed","enabled":false,"accepting_orders":false},{"mode":"updating","enabled":false,"accepting_orders":false},{"mode":"open","enabled":true,"accepting_orders":true}]') LOOP
+  UPDATE public.store_settings SET value=shop WHERE key='store_status';
+  FOR state IN SELECT value FROM jsonb_array_elements('[{"mode":"open","enabled":true},{"mode":"updating","enabled":true},{"mode":"closed","enabled":true},{"mode":"open","enabled":false},{"mode":"closed","enabled":false}]') LOOP
+   UPDATE public.store_settings SET value=state WHERE key='catalog_status';
+   FOREACH endpoint IN ARRAY ARRAY['catalog_submit_order_v2','catalog_submit_contact_request_v1'] LOOP
+    seq:=seq+1;
+    payload:=jsonb_build_object('kind','order','name','Ensaio estado canal','phone','914000'||lpad(seq::text,3,'0'),'message','Encomenda de ensaio isolado','privacy_consent',true,'client_request_id',gen_random_uuid(),'delivery_date',(now() at time zone 'Europe/Lisbon')::date+7,'requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(line)));
+    blocked:=false; req:=null;
+    BEGIN
+     EXECUTE 'SELECT public.'||quote_ident(endpoint)||'($1)' INTO req USING payload;
+    EXCEPTION WHEN raise_exception THEN
+     GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+     IF err<>'Catálogo temporariamente fechado a novas encomendas' THEN RAISE; END IF;
+     blocked:=true;
+    END;
+    IF blocked IS DISTINCT FROM (state->>'mode'='closed' OR state->'enabled'='false'::jsonb) THEN
+     RAISE EXCEPTION 'Incorrect channel guard: % / % / %',endpoint,state,shop;
+    END IF;
+    IF NOT blocked THEN
+     IF req IS NULL THEN RAISE EXCEPTION 'Missing request'; END IF;
+     UPDATE public.store_settings SET value='{"mode":"closed","enabled":false}' WHERE key='catalog_status';
+     IF endpoint='catalog_submit_order_v2' THEN
+      IF public.catalog_submit_order_v2(payload)<>req THEN RAISE EXCEPTION 'Retry lost after closure'; END IF;
+     ELSE
+      IF public.catalog_submit_contact_request_v1(payload)<>req THEN RAISE EXCEPTION 'Legacy retry lost after closure'; END IF;
+     END IF;
+     UPDATE public.store_settings SET value=state WHERE key='catalog_status';
+    END IF;
+   END LOOP;
+  END LOOP;
+ END LOOP;
+ IF (SELECT count(*) FROM public.artessencia_shop_event_requests)<>12 THEN RAISE EXCEPTION 'Incorrect count of accepted requests'; END IF;
+END $channel$;
+-- The closed catalogue does not block a general contact.
+SET ROLE anon;
+SELECT public.catalog_submit_contact_request_v1(jsonb_build_object('kind','general','name','Ensaio contacto','phone','914999999','message','Pedido de informação sintético','privacy_consent',true,'client_request_id',gen_random_uuid()));
+RESET ROLE;
+ROLLBACK;
+\echo 'PASS: 30 channel combinations, retries after closure and independent information contact'
