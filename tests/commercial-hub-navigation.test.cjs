@@ -22,6 +22,11 @@ async function setup(account=false,missing=false){
  panel.querySelector('input').addEventListener('input',()=>list.replaceChildren());
  panel.querySelector('[data-close]').addEventListener('click',()=>{panel.hidden=true});
  const original=ids.map(id=>d.querySelector('#nav button[data-page="'+id+'"]'));
+ for(const id of ['catalogFamiliesCardV1823','catalogAppearanceCardV1864']){
+  const section=d.createElement('section');section.id=id;
+  const input=d.createElement('input');input.value='original';section.append(input);
+  d.getElementById('catalogDigital').append(section);
+ }
  w.eval(source);
  // Allow the real DOMContentLoaded event, rather than dispatching a synthetic
  // event and destroying the document while its native events are queued.
@@ -121,5 +126,27 @@ test('consulta estados independentes sem gravar dados ou modificar formulários'
   await new Promise(resolve=>setImmediate(resolve));
   dom.window.close();
   assert.deepEqual(errors,[],'Não devem ocorrer erros de execução no DOM');
+ }
+});
+
+test('atalhos de famílias e aparência reutilizam os editores existentes',async()=>{
+ const {dom,w,d,errors}=await setup();
+ try{
+  for(const id of ['catalogFamiliesCardV1823','catalogAppearanceCardV1864']){
+   const section=d.getElementById(id);let scrolled=false;
+   section.scrollIntoView=()=>{scrolled=true};
+   w.requestAnimationFrame=callback=>callback();
+   const button=d.querySelector('#commercialHub button[aria-controls="'+id+'"]');
+   assert.ok(button);
+   button.click();
+   assert.equal(d.querySelector('.screen.active').id,'catalogDigital');
+   assert.equal(d.querySelectorAll('#'+id).length,1);
+   assert.equal(section.querySelector('input').value,'original');
+   assert.equal(scrolled,true);
+  }
+ }finally{
+  await new Promise(resolve=>setImmediate(resolve));
+  dom.window.close();
+  assert.deepEqual(errors,[]);
  }
 });
