@@ -163,15 +163,67 @@
   const payment=field('Meio de pagamento acordado',element('select'));payment.required=true;
   for(const v of ['','Dinheiro','MB Way','Transferência','Outro']){const o=element('option',v||'Seleciona');o.value=v;payment.append(o);}
   const notes=field('Notas adicionais',element('textarea'));notes.maxLength=1000;
+  form.append(element('h3','Levantamento ou entrega'));
+  const method=field('Modalidade acordada',element('select'));method.required=true;
+  for(const [v,t] of [['','Seleciona'],['pickup','Levantamento'],['local_delivery','Entrega ao cliente']]){const o=element('option',t);o.value=v;method.append(o);}
+  const locality=field('Localidade da entrega',element('input'));locality.maxLength=150;locality.placeholder='Ex.: Fundão';
+  const fee=field('Valor a cobrar pela entrega (€)',element('input'));fee.type='number';fee.min='0';fee.max='10000';fee.step='0.01';fee.placeholder='0 para oferta';
+  const cost=field('Custo estimado da deslocação (€) — opcional',element('input'));cost.type='number';cost.min='0';cost.max='10000';cost.step='0.01';cost.placeholder='Não calculado';
+  const tariff=element('button','Consultar tarifário da localidade');tariff.type='button';tariff.className='btn';form.append(tariff);
+  const tariffStatus=element('small','O valor é definido internamente. A consulta não altera o tarifário.');tariffStatus.setAttribute('role','status');form.append(tariffStatus);
+  const copyTotal=element('button','Copiar valor final para comunicar ao cliente');copyTotal.type='button';copyTotal.className='btn';
+  const deliveryFields=[locality,fee,cost];
+  let tariffBusy=false;
+  function syncMethod(){
+   const local=method.value==='local_delivery';
+   for(const el of deliveryFields){el.parentElement.hidden=!local;el.disabled=!local;}
+   locality.required=local;fee.required=local;tariff.hidden=!local;tariffStatus.hidden=!local;
+   if(!local){locality.value='';fee.value='';cost.value='';}
+  }
+  function fulfillmentValue(){
+   if(method.value==='pickup')return {method:'pickup',fee:0,locality:'',estimated_cost:0,accepted:consent.checked};
+   if(method.value!=='local_delivery'||!locality.value.trim()||fee.value.trim()===''||!fee.checkValidity()||!cost.checkValidity())return null;
+   return {method:'local_delivery',locality:locality.value.trim(),fee:Number(fee.value),estimated_cost:cost.value.trim()===''?null:Number(cost.value),accepted:consent.checked};
+  }
+  tariff.onclick=async()=>{
+   if(tariffBusy||confirming||method.value!=='local_delivery')return;
+   const name=locality.value.trim();if(!name){tariffStatus.textContent='Indica primeiro a localidade.';return;}
+   tariffBusy=true;tariff.disabled=true;
+   try{
+    const {c,user}=await client();if(user.id!==r.user_id)throw Error('A conta mudou.');
+    const {data,error}=await c.rpc('artessencia_list_delivery_zones_v1');if(error)throw error;
+    if(!Array.isArray(data))throw Error('Tarifário indisponível.');
+    if(method.value!=='local_delivery'||locality.value.trim()!==name)return;
+    const norm=s=>String(s||'').trim().normalize('NFC').toLocaleLowerCase('pt-PT');
+    const matches=data.filter(z=>z.active===true&&norm(z.locality)===norm(name)&&Number.isSafeInteger(Number(z.fee_cents))&&z.fee_cents!==null&&Number(z.fee_cents)>=0&&Number(z.fee_cents)<=1000000);
+    if(matches.length!==1){tariffStatus.textContent='Sem tarifa ativa inequívoca. Define o valor manualmente.';return;}
+    fee.value=(Number(matches[0].fee_cents)/100).toFixed(2);consent.checked=false;refreshTotal();
+    tariffStatus.textContent='Tarifa existente sugerida. Confirma ou ajusta antes de comunicar.';
+   }catch(e){tariffStatus.textContent='Não foi possível consultar a tarifa. Podes definir o valor manualmente.';}
+   finally{tariffBusy=false;tariff.disabled=false;}
+  };
   form.append(element('small','A encomenda ficará confirmada e por pagar. Os campos em falta devem ser acordados com o cliente antes da confirmação.'));
   const total=element('strong','Total: —');
-  function refreshTotal(){
-   total.textContent=controls.every(c=>c.qty.value&&c.price.value)?'Total: '+euro(controls.reduce((sum,c)=>sum+Number(c.qty.value)*Number(c.price.value),0)):'Total: —';
+  function productsAmount(){
+   return controls.every(c=>c.qty.value&&c.price.value&&c.qty.checkValidity()&&c.price.checkValidity())?Math.round(controls.reduce((sum,c)=>sum+Number(c.qty.value)*Number(c.price.value),0)*100)/100:null;
   }
-  for(const c of controls){c.qty.addEventListener('input',refreshTotal);c.price.addEventListener('input',refreshTotal);c.select.addEventListener('change',refreshTotal);}
-  form.append(total);refreshTotal();
+  function refreshTotal(){
+   const subtotal=productsAmount(),f=fulfillmentValue();
+   total.textContent=subtotal===null?'Total: —':!f?'Artigos: '+euro(subtotal)+' · Entrega por acordar':'Artigos: '+euro(subtotal)+' · Entrega: '+euro(f.fee)+' · Total: '+euro(subtotal+f.fee);
+   copyTotal.disabled=subtotal===null||!f;
+  }
+  function reviseTotal(){consent.checked=false;refreshTotal();}
   const consent=element('input');consent.type='checkbox';consent.required=true;
-  const label=element('label',undefined,'display:flex;align-items:center;gap:8px');label.append(consent,document.createTextNode('Confirmei com o cliente os artigos, personalização, preço, pagamento e entrega.'));form.append(label);
+  for(const c of controls){for(const input of Object.values(c))input.addEventListener('input',reviseTotal);c.select.addEventListener('change',reviseTotal);}
+  method.addEventListener('change',()=>{syncMethod();reviseTotal();});
+  for(const input of [locality,fee,cost,delivery,payment])input.addEventListener('input',reviseTotal);
+  copyTotal.onclick=async()=>{
+   const subtotal=productsAmount(),f=fulfillmentValue();if(subtotal===null||!f)return;
+   const message='Olá! O valor dos artigos da tua encomenda ArtEssencia é '+euro(subtotal)+'. '+(f.method==='pickup'?'Levantamento sem portes.':'Entrega em '+f.locality+': '+euro(f.fee)+'.')+' Total: '+euro(subtotal+f.fee)+'. Aguardamos a tua confirmação. Obrigado!';
+   try{await navigator.clipboard.writeText(message);toast('Mensagem copiada. Envia-a ao cliente e aguarda aceitação.');}catch{toast('Não foi possível copiar. Comunica o total apresentado.');}
+  };
+  form.append(total,copyTotal);syncMethod();refreshTotal();
+  const label=element('label',undefined,'display:flex;align-items:center;gap:8px');label.append(consent,document.createTextNode('A cliente aceitou os artigos, personalização, modalidade de entrega, portes, valor final e pagamento.'));form.append(label);
   const result=element('p');result.setAttribute('role','status');form.append(result);
   const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap');
   const cancel=element('button','Cancelar');cancel.type='button';cancel.className='btn';cancel.onclick=()=>dialog.close();
@@ -182,7 +234,8 @@
   dialog.addEventListener('cancel',e=>{if(confirming)e.preventDefault();});
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.addEventListener('submit',async e=>{
-   e.preventDefault();if(confirming||!form.reportValidity())return;
+   e.preventDefault();if(confirming||tariffBusy||!form.reportValidity())return;
+   const fulfillment=fulfillmentValue();if(!fulfillment||!fulfillment.accepted)return;
    confirming=true;for(const b of [submit,cancel,analyse,reject])b.disabled=true;
    try{
     if(!navigator.onLine)throw Error('É necessária ligação à Cloud.');
@@ -194,7 +247,7 @@
      return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
     });
     const orderNotes=['Pedido do catálogo '+r.request_id,r.notes,notes.value].filter(Boolean).join('\n');
-    const {data,error}=await c.rpc('artessencia_confirm_catalog_order_v1',{p_request:r.request_id,p_order:{id:orderId,items,delivery:delivery.value,payment:payment.value,notes:orderNotes}});
+    const {data,error}=await c.rpc('artessencia_confirm_catalog_order_v1',{p_request:r.request_id,p_order:{id:orderId,items,delivery:delivery.value,payment:payment.value,notes:orderNotes,fulfillment}});
     if(error)throw error;
     if(data?.order?.sourceCatalogRequestId!==r.request_id||!data.order.id)throw Error('Resposta da Cloud por confirmar.');
     if(cloudUser?.id!==user.id)throw Error('A conta mudou. Atualiza os pedidos.');
