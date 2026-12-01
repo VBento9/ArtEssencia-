@@ -44,6 +44,11 @@ function targetUrl(c:any){
   if(d==="product"&&c?.destination_value)return "https://catalogo.artessenciatlier.pt/#produto="+encodeURIComponent(c.destination_value);
   return "https://catalogo.artessenciatlier.pt/";
 }
+// Catalogue subscriptions can originate on either verified catalogue domain.
+function recipientTargetUrl(c:any,source:string){
+  const u=new URL(targetUrl(c));
+  return source==="catalog"?u.pathname+u.search+u.hash:u.href;
+}
 async function ownerFromRequest(req:Request){
   const auth=req.headers.get("Authorization")||"";
   const token=auth.replace(/^Bearer\s+/i,"");
@@ -57,16 +62,16 @@ async function sendRows(rows:any[],campaign:any,kind:"marketing"|"admin"){
   if(!PRIVATE_KEY)throw new Error("VAPID_PRIVATE_KEY não configurada no Supabase");
   webpush.setVapidDetails(SUBJECT,PUBLIC_KEY,PRIVATE_KEY);
   let sent=0,failed=0;
-  const payload=JSON.stringify({
+  const payload={
     title:String(campaign.title||"ArtEssencia"),
     body:String(campaign.body||"Temos novidades para ti."),
     url:kind==="admin" ? "https://art-essencia.vercel.app/#campaigns" : targetUrl(campaign),
     tag:kind==="admin" ? "artessencia-admin-test" : "artessencia-marketing"
-  });
+  };
   for(const r of rows){
     try{
       if(!isAllowedPushEndpoint(String(r?.endpoint||""))){ failed++; continue; }
-      await webpush.sendNotification({endpoint:r.endpoint,keys:{p256dh:r.p256dh,auth:r.auth}},payload);
+      await webpush.sendNotification({endpoint:r.endpoint,keys:{p256dh:r.p256dh,auth:r.auth}},JSON.stringify({...payload,url:kind==="marketing"?recipientTargetUrl(campaign,String(r.source||"")):payload.url}));
       sent++;
     }catch(e){
       failed++;
