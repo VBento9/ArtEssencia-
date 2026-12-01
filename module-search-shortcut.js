@@ -59,6 +59,31 @@
    finally{refreshStatus.disabled=false;}
   });
   statusCard.append(refreshStatus);hub.append(statusCard);
+  // Reuse the canonical publication reconciliation. Do not recalculate
+  // visibility, seasonal rules or product readiness in a second module.
+  const publicationTitle=document.getElementById('publicationSyncTitleV1812');
+  const publicationDetail=document.getElementById('publicationSyncDetailV1812');
+  if(publicationTitle&&publicationDetail&&typeof loadPublicationRemoteV1812==='function'){
+   const overview=make('section','card'),headline=make('h3','','Publicação de produtos e coleções');
+   const result=make('p','muted','Por verificar'),detail=make('p','muted');
+   result.setAttribute('role','status');
+   const controls=make('div','btnrow'),verify=make('button','btn','Verificar publicação');
+   verify.type='button';
+   verify.addEventListener('click',async()=>{
+    if(verify.disabled)return;
+    verify.disabled=true;result.textContent='A verificar…';detail.textContent='';
+    try{
+     await loadPublicationRemoteV1812(true);
+     result.textContent=publicationTitle.textContent||'Estado não confirmado';
+     detail.textContent=publicationDetail.textContent||'';
+    }catch(error){result.textContent='Estado não confirmado';detail.textContent='Não foi possível verificar a publicação.';}
+    finally{verify.disabled=false;}
+   });
+   controls.append(verify,action('publication','Rever produtos'),action('commercialCalendar','Planear coleções'),action('specialEditions','Gerir edições'),action('homepage','Gerir homepage'));
+   overview.append(headline,make('p','muted','Consulta o diagnóstico do Centro de Publicação. Nenhum produto ou coleção é publicado por esta ação.'),result,detail,controls);
+   overview.id='commercialPublicationOverview';
+   hub.append(overview);
+  }
   const card=make('section','card'),grid=make('div','form-grid');
   card.append(make('div','section-title','Canais públicos'),grid);
   for(const entry of entries){
