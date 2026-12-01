@@ -232,3 +232,38 @@ BEGIN
 END $persist$;
 ROLLBACK;
 \echo 'PASS: mandatory date, invalid dates, retry and persistence'
+
+BEGIN;
+SET ROLE anon;
+DO $lead_time$
+DECLARE
+ n int; days int; blocked boolean; req uuid; err text;
+ today date:=(now() at time zone 'Europe/Lisbon')::date;
+ line jsonb:='{"version":1,"product_ref":"AE-TEST-001","quantity":1,"colors":["Bege"],"fragrance":"Baunilha","price_mode":"fixed","unit_price":8.5}';
+ p jsonb;
+BEGIN
+ FOREACH n IN ARRAY ARRAY[1,4,5,10,11,25] LOOP
+  days:=CASE WHEN n<=4 THEN 2 WHEN n<=10 THEN 6 ELSE 7 END;
+  p:=jsonb_build_object('kind','order','name','Ensaio prazo','phone','913000'||lpad(n::text,3,'0'),'message','Encomenda de ensaio isolado','privacy_consent',true,'client_request_id',gen_random_uuid(),'requested_order',jsonb_build_object('version',2,'items',CASE WHEN n=1 THEN jsonb_build_array(line) ELSE jsonb_build_array(line,line||jsonb_build_object('quantity',n-1)) END));
+  blocked:=false;
+  BEGIN
+   PERFORM public.catalog_submit_order_v2(p||jsonb_build_object('delivery_date',today+days-1));
+  EXCEPTION WHEN raise_exception THEN
+   GET STACKED DIAGNOSTICS err=MESSAGE_TEXT;
+   IF err NOT LIKE 'A data pretendida não respeita a antecedência mínima%' THEN RAISE; END IF;
+   blocked:=true;
+  END;
+  IF NOT blocked THEN RAISE EXCEPTION 'Premature date accepted for % units',n; END IF;
+  req:=public.catalog_submit_order_v2(p||jsonb_build_object('delivery_date',today+days));
+  IF req IS NULL THEN RAISE EXCEPTION 'Missing request for % units',n; END IF;
+  IF public.catalog_submit_order_v2(p||jsonb_build_object('delivery_date',today+days))<>req THEN RAISE EXCEPTION 'Duplicate retry for % units',n; END IF;
+ END LOOP;
+END $lead_time$;
+RESET ROLE;
+DO $check$
+BEGIN
+ IF (SELECT count(*) FROM public.artessencia_shop_event_requests)<>6 THEN RAISE EXCEPTION 'Incorrect lead time order count'; END IF;
+ IF EXISTS(SELECT 1 FROM public.artessencia_shop_event_requests WHERE event_date<>(now() at time zone 'Europe/Lisbon')::date+(CASE WHEN unidade_qty<=4 THEN 2 WHEN unidade_qty<=10 THEN 6 ELSE 7 END)) THEN RAISE EXCEPTION 'Incorrect persisted minimum'; END IF;
+END $check$;
+ROLLBACK;
+\echo 'PASS: lead time thresholds 1/4/5/10/11/25, summed units, invalid date rejection and retry'
