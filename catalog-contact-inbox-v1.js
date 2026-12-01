@@ -51,6 +51,15 @@
    for(const [key,label] of orderFilters){const b=element('button',label+' ('+purchases.filter(r=>r.status===key).length+')');b.type='button';b.className=key===orderFilter?'btn primary':'btn';b.setAttribute('aria-pressed',String(key===orderFilter));b.onclick=()=>{orderFilter=key;render()};orderTabs.append(b);}
    renderGroup(orderRoot,orderCount,purchases.filter(r=>r.status===orderFilter),true);orderCount.textContent=purchases.filter(r=>activeStatus(r.status)).length+' por tratar';}
  }
+ function businessReplyLink(r,userAgent){
+  const num=String(r.phone||'').replace(/[^0-9]/g,'');
+  if(num.length<9||num.length>15)return null;
+  const phone=num.length===9?'351'+num:num;
+  const text='Olá '+(r.customer_name||'')+'! Recebemos o teu pedido ArtEssencia (ref. '+String(r.request_id||'').slice(0,8).toUpperCase()+'). Obrigado pelo contacto.';
+  const params='phone='+phone+'&text='+encodeURIComponent(text);
+  const android=/Android/i.test(userAgent||'');
+  return {android,phone,text,href:android?'intent://send?'+params+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end':'https://web.whatsapp.com/send?'+params};
+ }
  function renderGroup(target,total,rows,orderGroup){
   target.replaceChildren();
   const active=rows.filter(r=>['new','reviewing'].includes(r.status));
@@ -74,14 +83,15 @@
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
    const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
-   if(r.phone){
-    const num=String(r.phone).replace(/[^0-9]/g,'');
-    if(num.length>=9&&num.length<=15){
-     const link=element('a','Responder por WhatsApp');
-     link.className='btn';link.target='_blank';link.rel='noopener noreferrer';
-     link.href='https://wa.me/'+(num.length===9?'351'+num:num)+'?text='+encodeURIComponent('Olá '+(r.customer_name||'')+'! Recebemos o teu pedido ArtEssencia (ref. '+String(r.request_id||'').slice(0,8).toUpperCase()+'). Obrigado pelo contacto.');
-     actions.append(link);
-    }
+   const reply=businessReplyLink(r,navigator.userAgent);
+   if(reply){
+    const link=element('a','Responder por WhatsApp Business');
+    link.className='btn';link.href=reply.href;
+    if(!reply.android){link.target='_blank';link.rel='noopener noreferrer';link.title='Confirma que o WhatsApp Web está ligado à conta Business.';}
+    actions.append(link);
+    const copy=element('button','Copiar resposta');copy.type='button';copy.className='btn';
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(reply.text);toast('Resposta copiada. Abre o contacto '+reply.phone+' no WhatsApp Business.');}catch{toast('Não foi possível copiar. Abre o contacto no WhatsApp Business.');}};
+    actions.append(copy);
    }
    if(orderGroup&&['new','reviewing'].includes(r.status)){
     const review=element('button','Rever e confirmar encomenda');review.className='btn primary';review.type='button';

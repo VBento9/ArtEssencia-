@@ -77,3 +77,23 @@ test('requested delivery date and new order notice are available',()=>{
  assert.match(inboxSource,/noticeSeen.add\(row.request_id\)/);
  assert.match(inboxSource,/delivery.value=requestedDate\(r\)/);
 });
+
+test('Android WhatsApp replies explicitly target Business, not personal WhatsApp',()=>{
+ const source=inboxSource.slice(inboxSource.indexOf(' function businessReplyLink('),inboxSource.indexOf(' function renderGroup('));
+ const reply=vm.runInNewContext(source+';businessReplyLink');
+ const r={phone:'912 345 678',customer_name:'João & Ana',request_id:'12345678-0000-4000-8000-000000000000'};
+ const android=reply(r,'Mozilla/5.0 (Linux; Android 17)');
+ assert.equal(android.phone,'351912345678');
+ assert.ok(android.href.startsWith('intent://send?phone=351912345678&text='));
+ assert.ok(android.href.endsWith('#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end'));
+ assert.ok(!android.href.includes('browser_fallback_url'));
+ assert.match(decodeURIComponent(android.href),/João & Ana/);
+ assert.equal(reply({...r,phone:'+351 912 345 678'},'Android').phone,'351912345678');
+ assert.equal(reply({...r,phone:'123'},'Android'),null);
+ const desktop=reply(r,'Mozilla/5.0 (Macintosh)');
+ assert.ok(desktop.href.startsWith('https://web.whatsapp.com/send?phone=351912345678&text='));
+ assert.match(inboxSource,/Confirma que o WhatsApp Web está ligado à conta Business/);
+ assert.match(inboxSource,/Responder por WhatsApp Business/);
+ assert.match(inboxSource,/Copiar resposta/);
+ assert.doesNotMatch(inboxSource,/https:\/\/wa\.me\//);
+});
