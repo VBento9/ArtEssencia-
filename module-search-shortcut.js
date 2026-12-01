@@ -1,7 +1,75 @@
 // Contextual navigation only. Keeps existing searches, filters and editor drafts.
 (function(){
  'use strict';
+
+ // Commercial navigation: preserves existing screens, handlers and business data.
+ function initCommercialHub(){
+  if(location.pathname.match(/^\/conta\/?$/)||document.getElementById('commercialHub'))return;
+  const nav=document.getElementById('nav'),anchor=document.getElementById('catalogDigital');
+  if(!nav||!anchor||typeof go!=='function'||typeof pages==='undefined'||!Array.isArray(pages))return;
+  const routes=[
+   ['catalogDigital','Catálogo Digital','Estado público, aparência e configuração.'],
+   ['publication','Publicação','Rever produtos e a respetiva visibilidade.'],
+   ['specialEditions','Edições Especiais','Coleções e ocasiões sazonais.'],
+   ['homepage','Homepage pública','Conteúdo permanente dos canais públicos.'],
+   ['visualCatalogs','Catálogos Visuais','Criar e gerir documentos visuais.'],
+   ['catalogs','Catálogos PDF','Gerir os catálogos imprimíveis.'],
+   ['delivery','Entregas e capacidade','Preparar as entregas da futura Loja.'],
+   ['legal','Informação legal pública','Informação de conformidade dos canais.']
+  ];
+  const entries=routes.map(([id,label,description])=>({id,label,description,screen:document.getElementById(id),button:nav.querySelector('button[data-page="'+id+'"]')}));
+  if(entries.some(entry=>!entry.screen||!entry.button))return;
+  const make=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value)el.textContent=value;return el};
+  const action=(id,label)=>{const b=make('button','btn',label);b.type='button';b.addEventListener('click',()=>go(id));return b};
+  const hub=make('section','screen');hub.id='commercialHub';
+  const hero=make('div','catalog-center-hero'),intro=make('div');
+  intro.append(make('div','dashboard-kicker','GESTÃO COMERCIAL'),make('h2','','Catálogo & Loja'),make('p','','Gerir os canais públicos num único local. A disponibilidade do Catálogo e da Loja continua independente.'));
+  hero.append(intro);hub.append(hero);
+  const card=make('section','card'),grid=make('div','form-grid');
+  card.append(make('div','section-title','Canais públicos'),grid);
+  for(const entry of entries){
+   const item=make('div','card');
+   item.append(make('h3','',entry.label),make('p','muted',entry.description),action(entry.id,'Abrir '+entry.label));
+   grid.append(item);
+  }
+  hub.append(card);
+  const related=make('section','card'),buttons=make('div','btnrow');
+  related.append(make('div','section-title','Módulos relacionados'),buttons);
+  for(const [id,label] of [['products','Produtos'],['orders','Encomendas'],['commercialCalendar','Calendário Comercial']]){
+   if(document.getElementById(id))buttons.append(action(id,label));
+  }
+  hub.append(related);
+  anchor.before(hub);
+  pages.push(['commercialHub','Catálogo & Loja']);
+  // Move original buttons rather than cloning them: all direct routes still work.
+  const sourceGroups=new Set(entries.map(entry=>entry.button.closest('details')).filter(Boolean));
+  const group=make('details','ae-ux-nav-group'),summary=make('summary','','Catálogo & Loja');
+  const navButton=make('button');navButton.type='button';navButton.dataset.page='commercialHub';
+  navButton.append(make('span','nav-icon','🌐'),make('span','nav-label','Centro de gestão'),make('span','nav-active-dot'));
+  navButton.addEventListener('click',()=>go('commercialHub'));
+  group.append(summary,navButton);
+  const firstGroup=entries[0].button.closest('details');
+  if(firstGroup)firstGroup.after(group);else nav.append(group);
+  for(const entry of entries){
+   group.append(entry.button);
+   const back=make('div','btnrow');
+   back.append(action('commercialHub','‹ Catálogo & Loja'));
+   entry.screen.prepend(back);
+  }
+  for(const old of sourceGroups)if(!old.querySelector('button[data-page]'))old.remove();
+  // Preserve the mobile shortcut list (built before this script) and expose the
+  // new center from each existing route, including the Catálogo Digital.
+  group.open=window.matchMedia('(max-width:650px)').matches||entries.some(e=>e.screen.classList.contains('active'));
+  document.addEventListener('ae-intelligence-navigation',event=>{
+   if(event.detail?.page==='commercialHub'){
+    const context=document.getElementById('pageContext');
+    if(context)context.textContent='CATÁLOGO & LOJA';
+   }
+  });
+ }
+
  function init(){
+  initCommercialHub();
   const heading=document.querySelector('.page-heading');
   if(!heading||document.getElementById('aeModuleSearch'))return;
   const fields={orders:['orderSearch','Pesquisar encomendas'],products:['productSearch','Pesquisar produtos'],stock:['stockSearch','Pesquisar stock'],clients:['clientSearch','Pesquisar clientes'],production:['prodDate','Escolher data de produção']};
