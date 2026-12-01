@@ -128,6 +128,22 @@
   const q=label('Quantidade');
   return {structured:false,qty:/^[1-9][0-9]{0,3}$/.test(q)?Number(q):null,colors:label('Cores pretendidas'),fragrance:label('Fragrância pretendida'),price:null};
  }
+ // Pure internal calculator. Uses the existing tariff units and never fetches a route.
+ function manualDeliveryEstimateV1(pricing,km,minutes,shares){
+  const int=(v,min,max)=>{if(!Number.isSafeInteger(v)||v<min||v>max)throw Error('Confirma os parâmetros de custos das entregas.');return BigInt(v);};
+  if(!pricing||!Number.isFinite(km)||km<=0||!Number.isFinite(minutes)||minutes<=0)throw Error('Indica distância e tempo de viagem de ida e volta.');
+  const metres=int(Math.round(km*1000),1,1000000),seconds=int(Math.round(minutes*60),1,86400);
+  const consumption=int(pricing.consumptionWhPerKm,0,5000),electricity=int(pricing.electricityCentsPerKwh,0,10000),charge=int(pricing.chargingPermille,1000,3000);
+  const wear=int(pricing.wearCentsPerKm,0,10000),hourly=int(pricing.hourlyCents,0,100000),stop=int(pricing.serviceSeconds,0,86400);
+  const share=int(shares,1,20),step=int(pricing.roundingStepCents,1,100),maxDistance=int(pricing.maxRoundTripMetres,1,1000000),maxFee=int(pricing.maxFeeCents,1,1000000);
+  if(metres>maxDistance)throw Error('Percurso superior ao limite configurado.');
+  const denominator=9000000000n*share;
+  const numerator=metres*consumption*electricity*charge*9n+metres*wear*9000000n+seconds*hourly*2500000n+stop*hourly*2500000n*share;
+  const estimatedCents=(numerator+denominator/2n)/denominator;
+  const suggestedCents=((numerator+denominator*step-1n)/(denominator*step))*step;
+  if(suggestedCents>maxFee)throw Error('Estimativa superior ao limite de portes configurado.');
+  return {estimatedCost:Number(estimatedCents)/100,suggestedFee:Number(suggestedCents)/100};
+ }
  function reviewOrder(r){
   if(confirming||!activeStatus(r.status)||document.getElementById('catalogOrderReviewV1'))return;
   const submitted=r.personalization?.requested_order;
@@ -169,17 +185,39 @@
   const locality=field('Localidade da entrega',element('input'));locality.maxLength=150;locality.placeholder='Ex.: Fundão';
   const fee=field('Valor a cobrar pela entrega (€)',element('input'));fee.type='number';fee.min='0';fee.max='10000';fee.step='0.01';fee.placeholder='0 para oferta';
   const cost=field('Custo estimado da deslocação (€) — opcional',element('input'));cost.type='number';cost.min='0';cost.max='10000';cost.step='0.01';cost.placeholder='Não calculado';
+  const distance=field('Distância total de ida e volta (km)',element('input'));distance.type='number';distance.min='0.001';distance.max='1000';distance.step='0.001';
+  const travel=field('Tempo total de condução, ida e volta (min)',element('input'));travel.type='number';travel.min='1';travel.max='1440';travel.step='1';
+  const shares=field('Encomendas na mesma deslocação',element('input'));shares.type='number';shares.min='1';shares.max='20';shares.step='1';shares.value='1';
+  const calculate=element('button','Calcular custo e sugerir portes');calculate.type='button';calculate.className='btn';form.append(calculate);
+  const estimateStatus=element('small','Introduz os valores do percurso. Por defeito, uma única entrega suporta a deslocação.');estimateStatus.setAttribute('role','status');form.append(estimateStatus);
   const tariff=element('button','Consultar tarifário da localidade');tariff.type='button';tariff.className='btn';form.append(tariff);
   const tariffStatus=element('small','O valor é definido internamente. A consulta não altera o tarifário.');tariffStatus.setAttribute('role','status');form.append(tariffStatus);
   const copyTotal=element('button','Copiar valor final para comunicar ao cliente');copyTotal.type='button';copyTotal.className='btn';
-  const deliveryFields=[locality,fee,cost];
+  const deliveryFields=[locality,fee,cost,distance,travel,shares];
   let tariffBusy=false;
   function syncMethod(){
    const local=method.value==='local_delivery';
    for(const el of deliveryFields){el.parentElement.hidden=!local;el.disabled=!local;}
    locality.required=local;fee.required=local;tariff.hidden=!local;tariffStatus.hidden=!local;
-   if(!local){locality.value='';fee.value='';cost.value='';}
+   calculate.hidden=!local;estimateStatus.hidden=!local;
+   if(!local){locality.value='';fee.value='';cost.value='';distance.value='';travel.value='';shares.value='1';}
   }
+  calculate.onclick=()=>{
+   if(confirming||method.value!=='local_delivery')return;
+   try{
+    if(!distance.value||!travel.value||!shares.value||!distance.checkValidity()||!travel.checkValidity()||!shares.checkValidity())throw Error('Confirma distância, tempo e número de entregas.');
+    const pricing=db.settings?.shopDelivery?.distancePricing;
+    const estimate=manualDeliveryEstimateV1(pricing,Number(distance.value),Number(travel.value),Number(shares.value));
+    cost.value=estimate.estimatedCost.toFixed(2);
+    estimateStatus.textContent='Custo estimado: '+euro(estimate.estimatedCost)+' · Sugestão de portes: '+euro(estimate.suggestedFee)+'. Confirma o valor a cobrar.';
+    // Preserve the owner's existing agreed amount; do not silently overwrite it.
+    if(fee.value.trim()==='')fee.value=estimate.suggestedFee.toFixed(2);
+    reviseTotal();
+   }catch(e){estimateStatus.textContent=String(e.message||e)+' Podes preencher os valores manualmente.';}
+  };
+  for(const input of [distance,travel,shares])input.addEventListener('input',()=>{
+   cost.value='';consent.checked=false;estimateStatus.textContent='Percurso alterado — recalcula o custo. Confirma os portes antes de comunicar.';refreshTotal();
+  });
   function fulfillmentValue(){
    if(method.value==='pickup')return {method:'pickup',fee:0,locality:'',estimated_cost:0,accepted:consent.checked};
    if(method.value!=='local_delivery'||!locality.value.trim()||fee.value.trim()===''||!fee.checkValidity()||!cost.checkValidity())return null;
