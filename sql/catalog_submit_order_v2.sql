@@ -102,7 +102,9 @@ begin
  v_delivery_text:=coalesce(p_payload->>'delivery_date','');
  if v_delivery_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then raise exception 'Indica a data pretendida de entrega'; end if;
  begin v_delivery:=v_delivery_text::date; exception when datetime_field_overflow or invalid_datetime_format then raise exception 'Data pretendida inválida'; end;
- if v_delivery < (now() at time zone 'Europe/Lisbon')::date then raise exception 'A data pretendida não pode estar no passado'; end if;
+ -- Antecedência em dias de calendário de Lisboa, pela soma de unidades já validada.
+ if v_delivery < (now() at time zone 'Europe/Lisbon')::date + (case when v_total<=4 then 2 when v_total<=10 then 6 else 7 end)
+ then raise exception 'A data pretendida não respeita a antecedência mínima da encomenda (% artigos: % dias)',v_total,(case when v_total<=4 then 2 when v_total<=10 then 6 else 7 end); end if;
  if exists(select 1 from public.artessencia_shop_event_requests
    where user_id=v_owner and phone=v_phone and created_at>now()-interval '90 seconds')
  then raise exception 'Já recebemos um pedido deste contacto. Aguarda antes de enviar outro.'; end if;
