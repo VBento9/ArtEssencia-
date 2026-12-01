@@ -84,6 +84,40 @@
    overview.id='commercialPublicationOverview';
    hub.append(overview);
   }
+  // Read only: use the same collection scheduling and readiness rules as
+  // the existing commercial calendar, with no membership reconciliation.
+  if(typeof commercialEditionStateV1850==='function'&&typeof commercialReadinessV1850==='function'){
+   const collections=make('section','card'),summary=make('p','muted','Por consultar'),list=make('div','form-grid');
+   collections.id='commercialCollectionsOverview';
+   summary.setAttribute('role','status');
+   const refresh=make('button','btn','Consultar coleções');refresh.type='button';
+   refresh.addEventListener('click',async()=>{
+    if(refresh.disabled)return;
+    refresh.disabled=true;summary.textContent='A consultar…';list.replaceChildren();
+    try{
+     const client=typeof initCloudClient==='function'?initCloudClient():null;
+     const user=typeof cloudUser!=='undefined'&&cloudUser?cloudUser:typeof ensureCloudSession==='function'?await ensureCloudSession():null;
+     if(!client||!user)throw Error('Cloud indisponível');
+     const {data,error}=await client.rpc('artessencia_list_shop_special_editions_admin_v1');
+     if(error||!Array.isArray(data))throw Error('Coleções não confirmadas');
+     const rows=data.map(ed=>({ed,state:commercialEditionStateV1850(ed),readiness:commercialReadinessV1850(ed)}));
+     const count=key=>rows.filter(r=>r.state.key===key).length;
+     summary.textContent='A decorrer: '+count('live')+' · Agendadas: '+count('planned')+' · Terminadas: '+count('ended')+' · Inativas: '+count('off');
+     const upcoming=rows.filter(r=>['live','planned'].includes(r.state.key)).sort((a,b)=>a.state.rank-b.state.rank||String(a.ed.starts_at||'').localeCompare(String(b.ed.starts_at||'')));
+     for(const {ed,state,readiness} of upcoming.slice(0,6)){
+      const item=make('div','card');
+      item.append(make('h3','',ed.name||ed.slug||'Sem nome'),make('p','muted',state.label+' · '+readiness.label),action('specialEditions','Gerir edições'));
+      list.append(item);
+     }
+     if(upcoming.length>6)list.append(make('p','muted','Mais coleções no Calendário Comercial.'));
+     if(!upcoming.length)list.append(make('p','muted','Sem coleções a decorrer ou agendadas.'));
+    }catch(error){summary.textContent='Coleções não confirmadas';list.replaceChildren();}
+    finally{refresh.disabled=false;}
+   });
+   const controls=make('div','btnrow');controls.append(refresh,action('commercialCalendar','Abrir Calendário Comercial'));
+   collections.append(make('div','section-title','Planeamento de coleções'),make('p','muted','Consulta o planeamento guardado. Uma edição a decorrer não implica visibilidade pública.'),summary,controls,list);
+   hub.append(collections);
+  }
   const card=make('section','card'),grid=make('div','form-grid');
   card.append(make('div','section-title','Canais públicos'),grid);
   for(const entry of entries){
