@@ -7,6 +7,7 @@ const {chromium}=require('playwright'),{PGlite}=require('@electric-sql/pglite');
    const db=new PGlite(),ctx=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'}),page=await ctx.newPage();
    try{
     await require('./ready_stock_sql_fixture.cjs')(db);
+    await db.exec(fs.readFileSync('sql/ready-stock-fifo-validation-REVIEW_ONLY.sql','utf8'));
     await db.exec('set role authenticated');
     const owner='00000000-0000-4000-8000-000000000001',rid='00000000-0000-4000-8000-000000000002';
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner]);
@@ -20,7 +21,7 @@ const {chromium}=require('playwright'),{PGlite}=require('@electric-sql/pglite');
      try{
       let result;
       if(name==='artessencia_register_ready_stock_v1')result=await db.query('select artessencia_register_ready_stock_v1($1,$2,$3,$4) as result',[args.p_revision,JSON.stringify(args.p_run),JSON.stringify(args.p_product),args.p_device]);
-      else if(name==='artessencia_commit_ready_sale_v1')result=await db.query('select artessencia_commit_ready_sale_v1($1,$2,$3) as result',[args.p_revision,JSON.stringify(args.p_order),args.p_device]);
+      else if(name==='artessencia_commit_ready_sale_v2')result=await db.query('select artessencia_commit_ready_sale_v2($1,$2,$3) as result',[args.p_revision,JSON.stringify(args.p_order),args.p_device]);
       else throw Error(name);
       return {data:result.rows[0].result};
      }catch(e){console.error(e.message);return {error:{code:e.code,message:e.message}}}
