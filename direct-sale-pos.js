@@ -6,7 +6,7 @@
   if(!methods.includes(method)||!Array.isArray(lines)||!lines.length)throw Error('Selecione produtos e pagamento.');
   let totalCents=0;
   const items=lines.map(line=>{
-   if(!line.code||!Number.isSafeInteger(line.qty)||line.qty<1||!Number.isSafeInteger(Math.round(line.price*100))||!Number.isFinite(line.price)||line.price<0||!Number.isFinite(line.cost)||line.cost<0)throw Error('Quantidade, preço ou custo inválido.');
+   if(!line.code||!Number.isSafeInteger(line.qty)||line.qty<1||!Number.isSafeInteger(Math.round(line.price*100))||!Number.isFinite(line.price)||line.price<0||!(Number.isFinite(line.cost)&&line.cost>=0||line.cost===null&&line.readyCostStatusV20261202==='unknown'))throw Error('Quantidade, preço ou custo inválido.');
    const cents=Math.round(line.price*100);
    totalCents+=cents*line.qty;
    if(!Number.isSafeInteger(totalCents))throw Error('Total inválido.');
@@ -127,11 +127,18 @@
    const prepared=lines.map(l=>{
     const p=(db.products||[]).find(p=>p.code===l.code&&productUsableV1803(p));
     if(!p||Number(p.price)!==l.price)throw Error('Produto ou preço alterado. Volte a selecionar o artigo.');
-    const cost=Number(effectiveProduct(p).cost);
-    if(!Number.isFinite(cost)||cost<0)throw Error('Custo indisponível: '+p.name);
-    const ready=window.readyStockInventory?.().get(l.code);if(ready&&ready.available<l.qty)throw Error('Peças prontas insuficientes: '+l.name);return ensureLineDetailedCostSnapshotV1769({...l,cost,type:'product',readyStockTracked:!!ready},'direct_sale');
+    const ready=window.readyStockInventory?.().get(l.code);
+    if(ready){
+     if(ready.available<l.qty)throw Error('Peças prontas insuficientes: '+l.name);
+     const valuation=window.readyStockSaleCostV20261202?.(l.code,l.qty);
+     if(!valuation)throw Error('Atualiza a aplicação para calcular o custo histórico.');
+     return {...l,...valuation,type:'product',readyStockTracked:true};
+    }
+    // Pieces outside the recorded ready inventory have no verifiable manufacturing cost.
+    return {...l,cost:null,readyCostStatusV20261202:'unknown',type:'product',readyStockTracked:false};
    });
    const rid=relUuid({}),day=todayISO(),now=new Date().toISOString(),identity={rid,id:'VD-'+day.replace(/-/g,'')+'-'+rid.replace(/-/g,'').slice(0,16).toUpperCase()};
+   if(prepared.some(l=>l.cost===null)&&!confirm('Existem peças sem custo histórico verificável. A margem ficará indisponível. Confirma o registo da venda?'))return;
    const order=buildOrder(prepared,get('posMethod').value,identity,day,now,'PAY-'+rid+'-SALE');
    if(promoQuote){order.promoCode=promoQuote.application.code;order.promoExpectedTotal=promoQuote.application.total;order.contact=get('posPromoContact').value.trim();order.promoCustomPrepared=get('posCustomPrepared').checked;}
    if((db.orders||[]).some(o=>o.id===order.id))throw Error('Identificador já utilizado.');
