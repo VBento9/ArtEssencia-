@@ -78,7 +78,7 @@
    if(orderGroup){line(card,'Data pretendida:',requestedDate(r)||'Não indicada (pedido anterior)');
     const submitted=r.personalization?.requested_order;
     if(submitted?.version===2&&Array.isArray(submitted.items)){submitted.items.forEach((item,i)=>{const entry=element('div',undefined,'border-top:1px solid #d8cbbd;margin-top:8px;padding-top:6px');line(entry,'Artigo '+(i+1)+':',r.products?.[i]||item.product_ref);renderRequested(entry,requestedOrder({personalization:{requested_order:item}}));card.append(entry);});}
-    else renderRequested(card,requestedOrder(r));}
+    else renderRequested(card,requestedOrder(r));renderPromotion(card,r);}
    line(card,'Mensagem:',r.notes||'');
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
@@ -113,6 +113,21 @@
   }
  }
  function requestedDate(r){const value=String(r.personalization?.requested_delivery_date||r.event_date||'');return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:'';}
+ function promotionOf(r){
+  const p=r.personalization?.catalogPromotion;
+  if(!p||typeof p.code!=='string'||!p.code.trim()||![p.subtotal,p.discount,p.total].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||p.discount<=0||Math.abs(p.subtotal-p.discount-p.total)>0.005||!['reserved','transferred','released'].includes(p.state))return null;
+  return p;
+ }
+ function renderPromotion(parent,r){
+  const p=promotionOf(r);
+  if(!p){if(r.personalization?.catalogPromotion)parent.append(element('p','Dados promocionais por verificar na Cloud.','color:#a12727'));return;}
+  const panel=element('section',undefined,'border:1px solid #d8cbbd;border-radius:8px;padding:10px;margin:8px 0;background:#f6eee5');
+  panel.append(element('strong','Benefício promocional'));
+  line(panel,'Código:',p.code);line(panel,'Subtotal:',euro(p.subtotal));line(panel,'Desconto:',euro(p.discount));line(panel,'Total dos artigos:',euro(p.total));
+  line(panel,'Reserva:',p.state==='reserved'?'Reservado neste pedido':p.state==='transferred'?'Transferido para a encomenda':'Reserva libertada — histórico');
+  if(p.state==='transferred')panel.append(element('small','Consulta a encomenda confirmada para o estado atual do código.'));
+  parent.append(panel);
+ }
  function renderRequested(parent,requested){if(requested.qty!==null)line(parent,'Quantidade:',requested.qty);line(parent,'Cores:',requested.colors||'Não indicadas');line(parent,'Fragrância:',requested.fragrance||'Não indicada');line(parent,'Preço unitário solicitado:',requested.price!==null?euro(requested.price):'A confirmar');}
  let confirming=false;
  function requestedOrder(r){
@@ -130,6 +145,8 @@
  }
  function reviewOrder(r){
   if(confirming||!activeStatus(r.status)||document.getElementById('catalogOrderReviewV1'))return;
+  const promotion=promotionOf(r);
+  if(r.personalization?.catalogPromotion&&(!promotion||promotion.state!=='reserved')){setState('Reserva promocional por verificar. Atualiza os pedidos antes de confirmar.');return;}
   const submitted=r.personalization?.requested_order;
   const rows=submitted?.version===2?submitted.items.map(item=>({
    ref:item.product_ref, requested:requestedOrder({personalization:{requested_order:item}})
@@ -164,9 +181,14 @@
   for(const v of ['','Dinheiro','MB Way','Transferência','Outro']){const o=element('option',v||'Seleciona');o.value=v;payment.append(o);}
   const notes=field('Notas adicionais',element('textarea'));notes.maxLength=1000;
   form.append(element('small','A encomenda ficará confirmada e por pagar. Os campos em falta devem ser acordados com o cliente antes da confirmação.'));
+  renderPromotion(form,r);
   const total=element('strong','Total: —');
   function refreshTotal(){
-   total.textContent=controls.every(c=>c.qty.value&&c.price.value)?'Total: '+euro(controls.reduce((sum,c)=>sum+Number(c.qty.value)*Number(c.price.value),0)):'Total: —';
+   if(!controls.every(c=>c.qty.value&&c.price.value)){total.textContent='Total: —';return;}
+   const subtotal=controls.reduce((sum,c)=>sum+Math.round(Number(c.qty.value)*Number(c.price.value)*100)/100,0);
+   total.textContent=promotion?'Total dos artigos após desconto: '+euro(promotion.total):'Total: '+euro(subtotal);
+   if(promotion&&Math.abs(subtotal-promotion.subtotal)>0.005)total.textContent='Subtotal divergente da reserva — revê o pedido.';
+
   }
   for(const c of controls){c.qty.addEventListener('input',refreshTotal);c.price.addEventListener('input',refreshTotal);c.select.addEventListener('change',refreshTotal);}
   form.append(total);refreshTotal();
@@ -193,10 +215,12 @@
      if(!p)throw Error('Artigo indisponível. Volta a verificar.');
      return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
     });
+    if(promotion&&Math.abs(items.reduce((sum,i)=>sum+Math.round(i.qty*i.price*100)/100,0)-promotion.subtotal)>0.005)throw Error('Subtotal divergente da reserva promocional.');
     const orderNotes=['Pedido do catálogo '+r.request_id,r.notes,notes.value].filter(Boolean).join('\n');
     const {data,error}=await c.rpc('artessencia_confirm_catalog_order_v1',{p_request:r.request_id,p_order:{id:orderId,items,delivery:delivery.value,payment:payment.value,notes:orderNotes}});
     if(error)throw error;
     if(data?.order?.sourceCatalogRequestId!==r.request_id||!data.order.id)throw Error('Resposta da Cloud por confirmar.');
+    if(promotion&&(data.order.campaignPromo?.code!==promotion.code||Math.abs(Number(data.order.discountTotal)-promotion.discount)>0.005||Math.abs(Number(data.order.total)-promotion.total)>0.005||!Number.isFinite(Number(data.order.discountTotal))||!Number.isFinite(Number(data.order.total))))throw Error('Desconto confirmado pela Cloud por verificar.');
     if(cloudUser?.id!==user.id)throw Error('A conta mudou. Atualiza os pedidos.');
     const local=db.orders.find(o=>o.id===data.order.id||o._rid===data.order._rid);
     if(local&&local.sourceCatalogRequestId!==r.request_id)throw Error('Conflito de referência; sincroniza a Cloud.');
@@ -207,7 +231,7 @@
     }
     // A repetição após falha local também tem de tentar persistir a encomenda.
     if(!save())throw Error('Encomenda confirmada na Cloud; falta concluir a gravação local.');
-    r.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id};
+    r.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id,...(promotion?{catalogPromotion:{...promotion,state:'transferred'}}:{})};
     dialog.close();render();go('orders');showOrder(data.order.id);
     setState((data.reused?'Encomenda já confirmada: ':'Encomenda confirmada: ')+data.order.id+' · sincroniza a Cloud para atualizar os restantes dispositivos.');
     void load();
