@@ -35,15 +35,15 @@
  }
  function fifoValuation(runs,orders,code){
   const events=[],lots=[];let uncertain=false,sequence=0;
-  function event(stamp,kind,qty,unitCost,id){
+  function event(stamp,kind,qty,unitCost,id,snapshot=null){
    const t=Date.parse(stamp||'');
    if(!Number.isFinite(t)||!String(stamp).includes('T')){uncertain=true;return;}
-   events.push({t,kind,qty,unitCost,id,sequence:sequence++});
+   events.push({t,kind,qty,unitCost,id,snapshot,sequence:sequence++});
   }
   for(const r of runs||[])if(r.kind==='ready_stock')for(const p of r.products||[]){
    if(p.code!==code||!Number.isSafeInteger(p.qty)||p.qty<=0)continue;
    if(['loss','damage','correct_down'].includes(r.mode))event(r.createdAt,'out',p.qty,null,r.id);
-   else{const snap=r.readyCostSnapshotV20261202;const value=r.mode==='consume'&&snap?.version===1&&knownCost(snap.unitCost)?snap.unitCost:null;event(r.createdAt,'in',p.qty,value,r.id);}
+   else{const snap=r.readyCostSnapshotV20261202;const value=r.mode==='consume'&&snap?.version===1&&knownCost(snap.unitCost)?snap.unitCost:null;event(r.createdAt,'in',p.qty,value,r.id,value===null?null:snap);}
   }
   for(const o of orders||[])if(o.source==='direct_sale')for(const l of o.items||[]){
    if(l.code!==code||!l.readyStockTracked||!Number.isSafeInteger(l.qty)||l.qty<=0)continue;
@@ -54,7 +54,7 @@
   events.sort((a,b)=>a.t-b.t||a.sequence-b.sequence);
   for(let i=1;i<events.length;i++)if(events[i].t===events[i-1].t&&events[i].kind!==events[i-1].kind)uncertain=true;
   for(const e of events){
-   if(e.kind==='in'){lots.push({id:e.id,qty:e.qty,unitCost:e.unitCost});continue;}
+   if(e.kind==='in'){lots.push({id:e.id,qty:e.qty,unitCost:e.unitCost,snapshot:e.snapshot});continue;}
    let left=e.qty;
    for(const lot of lots){const take=Math.min(lot.qty,left);lot.qty-=take;left-=take;if(!left)break;}
    if(left)uncertain=true;
@@ -64,6 +64,23 @@
   if(units!==balance)uncertain=true;
   const unknown=remaining.reduce((s,l)=>s+(knownCost(l.unitCost)?0:l.qty),0);
   return {lots:remaining,units:balance,unknownUnits:uncertain?Math.max(0,balance):unknown,unitCost:!uncertain&&!unknown&&units>0?remaining.reduce((s,l)=>s+l.qty*l.unitCost,0)/units:null,uncertain};
+ }
+ function allocateSaleCost(valuation,qty){
+  if(!Number.isSafeInteger(qty)||qty<1||!valuation||valuation.units<qty)throw Error('Peças prontas insuficientes.');
+  if(valuation.uncertain)return {cost:null,readyCostStatusV20261202:'unknown',readyCostLotsV20261202:[]};
+  let left=qty,total=0,materials=0,labor=0,fixed=0,other=0,unknown=false;
+  const allocations=[];
+  for(const lot of valuation.lots){
+   const take=Math.min(left,lot.qty);if(!take)continue;
+   const s=lot.snapshot,values=[s?.materials,s?.waste,s?.labor,s?.energy,s?.fixed,s?.other];
+   const valid=knownCost(lot.unitCost)&&values.every(knownCost)&&Math.abs(values.reduce((a,b)=>a+b,0)-lot.unitCost)<1e-7;
+   allocations.push({runId:lot.id,qty:take,unitCost:valid?lot.unitCost:null});
+   if(!valid)unknown=true;
+   else{total+=take*lot.unitCost;materials+=take*s.materials;labor+=take*s.labor;fixed+=take*s.fixed;other+=take*(s.waste+s.energy+s.other);}
+   left-=take;if(!left)break;
+  }
+  if(left||unknown)return {cost:null,readyCostStatusV20261202:'unknown',readyCostLotsV20261202:allocations};
+  return {cost:total/qty,readyCostStatusV20261202:'fifo_estimated',readyCostLotsV20261202:allocations,costBreakdownSnapshotV1769:{version:1,materials:materials/qty,labor:labor/qty,fixed:fixed/qty,other:other/qty,total:total/qty,source:'ready_stock_fifo',estimated:true}};
  }
  function plan(product,qty,mode,recipes,stock,committed={}){
   if(!product?.code||!Number.isSafeInteger(qty)||qty<1||qty>100000||!['consume','already','loss','damage','correct_down','correct_up'].includes(mode))throw Error('Selecione um produto, quantidade e modo válidos.');
@@ -83,9 +100,10 @@
   }
   return needs;
  }
- if(typeof module!=='undefined'&&module.exports){module.exports={inventory,plan,productionCostSnapshot,fifoValuation};return}
+ if(typeof module!=='undefined'&&module.exports){module.exports={inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost};return}
  window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);
  window.readyStockValuationV20261202=code=>fifoValuation(db.productionRuns,db.orders,code);
+ window.readyStockSaleCostV20261202=(code,qty)=>allocateSaleCost(window.readyStockValuationV20261202(code),qty);
  let dialog,busy=false;
  const el=id=>document.getElementById(id);
  const auth=()=>unlocked===true&&(!el('authGateV1880')||el('authGateV1880').classList.contains('hidden'));
