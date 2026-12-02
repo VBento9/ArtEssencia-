@@ -58,7 +58,8 @@ begin
  if v_promotion->>'code' is distinct from v_code then raise exception 'Código promocional indisponível para esta encomenda';end if;
  -- Expected monetary quote must match if supplied; mismatch rolls back submission and reservation.
  if jsonb_typeof(p_payload->'expected_discount') is distinct from 'number' or p_payload->'expected_discount' is distinct from v_promotion->'discount' then raise exception 'O desconto foi alterado. Valida novamente o código.';end if;
- return jsonb_build_object('request_id',v_id,'promotion',jsonb_build_object('code',v_code,'subtotal',v_promotion->'subtotal','discount',v_promotion->'discount','total',v_promotion->'total'));
+ if (p_payload->'expected_benefit') is distinct from (v_promotion->'benefit') then raise exception 'O desconto foi alterado. Valida novamente o código.';end if;
+ return jsonb_build_object('request_id',v_id,'promotion',jsonb_build_object('code',v_code,'subtotal',v_promotion->'subtotal','discount',v_promotion->'discount','total',v_promotion->'total')||jsonb_strip_nulls(jsonb_build_object('benefit',v_promotion->'benefit')));
 end $$;
 
 revoke all on function ae_promo_private.submit_promo_core_v1(jsonb) from public,anon,authenticated,service_role;

@@ -115,7 +115,7 @@
  function requestedDate(r){const value=String(r.personalization?.requested_delivery_date||r.event_date||'');return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:'';}
  function promotionOf(r){
   const p=r.personalization?.catalogPromotion;
-  if(!p||typeof p.code!=='string'||!p.code.trim()||![p.subtotal,p.discount,p.total].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||p.discount<=0||Math.abs(p.subtotal-p.discount-p.total)>0.005||!['reserved','transferred','released'].includes(p.state))return null;
+  if(!p||typeof p.code!=='string'||!p.code.trim()||![p.subtotal,p.discount,p.total].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||(p.benefit?!(p.discount===0&&typeof p.benefit.label==='string'&&p.benefit.label.trim()&&(p.benefit.kind==='custom'||(p.benefit.kind==='product'&&Number.isInteger(p.benefit.units)&&p.benefit.units>0))):p.discount<=0)||Math.abs(p.subtotal-p.discount-p.total)>0.005||!['reserved','transferred','released'].includes(p.state))return null;
   return p;
  }
  function renderPromotion(parent,r){
@@ -124,6 +124,7 @@
   const panel=element('section',undefined,'border:1px solid #d8cbbd;border-radius:8px;padding:10px;margin:8px 0;background:#f6eee5');
   panel.append(element('strong','Benefício promocional'));
   line(panel,'Código:',p.code);line(panel,'Subtotal:',euro(p.subtotal));line(panel,'Desconto:',euro(p.discount));line(panel,'Total dos artigos:',euro(p.total));
+  if(p.benefit)line(panel,'Oferta:',(p.benefit.kind==='product'?p.benefit.units+' × ':'')+p.benefit.label+(p.benefit.variant?' · '+p.benefit.variant:''));
   line(panel,'Reserva:',p.state==='reserved'?'Reservado neste pedido':p.state==='transferred'?'Transferido para a encomenda':'Reserva libertada — histórico');
   if(p.state==='transferred')panel.append(element('small','Consulta a encomenda confirmada para o estado atual do código.'));
   parent.append(panel);

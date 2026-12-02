@@ -8,6 +8,7 @@ declare c public.ae_promo_campaigns_v1%rowtype;
  r public.ae_promo_codes_v1%rowtype; q public.artessencia_shop_event_requests%rowtype;
  line jsonb; k text; client text; sub numeric:=0; eligible numeric:=0;
  amount numeric; discount numeric; exposure numeric; v jsonb; result jsonb;
+ gift jsonb; benefit jsonb; gift_line jsonb; custom_benefit jsonb; units integer;
  today date:=(now() at time zone 'Europe/Lisbon')::date;
 begin
  -- Serialize all code choices for the same request; then acquire the same campaign/code locks as checkout_v2.
@@ -44,13 +45,32 @@ begin
  end loop;
  if sub<coalesce((c.data->>'minimumCents')::numeric,0)/100 or eligible<=0 then raise exception 'PROMO_ORDER_NOT_ELIGIBLE';end if;
  v:=r.prize;
- if v->>'kind' not in ('percent','fixed','voucher') then raise exception 'PROMO_BENEFIT_NOT_SUPPORTED_YET';end if;
- if jsonb_typeof(v->'value') is distinct from 'number' or (v->>'value')::numeric<=0 then raise exception 'PROMO_UNAVAILABLE';end if;
- discount:=least(eligible,case when v->>'kind'='percent' then round(eligible*(v->>'value')::numeric/10000,2) else (v->>'value')::numeric/100 end);
- if discount<=0 then raise exception 'PROMO_ORDER_NOT_ELIGIBLE';end if;
+ case v->>'kind'
+ when 'percent','fixed','voucher' then
+  if jsonb_typeof(v->'value') is distinct from 'number' or (v->>'value')::numeric<=0 then raise exception 'PROMO_UNAVAILABLE';end if;
+  discount:=least(eligible,case when v->>'kind'='percent' then round(eligible*(v->>'value')::numeric/10000,2) else (v->>'value')::numeric/100 end);
+  if discount<=0 then raise exception 'PROMO_ORDER_NOT_ELIGIBLE';end if;
+ when 'product','products' then
+  begin
+   select data into strict gift from public.artessencia_v1_products where user_id=p_owner and data->>'code'=v->>'productCode';
+  exception when no_data_found or too_many_rows then raise exception 'PROMO_GIFT_UNAVAILABLE';end;
+  units:=coalesce((v->>'units')::integer,1);
+  if units not between 1 and 100 or gift->'active'='false'::jsonb or gift->'archivedV1803'='true'::jsonb or nullif(btrim(gift->>'name'),'') is null then raise exception 'PROMO_GIFT_UNAVAILABLE';end if;
+  discount:=0;
+  benefit:=jsonb_build_object('kind','product','label',gift->>'name','units',units,'variant',coalesce(v->>'variant',''));
+  gift_line:=jsonb_build_object('code',gift->>'code','name',gift->>'name','type','product','qty',units,'price',0,'cost',(v->>'costCents')::numeric/100/units,'variant',v->>'variant','promoGiftCode',r.code,'promoCostEstimate',true,'costBreakdownSnapshotV1769',v->'costSnapshot','readyStockTracked',false,'directSaleOptionsV19158',coalesce(v->'options','{}'::jsonb));
+ when 'custom' then
+  if nullif(btrim(v->>'label'),'') is null then raise exception 'PROMO_UNAVAILABLE';end if;
+  discount:=0;
+  benefit:=jsonb_build_object('kind','custom','label',v->>'label');
+  custom_benefit:=jsonb_build_object('label',v->>'label','instructions',coalesce(v->>'instructions',v->>'variant',''),'status','pending');
+ else
+  -- Os portes dependem do serviço de entrega acordado no Backoffice.
+  raise exception 'PROMO_ORDER_NOT_ELIGIBLE';
+ end case;
  select coalesce(sum(coalesce((z.application->>'discount')::numeric,0)+coalesce((z.prize->>'costCents')::numeric,0)/100),0) into exposure from public.ae_promo_codes_v1 z where z.user_id=p_owner and z.campaign_id=c.id and z.state in ('reserved','used');
  if c.data->>'budgetCents' is null or exposure+discount+coalesce((v->>'costCents')::numeric,0)/100>(c.data->>'budgetCents')::numeric/100 then raise exception 'PROMO_BUDGET_EXCEEDED';end if;
- result:=jsonb_build_object('reservationKind','catalog_request','requestId',p_request,'requestLines',p_lines,'previousState',r.state,'previousCustomer',r.customer_id,'code',r.code,'campaignId',c.id,'subtotal',sub,'discount',discount,'total',sub-discount);
+ result:=jsonb_build_object('reservationKind','catalog_request','requestId',p_request,'requestLines',p_lines,'previousState',r.state,'previousCustomer',r.customer_id,'code',r.code,'campaignId',c.id,'subtotal',sub,'discount',discount,'total',sub-discount)||jsonb_strip_nulls(jsonb_build_object('benefit',benefit,'giftLine',gift_line,'customBenefit',custom_benefit));
  update public.ae_promo_codes_v1 set state='reserved',redemption_order_id=null,customer_id=client,application=result,updated_at=now() where code=r.code and user_id=p_owner;
  insert into public.ae_promo_events_v1(user_id,code,campaign_id,action,operator_id,details) values(p_owner,r.code,c.id,'reserved',p_owner,jsonb_build_object('reservationKind','catalog_request','requestId',p_request,'actor','public_catalog'));
  return result;

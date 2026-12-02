@@ -3,7 +3,7 @@ create or replace function ae_promo_private.transfer_catalog_money_v1(p_request 
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare u uuid:=auth.uid(); q public.artessencia_shop_event_requests%rowtype;
  r public.ae_promo_codes_v1%rowtype; o public.artessencia_v1_orders%rowtype;
- cid uuid; k text; snap jsonb; line jsonb; original jsonb; i int; sub numeric; discount numeric; base jsonb; result jsonb;
+ cid uuid; k text; snap jsonb; line jsonb; original jsonb; i int; sub numeric; discount numeric; base jsonb; result jsonb; final_items jsonb;
 begin
  if u is null then raise exception 'AUTH_REQUIRED';end if;
  select * into q from public.artessencia_shop_event_requests where user_id=u and request_id=p_request for update;
@@ -25,9 +25,11 @@ begin
   if upper(line->>'code') is distinct from upper(original->>'product_ref') or line->'qty' is distinct from original->'quantity' or line->'price' is distinct from original->'unit_price' then raise exception 'PROMO_ORDER_LINES_CHANGED';end if;
  end loop;
  base:=jsonb_build_object('items',o.data->'items','total',sub,'subtotal',sub,'discountTotal',0,'promoCode','','promoCodes','[]'::jsonb);
- result:=snap||jsonb_build_object('reservationKind','catalog_order','prize',r.prize,'items',o.data->'items','orderDiscountTotal',discount,'base',base,'customBenefit',null);
+ final_items:=o.data->'items';
+ if snap ? 'giftLine' then final_items:=final_items||jsonb_build_array(snap->'giftLine');end if;
+ result:=snap||jsonb_build_object('reservationKind','catalog_order','prize',r.prize,'items',final_items,'orderDiscountTotal',discount,'base',base,'customBenefit',snap->'customBenefit');
  update public.ae_promo_codes_v1 set redemption_order_id=p_order::text,application=result,updated_at=now() where code=k and user_id=u;
- update public.artessencia_v1_orders set total=sub-discount,data=data||jsonb_build_object('subtotal',sub,'total',sub-discount,'discountTotal',discount,'promoCode',k,'promoPreviousCode','','promoCodes',jsonb_build_array(k),'campaignPromo',jsonb_build_object('code',k,'campaignId',cid)) where user_id=u and id=p_order;
+ update public.artessencia_v1_orders set total=sub-discount,data=data||jsonb_strip_nulls(jsonb_build_object('promoCustomBenefit',snap->'customBenefit'))||jsonb_build_object('items',final_items,'subtotal',sub,'total',sub-discount,'discountTotal',discount,'promoCode',k,'promoPreviousCode','','promoCodes',jsonb_build_array(k),'campaignPromo',jsonb_build_object('code',k,'campaignId',cid)) where user_id=u and id=p_order;
  insert into public.ae_promo_events_v1(user_id,code,campaign_id,action,operator_id,details) values(u,k,cid,'catalog_transferred',u,jsonb_build_object('requestId',p_request,'orderId',p_order));
  return result;
 end $$;

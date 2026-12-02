@@ -160,7 +160,7 @@ begin
    -- Hide campaign/customer/budget details from unauthenticated callers.
    raise exception 'Código promocional indisponível para esta encomenda';
   end;
-  update public.artessencia_shop_event_requests set personalization=personalization||jsonb_build_object('catalogPromotion',jsonb_build_object('code',v_promo,'subtotal',v_application->'subtotal','discount',v_application->'discount','total',v_application->'total','state','reserved')) where user_id=v_owner and request_id=v_id;
+  update public.artessencia_shop_event_requests set personalization=personalization||jsonb_build_object('catalogPromotion',jsonb_build_object('code',v_promo,'subtotal',v_application->'subtotal','discount',v_application->'discount','total',v_application->'total','state','reserved')||jsonb_strip_nulls(jsonb_build_object('benefit',v_application->'benefit'))) where user_id=v_owner and request_id=v_id;
   if not found then raise exception 'Não foi possível registar a promoção';end if;
  end if;
  return v_id;
@@ -190,6 +190,7 @@ declare
  line_index integer; original jsonb; requested jsonb; expected_colors text;
 begin
  if u is null then raise exception 'Inicia sessão para confirmar a encomenda.'; end if;
+ if not exists(select 1 from public.store_owner where user_id=u and active) then raise exception 'Acesso reservado ao proprietário.';end if;
  select * into r from public.artessencia_shop_event_requests
  where user_id=u and request_id=p_request and personalization->>'request_kind'='catalog_contact'
  and personalization->>'intent'='order' for update;
