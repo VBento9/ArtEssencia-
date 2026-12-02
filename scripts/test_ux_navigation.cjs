@@ -6,7 +6,7 @@ const all=[...html.matchAll(/\['([^']+)','([^']+)'\]/g)];
 const block=html.slice(html.indexOf('const pages='),html.indexOf('const pageIcons='));
 const pages=[...block.matchAll(/\['([^']+)','([^']+)'\]/g)].map(m=>m[1]);
 const group=html.slice(html.indexOf('(function groupNavigationVUX20261019()'),html.indexOf('function updateTopDateTimeV1906()'));
-assert.deepEqual([...pages].sort(),["backup","campaigns","cash","catalogDigital","catalogs","clients","cloud","commercialCalendar","costs","dashboard","delivery","digitalStats","email","funds","homepage","intelligence","legal","orders","production","products","publication","purchases","quantityPricing","quotes","reports","sale","settings","socialAI","specialEditions","stock","technicalLibrary","visualCatalogs"],'Preserve all 31 original routes and add Intelligence exactly once');
+assert.deepEqual([...pages].sort(),["backup","campaigns","cash","catalogDigital","catalogs","clients","cloud","commercialCalendar","costs","dashboard","delivery","digitalStats","email","funds","homepage","legal","orders","production","products","publication","purchases","quantityPricing","quotes","reports","sale","settings","socialAI","specialEditions","stock","technicalLibrary","visualCatalogs"],'Preserve all 31 original routes without Intelligence');
 assert.ok(pages.includes('funds'),'Mapa de Fundos presente na navegação');
 assert.ok(group.includes("nav.querySelectorAll(':scope > button[data-page]')"));
 assert.ok(group.includes('if(buttons.length!==pages.length)return'));
@@ -26,3 +26,5 @@ assert.ok(html.includes("const APP_VERSION='"+JSON.parse(fs.readFileSync('versio
 console.log('Navigation structural checks pass: '+pages.length+' original routes preserved');
 
 assert.ok(pages.includes('technicalLibrary'), 'Manual fragrance library is reachable');
+
+assert.ok(!pages.includes('intelligence'), 'Retired Intelligence must not be a navigation route');
