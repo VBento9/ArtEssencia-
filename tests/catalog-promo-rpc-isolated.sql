@@ -3,7 +3,7 @@ alter table public.artessencia_shop_event_requests alter column request_id set d
 create table public.store_owner(user_id uuid,active boolean,created_at timestamptz default now());
 create table public.store_settings(key text,value jsonb);
 create table public.store_products(code text,name text,active boolean);
-create function public.store_public_catalog_v1() returns jsonb language sql set search_path='' as $$select '{"products":[{"code":"CANDLE","name":"Synthetic Candle","price_direct":10,"personalization":{"colors":{"max":0,"palette":[]},"fragrance":{"enabled":false,"options":[]},"pricing":{"mode":"fixed"}}}]}'::jsonb$$;
+create function public.store_public_catalog_v1() returns jsonb language sql set search_path='' as $$select jsonb_set('{"products":[{"code":"CANDLE","name":"Synthetic Candle","price_direct":10,"personalization":{"colors":{"max":0,"palette":[]},"fragrance":{"enabled":false,"options":[]},"pricing":{"mode":"fixed"}}}]}'::jsonb, '{products,0,price_direct}', to_jsonb(coalesce(nullif(current_setting('artessencia_test.price',true),''),'10')::numeric))$$;
 
 -- LOAD CANDIDATE SQL HERE
 insert into auth.users(id,email) values('f55e71c0-6c2a-4f4e-9af0-224f81e87321','catalog-promo-fixture@example.invalid');
@@ -18,6 +18,28 @@ begin
  req:=public.catalog_submit_order_v2(payload);
  if (select personalization#>>'{catalogPromotion,total}' from public.artessencia_shop_event_requests where request_id=req)::numeric is distinct from 18 then raise exception 'SUBMIT_DISCOUNT_WRONG';end if;
  if public.catalog_submit_order_v2(payload) is distinct from req then raise exception 'SUBMIT_REPLAY_FAILED';end if;
+ perform set_config('artessencia_test.price','12',true);
+ if public.catalog_submit_order_v2(payload) is distinct from req then raise exception 'PRICE_CHANGE_REPLAY_FAILED';end if;
+ denied:=false;
+ begin
+  perform public.catalog_submit_order_v2((payload-'promo_code')||jsonb_build_object('phone','910000004','client_request_id',gen_random_uuid()));
+ exception when raise_exception then
+  if sqlerrm<>'O preço do catálogo mudou. Atualiza o artigo e revê a encomenda.' then raise;end if;
+  denied:=true;
+ end;
+ if not denied then raise exception 'NEW_REQUEST_STALE_PRICE_ACCEPTED';end if;
+ perform set_config('artessencia_test.price','10',true);
+ insert into public.store_settings(key,value) values ('catalog_status','{"mode":"closed"}');
+ if public.catalog_submit_order_v2(payload) is distinct from req then raise exception 'CLOSED_CATALOG_REPLAY_FAILED';end if;
+ denied:=false;
+ begin
+  perform public.catalog_submit_order_v2((payload-'promo_code')||jsonb_build_object('phone','910000004','client_request_id',gen_random_uuid()));
+ exception when raise_exception then
+  if sqlerrm<>'Catálogo temporariamente fechado a novas encomendas' then raise;end if;
+  denied:=true;
+ end;
+ if not denied then raise exception 'CLOSED_CATALOG_NEW_REQUEST_ACCEPTED';end if;
+ delete from public.store_settings where key='catalog_status';
  denied:=false;begin perform public.catalog_submit_order_v2(payload||jsonb_build_object('phone','910000002'));exception when others then if sqlerrm='O pedido já foi enviado com dados diferentes' then denied:=true;else raise;end if;end;if not denied then raise exception 'ALTERED_REPLAY_ACCEPTED';end if;
  denied:=false;begin perform public.catalog_submit_order_v2(payload||jsonb_build_object('phone','910000002','client_request_id',gen_random_uuid()));exception when others then if sqlerrm='Código promocional indisponível para esta encomenda' then denied:=true;else raise;end if;end;if not denied then raise exception 'DUPLICATE_CODE_ACCEPTED';end if;
  if (select count(*) from public.artessencia_shop_event_requests where user_id=u)<>1 then raise exception 'FAILED_SUBMIT_LEFT_REQUEST';end if;
