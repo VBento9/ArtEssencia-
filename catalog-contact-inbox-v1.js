@@ -118,6 +118,17 @@
   if(!p||typeof p.code!=='string'||!p.code.trim()||![p.subtotal,p.discount,p.total].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||(p.benefit?!(p.discount===0&&typeof p.benefit.label==='string'&&p.benefit.label.trim()&&(p.benefit.kind==='custom'||(p.benefit.kind==='product'&&Number.isInteger(p.benefit.units)&&p.benefit.units>0))):p.discount<=0)||Math.abs(p.subtotal-p.discount-p.total)>0.005||!['reserved','transferred','released'].includes(p.state))return null;
   return p;
  }
+ function confirmedPromotionMatches(order,p){
+  if(!order||order.campaignPromo?.code!==p.code||![order.discountTotal,order.total].every(v=>typeof v==='number'&&Number.isFinite(v))||Math.abs(order.discountTotal-p.discount)>0.005||Math.abs(order.total-p.total)>0.005)return false;
+  const gifts=Array.isArray(order.items)?order.items.filter(item=>item?.promoGiftCode===p.code):[];
+  if(!p.benefit)return gifts.length===0&&!order.promoCustomBenefit;
+  if(p.benefit.kind==='product'){
+   const gift=gifts[0];
+   return gifts.length===1&&!order.promoCustomBenefit&&gift.name===p.benefit.label&&gift.qty===p.benefit.units&&gift.price===0&&String(gift.variant||'')===String(p.benefit.variant||'');
+  }
+  if(p.benefit.kind==='custom')return gifts.length===0&&order.promoCustomBenefit?.label===p.benefit.label&&typeof order.promoCustomBenefit.status==='string'&&order.promoCustomBenefit.status.length>0;
+  return false;
+ }
  function renderPromotion(parent,r){
   const p=promotionOf(r);
   if(!p){if(r.personalization?.catalogPromotion)parent.append(element('p','Dados promocionais por verificar na Cloud.','color:#a12727'));return;}
@@ -221,7 +232,7 @@
     const {data,error}=await c.rpc('artessencia_confirm_catalog_order_v1',{p_request:r.request_id,p_order:{id:orderId,items,delivery:delivery.value,payment:payment.value,notes:orderNotes}});
     if(error)throw error;
     if(data?.order?.sourceCatalogRequestId!==r.request_id||!data.order.id)throw Error('Resposta da Cloud por confirmar.');
-    if(promotion&&(data.order.campaignPromo?.code!==promotion.code||Math.abs(Number(data.order.discountTotal)-promotion.discount)>0.005||Math.abs(Number(data.order.total)-promotion.total)>0.005||!Number.isFinite(Number(data.order.discountTotal))||!Number.isFinite(Number(data.order.total))))throw Error('Desconto confirmado pela Cloud por verificar.');
+    if(promotion&&!confirmedPromotionMatches(data.order,promotion))throw Error('Benefício confirmado pela Cloud por verificar.');
     if(cloudUser?.id!==user.id)throw Error('A conta mudou. Atualiza os pedidos.');
     const local=db.orders.find(o=>o.id===data.order.id||o._rid===data.order._rid);
     if(local&&local.sourceCatalogRequestId!==r.request_id)throw Error('Conflito de referência; sincroniza a Cloud.');
