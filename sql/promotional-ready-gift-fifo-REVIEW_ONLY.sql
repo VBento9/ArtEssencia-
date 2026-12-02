@@ -22,7 +22,7 @@ end $gift$;
 revoke all on function public.artessencia_fifo_gift_line_v20261202(jsonb,jsonb) from public,anon;
 grant execute on function public.artessencia_fifo_gift_line_v20261202(jsonb,jsonb) to authenticated;
 
-create or replace function ae_promo_private.commit_pos(p_revision bigint,p_order jsonb,p_device text) returns jsonb language plpgsql security definer set search_path='' as $$
+create or replace function ae_promo_private.commit_pos_v2(p_revision bigint,p_order jsonb,p_device text) returns jsonb language plpgsql security definer set search_path='' as $$
 declare a uuid:=auth.uid(); c public.ae_promo_campaigns_v1%rowtype; o public.artessencia_v1_orders%rowtype; s public.artessencia_v1_state%rowtype; quote jsonb; applied jsonb; core jsonb; sale jsonb; cash jsonb; pay jsonb; net numeric; rid uuid; campaign uuid; fifo_history jsonb; fifo_state jsonb; gift jsonb; fifo jsonb; revised_items jsonb; revised_application jsonb; gift_count integer; old_writer text:=coalesce(current_setting('artessencia.ready_writer',true),'');
 begin
  if a is null then raise exception 'AUTH_REQUIRED';end if;
@@ -43,7 +43,7 @@ begin
  net:=(quote#>>'{application,total}')::numeric;
  if net is distinct from (p_order->>'promoExpectedTotal')::numeric then raise exception 'PROMOTION_QUOTE_CHANGED';end if;
  -- All interim gross receipt changes are invisible outside this transaction and are replaced below.
- core:=public.artessencia_commit_ready_sale_v1(p_revision,p_order-'promoCode'-'promoExpectedTotal',p_device);
+ core:=public.artessencia_commit_ready_sale_v2(p_revision,p_order-'promoCode'-'promoExpectedTotal',p_device);
  perform set_config('artessencia.ready_writer','sale',true);
  update public.artessencia_v1_orders set status='Pedido',data=data||jsonb_build_object('status','Pedido','paid',0) where user_id=a and id=rid;
  -- Capture the canonical paid-item consumption BEFORE reserving the gift.
@@ -82,4 +82,12 @@ begin
  return jsonb_build_object('state',to_jsonb(s),'orders',jsonb_build_array(to_jsonb(o)),'replayed',false);
 end $$;
 
--- Existing grants on commit_pos are preserved by CREATE OR REPLACE.
+-- Keep legacy commit_pos and its public wrapper unchanged.
+revoke all on function ae_promo_private.commit_pos_v2(bigint,jsonb,text) from public,anon;
+grant execute on function ae_promo_private.commit_pos_v2(bigint,jsonb,text) to authenticated;
+create or replace function public.artessencia_commit_promo_ready_sale_v2(p_revision bigint,p_order jsonb,p_device text)
+returns jsonb language sql security invoker set search_path='' as $wrapper$
+select ae_promo_private.commit_pos_v2(p_revision,p_order,p_device);
+$wrapper$;
+revoke all on function public.artessencia_commit_promo_ready_sale_v2(bigint,jsonb,text) from public,anon;
+grant execute on function public.artessencia_commit_promo_ready_sale_v2(bigint,jsonb,text) to authenticated;
