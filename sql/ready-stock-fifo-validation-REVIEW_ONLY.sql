@@ -93,8 +93,8 @@ $validate$;
 REVOKE ALL ON FUNCTION public.artessencia_validate_fifo_line_v20261202(jsonb,jsonb) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.artessencia_validate_fifo_line_v20261202(jsonb,jsonb) TO authenticated;
 
--- Replace the sale RPC only after promotion, refund and older-client compatibility tests.
-CREATE OR REPLACE FUNCTION public.artessencia_commit_ready_sale_v1(p_revision bigint,p_order jsonb,p_device text)
+-- Versioned endpoint: v1 remains available for legacy clients and pending requests.
+CREATE OR REPLACE FUNCTION public.artessencia_commit_ready_sale_v2(p_revision bigint,p_order jsonb,p_device text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path TO ''
 AS $fn$
 DECLARE
@@ -192,5 +192,5 @@ BEGIN
  RETURN jsonb_build_object('state',to_jsonb(s),'orders',jsonb_build_array(to_jsonb(o)),'replayed',false);
 END;
 $fn$;
-REVOKE ALL ON FUNCTION public.artessencia_commit_ready_sale_v1(bigint,jsonb,text) FROM PUBLIC,anon;
-GRANT EXECUTE ON FUNCTION public.artessencia_commit_ready_sale_v1(bigint,jsonb,text) TO authenticated;
+REVOKE ALL ON FUNCTION public.artessencia_commit_ready_sale_v2(bigint,jsonb,text) FROM PUBLIC,anon;
+GRANT EXECUTE ON FUNCTION public.artessencia_commit_ready_sale_v2(bigint,jsonb,text) TO authenticated;
