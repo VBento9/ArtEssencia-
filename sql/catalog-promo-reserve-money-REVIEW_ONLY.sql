@@ -34,7 +34,7 @@ begin
   return r.application;
  end if;
  if exists(select 1 from public.ae_promo_codes_v1 z where z.user_id=p_owner and z.state='reserved' and z.application->>'reservationKind'='catalog_request' and z.application->>'requestId'=p_request::text) then raise exception 'PROMO_REQUEST_ALREADY_RESERVED';end if;
- if r.state not in ('generated','printed','delivered') or c.data->>'state' is distinct from 'active' or today<(c.data->>'start')::date or today>(c.data->>'end')::date or today>r.expires then raise exception 'PROMO_UNAVAILABLE';end if;
+ if r.state not in ('generated','printed','delivered') or c.data->>'start' is null or c.data->>'end' is null or c.data->>'state' is distinct from 'active' or today<(c.data->>'start')::date or today>(c.data->>'end')::date or today>r.expires then raise exception 'PROMO_UNAVAILABLE';end if;
  if coalesce((c.data->>'perCustomer')::int,1)>0 and (select count(*) from public.ae_promo_codes_v1 z where z.user_id=p_owner and z.campaign_id=c.id and z.customer_id=client and z.state in ('reserved','used'))>=coalesce((c.data->>'perCustomer')::int,1) then raise exception 'PROMO_CUSTOMER_LIMIT';end if;
  for line in select value from jsonb_array_elements(p_lines) loop
   if jsonb_typeof(line) is distinct from 'object' or line->>'price_mode' is distinct from 'fixed' or nullif(line->>'product_ref','') is null or jsonb_typeof(line->'quantity') is distinct from 'number' or jsonb_typeof(line->'unit_price') is distinct from 'number' then raise exception 'PROMO_PRICE_PENDING';end if;
@@ -50,9 +50,9 @@ begin
  if discount<=0 then raise exception 'PROMO_ORDER_NOT_ELIGIBLE';end if;
  select coalesce(sum(coalesce((z.application->>'discount')::numeric,0)+coalesce((z.prize->>'costCents')::numeric,0)/100),0) into exposure from public.ae_promo_codes_v1 z where z.user_id=p_owner and z.campaign_id=c.id and z.state in ('reserved','used');
  if c.data->>'budgetCents' is null or exposure+discount+coalesce((v->>'costCents')::numeric,0)/100>(c.data->>'budgetCents')::numeric/100 then raise exception 'PROMO_BUDGET_EXCEEDED';end if;
- result:=jsonb_build_object('reservationKind','catalog_request','requestId',p_request,'requestLines',p_lines,'previousState',r.state,'code',r.code,'campaignId',c.id,'subtotal',sub,'discount',discount,'total',sub-discount);
+ result:=jsonb_build_object('reservationKind','catalog_request','requestId',p_request,'requestLines',p_lines,'previousState',r.state,'previousCustomer',r.customer_id,'code',r.code,'campaignId',c.id,'subtotal',sub,'discount',discount,'total',sub-discount);
  update public.ae_promo_codes_v1 set state='reserved',redemption_order_id=null,customer_id=client,application=result,updated_at=now() where code=r.code and user_id=p_owner;
- insert into public.ae_promo_events_v1(user_id,code,campaign_id,action,operator_id,details) values(p_owner,r.code,c.id,'reserved',null,jsonb_build_object('reservationKind','catalog_request','requestId',p_request));
+ insert into public.ae_promo_events_v1(user_id,code,campaign_id,action,operator_id,details) values(p_owner,r.code,c.id,'reserved',p_owner,jsonb_build_object('reservationKind','catalog_request','requestId',p_request,'actor','public_catalog'));
  return result;
 end $$;
 revoke all on function ae_promo_private.reserve_catalog_money_v1(uuid,uuid,text,text,jsonb) from public,anon,authenticated,service_role;
