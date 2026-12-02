@@ -1,0 +1,25 @@
+name: Cost and margin integrity
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'version.json'
+      - 'material-margin-impact.js'
+      - 'ready-stock.js'
+      - 'direct-sale-pos.js'
+      - 'tests/*20261202.test.cjs'
+      - '.github/workflows/cost-margin-integrity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cost-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/check_pwa_release_versions.cjs
+      - run: node --test tests/cost-margin-integrity-20261202.test.cjs tests/ready-stock-valuation-20261202.test.cjs tests/material-margin-impact-20261202.test.cjs
