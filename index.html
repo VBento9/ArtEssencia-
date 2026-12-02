@@ -26,6 +26,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
+<script src="material-margin-impact.js"></script>
 <link rel="icon" href="icon-192.png">
 <title>ArtEssencia Backoffice</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4118,6 +4119,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <button class="btn" onclick="renderCosts()">Atualizar</button>
     </div>
     <div class="costs-summary" id="costKpis"></div>
+    <details class="card" id="materialMarginImpactPanelV20261202"><summary><strong>Impacto de alterações de custo</strong> <span id="materialMarginImpactCountV20261202"></span></summary><p class="muted">Estimativas à data de cada movimento. O PVP não é alterado por esta análise. Não representa a margem de vendas anteriores.</p><div id="materialMarginImpactRowsV20261202"></div></details>
 
 <div class="cost-tabs-v1927" role="tablist" aria-label="Áreas de custos"><button id="costTabrecipes" type="button" role="tab" aria-controls="costPanelrecipes" aria-selected="true" tabindex="0" onclick="showCostTabV1927('recipes')" onkeydown="costTabKeyV1927(event,'recipes')">Fichas técnicas</button><button id="costTabproducts" type="button" role="tab" aria-controls="costPanelproducts" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('products')" onkeydown="costTabKeyV1927(event,'products')">Produtos</button><button id="costTabmaterials" type="button" role="tab" aria-controls="costPanelmaterials" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('materials')" onkeydown="costTabKeyV1927(event,'materials')">Matérias-primas</button><button id="costTabpackaging" type="button" role="tab" aria-controls="costPanelpackaging" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('packaging')" onkeydown="costTabKeyV1927(event,'packaging')">Embalagens</button><button id="costTabpricing" type="button" role="tab" aria-controls="costPanelpricing" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('pricing')" onkeydown="costTabKeyV1927(event,'pricing')">Precificação</button></div><div id="costPanelrecipes" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabrecipes" data-details="false"><section class="card costs-card costs-recipe-section-v1720">
         <div class="costs-card-head"><div><div class="section-title" style="margin:0">Ficha técnica por produto</div><small>Cada quantidade corresponde ao consumo de uma unidade do produto selecionado.</small></div></div>
@@ -6590,6 +6592,13 @@ async function completeProductionAtomicV1926(run,orders){
  finally{productionBusyV1926=false}
  return resumeProductionV1926();
 }
+function productionPendingRpcV20261202(pending){
+ if(pending.kind==='ready_sale'){
+  const version=pending.rpcVersion===2?'v2':'v1';
+  return (pending.args.p_order.promoCode&&pending.args.p_order.status!=='Cancelado'?'artessencia_commit_promo_ready_sale_':'artessencia_commit_ready_sale_')+version;
+ }
+ return pending.kind==='ready_stock'?'artessencia_register_ready_stock_v1':'artessencia_complete_production_backoffice_v1';
+}
 async function resumeProductionV1926(){
  if(productionBusyV1926)return false;
  const pending=productionPendingV1926();if(!pending)return false;
@@ -6598,7 +6607,7 @@ async function resumeProductionV1926(){
  try{
   const user=await ensureCloudSession();if(!user||user.id!==pending.userId)throw new Error('Inicia sessão com a conta que iniciou esta produção.');
   if(navigator.onLine===false)throw new Error('Sem internet. Liga a rede e volta a verificar.');
-  const {data,error}=await cloudClient.rpc(pending.kind==='ready_sale'?(pending.args.p_order.promoCode&&pending.args.p_order.status!=='Cancelado'?'artessencia_commit_promo_ready_sale_v1':'artessencia_commit_ready_sale_v1'):pending.kind==='ready_stock'?'artessencia_register_ready_stock_v1':'artessencia_complete_production_backoffice_v1',pending.args);
+  const {data,error}=await cloudClient.rpc(productionPendingRpcV20261202(pending),pending.args);
   if(error){
    // These are explicit PostgreSQL rejections: the transaction rolled back.
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
@@ -8245,9 +8254,11 @@ function filteredOrders(){
  const m=+(document.getElementById('dashMonth')?.value||0);
  return db.orders.filter(o=>{if(!completed(o))return false;const d=dashboardOrderPeriodDateV1831(o);return !!d&&d.getFullYear()===y&&(m===0||d.getMonth()+1===m)})
 }
+function knownLineCostV20261202(value){return (typeof value==='number'||(typeof value==='string'&&value.trim()!==''))&&Number.isFinite(Number(value))&&Number(value)>=0;}
 function dashboardLineCostComponentsV1769(line){
  const qty=Math.max(0,Number(line?.qty)||0),unitCost=Math.max(0,Number(line?.cost)||0);
  if(!line||['quote_discount','quote_adjustment'].includes(line.type))return {materials:0,labor:0,fixed:0,other:0,total:0,estimated:false};
+ if(!knownLineCostV20261202(line.cost))return {materials:0,labor:0,fixed:0,other:0,total:0,estimated:true,missing:true};
  if(line.type==='quote_extra')return {materials:0,labor:0,fixed:0,other:unitCost*qty,total:unitCost*qty,estimated:false};
  const saved=line.costBreakdownSnapshotV1769;
  if(saved&&typeof saved==='object'){
@@ -8267,28 +8278,30 @@ function dashboardLineCostComponentsV1769(line){
  return {materials:0,labor:0,fixed:0,other:unitCost*qty,total:unitCost*qty,estimated:true};
 }
 function dashboardProductionMaterialCostV1769(order){
- let found=false,cost=0,includesPackaging=false;
+ let found=false,cost=0,includesPackaging=false,incomplete=false;
  for(const run of (db.productionRuns||[])){
    if(!(run?.orders||[]).some(id=>String(id)===String(order?.id)))continue;
-   const needs=productionRunOrderNeedsV148(order,run);if(!needs)continue;
-   let runCost=0;for(const [name,qty] of Object.entries(needs)){const uc=Number(run.materialUnitCosts?.[name]);if(!Number.isFinite(uc))continue;found=true;runCost+=(Number(qty)||0)*uc;if(String(name)===String(order?.box||''))includesPackaging=true}
+   const needs=productionRunOrderNeedsV148(order,run);if(!needs){incomplete=true;continue;}
+   let runCost=0;for(const [name,qty] of Object.entries(needs)){const raw=run.materialUnitCosts?.[name];if(!knownLineCostV20261202(raw)){incomplete=true;continue;}const uc=Number(raw);found=true;runCost+=(Number(qty)||0)*uc;if(String(name)===String(order?.box||''))includesPackaging=true}
    cost+=runCost;
  }
- return {found,cost,includesPackaging};
+ return {found,cost,includesPackaging,incomplete};
 }
 function dashboardOrderCostComponentsV1769(order){
- let materials=0,labor=0,fixed=0,other=0,estimated=false;
- for(const line of (order?.items||[])){const c=dashboardLineCostComponentsV1769(line);materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated}
+ let materials=0,labor=0,fixed=0,other=0,estimated=false,missing=false;
+ for(const line of (order?.items||[])){const c=dashboardLineCostComponentsV1769(line);materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;}
  const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
- const prod=dashboardProductionMaterialCostV1769(order);
- if(prod.found){
+ const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
+ const recordedMaterials=prod.found&&!prod.incomplete?prod.cost+(prod.includesPackaging?0:boxCost):null;
+ let usedProduction=false;
+ if(recordedMaterials!==null&&!missing){
    const snapshotMaterials=materials+boxCost,productionMaterials=prod.cost+(prod.includesPackaging?0:boxCost);
    const tolerance=Math.max(.05,snapshotMaterials*.05);
-   if(snapshotMaterials<=0||Math.abs(productionMaterials-snapshotMaterials)<=tolerance)materials=productionMaterials;
+   if(snapshotMaterials>0&&Math.abs(productionMaterials-snapshotMaterials)<=tolerance){materials=productionMaterials;usedProduction=true;}
    else{materials=snapshotMaterials;estimated=true}
  }else materials+=boxCost;
  const total=materials+labor+fixed+other;
- return {materials,labor,fixed,other,total,estimated:estimated||!prod.found,productionMaterials:prod.found};
+ return {materials,labor,fixed,other,total,estimated:estimated||!usedProduction,productionMaterials:usedProduction,missing,plannedMaterials,recordedMaterials,materialVariance:recordedMaterials===null||missing?null:recordedMaterials-plannedMaterials};
 }
 function dashboardCashPeriodV1769(){
  const y=+(document.getElementById('dashYear')?.value||new Date().getFullYear()),m=+(document.getElementById('dashMonth')?.value||0);let incoming=0,outgoing=0;
@@ -8296,10 +8309,10 @@ function dashboardCashPeriodV1769(){
  return {incoming,outgoing,balance:incoming-outgoing};
 }
 function dashboardProfitabilityV1769(){
- const orders=filteredOrders();let sales=0,paid=0,materials=0,labor=0,fixed=0,other=0,legacyOrders=0,productionActual=0;
- for(const o of orders){const c=calcOrder(o),b=dashboardOrderCostComponentsV1769(o);sales+=c.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),c.total);materials+=b.materials;labor+=b.labor;fixed+=b.fixed;other+=b.other;if(b.estimated)legacyOrders++;if(b.productionMaterials)productionActual++}
+ const orders=filteredOrders();let sales=0,paid=0,materials=0,labor=0,fixed=0,other=0,legacyOrders=0,productionActual=0,missingOrders=0,varianceOrders=0,materialVariance=0,observedPlanned=0,observedRecorded=0;
+ for(const o of orders){const c=calcOrder(o),b=dashboardOrderCostComponentsV1769(o);sales+=c.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),c.total);materials+=b.materials;labor+=b.labor;fixed+=b.fixed;other+=b.other;if(b.estimated)legacyOrders++;if(b.productionMaterials)productionActual++;if(b.missing)missingOrders++;if(b.materialVariance!==null){varianceOrders++;materialVariance+=b.materialVariance;observedPlanned+=b.plannedMaterials;observedRecorded+=b.recordedMaterials;}}
  const costTotal=materials+labor+fixed+other,profit=sales-costTotal,margin=sales?profit/sales:0,cash=dashboardCashPeriodV1769();
- return {orders:orders.length,sales,paid,due:Math.max(0,sales-paid),materials,labor,fixed,other,costTotal,profit,margin,legacyOrders,productionActual,cash};
+ return {orders:orders.length,sales,paid,due:Math.max(0,sales-paid),materials,labor,fixed,other,costTotal,profit,margin,legacyOrders,productionActual,missingOrders,varianceOrders,materialVariance,observedPlanned,observedRecorded,cash};
 }
 function renderDashboardProfitabilityV1769(data=dashboardProfitabilityV1769()){
  const el=document.getElementById('dashboardProfitabilityV1769'),note=document.getElementById('dashboardProfitabilityNoteV1769');if(!el)return;
@@ -8310,15 +8323,16 @@ function renderDashboardProfitabilityV1769(data=dashboardProfitabilityV1769()){
   ['➕','Outros custos',data.other,'Custos específicos dos produtos'],
   ['🧾','Custo total',data.costTotal,'Materiais + trabalho + gerais + outros'],
   ['💶','Lucro calculado',data.profit,'Vendas menos custo total'],
-  ['％','Margem real',data.margin,'Lucro ÷ vendas',true],
+  ['％','Margem estimada',data.margin,'Lucro ÷ vendas',true],
   ['↘','Saídas de caixa',data.cash.outgoing,'Compras/despesas pagas no período',false,true]
  ];
- el.innerHTML=rows.map(([icon,label,value,help,isPct,isCash])=>`<div class="dashboard-profit-card-v1769${label==='Lucro calculado'?(value>=0?' good':' bad'):''}${isCash?' cash':''}"><span class="dashboard-profit-icon-v1769">${icon}</span><div><small>${label}</small><strong>${isPct?pct(value):euro(value)}</strong><em>${help}</em></div></div>`).join('');
- const hundred=data.sales>0?{m:data.materials/data.sales*100,l:data.labor/data.sales*100,f:data.fixed/data.sales*100,o:data.other/data.sales*100,p:data.profit/data.sales*100}:null;
- const hundredText=hundred?`De cada 100 € vendidos: ${hundred.m.toFixed(1).replace('.',',')} € materiais · ${hundred.l.toFixed(1).replace('.',',')} € trabalho · ${hundred.f.toFixed(1).replace('.',',')} € custos gerais · ${hundred.o.toFixed(1).replace('.',',')} € outros · ${hundred.p.toFixed(1).replace('.',',')} € lucro.`:'Sem vendas no período selecionado.';
- const legacy=data.legacyOrders?` ${data.legacyOrders} encomenda(s) antiga(s) não têm decomposição histórica completa; o custo total congelado foi preservado e apenas a repartição por componente é estimada.`:'';
+ el.innerHTML=rows.map(([icon,label,value,help,isPct,isCash])=>`<div class="dashboard-profit-card-v1769${label==='Lucro calculado'?(value>=0?' good':' bad'):''}${isCash?' cash':''}"><span class="dashboard-profit-icon-v1769">${icon}</span><div><small>${label}</small><strong>${data.missingOrders&&!isCash?'—':isPct?pct(value):euro(value)}</strong><em>${help}</em></div></div>`).join('');
+ const hundred=data.sales>0&&!data.missingOrders?{m:data.materials/data.sales*100,l:data.labor/data.sales*100,f:data.fixed/data.sales*100,o:data.other/data.sales*100,p:data.profit/data.sales*100}:null;
+ const hundredText=hundred?`De cada 100 € vendidos: ${hundred.m.toFixed(1).replace('.',',')} € materiais · ${hundred.l.toFixed(1).replace('.',',')} € trabalho · ${hundred.f.toFixed(1).replace('.',',')} € custos gerais · ${hundred.o.toFixed(1).replace('.',',')} € outros · ${hundred.p.toFixed(1).replace('.',',')} € lucro.`:data.missingOrders?'Rentabilidade indisponível: existem encomendas sem custo histórico registado.':'Sem vendas no período selecionado.';
+ const legacy=data.legacyOrders?` ${data.legacyOrders} encomenda(s) incluem custos estimados ou sem consumo validado; os valores não representam lucro efetivo certificado.`:'';
  const production=data.productionActual?` Materiais de ${data.productionActual} encomenda(s) usam o custo registado na Produção.`:'';
- if(note)note.innerHTML=`<strong>${hundredText}</strong><span>“Saídas de caixa” é fluxo financeiro (compras/despesas) e não entra novamente no custo dos produtos, evitando dupla contagem.${production}${legacy}</span>`;
+ const variance=data.varianceOrders?` Comparação de materiais em ${data.varianceOrders} encomenda(s): previsto ${euro(data.observedPlanned)}; registado na produção ${euro(data.observedRecorded)}; diferença ${euro(data.materialVariance)}. Divergências fora da tolerância exigem reconciliação, não são descartadas como se fossem custo real.`:'';
+ if(note)note.innerHTML=`<strong>${hundredText}</strong><span>“Saídas de caixa” é fluxo financeiro (compras/despesas) e não entra novamente no custo dos produtos, evitando dupla contagem.${production}${legacy}${variance}</span>`;
 }
 function dash(){
  const v=filteredOrders(),p=dashboardProfitabilityV1769(),pending=v.filter(o=>o.status!=='Entregue').length,stockLow=db.stock.filter(x=>+x.qty<=+x.min).length;
@@ -8417,7 +8431,7 @@ function sendReadyPaymentWhatsAppV20261013(id){
 function sendSMS(id){const o=db.orders.find(x=>x.id===id);if(!o)return;const phone=normalizePhone(o.contact);if(!phone)return toast('Cliente sem número de telemóvel');location.href='sms:'+phone+'?body='+encodeURIComponent(orderMessage(id))}
 function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const sales=os.reduce((a,o)=>a+calcOrder(o).total,0),profit=os.reduce((a,o)=>a+calcOrder(o).profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div><div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div></div><div class="trend-label">${x.label}</div></div>`).join('')}
 function dashboardKpiGo(label){
- const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem real':'reports','Pendentes':'orders','Stock baixo':'stock'};
+ const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem estimada':'reports','Pendentes':'orders','Stock baixo':'stock'};
  go(map[label]||'dashboard');
 }
 function dashboardDailyOpen(id){
@@ -8632,8 +8646,8 @@ function renderDashboard(){
   ['✅','Recebido',euro(d.paid),'good'],
   ['⏳','Por receber',euro(d.due),d.due>0?'warn':'good'],
   ['🧾','Encomendas',d.orders,'neutral'],
-  ['📈','Lucro calculado',euro(d.profit),d.profit>=0?'good':'bad'],
-  ['％','Margem real',pct(d.margin),d.margin>=.5?'good':'neutral'],
+  ['📈','Lucro calculado',d.profitability.missingOrders?'—':euro(d.profit),d.profitability.missingOrders?'warn':d.profit>=0?'good':'bad'],
+  ['％','Margem estimada',d.profitability.missingOrders?'—':pct(d.margin),d.profitability.missingOrders?'warn':d.margin>=.5?'good':'neutral'],
   ['⚠️','Pendentes',d.pending,d.pending>0?'warn':'good'],
   ['📦','Stock baixo',d.stockLow,d.stockLow>0?'bad':'good']
  ];
@@ -9768,8 +9782,9 @@ function addStock(){
    db.stockMoves=db.stockMoves||[];
    if(nameChanged)renameStockReferencesV1737(oldName,n);
    if(changedQty)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'adjust',qty,note:'Correção manual: '+reason,beforeQty,afterQty:qty,delta:qty-beforeQty});
-   if(changedCost)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost:beforeCost,newUnitCost:unitCost,beforeQty:qty,afterQty:qty,delta:0});
+   const previousRawCost=current.unitCost;
    current.name=n;current.qty=qty;current.unitCost=unitCost;current.min=min;current.target=target;current.preferredSupplier=supplier;current.imageUrl=imageUrl;
+   if(changedCost)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost:beforeCost,newUnitCost:unitCost,beforeQty:qty,afterQty:qty,delta:0,marginImpactV20261202:materialMarginImpactCaptureV20261202(n,previousRawCost,unitCost)});
    save();resetStockFormV145(false);
    const detail=nameChanged?`Nome atualizado: ${oldName} → ${n}. As referências foram atualizadas.`:(changedQty||changedCost?n+' · correções de quantidade/custo registadas no histórico.':n+' · dados atualizados.');
    setStockSaveStateV143('saved','Alterações guardadas',detail);return toast('Alterações guardadas')
@@ -11051,11 +11066,27 @@ function voidTestPurchaseFinancialV1770(id){
  r.testVoidedV1770=true;r.testVoidedAtV1770=new Date().toISOString();r.testVoidedReasonV1770='Limpeza de dados de teste com movimentos de stock posteriores';
  save();renderAll();toast(removed?'Compra de teste retirada das contas e da Caixa':'Compra de teste marcada como anulada nas contas')
 }
+function materialMarginImpactCaptureV20261202(item,before,after){
+ const api=window.ArtEssenciaMarginImpactV20261202;if(!api)return [];
+ const products=(db.products||[]).filter(productUsableV1803),recipes=Object.fromEntries(products.map(p=>[p.code,recipeLinesForCodeV1805(p.code)]));
+ return api.impact({item,before,after,products,recipes,stock:db.stock||[],costFor:productCostBreakdownV110,targetFor:p=>pricingProductMarginPctV1745(p)/100,recommendedFor:pricingSalePriceV1744});
+}
+function renderMaterialMarginImpactV20261202(){
+ const el=document.getElementById('materialMarginImpactRowsV20261202'),count=document.getElementById('materialMarginImpactCountV20261202'),api=window.ArtEssenciaMarginImpactV20261202;if(!el||!api)return;
+ const events=api.recentEvents(db.purchases,db.stockMoves,p=>purchaseStatusV135(p)==='received',purchaseIsTestVoidedV1770);
+ if(count)count.textContent=events.length?'('+events.length+' movimentos)':'';
+ const fmt=v=>typeof v==='number'&&Number.isFinite(v)?euro(v):'N/D',percent=v=>typeof v==='number'&&Number.isFinite(v)?(v*100).toLocaleString('pt-PT',{maximumFractionDigits:1})+'%':'N/D';
+ const labels={unknown:'Dados insuficientes',no_price:'Sem PVP',loss:'Abaixo do custo',below:'Margem abaixo do objetivo',ok:'Margem dentro do objetivo'};
+ el.innerHTML=events.slice(0,10).map(e=>'<details><summary>'+escapeHtml(e.item||'')+' · '+escapeHtml(String(e.date||'').slice(0,10))+' · '+e.rows.length+' produto(s)</summary>'+e.rows.map(r=>'<p><strong>'+escapeHtml(r.name||r.code||'')+'</strong> · '+escapeHtml(labels[r.status]||'Por rever')+'<br>Custo: '+fmt(r.costBefore)+' → '+fmt(r.costAfter)+' · PVP à data: '+fmt(r.price)+'<br>Margem: '+percent(r.marginBefore)+' → '+percent(r.marginAfter)+' · Objetivo: '+percent(r.target)+' · PVP sugerido: '+fmt(r.suggestedPrice)+'</p>').join('')+'</details>').join('')||'<p class="muted">Ainda não existem movimentos com impacto calculado.</p>';
+ if(events.length>10)el.insertAdjacentHTML('beforeend','<p class="muted">Apresentam-se os 10 movimentos mais recentes; os restantes permanecem no histórico.</p>');
+}
 function applyPurchaseEffectsV135(rec){
  const x=stockByName(rec.item);if(!x)throw new Error('Artigo de stock não encontrado');
  const q=Number(rec.qty)||0,total=Number(rec.total)||0,previousAvgUnitCost=Number(x.unitCost)||0,oldValue=(Number(x.qty)||0)*previousAvgUnitCost,newQty=(Number(x.qty)||0)+q,newValue=oldValue+total;
+ const previousRawCost=x.unitCost;
  x.qty=newQty;x.unitCost=newQty?newValue/newQty:previousAvgUnitCost;
  rec.status='received';rec.receivedDate=rec.receivedDate||rec.date||todayISO();rec.receivedAt=new Date().toISOString();rec.previousAvgUnitCost=previousAvgUnitCost;rec.newAvgUnitCost=Number(x.unitCost)||0;rec.unitCost=q?total/q:0;rec.costUpdatedAt=new Date().toISOString();
+ rec.marginImpactV20261202=materialMarginImpactCaptureV20261202(rec.item,previousRawCost,x.unitCost);
  if(rec.supplier&&!x.preferredSupplier)x.preferredSupplier=rec.supplier;
  db.costMeta[rec.item]={packQty:q,purchaseQty:rec.purchaseQtyEntered,purchaseUnit:rec.purchaseUnit,packPrice:total,updated:new Date().toISOString(),source:'Compra / custo médio'};
  if(!rec.cashId){rec.cashId=uid('CASH');db.cash.push({id:rec.cashId,date:rec.receivedDate||rec.date||todayISO(),type:'Despesa',desc:'Compra - '+rec.item,method:rec.method||'Outro',value:total,source:'purchase',purchaseId:rec.id})}
@@ -12016,7 +12047,7 @@ function productCostSnapshotV134(product,source='catalog'){
  return {cost:Number(cost)||0,costSnapshotAt:new Date().toISOString(),costSnapshotSource:source,costBreakdownSnapshotV1769:{version:1,materials:Number(b.materials)||0,labor:Number(b.labor)||0,fixed:Number(b.fixed)||0,other:Number(b.other)||0,total:Number(b.total)||0,capturedAt:new Date().toISOString(),source,estimated:false}};
 }
 function ensureLineDetailedCostSnapshotV1769(line,source='order'){
- if(!line||['quote_discount','quote_adjustment'].includes(line.type)||line.costBreakdownSnapshotV1769)return line;
+ if(!line||['quote_discount','quote_adjustment'].includes(line.type)||line.costBreakdownSnapshotV1769||!knownLineCostV20261202(line.cost))return line;
  const qp=line.quantityPricingSnapshot;if(qp&&Number(qp.units)>0){const u=Math.max(1,Number(qp.units)||1);return {...line,costBreakdownSnapshotV1769:{version:1,materials:(Number(qp.materialsCost)||0)/u,labor:(Number(qp.laborCost)||0)/u,fixed:(Number(qp.fixedCost)||0)/u,other:(Number(qp.otherCost)||0)/u,total:Number(line.cost)||Number(qp.costUnit)||0,capturedAt:new Date().toISOString(),source:'quantity_pricing',estimated:false}}}
  const code=String(line.code||''),name=normText(line.name||'');const p=(db.products||[]).find(x=>(code&&String(x.code||'')===code)||(name&&normText(x.name||'')===name));if(!p)return line;
  const b=productCostBreakdownV110(p),target=Number.isFinite(Number(line.cost))?Math.max(0,Number(line.cost)):Math.max(0,Number(b.total)||0),base=Math.max(0,Number(b.total)||0),scale=base>0?target/base:1;
@@ -12024,10 +12055,12 @@ function ensureLineDetailedCostSnapshotV1769(line,source='order'){
 }
 function ensureLineCostSnapshotV134(line,source='migration'){
  if(!line||['quote_discount','quote_adjustment'].includes(line.type))return line;
- if(Number.isFinite(Number(line.cost)))return line;
+ if(knownLineCostV20261202(line.cost))return line;
+ // Não inventar custos históricos a partir de preços atuais.
+ if(/migration/i.test(source))return line;
  const code=String(line.code||''),name=normText(line.name||'');
  const p=(db.products||[]).find(x=>(code&&String(x.code||'')===code)||(name&&normText(x.name||'')===name));
- return {...line,...productCostSnapshotV134(p,source)};
+ return p?{...line,...productCostSnapshotV134(p,source)}:line;
 }
 function ensureHistoricalCostSnapshotsV134(){
  let changed=false;
@@ -13354,10 +13387,10 @@ function applyMaterialCost(){
  const purchaseUnit=document.getElementById('costPackUnitV120')?.value||x.unit,q=convertToBaseV120(raw,purchaseUnit,x.unit);
  if(!rawText||!priceText||!Number.isFinite(raw)||!Number.isFinite(price)||!q||q<=0||price<0){setMaterialCostStateV146('error','Valores inválidos','Indique a quantidade comprada e o preço pago.');return toast('Indique uma quantidade e um preço válidos')}
  if(!reason){setMaterialCostStateV146('error','Falta justificar a atualização','Indique o motivo da correção manual do custo.');return toast('Indique o motivo da atualização do custo')}
- const previousUnitCost=Number(x.unitCost)||0,newUnitCost=price/q,now=new Date().toISOString();
+ const previousRawCost=x.unitCost,previousUnitCost=Number(x.unitCost)||0,newUnitCost=price/q,now=new Date().toISOString();
  if(Math.abs(newUnitCost-previousUnitCost)<=1e-12){setMaterialCostStateV146('error','Custo sem alteração',n+' já tem este custo unitário.');return toast('O custo calculado é igual ao custo atual')}
  x.unitCost=newUnitCost;db.costMeta[n]={packQty:q,purchaseQty:raw,purchaseUnit,packPrice:price,updated:now,source:'Correção manual',reason};
- db.stockMoves=db.stockMoves||[];db.stockMoves.push({date:now,item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost,newUnitCost,beforeQty:Number(x.qty)||0,afterQty:Number(x.qty)||0,delta:0,source:'costs_manual'});
+ db.stockMoves=db.stockMoves||[];db.stockMoves.push({date:now,item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost,newUnitCost,beforeQty:Number(x.qty)||0,afterQty:Number(x.qty)||0,delta:0,source:'costs_manual',marginImpactV20261202:materialMarginImpactCaptureV20261202(n,previousRawCost,newUnitCost)});
  save();costPackQty.value='';costPackPrice.value='';costUnitPreview.value='';const reasonInput=document.getElementById('costManualReasonV146');if(reasonInput)reasonInput.value='';setMaterialCostStateV146('saved','Custo atualizado e registado',n+' · '+formatUnitCostV145(previousUnitCost,x.unit)+' → '+formatUnitCostV145(newUnitCost,x.unit));toast('Custo atualizado em toda a app e registado no histórico')
 }
 function restoreCostProductSelectionV12628(code){
@@ -13516,6 +13549,7 @@ function renderProductRecipeEditor(){
 }
 function renderCosts(){
  ensureCostModel();if(!document.getElementById('costKpis'))return;
+ renderMaterialMarginImpactV20261202();
  populateCostSelectors();
  const avg=db.products.length?db.products.reduce((a,p)=>a+calculatedProductCost(p),0)/db.products.length:0;
  const configured=db.products.filter(p=>productManufacturedV130(p)&&productTechSheetStateV146(p).ok).length;
@@ -15264,7 +15298,7 @@ function applyReportPeriodV1927(){
 }
 function exportReportCSVV1927(kind){
  const r=reportPeriodV1927(),suffix=r.pref.replaceAll(' ','_');
- if(kind==='orders'){const rows=db.orders.filter(o=>r.matchDate(o.delivery||o.created)).map(o=>{const c=calcOrder(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost,c.profit,c.margin]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
+ if(kind==='orders'){const rows=db.orders.filter(o=>r.matchDate(o.delivery||o.created)).map(o=>{const c=reportOrderFinanceV20261202(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'']});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais'],rows)}
  if(kind==='purchases')downloadCSV('ArtEssencia_compras_'+suffix,['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.filter(p=>r.matchDate(p.receivedDate||p.date)).map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]));
  if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor','Origem'],db.cash.filter(c=>r.matchDate(c.date)).map(c=>[c.date,c.type,c.desc,c.method,c.value,c.source||'manual']));
 }
@@ -15288,6 +15322,19 @@ function costPageRowsV1927(kind,rows,describe){
  return filtered.slice(start,start+size);
 }
 
+function reportOrderFinanceV20261202(order){
+ const c=calcOrder(order),b=dashboardOrderCostComponentsV1769(order);
+ const missing=b.missing,estimated=b.estimated||missing;
+ const cost=missing?null:b.total,profit=missing?null:c.total-cost;
+ return {...c,cost,profit,margin:missing||!c.total?null:profit/c.total,missing,estimated,materialVariance:b.materialVariance};
+}
+function summarizeReportFinanceV20261202(list){
+ let total=0,paid=0,cost=0,missingOrders=0,estimatedOrders=0,variance=0,varianceOrders=0;
+ for(const o of list){const f=reportOrderFinanceV20261202(o);total+=f.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),f.total);if(f.missing)missingOrders++;else cost+=f.cost;if(f.estimated)estimatedOrders++;if(f.materialVariance!==null){variance+=f.materialVariance;varianceOrders++;}}
+ const profit=missingOrders?null:total-cost;
+ return {total,paid,due:Math.max(total-paid,0),cost:missingOrders?null:cost,profit,margin:missingOrders||!total?null:profit/total,orders:list.length,missingOrders,estimatedOrders,variance,varianceOrders};
+}
+function reportCostLabelV20261202(value,percent=false){return value===null||value===undefined?'N/D':percent?pct(value):euro(value);}
 function reportPeriodData(){
   const {y,m,pref,matchDate}=reportPeriodV1927();
   const validOrders=db.orders.filter(o=>completed(o)&&matchDate(o.delivery||o.created));
@@ -15295,8 +15342,7 @@ function reportPeriodData(){
   const openOrders=validOrders.filter(o=>o.status!=='Entregue');
   const purchases=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='received'&&matchDate(p.receivedDate||p.date));
   const cash=(db.cash||[]).filter(c=>matchDate(c.date));
-  const summarize=list=>{const total=list.reduce((s,o)=>s+calcOrder(o).total,0),paid=list.reduce((s,o)=>s+Math.min(Math.max(Number(o.paid)||0,0),calcOrder(o).total),0),cost=list.reduce((s,o)=>s+calcOrder(o).cost,0),profit=total-cost;return{total,paid,due:Math.max(total-paid,0),cost,profit,margin:total?profit/total:0,orders:list.length}};
-  const d=summarize(orders),booked=summarize(validOrders);
+  const d=summarizeReportFinanceV20261202(orders),booked=summarizeReportFinanceV20261202(validOrders);
   const qty=orders.reduce((a,o)=>a+calcOrder(o).qty,0),pending=orders.reduce((a,o)=>a+Math.max(0,calcOrder(o).total-Math.min(Math.max(Number(o.paid)||0,0),calcOrder(o).total)),0);
 
   // V1.3.7 — fluxo financeiro do período deve seguir o Caixa, não a data de entrega.
@@ -15374,8 +15420,9 @@ function makeManagementPDF(){
  newPage();
  cmds.push(pdfText(M,744,'Resumo do periodo',9,'F1'));y=716;
  const gap=8,kw=(W-M*2-gap*2)/3;
- kv('Faturacao',euro(d.total),M,kw);kv('Recebido',euro(d.paid),M+kw+gap,kw);kv('Lucro estimado',euro(d.profit),M+(kw+gap)*2,kw);y-=60;
- kv('Por receber',euro(r.pending),M,kw);kv('Custo estimado',euro(d.cost),M+kw+gap,kw);kv('Margem',pct(d.margin),M+(kw+gap)*2,kw);y-=70;
+ kv('Faturacao',euro(d.total),M,kw);kv('Recebido',euro(d.paid),M+kw+gap,kw);kv('Lucro estimado',reportCostLabelV20261202(d.profit),M+(kw+gap)*2,kw);y-=60;
+ kv('Por receber',euro(r.pending),M,kw);kv('Custo estimado',reportCostLabelV20261202(d.cost),M+kw+gap,kw);kv('Margem estimada',reportCostLabelV20261202(d.margin,true),M+(kw+gap)*2,kw);y-=70;
+ if(d.missingOrders||d.estimatedOrders){ensure(28);cmds.push(pdfText(M,y,`${d.missingOrders} sem custo; ${d.estimatedOrders} com estimativas. N/D = indisponivel.`,8,'F1'));y-=22;}
 
  section('ATIVIDADE');
  const aw=(W-M*2-gap*2)/3;
@@ -15412,7 +15459,7 @@ function makeManagementPDF(){
  out+=`trailer\n<< /Size ${objs.length} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
  return new Blob([out],{type:'application/pdf'});
 }
-function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATORIO DE GESTAO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo realizado estimado: '+euro(r.d.cost),'Lucro realizado estimado: '+euro(r.d.profit),'Margem realizada: '+pct(r.d.margin),'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
+function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATORIO DE GESTAO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
 function exportManagementPDF(){const r=reportPeriodData(),blob=makeManagementPDF(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ArtEssencia_Relatorio_'+r.pref+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function previewManagementReport(){const blob=makeManagementPDF(),u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
 
@@ -15906,8 +15953,8 @@ function renderReports(){
  if(kpis)kpis.innerHTML=[
    ['Faturação realizada',euro(d.total),'Encomendas entregues no período'],
    ['Recebido no período',euro(r.receivedPeriod),'Pagamentos realmente recebidos'],
-   ['Lucro realizado',euro(d.profit),'Faturação menos custos históricos'],
-   ['Margem realizada',pct(d.margin),'Margem das entregues'],
+   ['Lucro estimado',reportCostLabelV20261202(d.profit),d.missingOrders?'Custos históricos em falta':'Faturação menos custos calculados'],
+   ['Margem estimada',reportCostLabelV20261202(d.margin,true),'Margem das entregues; não certificada'],
    ['Saldo de caixa',euro(r.cashNet),'Entradas menos saídas do período'],
    ['Unidades',r.qty,'Unidades entregues']
  ].map(([label,value,note])=>`<div class="card report-kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
@@ -15920,8 +15967,11 @@ function renderReports(){
    ['Por receber das entregues',euro(r.pending)],
    ['Carteira total do período',euro(r.booked.total)],
    ['Encomendas ainda em aberto',r.openOrders.length],
-   ['Custo histórico das entregues',euro(d.cost)],
-   ['Lucro realizado estimado',euro(d.profit)],
+   ['Custo calculado das entregues',reportCostLabelV20261202(d.cost)],
+   ['Lucro estimado',reportCostLabelV20261202(d.profit)],
+   ['Encomendas sem custo histórico',d.missingOrders],
+   ['Encomendas com custos estimados',d.estimatedOrders],
+   ['Desvio de materiais (registado − previsto)',d.varianceOrders?euro(d.variance):'N/D'],
    ['Compras recebidas',euro(purchasesTotal)],
    ['Pagamentos de compras no Caixa',euro(r.purchaseCashTotal)],
    ['Taxas de pagamento online',euro(r.gatewayFees)],
@@ -15936,15 +15986,17 @@ function renderReports(){
 
  const productMap={};
  (r.orders||[]).forEach(o=>(o.items||[]).forEach(i=>{
+   if(['quote_discount','quote_adjustment','quote_extra'].includes(i.type))return;
    const name=i.name||i.code||'Produto';
-   if(!productMap[name])productMap[name]={qty:0,total:0,cost:0};
+   if(!productMap[name])productMap[name]={qty:0,total:0,cost:0,missing:false};
+   if(!knownLineCostV20261202(i.cost))productMap[name].missing=true;
    productMap[name].qty+=(Number(i.qty)||0);
    productMap[name].total+=(Number(i.qty)||0)*(Number(i.price)||0);
    productMap[name].cost+=(Number(i.qty)||0)*(Number(i.cost)||0);
  }));
  const products=document.getElementById('reportProducts');
  const prodRows=Object.entries(productMap).sort((a,b)=>b[1].qty-a[1].qty);
- if(products)products.innerHTML=prodRows.length?prodRows.slice(0,10).map(([name,x],idx)=>`<div class="report-product"><span class="report-rank">${idx+1}</span><div><strong>${escapeHtml(name)}</strong><small>${x.qty} un. · margem ${x.total?pct((x.total-x.cost)/x.total):'—'}</small></div><strong>${euro(x.total)}</strong></div>`).join(''):'<div class="empty">Sem produtos vendidos no período</div>';
+ if(products)products.innerHTML=prodRows.length?prodRows.slice(0,10).map(([name,x],idx)=>`<div class="report-product"><span class="report-rank">${idx+1}</span><div><strong>${escapeHtml(name)}</strong><small>${x.qty} un. · margem prevista (antes de descontos globais) ${!x.missing&&x.total?pct((x.total-x.cost)/x.total):'N/D'}</small></div><strong>${euro(x.total)}</strong></div>`).join(''):'<div class="empty">Sem produtos vendidos no período</div>';
 
  const activity=document.getElementById('reportActivity');
  if(activity)activity.innerHTML=[
