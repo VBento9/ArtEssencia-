@@ -43,6 +43,21 @@ begin
  if length(v_code)>45 then raise exception 'Referência demasiado extensa'; end if;
  if v_token !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$'
  then raise exception 'Identificador de pedido inválido'; end if;
+ -- Recover an already committed request before checking the live catalogue or lead times.
+ -- Serialize replay by request token, even across different contact numbers.
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('catalog-token:'||v_owner::text||':'||v_token,0));
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text||':'||v_phone,0));
+ select request_id,personalization into v_existing,v_prior from public.artessencia_shop_event_requests
+ where user_id=v_owner and personalization->>'source'='catalog'
+ and personalization->>'request_kind'='catalog_contact'
+ and personalization->>'client_request_id'=v_token
+ limit 1;
+ if v_existing is not null then
+  if v_prior ? 'submissionFingerprint' then
+   if v_prior->>'submissionFingerprint' is distinct from v_fingerprint then raise exception 'O pedido já foi enviado com dados diferentes';end if;
+  elsif v_promo<>'' then raise exception 'O pedido já foi enviado. Cria um novo pedido para aplicar um código';end if;
+  return v_existing;
+ end if;
  if v_multi then
   if v_kind<>'order' or jsonb_typeof(p_payload#>'{requested_order,items}') is distinct from 'array' then raise exception 'Lista de artigos inválida';end if;
   if jsonb_array_length(p_payload#>'{requested_order,items}') not between 1 and 50 then raise exception 'Seleciona entre 1 e 50 linhas';end if;
@@ -98,20 +113,6 @@ begin
    v_requested:=jsonb_build_object('version',2,'items',v_lines);
    v_quantity:=v_total; v_code:='';
   end if;
- end if;
- -- Serialize replay by request token, even across different contact numbers.
- perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('catalog-token:'||v_owner::text||':'||v_token,0));
- perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text||':'||v_phone,0));
- select request_id,personalization into v_existing,v_prior from public.artessencia_shop_event_requests
- where user_id=v_owner and personalization->>'source'='catalog'
- and personalization->>'request_kind'='catalog_contact'
- and personalization->>'client_request_id'=v_token
- limit 1;
- if v_existing is not null then
-  if v_prior ? 'submissionFingerprint' then
-   if v_prior->>'submissionFingerprint' is distinct from v_fingerprint then raise exception 'O pedido já foi enviado com dados diferentes';end if;
-  elsif v_promo<>'' then raise exception 'O pedido já foi enviado. Cria um novo pedido para aplicar um código';end if;
-  return v_existing;
  end if;
  -- Encerramento do Catálogo impede novas encomendas; não consulta o estado da Loja.
  -- Uma repetição de um pedido já recebido mantém a referência original.
