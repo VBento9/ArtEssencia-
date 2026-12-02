@@ -15271,7 +15271,7 @@ function applyReportPeriodV1927(){
 }
 function exportReportCSVV1927(kind){
  const r=reportPeriodV1927(),suffix=r.pref.replaceAll(' ','_');
- if(kind==='orders'){const rows=db.orders.filter(o=>r.matchDate(o.delivery||o.created)).map(o=>{const c=calcOrder(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost,c.profit,c.margin]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
+ if(kind==='orders'){const rows=db.orders.filter(o=>r.matchDate(o.delivery||o.created)).map(o=>{const c=reportOrderFinanceV20261202(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'']});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais'],rows)}
  if(kind==='purchases')downloadCSV('ArtEssencia_compras_'+suffix,['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.filter(p=>r.matchDate(p.receivedDate||p.date)).map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]));
  if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor','Origem'],db.cash.filter(c=>r.matchDate(c.date)).map(c=>[c.date,c.type,c.desc,c.method,c.value,c.source||'manual']));
 }
@@ -15295,6 +15295,19 @@ function costPageRowsV1927(kind,rows,describe){
  return filtered.slice(start,start+size);
 }
 
+function reportOrderFinanceV20261202(order){
+ const c=calcOrder(order),b=dashboardOrderCostComponentsV1769(order);
+ const missing=b.missing,estimated=b.estimated||missing;
+ const cost=missing?null:b.total,profit=missing?null:c.total-cost;
+ return {...c,cost,profit,margin:missing||!c.total?null:profit/c.total,missing,estimated,materialVariance:b.materialVariance};
+}
+function summarizeReportFinanceV20261202(list){
+ let total=0,paid=0,cost=0,missingOrders=0,estimatedOrders=0,variance=0,varianceOrders=0;
+ for(const o of list){const f=reportOrderFinanceV20261202(o);total+=f.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),f.total);if(f.missing)missingOrders++;else cost+=f.cost;if(f.estimated)estimatedOrders++;if(f.materialVariance!==null){variance+=f.materialVariance;varianceOrders++;}}
+ const profit=missingOrders?null:total-cost;
+ return {total,paid,due:Math.max(total-paid,0),cost:missingOrders?null:cost,profit,margin:missingOrders||!total?null:profit/total,orders:list.length,missingOrders,estimatedOrders,variance,varianceOrders};
+}
+function reportCostLabelV20261202(value,percent=false){return value===null||value===undefined?'N/D':percent?pct(value):euro(value);}
 function reportPeriodData(){
   const {y,m,pref,matchDate}=reportPeriodV1927();
   const validOrders=db.orders.filter(o=>completed(o)&&matchDate(o.delivery||o.created));
@@ -15302,8 +15315,7 @@ function reportPeriodData(){
   const openOrders=validOrders.filter(o=>o.status!=='Entregue');
   const purchases=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='received'&&matchDate(p.receivedDate||p.date));
   const cash=(db.cash||[]).filter(c=>matchDate(c.date));
-  const summarize=list=>{const total=list.reduce((s,o)=>s+calcOrder(o).total,0),paid=list.reduce((s,o)=>s+Math.min(Math.max(Number(o.paid)||0,0),calcOrder(o).total),0),cost=list.reduce((s,o)=>s+calcOrder(o).cost,0),profit=total-cost;return{total,paid,due:Math.max(total-paid,0),cost,profit,margin:total?profit/total:0,orders:list.length}};
-  const d=summarize(orders),booked=summarize(validOrders);
+  const d=summarizeReportFinanceV20261202(orders),booked=summarizeReportFinanceV20261202(validOrders);
   const qty=orders.reduce((a,o)=>a+calcOrder(o).qty,0),pending=orders.reduce((a,o)=>a+Math.max(0,calcOrder(o).total-Math.min(Math.max(Number(o.paid)||0,0),calcOrder(o).total)),0);
 
   // V1.3.7 — fluxo financeiro do período deve seguir o Caixa, não a data de entrega.
@@ -15381,8 +15393,9 @@ function makeManagementPDF(){
  newPage();
  cmds.push(pdfText(M,744,'Resumo do periodo',9,'F1'));y=716;
  const gap=8,kw=(W-M*2-gap*2)/3;
- kv('Faturacao',euro(d.total),M,kw);kv('Recebido',euro(d.paid),M+kw+gap,kw);kv('Lucro estimado',euro(d.profit),M+(kw+gap)*2,kw);y-=60;
- kv('Por receber',euro(r.pending),M,kw);kv('Custo estimado',euro(d.cost),M+kw+gap,kw);kv('Margem',pct(d.margin),M+(kw+gap)*2,kw);y-=70;
+ kv('Faturacao',euro(d.total),M,kw);kv('Recebido',euro(d.paid),M+kw+gap,kw);kv('Lucro estimado',reportCostLabelV20261202(d.profit),M+(kw+gap)*2,kw);y-=60;
+ kv('Por receber',euro(r.pending),M,kw);kv('Custo estimado',reportCostLabelV20261202(d.cost),M+kw+gap,kw);kv('Margem estimada',reportCostLabelV20261202(d.margin,true),M+(kw+gap)*2,kw);y-=70;
+ if(d.missingOrders||d.estimatedOrders){ensure(28);cmds.push(pdfText(M,y,`${d.missingOrders} sem custo; ${d.estimatedOrders} com estimativas. N/D = indisponivel.`,8,'F1'));y-=22;}
 
  section('ATIVIDADE');
  const aw=(W-M*2-gap*2)/3;
@@ -15419,7 +15432,7 @@ function makeManagementPDF(){
  out+=`trailer\n<< /Size ${objs.length} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
  return new Blob([out],{type:'application/pdf'});
 }
-function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATORIO DE GESTAO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo realizado estimado: '+euro(r.d.cost),'Lucro realizado estimado: '+euro(r.d.profit),'Margem realizada: '+pct(r.d.margin),'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
+function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATORIO DE GESTAO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
 function exportManagementPDF(){const r=reportPeriodData(),blob=makeManagementPDF(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ArtEssencia_Relatorio_'+r.pref+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function previewManagementReport(){const blob=makeManagementPDF(),u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
 
@@ -15913,8 +15926,8 @@ function renderReports(){
  if(kpis)kpis.innerHTML=[
    ['Faturação realizada',euro(d.total),'Encomendas entregues no período'],
    ['Recebido no período',euro(r.receivedPeriod),'Pagamentos realmente recebidos'],
-   ['Lucro realizado',euro(d.profit),'Faturação menos custos históricos'],
-   ['Margem realizada',pct(d.margin),'Margem das entregues'],
+   ['Lucro estimado',reportCostLabelV20261202(d.profit),d.missingOrders?'Custos históricos em falta':'Faturação menos custos calculados'],
+   ['Margem estimada',reportCostLabelV20261202(d.margin,true),'Margem das entregues; não certificada'],
    ['Saldo de caixa',euro(r.cashNet),'Entradas menos saídas do período'],
    ['Unidades',r.qty,'Unidades entregues']
  ].map(([label,value,note])=>`<div class="card report-kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
@@ -15927,8 +15940,11 @@ function renderReports(){
    ['Por receber das entregues',euro(r.pending)],
    ['Carteira total do período',euro(r.booked.total)],
    ['Encomendas ainda em aberto',r.openOrders.length],
-   ['Custo histórico das entregues',euro(d.cost)],
-   ['Lucro realizado estimado',euro(d.profit)],
+   ['Custo calculado das entregues',reportCostLabelV20261202(d.cost)],
+   ['Lucro estimado',reportCostLabelV20261202(d.profit)],
+   ['Encomendas sem custo histórico',d.missingOrders],
+   ['Encomendas com custos estimados',d.estimatedOrders],
+   ['Desvio de materiais (registado − previsto)',d.varianceOrders?euro(d.variance):'N/D'],
    ['Compras recebidas',euro(purchasesTotal)],
    ['Pagamentos de compras no Caixa',euro(r.purchaseCashTotal)],
    ['Taxas de pagamento online',euro(r.gatewayFees)],
@@ -15943,15 +15959,17 @@ function renderReports(){
 
  const productMap={};
  (r.orders||[]).forEach(o=>(o.items||[]).forEach(i=>{
+   if(['quote_discount','quote_adjustment','quote_extra'].includes(i.type))return;
    const name=i.name||i.code||'Produto';
-   if(!productMap[name])productMap[name]={qty:0,total:0,cost:0};
+   if(!productMap[name])productMap[name]={qty:0,total:0,cost:0,missing:false};
+   if(!knownLineCostV20261202(i.cost))productMap[name].missing=true;
    productMap[name].qty+=(Number(i.qty)||0);
    productMap[name].total+=(Number(i.qty)||0)*(Number(i.price)||0);
    productMap[name].cost+=(Number(i.qty)||0)*(Number(i.cost)||0);
  }));
  const products=document.getElementById('reportProducts');
  const prodRows=Object.entries(productMap).sort((a,b)=>b[1].qty-a[1].qty);
- if(products)products.innerHTML=prodRows.length?prodRows.slice(0,10).map(([name,x],idx)=>`<div class="report-product"><span class="report-rank">${idx+1}</span><div><strong>${escapeHtml(name)}</strong><small>${x.qty} un. · margem ${x.total?pct((x.total-x.cost)/x.total):'—'}</small></div><strong>${euro(x.total)}</strong></div>`).join(''):'<div class="empty">Sem produtos vendidos no período</div>';
+ if(products)products.innerHTML=prodRows.length?prodRows.slice(0,10).map(([name,x],idx)=>`<div class="report-product"><span class="report-rank">${idx+1}</span><div><strong>${escapeHtml(name)}</strong><small>${x.qty} un. · margem prevista (antes de descontos globais) ${!x.missing&&x.total?pct((x.total-x.cost)/x.total):'N/D'}</small></div><strong>${euro(x.total)}</strong></div>`).join(''):'<div class="empty">Sem produtos vendidos no período</div>';
 
  const activity=document.getElementById('reportActivity');
  if(activity)activity.innerHTML=[
