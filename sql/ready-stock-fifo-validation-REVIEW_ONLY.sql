@@ -65,9 +65,13 @@ CREATE OR REPLACE FUNCTION public.artessencia_validate_fifo_line_v20261202(p_exp
 RETURNS boolean LANGUAGE plpgsql IMMUTABLE SECURITY INVOKER SET search_path='' AS $validate$
 DECLARE k text; a jsonb; b jsonb; i integer;
 BEGIN
+ IF jsonb_typeof(p_expected) IS DISTINCT FROM 'object' OR NOT (p_expected?'cost') OR jsonb_typeof(p_line) IS DISTINCT FROM 'object' THEN RETURN false; END IF;
  IF p_expected->'cost'='null'::jsonb THEN
-  RETURN coalesce(p_line->'cost'='null'::jsonb AND p_line->>'readyCostStatusV20261202'='unknown' AND NOT (p_line?'costBreakdownSnapshotV1769'),false);
+  IF NOT coalesce(p_line->'cost'='null'::jsonb AND p_line->>'readyCostStatusV20261202'='unknown' AND NOT (p_line?'costBreakdownSnapshotV1769'),false) THEN RETURN false; END IF;
+  -- Untracked pieces have no lot history. For tracked pieces the allocation itself must match, even if a lot cost is unknown.
+  RETURN coalesce(p_expected->'lots','[]'::jsonb)=coalesce(p_line->'readyCostLotsV20261202','[]'::jsonb);
  END IF;
+ IF jsonb_typeof(p_expected->'cost') IS DISTINCT FROM 'number' THEN RETURN false; END IF;
  IF p_line->>'readyCostStatusV20261202' IS DISTINCT FROM 'fifo_estimated' OR jsonb_typeof(p_line->'cost') IS DISTINCT FROM 'number' THEN RETURN false; END IF;
  IF abs((p_expected->>'cost')::numeric-(p_line->>'cost')::numeric)>0.0000001 THEN RETURN false; END IF;
  b:=p_line->'costBreakdownSnapshotV1769';
