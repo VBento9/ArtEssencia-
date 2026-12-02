@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.215">
+<meta name="artessencia-version" content="1.9.216">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3732,7 +3732,6 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div id="orderNotificationListV12624" class="order-notification-list-v12624"></div>
   </div>
 
-  <section id="intelligence" class="screen" aria-label="ArtEssencia Intelligence"></section>
   <section id="dashboard" class="screen active">
     <div class="dashboard-hero">
       <div>
@@ -6501,7 +6500,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.215';
+const APP_VERSION='1.9.216';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7164,9 +7163,9 @@ function installNavKeyboard(){
 
 setTimeout(installNavKeyboard,0);
 
-const pages=[['dashboard','Dashboard'],['intelligence','ArtEssencia Intelligence'],['sale','Vendas'],['orders','Encomendas'],['quotes','Orçamentos'],['production','Produção'],['costs','Custos'],['technicalLibrary','Biblioteca de Fragrâncias'],['stock','Stock'],['purchases','Compras'],['cash','Caixa'],['funds','Mapa de Fundos'],['clients','Clientes'],['email','Comunicações · Email'],['digitalStats','Estatísticas Digitais'],['reports','Relatórios'],['quantityPricing','Precificação em quantidade'],['products','Produtos'],['commercialCalendar','Calendário Comercial'],['publication','Publicação'],['catalogDigital','Catálogo Digital'],['visualCatalogs','Catálogos Visuais'],['catalogs','Catálogos'],['specialEditions','Edições Especiais'],['homepage','Homepage pública'],['socialAI','Redes Sociais / IA'],['campaigns','Campanhas'],['delivery','Entregas · futura Loja'],['legal','Informação Legal pública'],['settings','Configuração'],['cloud','Cloud Sync'],['backup','Backup']];
+const pages=[['dashboard','Dashboard'],['sale','Vendas'],['orders','Encomendas'],['quotes','Orçamentos'],['production','Produção'],['costs','Custos'],['technicalLibrary','Biblioteca de Fragrâncias'],['stock','Stock'],['purchases','Compras'],['cash','Caixa'],['funds','Mapa de Fundos'],['clients','Clientes'],['email','Comunicações · Email'],['digitalStats','Estatísticas Digitais'],['reports','Relatórios'],['quantityPricing','Precificação em quantidade'],['products','Produtos'],['commercialCalendar','Calendário Comercial'],['publication','Publicação'],['catalogDigital','Catálogo Digital'],['visualCatalogs','Catálogos Visuais'],['catalogs','Catálogos'],['specialEditions','Edições Especiais'],['homepage','Homepage pública'],['socialAI','Redes Sociais / IA'],['campaigns','Campanhas'],['delivery','Entregas · futura Loja'],['legal','Informação Legal pública'],['settings','Configuração'],['cloud','Cloud Sync'],['backup','Backup']];
 const pageIcons={
- dashboard:'🏠',intelligence:'✦',sale:'➕',orders:'🧾',quotes:'📄',production:'🛠️',costs:'🧮',technicalLibrary:'🌿',stock:'📦',purchases:'🛒',cash:'💶',funds:'📊',
+ dashboard:'🏠',sale:'➕',orders:'🧾',quotes:'📄',production:'🛠️',costs:'🧮',technicalLibrary:'🌿',stock:'📦',purchases:'🛒',cash:'💶',funds:'📊',
  clients:'👥',email:'✉️',digitalStats:'📈',reports:'📊',quantityPricing:'🧮',products:'🕯️',commercialCalendar:'🗓️',publication:'🌐',catalogDigital:'📱',visualCatalogs:'🖼️',catalogs:'🗂️',specialEditions:'🎉',homepage:'🖼️',socialAI:'✦',campaigns:'📣',delivery:'🚚',legal:'⚖️',settings:'⚙️',cloud:'☁️',backup:'💾'
 };
 const navGroupsV1857={dashboard:'Visão geral',sale:'Operação',costs:'Gestão',clients:'Clientes e comunicação',digitalStats:'Análise',products:'Conteúdo público',campaigns:'Marketing',delivery:'Loja e conformidade',settings:'Sistema'};
@@ -7947,7 +7946,6 @@ function go(id){
  if(typeof window.aeUXOpenNavGroup==='function')window.aeUXOpenNavGroup(id);
  if(typeof window.aeUXRecordPage==='function')window.aeUXRecordPage(id);
  target.classList.add('active');
- document.dispatchEvent(new CustomEvent('ae-intelligence-navigation',{detail:{page:id}}));
  requestAnimationFrame(()=>target.classList.add('screen-enter'));
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
  document.getElementById('pageTitle').textContent=pages.find(x=>x[0]===id)?.[1]||'';
@@ -16121,7 +16119,7 @@ async function boundedCloudAuthV19134(action,label,ms=20000){
 }
 function initCloudClient(){
  const cfg=cloudCfg();
- // Intelligence preview must never initialise a production Cloud client.
+ // Isolated preview must never initialise a production Cloud client.
  if(typeof location!=='undefined'&&/^art-essencia-.+\.vercel\.app$/i.test(location.hostname)&&cfg.url!=='https://thqhyetvxledlgjdtmzp.supabase.co')return null;
  if(!cfg.url||!cfg.key)return null;
  if(!window.supabase||!window.supabase.createClient){cloudLogMsg('Biblioteca Supabase indisponível');return null}
@@ -19236,9 +19234,6 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <link rel="stylesheet" href="direct-sale-pos.css">
 <script src="ready-stock.js" defer></script>
 <script src="direct-sale-pos.js" defer></script>
-<link rel="stylesheet" href="/intelligence/central-ui.css">
-<script src="/intelligence/meeting-room.js" defer></script>
-<script src="/intelligence/central-ui.js" defer></script>
 
 <link rel="stylesheet" href="promotions/campaigns.css">
 <script src="promotions/core.js" defer></script>

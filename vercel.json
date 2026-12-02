@@ -1,11 +1,5 @@
 {
-  "buildCommand": "node scripts/build_intelligence_preview.cjs",
-  "crons": [
-    {
-      "path": "/api/intelligence-worker",
-      "schedule": "15 7 * * *"
-    }
-  ],
+  "buildCommand": "node scripts/build_backoffice_preview.cjs",
   "headers": [
     {
       "source": "/",
@@ -95,11 +89,5 @@
       "source": "/conta/",
       "destination": "/index.html"
     }
-  ],
-  "ignoreCommand": "test \"$(git log -1 --format=%s)\" = 'ci(intelligence): install remote executor without app deployment'",
-  "functions": {
-    "api/intelligence-worker.js": {
-      "maxDuration": 300
-    }
-  }
+  ]
 }

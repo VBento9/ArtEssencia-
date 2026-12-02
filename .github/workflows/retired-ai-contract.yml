@@ -1,0 +1,27 @@
+name: Retired AI contract
+on:
+  pull_request:
+    paths:
+      - 'api/**'
+      - 'index.html'
+      - 'sw.js'
+      - 'stock-compact-ui.js'
+      - 'vercel.json'
+      - 'scripts/build_backoffice_preview.cjs'
+      - 'tests/retired-ai-contract.test.cjs'
+      - 'tests/promotional-preview-build.test.cjs'
+      - '.github/workflows/retired-ai-contract.yml'
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  retirement:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/retired-ai-contract.test.cjs tests/promotional-preview-build.test.cjs
+      - run: node scripts/test_ux_navigation.cjs && node scripts/test_ux_mobile_audit.cjs

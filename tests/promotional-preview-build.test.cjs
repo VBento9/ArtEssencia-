@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const {spawnSync}=require('node:child_process');
-const source=path.resolve(__dirname,'../scripts/build_intelligence_preview.cjs');
+const source=path.resolve(__dirname,'../scripts/build_backoffice_preview.cjs');
 const isolated='https://thqhyetvxledlgjdtmzp.supabase.co';
 const promo='feature/promo-campaigns-20261129';
 const intelligence='feature/intelligence-hybrid-foundation-20261126';
@@ -15,14 +15,12 @@ const promoEnv={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:promo,PROMO_ISOLATED_
 function build(overrides,expected){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ae-promo-build-'));
  try{
-  for(const folder of ['scripts','intelligence','promotions'])fs.mkdirSync(path.join(dir,folder));
-  fs.copyFileSync(source,path.join(dir,'scripts/build_intelligence_preview.cjs'));
+  for(const folder of ['scripts','promotions'])fs.mkdirSync(path.join(dir,folder));
+  fs.copyFileSync(source,path.join(dir,'scripts/build_backoffice_preview.cjs'));
   fs.writeFileSync(path.join(dir,'index.html'),html);
-  fs.writeFileSync(path.join(dir,'intelligence/worker-transport.cjs'),`module.exports={isolatedProjectUrl:${JSON.stringify(isolated)}};`);
-  fs.writeFileSync(path.join(dir,'intelligence/deployment-auth-check.cjs'),`module.exports={check:async()=>({status:'skipped'})};`);
   const assets=['core.js','campaigns.js','campaigns.css','order-integration.js'];
   for(const file of [...assets,'core.cjs','internal.sql'])fs.writeFileSync(path.join(dir,'promotions',file),file);
-  const result=spawnSync(process.execPath,['scripts/build_intelligence_preview.cjs'],{cwd:dir,env:{...promoEnv,...overrides},encoding:'utf8'});
+  const result=spawnSync(process.execPath,['scripts/build_backoffice_preview.cjs'],{cwd:dir,env:{...promoEnv,...overrides},encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);
   const output=fs.readFileSync(path.join(dir,'public/index.html'),'utf8');
   assert.ok(output.includes('const isolatedPreviewConfig='+JSON.stringify(expected)+';'));
@@ -36,5 +34,5 @@ test('promotional preview ships browser assets and only isolated public config',
 test('unknown branch fails closed even with valid promotional configuration',()=>assert.match(build({VERCEL_GIT_COMMIT_REF:'other'},{url:'',key:''}),/Configuração de ensaio indisponível/));
 test('production URL is rejected in promotional preview',()=>build({PROMO_ISOLATED_SUPABASE_URL:'https://ihtsonqnnlrxvorfrarl.supabase.co'},{url:'',key:''}));
 test('missing or secret key is rejected',()=>{build({PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY:''},{url:'',key:''});build({PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY:'sb_secret_FAKE'},{url:'',key:''});});
-test('intelligence preview retains existing branch and mode gate',()=>{const env={VERCEL_GIT_COMMIT_REF:intelligence,INTELLIGENCE_EXECUTION_MODE:'simulation',INTELLIGENCE_SUPABASE_URL:isolated,INTELLIGENCE_ISOLATED_PROJECT_URL:isolated,INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY:key};build(env,{url:isolated,key});build({...env,INTELLIGENCE_EXECUTION_MODE:'disabled'},{url:'',key:''});});
+test('retired intelligence preview always fails closed',()=>{const env={VERCEL_GIT_COMMIT_REF:intelligence,INTELLIGENCE_EXECUTION_MODE:'simulation',INTELLIGENCE_SUPABASE_URL:isolated,INTELLIGENCE_ISOLATED_PROJECT_URL:isolated,INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY:key};build(env,{url:'',key:''});build({...env,INTELLIGENCE_EXECUTION_MODE:'disabled'},{url:'',key:''});});
 test('production ships promotional assets without injecting test configuration',()=>assert.equal(build({VERCEL_ENV:'production'},null),html));

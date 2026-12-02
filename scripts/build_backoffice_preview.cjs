@@ -1,26 +1,19 @@
 'use strict';
 const fs = require('node:fs');
-const {isolatedProjectUrl} = require('../intelligence/worker-transport.cjs');
+const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
 if (process.env.VERCEL_ENV === 'preview') {
   const env = process.env;
-  const intelligencePermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/intelligence-hybrid-foundation-20261126'
-    && ['simulation','trial'].includes(env.INTELLIGENCE_EXECUTION_MODE)
-    && env.INTELLIGENCE_SUPABASE_URL === isolatedProjectUrl
-    && env.INTELLIGENCE_ISOLATED_PROJECT_URL === isolatedProjectUrl
-    && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY || '');
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const permitted = intelligencePermitted || promoPermitted;
+  const permitted = promoPermitted;
   const config = promoPermitted
     ? {url: isolatedProjectUrl, key: env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
-    : intelligencePermitted
-      ? {url: isolatedProjectUrl, key: env.INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY}
-      : {url: '', key: ''};
+    : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
   html = html.replace(marker, 'const isolatedPreviewConfig=' + JSON.stringify(config) + ';');
@@ -39,24 +32,16 @@ if (process.env.VERCEL_ENV === 'preview') {
 
 // Only ship browser assets. Vercel packages the API functions separately.
 const path = require('node:path');
-for (const directory of ['.', 'security', 'intelligence', 'promotions']) {
+for (const directory of ['.', 'security', 'promotions']) {
   if (!fs.existsSync(directory)) continue;
   const out = path.join('public', directory);
   fs.mkdirSync(out, {recursive:true});
   for (const entry of fs.readdirSync(directory, {withFileTypes:true})) {
     if (!entry.isFile()) continue;
-    if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && !(directory === 'intelligence' && entry.name.endsWith('.json'))) continue;
+    if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json') continue;
     if (directory === '.' && entry.name === 'index.html') continue;
     fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
   }
 }
 fs.writeFileSync('public/index.html', html);
 
-// A released service configuration must prove its credentials and disabled gates
-// before this controlled production rollout can replace the recovery deployment.
-require('../intelligence/deployment-auth-check.cjs').check().then(result=>{
-  if(result.status==='verified')console.log('INTELLIGENCE_AUTH_VERIFIED: identity confirmed, non-owner, execution blocked, temporary session closed.');
-}).catch(()=>{
-  console.error('INTELLIGENCE_AUTH_NOT_CONFIRMED: production deployment stopped; no AI calls made.');
-  process.exitCode=1;
-});
