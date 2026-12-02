@@ -1,5 +1,5 @@
 {
-  "buildCommand": "node scripts/build_intelligence_preview.cjs",
+  "buildCommand": "node scripts/build_backoffice_preview.cjs",
   "headers": [
     {
       "source": "/",
