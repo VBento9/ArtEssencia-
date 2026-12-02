@@ -6592,6 +6592,13 @@ async function completeProductionAtomicV1926(run,orders){
  finally{productionBusyV1926=false}
  return resumeProductionV1926();
 }
+function productionPendingRpcV20261202(pending){
+ if(pending.kind==='ready_sale'){
+  const version=pending.rpcVersion===2?'v2':'v1';
+  return (pending.args.p_order.promoCode&&pending.args.p_order.status!=='Cancelado'?'artessencia_commit_promo_ready_sale_':'artessencia_commit_ready_sale_')+version;
+ }
+ return pending.kind==='ready_stock'?'artessencia_register_ready_stock_v1':'artessencia_complete_production_backoffice_v1';
+}
 async function resumeProductionV1926(){
  if(productionBusyV1926)return false;
  const pending=productionPendingV1926();if(!pending)return false;
@@ -6600,7 +6607,7 @@ async function resumeProductionV1926(){
  try{
   const user=await ensureCloudSession();if(!user||user.id!==pending.userId)throw new Error('Inicia sessão com a conta que iniciou esta produção.');
   if(navigator.onLine===false)throw new Error('Sem internet. Liga a rede e volta a verificar.');
-  const {data,error}=await cloudClient.rpc(pending.kind==='ready_sale'?(pending.args.p_order.promoCode&&pending.args.p_order.status!=='Cancelado'?'artessencia_commit_promo_ready_sale_v1':'artessencia_commit_ready_sale_v1'):pending.kind==='ready_stock'?'artessencia_register_ready_stock_v1':'artessencia_complete_production_backoffice_v1',pending.args);
+  const {data,error}=await cloudClient.rpc(productionPendingRpcV20261202(pending),pending.args);
   if(error){
    // These are explicit PostgreSQL rejections: the transaction rolled back.
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
