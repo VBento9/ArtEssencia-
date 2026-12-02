@@ -26,6 +26,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
+<script src="material-margin-impact.js"></script>
 <link rel="icon" href="icon-192.png">
 <title>ArtEssencia Backoffice</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4118,6 +4119,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <button class="btn" onclick="renderCosts()">Atualizar</button>
     </div>
     <div class="costs-summary" id="costKpis"></div>
+    <details class="card" id="materialMarginImpactPanelV20261202"><summary><strong>Impacto de alterações de custo</strong> <span id="materialMarginImpactCountV20261202"></span></summary><p class="muted">Estimativas à data de cada movimento. O PVP não é alterado por esta análise. Não representa a margem de vendas anteriores.</p><div id="materialMarginImpactRowsV20261202"></div></details>
 
 <div class="cost-tabs-v1927" role="tablist" aria-label="Áreas de custos"><button id="costTabrecipes" type="button" role="tab" aria-controls="costPanelrecipes" aria-selected="true" tabindex="0" onclick="showCostTabV1927('recipes')" onkeydown="costTabKeyV1927(event,'recipes')">Fichas técnicas</button><button id="costTabproducts" type="button" role="tab" aria-controls="costPanelproducts" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('products')" onkeydown="costTabKeyV1927(event,'products')">Produtos</button><button id="costTabmaterials" type="button" role="tab" aria-controls="costPanelmaterials" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('materials')" onkeydown="costTabKeyV1927(event,'materials')">Matérias-primas</button><button id="costTabpackaging" type="button" role="tab" aria-controls="costPanelpackaging" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('packaging')" onkeydown="costTabKeyV1927(event,'packaging')">Embalagens</button><button id="costTabpricing" type="button" role="tab" aria-controls="costPanelpricing" aria-selected="false" tabindex="-1" onclick="showCostTabV1927('pricing')" onkeydown="costTabKeyV1927(event,'pricing')">Precificação</button></div><div id="costPanelrecipes" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabrecipes" data-details="false"><section class="card costs-card costs-recipe-section-v1720">
         <div class="costs-card-head"><div><div class="section-title" style="margin:0">Ficha técnica por produto</div><small>Cada quantidade corresponde ao consumo de uma unidade do produto selecionado.</small></div></div>
@@ -9773,8 +9775,9 @@ function addStock(){
    db.stockMoves=db.stockMoves||[];
    if(nameChanged)renameStockReferencesV1737(oldName,n);
    if(changedQty)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'adjust',qty,note:'Correção manual: '+reason,beforeQty,afterQty:qty,delta:qty-beforeQty});
-   if(changedCost)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost:beforeCost,newUnitCost:unitCost,beforeQty:qty,afterQty:qty,delta:0});
+   const previousRawCost=current.unitCost;
    current.name=n;current.qty=qty;current.unitCost=unitCost;current.min=min;current.target=target;current.preferredSupplier=supplier;current.imageUrl=imageUrl;
+   if(changedCost)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost:beforeCost,newUnitCost:unitCost,beforeQty:qty,afterQty:qty,delta:0,marginImpactV20261202:materialMarginImpactCaptureV20261202(n,previousRawCost,unitCost)});
    save();resetStockFormV145(false);
    const detail=nameChanged?`Nome atualizado: ${oldName} → ${n}. As referências foram atualizadas.`:(changedQty||changedCost?n+' · correções de quantidade/custo registadas no histórico.':n+' · dados atualizados.');
    setStockSaveStateV143('saved','Alterações guardadas',detail);return toast('Alterações guardadas')
@@ -11056,11 +11059,27 @@ function voidTestPurchaseFinancialV1770(id){
  r.testVoidedV1770=true;r.testVoidedAtV1770=new Date().toISOString();r.testVoidedReasonV1770='Limpeza de dados de teste com movimentos de stock posteriores';
  save();renderAll();toast(removed?'Compra de teste retirada das contas e da Caixa':'Compra de teste marcada como anulada nas contas')
 }
+function materialMarginImpactCaptureV20261202(item,before,after){
+ const api=window.ArtEssenciaMarginImpactV20261202;if(!api)return [];
+ const products=(db.products||[]).filter(productUsableV1803),recipes=Object.fromEntries(products.map(p=>[p.code,recipeLinesForCodeV1805(p.code)]));
+ return api.impact({item,before,after,products,recipes,stock:db.stock||[],costFor:productCostBreakdownV110,targetFor:p=>pricingProductMarginPctV1745(p)/100,recommendedFor:pricingSalePriceV1744});
+}
+function renderMaterialMarginImpactV20261202(){
+ const el=document.getElementById('materialMarginImpactRowsV20261202'),count=document.getElementById('materialMarginImpactCountV20261202'),api=window.ArtEssenciaMarginImpactV20261202;if(!el||!api)return;
+ const events=api.recentEvents(db.purchases,db.stockMoves,p=>purchaseStatusV135(p)==='received',purchaseIsTestVoidedV1770);
+ if(count)count.textContent=events.length?'('+events.length+' movimentos)':'';
+ const fmt=v=>typeof v==='number'&&Number.isFinite(v)?euro(v):'N/D',percent=v=>typeof v==='number'&&Number.isFinite(v)?(v*100).toLocaleString('pt-PT',{maximumFractionDigits:1})+'%':'N/D';
+ const labels={unknown:'Dados insuficientes',no_price:'Sem PVP',loss:'Abaixo do custo',below:'Margem abaixo do objetivo',ok:'Margem dentro do objetivo'};
+ el.innerHTML=events.slice(0,10).map(e=>'<details><summary>'+escapeHtml(e.item||'')+' · '+escapeHtml(String(e.date||'').slice(0,10))+' · '+e.rows.length+' produto(s)</summary>'+e.rows.map(r=>'<p><strong>'+escapeHtml(r.name||r.code||'')+'</strong> · '+escapeHtml(labels[r.status]||'Por rever')+'<br>Custo: '+fmt(r.costBefore)+' → '+fmt(r.costAfter)+' · PVP à data: '+fmt(r.price)+'<br>Margem: '+percent(r.marginBefore)+' → '+percent(r.marginAfter)+' · Objetivo: '+percent(r.target)+' · PVP sugerido: '+fmt(r.suggestedPrice)+'</p>').join('')+'</details>').join('')||'<p class="muted">Ainda não existem movimentos com impacto calculado.</p>';
+ if(events.length>10)el.insertAdjacentHTML('beforeend','<p class="muted">Apresentam-se os 10 movimentos mais recentes; os restantes permanecem no histórico.</p>');
+}
 function applyPurchaseEffectsV135(rec){
  const x=stockByName(rec.item);if(!x)throw new Error('Artigo de stock não encontrado');
  const q=Number(rec.qty)||0,total=Number(rec.total)||0,previousAvgUnitCost=Number(x.unitCost)||0,oldValue=(Number(x.qty)||0)*previousAvgUnitCost,newQty=(Number(x.qty)||0)+q,newValue=oldValue+total;
+ const previousRawCost=x.unitCost;
  x.qty=newQty;x.unitCost=newQty?newValue/newQty:previousAvgUnitCost;
  rec.status='received';rec.receivedDate=rec.receivedDate||rec.date||todayISO();rec.receivedAt=new Date().toISOString();rec.previousAvgUnitCost=previousAvgUnitCost;rec.newAvgUnitCost=Number(x.unitCost)||0;rec.unitCost=q?total/q:0;rec.costUpdatedAt=new Date().toISOString();
+ rec.marginImpactV20261202=materialMarginImpactCaptureV20261202(rec.item,previousRawCost,x.unitCost);
  if(rec.supplier&&!x.preferredSupplier)x.preferredSupplier=rec.supplier;
  db.costMeta[rec.item]={packQty:q,purchaseQty:rec.purchaseQtyEntered,purchaseUnit:rec.purchaseUnit,packPrice:total,updated:new Date().toISOString(),source:'Compra / custo médio'};
  if(!rec.cashId){rec.cashId=uid('CASH');db.cash.push({id:rec.cashId,date:rec.receivedDate||rec.date||todayISO(),type:'Despesa',desc:'Compra - '+rec.item,method:rec.method||'Outro',value:total,source:'purchase',purchaseId:rec.id})}
@@ -13361,10 +13380,10 @@ function applyMaterialCost(){
  const purchaseUnit=document.getElementById('costPackUnitV120')?.value||x.unit,q=convertToBaseV120(raw,purchaseUnit,x.unit);
  if(!rawText||!priceText||!Number.isFinite(raw)||!Number.isFinite(price)||!q||q<=0||price<0){setMaterialCostStateV146('error','Valores inválidos','Indique a quantidade comprada e o preço pago.');return toast('Indique uma quantidade e um preço válidos')}
  if(!reason){setMaterialCostStateV146('error','Falta justificar a atualização','Indique o motivo da correção manual do custo.');return toast('Indique o motivo da atualização do custo')}
- const previousUnitCost=Number(x.unitCost)||0,newUnitCost=price/q,now=new Date().toISOString();
+ const previousRawCost=x.unitCost,previousUnitCost=Number(x.unitCost)||0,newUnitCost=price/q,now=new Date().toISOString();
  if(Math.abs(newUnitCost-previousUnitCost)<=1e-12){setMaterialCostStateV146('error','Custo sem alteração',n+' já tem este custo unitário.');return toast('O custo calculado é igual ao custo atual')}
  x.unitCost=newUnitCost;db.costMeta[n]={packQty:q,purchaseQty:raw,purchaseUnit,packPrice:price,updated:now,source:'Correção manual',reason};
- db.stockMoves=db.stockMoves||[];db.stockMoves.push({date:now,item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost,newUnitCost,beforeQty:Number(x.qty)||0,afterQty:Number(x.qty)||0,delta:0,source:'costs_manual'});
+ db.stockMoves=db.stockMoves||[];db.stockMoves.push({date:now,item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost,newUnitCost,beforeQty:Number(x.qty)||0,afterQty:Number(x.qty)||0,delta:0,source:'costs_manual',marginImpactV20261202:materialMarginImpactCaptureV20261202(n,previousRawCost,newUnitCost)});
  save();costPackQty.value='';costPackPrice.value='';costUnitPreview.value='';const reasonInput=document.getElementById('costManualReasonV146');if(reasonInput)reasonInput.value='';setMaterialCostStateV146('saved','Custo atualizado e registado',n+' · '+formatUnitCostV145(previousUnitCost,x.unit)+' → '+formatUnitCostV145(newUnitCost,x.unit));toast('Custo atualizado em toda a app e registado no histórico')
 }
 function restoreCostProductSelectionV12628(code){
@@ -13523,6 +13542,7 @@ function renderProductRecipeEditor(){
 }
 function renderCosts(){
  ensureCostModel();if(!document.getElementById('costKpis'))return;
+ renderMaterialMarginImpactV20261202();
  populateCostSelectors();
  const avg=db.products.length?db.products.reduce((a,p)=>a+calculatedProductCost(p),0)/db.products.length:0;
  const configured=db.products.filter(p=>productManufacturedV130(p)&&productTechSheetStateV146(p).ok).length;
