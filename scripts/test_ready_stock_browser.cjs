@@ -55,9 +55,9 @@ const {chromium}=require('playwright'),{PGlite}=require('@electric-sql/pglite');
     assert.match(await page.locator('#readyList').innerText(),/Quebra de teste/);
     assert.equal(await page.locator('#readyStockDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
     await page.click('#readyClose');await page.evaluate(()=>go('sale'));await page.click('#sale button[onclick="openDirectSalePOS()"]');
-    await page.selectOption('#posCategory','Velas');await page.click('#posProducts button');await page.click('#posFinish');
+    await page.selectOption('#posCategory','Velas');await page.click('#posProducts button');page.once('dialog',async d=>{assert.match(d.message(),/sem custo histórico verificável/);await d.accept()});await page.click('#posFinish');
     await page.waitForFunction(()=>db.cash.length===1,{},{timeout:6000});
-    assert.deepEqual(await page.evaluate(()=>[readyStockInventory().get('VELA-F').available,db.cash[0].value,db.orders.length,db.clients.length]),[0,8,1,0]);
+    assert.deepEqual(await page.evaluate(()=>[readyStockInventory().get('VELA-F').available,db.cash[0].value,db.orders.length,db.clients.length]),[0,8,1,0]);assert.equal(await page.evaluate(()=>db.orders[0].items[0].cost),null);
     console.log('PASS browser + SQL, '+width+' px');
    }catch(e){console.error(await page.evaluate(()=>({message:document.querySelector('#toast')?.textContent,overlay:document.querySelector('#productionTransactionV1926')?.innerText,preview:document.querySelector('#readyPreview')?.innerText})).catch(()=>null));throw e}
    finally{await ctx.close();await db.close()}
