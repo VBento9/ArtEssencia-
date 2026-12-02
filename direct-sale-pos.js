@@ -111,7 +111,7 @@
    const state=await fetchCloudRowAuthoritative(u);
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Receba os dados antes de continuar.');
    if(!authorized()||externalWrite)throw Error('Dados ou sessão alterados.');
-   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_sale',userId:u.id,args:{p_revision:state.revision,p_order:order,p_device:getDeviceId()}}));
+   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_sale',rpcVersion:2,userId:u.id,args:{p_revision:state.revision,p_order:order,p_device:getDeviceId()}}));
    dialog.close();
   }finally{productionBusyV1926=false}
   return resumeProductionV1926();
