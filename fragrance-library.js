@@ -197,6 +197,11 @@ function render(){
   const balancePanel=document.createElement('div');balancePanel.className='fl-card-balance';
   const statusBadge=document.createElement('span');statusBadge.className='fl-status-label';statusBadge.textContent=labels[state];
   balancePanel.append(statusBadge,makeGauge(x));
+  const minimum=document.createElement('small');
+  minimum.textContent=Number.isSafeInteger(x.catalogMinimumUnitsV1)&&x.catalogMinimumUnitsV1>=0
+    ?'Mínimo para o Catálogo: '+ml(x.catalogMinimumUnitsV1/1000)
+    :'Mínimo para o Catálogo por definir';
+  balancePanel.append(minimum);
   const quick=makeQuickConsumption(x);
   const bottom=document.createElement('div');bottom.className='fl-card-bottom';
   const refill=document.createElement('button');refill.type='button';refill.className='btn fl-card-refill';
@@ -256,6 +261,12 @@ function dialog(title,fields,existing,focusPhoto=false){
   }
   (['description','applications','technicalNotes','photoUrl','ifraUrl','sdsUrl','supplier','reference'].includes(key)?extra:grid).append(wrapper);
  }
+ const minimumLabel=document.createElement('label');
+ minimumLabel.textContent='Mínimo para disponibilidade no Catálogo (ml)';
+ const minimumInput=document.createElement('input');minimumInput.name='catalogMinimumMl';minimumInput.inputMode='decimal';minimumInput.placeholder='Por definir';
+ minimumInput.value=Number.isSafeInteger(existing?.catalogMinimumUnitsV1)&&existing.catalogMinimumUnitsV1>=0?String(existing.catalogMinimumUnitsV1/1000).replace('.',','):'';
+ const minimumHelp=document.createElement('small');minimumHelp.textContent='Sem mínimo confirmado, a disponibilidade automática fica por definir. O mínimo não altera o saldo nem regista um movimento.';
+ minimumLabel.append(minimumInput,minimumHelp);grid.append(minimumLabel);
  if(!existing){
   grid.insertAdjacentHTML('beforeend','<label>Quantidade inicial (ml)<input name="initialQuantity" inputmode="decimal"></label><label>Capacidade de referência (ml)<input name="initialCapacity" inputmode="decimal"></label>');
  }
@@ -314,9 +325,12 @@ function dialog(title,fields,existing,focusPhoto=false){
   for(const key of ['photoUrl','ifraUrl','sdsUrl'])if(x[key]&&!/^https?:\/\//i.test(x[key])){toast('Usa um endereço https:// ou http:// no campo '+key);return}
   if(duplicate(rows(),x,existing?.id)){toast('Já existe uma fragrância com essa identificação.');return}
   if(existing&&JSON.stringify(rows().find(v=>v.id===existing.id))!==JSON.stringify(existing)){toast('Esta ficha mudou. Fecha e volta a abrir antes de guardar.');return}
-  const {initialQuantity='',initialCapacity='',...metadata}=x;
-  let updated=existing?{...existing,...x,updatedAt:time()}:{...metadata,id:uid(),source:'Registo manual',movements:[],capacityUnits:null,archived:false,createdAt:time(),updatedAt:time()};
-  try{if(!existing)updated=initialize(updated,initialQuantity,initialCapacity)}
+  const {initialQuantity='',initialCapacity='',catalogMinimumMl='',...metadata}=x;
+  let updated=existing?{...existing,...metadata,updatedAt:time()}:{...metadata,id:uid(),source:'Registo manual',movements:[],capacityUnits:null,archived:false,createdAt:time(),updatedAt:time()};
+  try{
+   updated.catalogMinimumUnitsV1=catalogMinimumMl.trim()?ledger.units(catalogMinimumMl.trim()):null;
+   if(!existing)updated=initialize(updated,initialQuantity,initialCapacity)
+  }
   catch(error){toast(error.message);return}
   updated.photoData=photoData;
   if(saveRows(existing?rows().map(v=>v.id===existing.id?updated:v):[...rows(),updated]))d.close();
