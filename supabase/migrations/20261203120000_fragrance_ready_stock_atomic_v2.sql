@@ -39,7 +39,7 @@ begin
   end if;
   if jsonb_typeof(selections) is distinct from 'array' or jsonb_array_length(selections)=0 then raise exception 'FRAGRANCE_SELECTION_REQUIRED'; end if;
   if p_run->>'fragranceLibraryPolicyV1' is distinct from
-     case when p_run->>'mode'='already' then 'already_accounted' else 'consume_on_production' end
+     (case when p_run->>'mode'='already' then 'already_accounted' else 'consume_on_production' end)
   then raise exception 'INVALID_FRAGRANCE_POLICY'; end if;
   if jsonb_typeof(lib) is distinct from 'array' then raise exception 'INVALID_FRAGRANCE_LIBRARY'; end if;
   for group_row in select value from jsonb_array_elements(selections) loop
