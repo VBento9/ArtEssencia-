@@ -85,3 +85,28 @@ begin
  execute replace(definition,anchor,replacement);
 end
 $patch$;
+
+-- Preserve availability errors during the promotional quote, without exposing campaign internals.
+do $patch$
+declare definition text:=pg_get_functiondef('ae_promo_private.catalog_quote_core_v1(jsonb)'::regprocedure);
+ anchor text:=$a$exception when sqlstate 'P0001' then raise exception 'Código promocional indisponível para esta encomenda';$a$;
+ replacement text:=$a$exception when sqlstate 'P0001' then
+ if sqlerrm like 'Fragrância indisponível.%' or sqlerrm='Seleciona uma fragrância disponível.' then raise; end if;
+ raise exception 'Código promocional indisponível para esta encomenda';$a$;
+begin
+ if strpos(definition,replacement)>0 then return;end if;
+ if array_length(string_to_array(definition,anchor),1)<>2 then raise exception 'Unexpected promo quote core definition';end if;
+ execute replace(definition,anchor,replacement);
+end
+$patch$;
+
+do $patch$
+declare definition text:=pg_get_functiondef('public.catalog_quote_promo_v1(jsonb)'::regprocedure);
+ anchor text:=$a$exception when sqlstate 'P0001' then return jsonb_build_object('error','PROMO_REJECTED');$a$;
+ replacement text:=$a$exception when sqlstate 'P0001' then return jsonb_build_object('error',case when sqlerrm like 'Fragrância indisponível.%' or sqlerrm='Seleciona uma fragrância disponível.' then 'FRAGRANCE_UNAVAILABLE' else 'PROMO_REJECTED' end);$a$;
+begin
+ if strpos(definition,replacement)>0 then return;end if;
+ if array_length(string_to_array(definition,anchor),1)<>2 then raise exception 'Unexpected promo quote RPC definition';end if;
+ execute replace(definition,anchor,replacement);
+end
+$patch$;
