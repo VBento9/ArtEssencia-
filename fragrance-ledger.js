@@ -70,5 +70,41 @@ function planLinkedConsumption(rows,allocations,event,applyMovement){
  }
  return result;
 }
-const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption};if(typeof module!=='undefined')module.exports=api;else root.FragranceLedger=api;
+
+function lineSelection(line,recipe,rows){
+ const result={...line};delete result.fragranceGroupsV1;
+ if(!recipe){delete result.fragranceSelectionV1;return result}
+ result.fragranceSelectionV1=captureSelection(rows,line.fragranceGroupsV1,line.qty,recipe);
+ return result;
+}
+function mountSelection(host,line,recipe,rows,options={}){
+ if(!recipe)return;
+ const doc=host.ownerDocument,field=doc.createElement('fieldset');
+ field.style.cssText='grid-column:1/-1;min-width:0;width:100%;margin:4px 0;padding:8px;border:1px solid var(--line,#ded2c1);border-radius:8px';
+ const legend=doc.createElement('legend');legend.textContent='Fragrância utilizada';field.append(legend);
+ const info=doc.createElement('small');info.textContent=recipe.quantity.toLocaleString('pt-PT')+' '+recipe.unit+' por unidade (ficha técnica)';field.append(info);
+ const available=rows.filter(x=>!x.archived).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'pt-PT'));
+ if(!Array.isArray(line.fragranceGroupsV1)||!line.fragranceGroupsV1.length)line.fragranceGroupsV1=[{id:'',qty:line.qty}];
+ const groups=line.fragranceGroupsV1;
+ if(groups.length===1)groups[0].qty=line.qty;
+ const changed=()=>{if(options.onChange)options.onChange();};
+ const redraw=()=>{field.remove();mountSelection(host,line,recipe,rows,options)};
+ for(const [index,g] of groups.entries()){
+  const wrap=doc.createElement('div');wrap.style.cssText='display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px';
+  const label=doc.createElement('label');label.textContent='Aroma '+(index+1);label.style.flex='1 1 160px';
+  const sel=doc.createElement('select');sel.style.width='100%';
+  const blank=doc.createElement('option');blank.value='';blank.textContent='Selecionar fragrância';sel.append(blank);
+  for(const row of available){const option=doc.createElement('option');option.value=row.id;option.textContent=row.name;sel.append(option)}
+  sel.value=g.id;sel.disabled=!!options.disabled;sel.onchange=()=>{g.id=sel.value;changed();updateSummary()};label.append(sel);wrap.append(label);
+  const numberLabel=doc.createElement('label');numberLabel.textContent='Unidades';numberLabel.style.flex='0 1 85px';const number=doc.createElement('input');number.type='number';number.min='1';number.step='1';number.max=String(line.qty);number.value=String(g.qty);number.disabled=groups.length===1||!!options.disabled;number.style.width='100%';number.onchange=()=>{g.qty=Number(number.value);changed();updateSummary()};numberLabel.append(number);wrap.append(numberLabel);
+  if(groups.length>1){const remove=doc.createElement('button');remove.type='button';remove.className='btn';remove.textContent='Retirar aroma';remove.disabled=!!options.disabled;remove.onclick=()=>{groups.splice(index,1);changed();redraw()};wrap.append(remove)}
+  field.append(wrap);
+ }
+ const add=doc.createElement('button');add.type='button';add.className='btn';add.textContent='Outra fragrância';add.disabled=!!options.disabled||groups.length>=line.qty||groups.length>=available.length;add.onclick=()=>{const donor=groups.find(g=>g.qty>1);if(donor)donor.qty--;groups.push({id:'',qty:1});changed();redraw()};field.append(add);
+ const summary=doc.createElement('p');summary.setAttribute('role','status');field.append(summary);
+ function updateSummary(){try{const selection=captureSelection(rows,groups,line.qty,recipe);summary.textContent=selection.map(a=>a.name+': '+(a.quantityPerUnit*a.qty).toLocaleString('pt-PT',{maximumFractionDigits:6})+' '+a.unit).join(' · ')}catch(error){summary.textContent=error.message}}
+ updateSummary();host.append(field);
+}
+
+const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;else root.FragranceLedger=api;
 })(typeof window!=='undefined'?window:globalThis);
