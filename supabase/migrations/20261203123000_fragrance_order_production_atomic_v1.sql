@@ -40,7 +40,7 @@ begin
      where o.user_id=actor and o.id in (select (x->>'id')::uuid from jsonb_array_elements(p_orders) x);
    return jsonb_build_object('state',to_jsonb(state_row),'orders',result_orders,'replayed',true);
  end if;
- if coalesce(p_run->>'date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2} then raise exception using errcode='40001',message='cloud_revision_conflict'; end if;
+ if coalesce(p_run->>'date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}
  -- Lock every source in stable order; stale recipes/orders cannot commit.
  for snapshot in select x from jsonb_array_elements(p_products) x order by x->>'id' loop
    select * into product_row from public.artessencia_v1_products where user_id=actor and id=(snapshot->>'id')::uuid for update;
@@ -144,9 +144,7 @@ begin
  end loop;
  return jsonb_build_object('state',to_jsonb(state_row),'orders',result_orders,'replayed',false);
 end;
-$function$
- or (p_run->>'date')::date > (now() at time zone 'Europe/Lisbon')::date then raise exception 'INVALID_MOVEMENT_DATE'; end if;
- if state_row.revision is distinct from p_revision then raise exception using errcode='40001',message='cloud_revision_conflict'; end if;
+$function$ or (p_run->>'date')::date > (now() at time zone 'Europe/Lisbon')::date then raise exception 'INVALID_MOVEMENT_DATE'; end if;
  -- Lock every source in stable order; stale recipes/orders cannot commit.
  for snapshot in select x from jsonb_array_elements(p_products) x order by x->>'id' loop
    select * into product_row from public.artessencia_v1_products where user_id=actor and id=(snapshot->>'id')::uuid for update;
