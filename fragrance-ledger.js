@@ -115,7 +115,33 @@ else {
   const previousRpc=productionPendingRpcV20261202;
   productionPendingRpcV20261202=function(pending){
    if(pending?.kind==='ready_stock'&&pending.rpcVersion===2)return 'artessencia_register_ready_stock_v2';
+   if(!pending?.kind&&pending?.args?.p_run?.fragranceContractV1===true)return 'artessencia_complete_production_fragrance_v1';
    return previousRpc.apply(this,arguments);
+  };
+ }
+ // Capture the contract on the persisted run, so retries keep their RPC.
+ if(typeof completeProductionAtomicV1926==='function'){
+  const previousComplete=completeProductionAtomicV1926;
+  completeProductionAtomicV1926=async function(run,orders){
+   try{
+    const rows=db.settings?.manualFragranceLibraryV1||[],allocations=[];
+    for(const order of orders)for(const [index,line] of (order.items||[]).entries()){
+     if(productionLineIgnoredV148(line))continue;
+     const product=productionProductForLineV130(line);
+     if(!product||product.manufactured===false)continue;
+     const frozen=orderSnapshotLineV1757(order,line,index);
+     const recipe=recipeFragrance(frozen?.materialsCaptured?frozen.materials:db.productRecipes?.[product.code]||[],db.stock||[]);
+     if(!recipe)continue;
+     const groups=(line.fragranceSelectionV1||[]).map(x=>({id:x.id,qty:x.qty}));
+     let selection;
+     try{selection=captureSelection(rows,groups,Number(line.qty),recipe);}
+     catch(error){throw Error('Encomenda '+order.id+' · '+(line.name||product.name)+': '+error.message);}
+     if(JSON.stringify(selection)!==JSON.stringify(line.fragranceSelectionV1))throw Error('Encomenda '+order.id+' · revê a seleção de fragrâncias face à ficha técnica registada.');
+     allocations.push(...selection);
+    }
+    if(allocations.length)planLinkedConsumption(rows,allocations,{id:run.id,kind:'production',date:run.date},apply);
+   }catch(error){toast(error.message||'Confirma as fragrâncias das encomendas.');return false;}
+   return previousComplete.call(this,{...run,fragranceContractV1:true},orders);
   };
  }
  // Install after the existing application scripts have loaded. No Cloud writes
