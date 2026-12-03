@@ -106,5 +106,45 @@ function mountSelection(host,line,recipe,rows,options={}){
  updateSummary();host.append(field);
 }
 
-const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;else root.FragranceLedger=api;
+const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;
+else {
+ root.FragranceLedger=api;
+ // Install after the existing application scripts have loaded. No Cloud writes
+ // occur here: order creation records the choice, not a consumption movement.
+ root.addEventListener('DOMContentLoaded',()=>{
+  if(typeof renderCart!=='function'||typeof saveOrder!=='function')return;
+  const originalRender=renderCart,originalSave=saveOrder;
+  const library=()=>db.settings?.manualFragranceLibraryV1||[];
+  const recipeFor=line=>recipeFragrance(db.productRecipes?.[line.code]||[],db.stock||[]);
+  renderCart=function(...args){
+   const value=originalRender.apply(this,args);
+   const host=document.getElementById('cart');
+   if(!host||!Array.isArray(cart))return value;
+   for(const [i,row] of Array.from(host.querySelectorAll('.sale-cart-row-v1754')).entries()){
+    const line=cart[i];if(!line)continue;
+    try{
+     if(!line.fragranceGroupsV1&&Array.isArray(line.fragranceSelectionV1))line.fragranceGroupsV1=line.fragranceSelectionV1.map(x=>({id:x.id,qty:x.qty}));
+     mountSelection(row,line,recipeFor(line),library());
+    }catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
+   }
+   return value;
+  };
+  saveOrder=async function(...args){
+   const lines=Array.isArray(cart)?cart:[];
+   let selected;
+   try{selected=lines.map(line=>lineSelection(line,recipeFor(line),library()));}
+   catch(error){toast(error.message||'Confirma as fragrâncias do carrinho.');return;}
+   // Retain draft selections across validation failures while excluding draft
+   // fields from the actual order payload.
+   const drafts=lines.map(line=>line.fragranceGroupsV1);
+   lines.forEach((line,i)=>{
+    delete line.fragranceGroupsV1;
+    if(selected[i].fragranceSelectionV1)line.fragranceSelectionV1=selected[i].fragranceSelectionV1;
+    else delete line.fragranceSelectionV1;
+   });
+   try{return await originalSave.apply(this,args);}
+   finally{for(const [i,line] of lines.entries())if(Array.isArray(cart)&&cart.includes(line)&&drafts[i])line.fragranceGroupsV1=drafts[i];}
+  };
+ },{once:true});
+}
 })(typeof window!=='undefined'?window:globalThis);
