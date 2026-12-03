@@ -109,6 +109,15 @@ function mountSelection(host,line,recipe,rows,options={}){
 const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;
 else {
  root.FragranceLedger=api;
+ // Route new ready-stock requests to the atomic fragrance-aware transaction.
+ // Previously persisted v1 requests retain their original contract.
+ if(typeof productionPendingRpcV20261202==='function'){
+  const previousRpc=productionPendingRpcV20261202;
+  productionPendingRpcV20261202=function(pending){
+   if(pending?.kind==='ready_stock'&&pending.rpcVersion===2)return 'artessencia_register_ready_stock_v2';
+   return previousRpc.apply(this,arguments);
+  };
+ }
  // Install after the existing application scripts have loaded. No Cloud writes
  // occur here: order creation records the choice, not a consumption movement.
  root.addEventListener('DOMContentLoaded',()=>{
