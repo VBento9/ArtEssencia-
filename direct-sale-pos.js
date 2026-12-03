@@ -76,6 +76,7 @@
    less.setAttribute('aria-label','Retirar uma unidade de '+line.name);more.setAttribute('aria-label','Adicionar uma unidade de '+line.name);
    less.onclick=()=>{line.qty--;if(line.qty===0)lines=lines.filter(l=>l!==line);renderLines()};more.onclick=()=>{const ready=window.readyStockInventory?.().get(line.code);if(ready&&line.qty>=ready.available)return toast('Sem peças prontas suficientes.');line.qty++;renderLines()};
    row.append(less,qty,more);host.append(row);
+   try{const ledger=window.FragranceLedger;const recipe=ledger.recipeFragrance(db.productRecipes?.[line.code]||[],db.stock||[]);ledger.mountSelection(row,line,recipe,db.settings?.manualFragranceLibraryV1||[],{disabled:busy});}catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
   }
   if(!lines.length)host.textContent='Adicione artigos.';
   const tracked=lines.length&&lines.every(l=>window.readyStockInventory?.().has(l.code));get('posStockConfirmed').closest('label').hidden=!!tracked;
@@ -127,15 +128,17 @@
    const prepared=lines.map(l=>{
     const p=(db.products||[]).find(p=>p.code===l.code&&productUsableV1803(p));
     if(!p||Number(p.price)!==l.price)throw Error('Produto ou preço alterado. Volte a selecionar o artigo.');
+    const ledger=window.FragranceLedger,recipe=ledger.recipeFragrance(db.productRecipes?.[l.code]||[],db.stock||[]);
+    const selected=ledger.lineSelection(l,recipe,db.settings?.manualFragranceLibraryV1||[]);
     const ready=window.readyStockInventory?.().get(l.code);
     if(ready){
      if(ready.available<l.qty)throw Error('Peças prontas insuficientes: '+l.name);
      const valuation=window.readyStockSaleCostV20261202?.(l.code,l.qty);
      if(!valuation)throw Error('Atualiza a aplicação para calcular o custo histórico.');
-     return {...l,...valuation,type:'product',readyStockTracked:true};
+     return {...selected,...valuation,type:'product',readyStockTracked:true};
     }
     // Pieces outside the recorded ready inventory have no verifiable manufacturing cost.
-    return {...l,cost:null,readyCostStatusV20261202:'unknown',type:'product',readyStockTracked:false};
+    return {...selected,cost:null,readyCostStatusV20261202:'unknown',type:'product',readyStockTracked:false};
    });
    const rid=relUuid({}),day=todayISO(),now=new Date().toISOString(),identity={rid,id:'VD-'+day.replace(/-/g,'')+'-'+rid.replace(/-/g,'').slice(0,16).toUpperCase()};
    if(prepared.some(l=>l.cost===null)&&!confirm('Existem peças sem custo histórico verificável. A margem ficará indisponível. Confirma o registo da venda?'))return;
