@@ -67,6 +67,19 @@
   }
   if(!products.length)get('posProducts').textContent='Nenhum produto encontrado.';
  }
+ function renderFragrance(row,line){
+   try{const ledger=window.FragranceLedger;const recipe=ledger.recipeFragrance(db.productRecipes?.[line.code]||[],db.stock||[]);ledger.mountSelection(row,line,recipe,db.settings?.manualFragranceLibraryV1||[],{disabled:busy});
+    if(recipe){
+     const tracked=window.readyStockInventory?.().has(line.code);
+     const label=document.createElement('label');label.style.gridColumn='1/-1';label.textContent='Consumo na Biblioteca de Fragrâncias';
+     const policy=document.createElement('select');policy.disabled=busy;
+     policy.append(new Option('Confirmar estado do consumo',''),new Option('Já contabilizado — não descontar novamente','already_accounted'));
+     policy.append(new Option('Ainda não contabilizado — descontar nesta venda','consume_on_sale'));
+     policy.value=Array.from(policy.options).some(o=>o.value===line.fragranceLibraryPolicyV1)?line.fragranceLibraryPolicyV1:'';
+     policy.onchange=()=>{line.fragranceLibraryPolicyV1=policy.value;};label.append(policy);row.append(label);
+     if(tracked){const note=document.createElement('small');note.textContent='Confirma o movimento no histórico do lote. Para peças antigas, verifica se a fragrância já foi descontada.';row.append(note);}
+    }}catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
+ }
  function renderLines(){
   const host=get('posLines');host.replaceChildren();
   for(const line of lines){
@@ -76,22 +89,17 @@
    less.setAttribute('aria-label','Retirar uma unidade de '+line.name);more.setAttribute('aria-label','Adicionar uma unidade de '+line.name);
    less.onclick=()=>{line.qty--;if(line.qty===0)lines=lines.filter(l=>l!==line);renderLines()};more.onclick=()=>{const ready=window.readyStockInventory?.().get(line.code);if(ready&&line.qty>=ready.available)return toast('Sem peças prontas suficientes.');line.qty++;renderLines()};
    row.append(less,qty,more);host.append(row);
-   try{const ledger=window.FragranceLedger;const recipe=ledger.recipeFragrance(db.productRecipes?.[line.code]||[],db.stock||[]);ledger.mountSelection(row,line,recipe,db.settings?.manualFragranceLibraryV1||[],{disabled:busy});
-    if(recipe){
-     const tracked=window.readyStockInventory?.().has(line.code);
-     const label=document.createElement('label');label.style.gridColumn='1/-1';label.textContent='Consumo na Biblioteca de Fragrâncias';
-     const policy=document.createElement('select');policy.disabled=busy;
-     policy.append(new Option('Confirmar estado do consumo',''),new Option('Já contabilizado — não descontar novamente','already_accounted'));
-     if(!tracked)policy.append(new Option('Ainda não contabilizado — descontar nesta venda','consume_on_sale'));
-     policy.value=Array.from(policy.options).some(o=>o.value===line.fragranceLibraryPolicyV1)?line.fragranceLibraryPolicyV1:'';
-     policy.onchange=()=>{line.fragranceLibraryPolicyV1=policy.value;};label.append(policy);row.append(label);
-     if(tracked){const note=document.createElement('small');note.textContent='Peças de stock registado: o consumo é tratado no fabrico. Se o histórico estiver incompleto, reconcilia a Biblioteca antes de vender.';row.append(note);}
-    }}catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
+   renderFragrance(row,line);
   }
   if(!lines.length)host.textContent='Adicione artigos.';
   const tracked=lines.length&&lines.every(l=>window.readyStockInventory?.().has(l.code));get('posStockConfirmed').closest('label').hidden=!!tracked;
   const gross=lines.reduce((n,l)=>n+Math.round(l.price*100)*l.qty,0)/100;
   if(promoQuote&&promoQuote.context!==promoContext())promoQuote=null;
+  if(promoQuote?.giftLine){
+   const gift=promoQuote.giftLine;
+   const box=document.createElement('section'),title=document.createElement('strong');
+   title.textContent='Oferta · '+gift.name+' × '+gift.qty;box.append(title);host.append(box);renderFragrance(box,gift);
+  }
   get('posTotal').textContent=euro(promoQuote?promoQuote.application.total:gross);
   get('posPromoStatus').textContent=promoQuote?promoQuote.application.prize.label+' · total '+euro(promoQuote.application.total):get('posPromoCode').value.trim()?'Valida o código antes de confirmar o pagamento.':'';
   get('posCustomPreparedLabel').hidden=promoQuote?.application.prize.kind!=='custom';get('posCustomPrepared').disabled=busy;get('posPromoValidate').disabled=busy||!lines.length;for(const id of ['posPromoCode','posPromoContact','posMethod'])get(id).disabled=busy;
@@ -108,7 +116,8 @@
   const {data,error}=await cloudClient.rpc('artessencia_promo_pos_quote_v1',{p_code:code,p_draft:{source:'direct_sale',items:lines,subtotal:gross,total:gross,discountTotal:0,paid:0,contact:get('posPromoContact').value.trim()}});
   if(error||!data?.ok)throw error||Error('O código não foi validado.');
   if(context!==promoContext())throw Error('Carrinho ou código alterado. Valida novamente.');
-  promoQuote={...data,context};renderLines();return promoQuote;
+  const gift=data.application.items?.find(item=>item.promoGiftCode===data.application.code);
+  promoQuote={...data,context,giftLine:gift?{code:gift.code,qty:gift.qty,name:gift.name}:null};renderLines();return promoQuote;
  }
  async function commitSale(order){
   if(externalWrite)throw Error('Dados alterados noutra janela. Atualize a aplicação.');
@@ -122,7 +131,7 @@
    const state=await fetchCloudRowAuthoritative(u);
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Receba os dados antes de continuar.');
    if(!authorized()||externalWrite)throw Error('Dados ou sessão alterados.');
-   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_sale',rpcVersion:2,userId:u.id,args:{p_revision:state.revision,p_order:order,p_device:getDeviceId()}}));
+   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_sale',rpcVersion:order.fragranceContractV1 && order.status==='Entregue'?3:2,userId:u.id,args:{p_revision:state.revision,p_order:order,p_device:getDeviceId()}}));
    dialog.close();
   }finally{productionBusyV1926=false}
   return resumeProductionV1926();
@@ -143,7 +152,7 @@
     const ready=window.readyStockInventory?.().get(l.code);
     if(recipe){
      const policy=l.fragranceLibraryPolicyV1;
-     if(!['already_accounted','consume_on_sale'].includes(policy)||ready&&policy!=='already_accounted')throw Error('Confirma se a fragrância já foi contabilizada: '+l.name);
+     if(!['already_accounted','consume_on_sale'].includes(policy))throw Error('Confirma se a fragrância já foi contabilizada: '+l.name);
      selected.fragranceLibraryPolicyV1=policy;
     }else delete selected.fragranceLibraryPolicyV1;
     if(ready){
@@ -161,6 +170,14 @@
    if(due.length)window.FragranceLedger.planLinkedConsumption(db.settings?.manualFragranceLibraryV1||[],due,{kind:'unrecorded_sale',id:identity.id,date:day},window.FragranceLedger.apply);
    const order=buildOrder(prepared,get('posMethod').value,identity,day,now,'PAY-'+rid+'-SALE');
    order.fragranceContractV1=true;
+   if(promoQuote?.giftLine){
+    const gift=promoQuote.giftLine,ledger=window.FragranceLedger;
+    const recipe=ledger.recipeFragrance(db.productRecipes?.[gift.code]||[],db.stock||[]);
+    if(recipe){
+     if(!['consume_on_sale','already_accounted'].includes(gift.fragranceLibraryPolicyV1))throw Error('Confirma o consumo de fragrância da oferta.');
+     order.fragranceGiftV1=ledger.lineSelection(gift,recipe,db.settings?.manualFragranceLibraryV1||[]);
+    }
+   }
    if(promoQuote){order.promoCode=promoQuote.application.code;order.promoExpectedTotal=promoQuote.application.total;order.contact=get('posPromoContact').value.trim();order.promoCustomPrepared=get('posCustomPrepared').checked;}
    if((db.orders||[]).some(o=>o.id===order.id))throw Error('Identificador já utilizado.');
    const accepted=await commitSale(order);if(!accepted&&!productionPendingV1926())return;

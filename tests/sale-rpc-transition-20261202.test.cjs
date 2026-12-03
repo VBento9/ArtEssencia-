@@ -9,8 +9,9 @@ test('pending legacy sales and promotional sales retain v1 after reload',()=>{
  assert.equal(c.productionPendingRpcV20261202(pending(undefined)),'artessencia_commit_ready_sale_v1');
  assert.equal(c.productionPendingRpcV20261202(pending(undefined,{status:'Entregue',promoCode:'TEST'})),'artessencia_commit_promo_ready_sale_v1');
 });
-test('new sales and promotional sales retain v2 after reload',()=>{
- assert.match(pos,/kind:'ready_sale',rpcVersion:2/);
+test('pedidos v2 mantêm o contrato e novas vendas usam a transação de fragrâncias',()=>{
+ assert.match(pos,/rpcVersion:order.fragranceContractV1 && order.status==='Entregue'\?3:2/);
+ for(const promoCode of ['', 'TEST'])assert.equal(c.productionPendingRpcV20261202(pending(3,{status:'Entregue',promoCode})),'artessencia_commit_fragrance_sale_v1');
  assert.equal(c.productionPendingRpcV20261202(pending(2)),'artessencia_commit_ready_sale_v2');
  assert.equal(c.productionPendingRpcV20261202(pending(2,{status:'Entregue',promoCode:'TEST'})),'artessencia_commit_promo_ready_sale_v2');
  assert.match(html,/cloudClient\.rpc\(productionPendingRpcV20261202\(pending\),pending\.args\)/);

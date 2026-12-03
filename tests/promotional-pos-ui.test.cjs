@@ -5,7 +5,7 @@ function setup({custom=false,rejectQuote=false}={}){
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true;};w.HTMLDialogElement.prototype.close=function(){this.open=false;};
  Object.assign(w,{unlocked:true,KEY:'fixture',REL_DIRTY:'dirty',PRODUCTION_PENDING_V1926:'pending',cloudBusy:false,cloudPushRunning:false,cloudHydrating:false,cloudStartupDone:true,productionBusyV1926:false,
  db:{products:[{code:'V1',name:'Vela de teste',category:'Velas',price:10}],orders:[],cash:[]},
- readyStockInventory:()=>new Map([['V1',{available:5}]]),escapeHtml:s=>s,euro:n=>Number(n).toFixed(2)+' €',productUsableV1803:()=>true,visualProductImageV192:()=>'',effectiveProduct:()=>({cost:3}),ensureLineDetailedCostSnapshotV1769:l=>l,
+ FragranceLedger:require('../fragrance-ledger.js'),readyStockSaleCostV20261202:()=>({cost:3}),readyStockInventory:()=>new Map([['V1',{available:5}]]),escapeHtml:s=>s,euro:n=>Number(n).toFixed(2)+' €',productUsableV1803:()=>true,visualProductImageV192:()=>'',effectiveProduct:()=>({cost:3}),ensureLineDetailedCostSnapshotV1769:l=>l,
  toast:m=>messages.push(m),productionBlockedV1926:()=>false,relDetectChangedOrders:()=>{},cloudMeta:()=>({}),relOrderPendingSet:()=>new Set(),scheduleCloudPushV1860:()=>{},ensureCloudSession:async()=>({id:'test-user'}),fetchCloudRowAuthoritative:async()=>({revision:1}),operationalCloudSnapshotV139:()=>({}),operationalCloudRowSnapshotV1858:()=>({}),stableStringify:JSON.stringify,
  getDeviceId:()=> 'test-device',relUuid:o=>o._rid||'05c76413-1afc-4bc8-82ec-000000000101',todayISO:()=> '2026-11-29',productionPendingV1926:()=>null,
  resumeProductionV1926:async()=>{calls.push({kind:'commit',pending:JSON.parse(w.localStorage.getItem('pending'))});w.localStorage.removeItem('pending');return true;},
