@@ -26,5 +26,49 @@ function apply(row,op){
  next.movements=[...(next.movements||[]),{id:op.id,type:op.type,date:op.date,note:op.note||'',delta,before,after:before+delta,capacityBefore:row.capacityUnits||null,capacityAfter:next.capacityUnits||null,request:JSON.stringify(op)}];
  return next;
 }
-const api={units,balance,tank,apply};if(typeof module!=='undefined')module.exports=api;else root.FragranceLedger=api;
+function recipeFragrance(recipe,stock){
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
+ const parts=(recipe||[]).filter(r=>/^fragrancias?(?: |$)/.test(norm(r.item)));
+ if(!parts.length)return null;
+ const matches=parts.map(r=>{
+  const key=norm(r.item),candidates=(stock||[]).filter(x=>norm(x.name)===key||(/^fragrancias? artficium$/.test(key)&&/^fragrancias? artficium$/.test(norm(x.name))));
+  const q=Number(r.qtyPerUnit??r.qty),u=norm(r.unit||((candidates.length===1)?candidates[0].unit:''));
+  if(!Number.isFinite(q)||q<=0||!['ml','g'].includes(u))throw Error('Confirma a quantidade e unidade de fragrância na ficha técnica.');
+  return {quantity:q,unit:u};
+ });
+ if(new Set(matches.map(x=>x.unit)).size!==1)throw Error('A ficha técnica contém unidades de fragrância incompatíveis.');
+ return {quantity:Number(matches.reduce((n,x)=>n+x.quantity,0).toFixed(6)),unit:matches[0].unit};
+}
+function captureSelection(rows,groups,qty,recipe){
+ if(!recipe)return [];
+ if(!Number.isSafeInteger(qty)||qty<1||!Array.isArray(groups)||!groups.length)throw Error('Identifica a fragrância usada em todas as unidades.');
+ const seen=new Set();let sum=0;
+ const result=groups.map(g=>{
+  const row=rows.find(x=>x.id===g.id&&!x.archived);
+  if(!row||seen.has(g.id)||!Number.isSafeInteger(g.qty)||g.qty<1)throw Error('Seleciona fragrâncias distintas e quantidades válidas.');
+  seen.add(g.id);sum+=g.qty;
+  return {id:row.id,name:row.name,qty:g.qty,quantityPerUnit:recipe.quantity,unit:recipe.unit};
+ });
+ if(sum!==qty)throw Error('A soma das unidades por fragrância tem de coincidir com a quantidade vendida.');
+ return result;
+}
+function planLinkedConsumption(rows,allocations,event,applyMovement){
+ if(!event||!event.id||!event.date||!['production','unrecorded_sale'].includes(event.kind))throw Error('A origem do consumo não é válida.');
+ if(event.alreadyAccounted===true)return JSON.parse(JSON.stringify(rows));
+ const totals=new Map();
+ for(const a of allocations){
+  if(a.unit!=='ml')throw Error('A conversão de gramas em ml exige densidade confirmada; não foi efetuado nenhum desconto.');
+  const raw=Number(a.quantityPerUnit)*Number(a.qty)*1000,amount=Math.round(raw);
+  if(!a.id||!Number.isSafeInteger(a.qty)||a.qty<1||!Number.isSafeInteger(amount)||amount<=0||Math.abs(raw-amount)>1e-6)throw Error('Quantidade de fragrância inválida ou superior à precisão de 0,001 ml.');
+  totals.set(a.id,(totals.get(a.id)||0)+amount);
+ }
+ let result=JSON.parse(JSON.stringify(rows));
+ for(const [id,amount] of totals){
+  const i=result.findIndex(x=>x.id===id);if(i<0)throw Error('Fragrância não encontrada.');
+  if(!(result[i].movements||[]).some(m=>m.type!=='capacity'))throw Error('Saldo inicial da fragrância por confirmar.');
+  result[i]=applyMovement(result[i],{id:'linked:'+event.kind+':'+event.id+':'+id,type:'consumption',quantity:(amount/1000).toFixed(3),date:event.date,note:'Consumo associado a '+event.kind+' '+event.id});
+ }
+ return result;
+}
+const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption};if(typeof module!=='undefined')module.exports=api;else root.FragranceLedger=api;
 })(typeof window!=='undefined'?window:globalThis);
