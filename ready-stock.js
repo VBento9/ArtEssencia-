@@ -194,6 +194,7 @@
   try{
    validateMovement();const p=selected(),n=qty(),m=mode(),needs=plan(p,n,m,db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));
    const fragrance=fragranceForMovement(p,n,m),fragranceSelectionV1=fragrance?fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows).fragranceSelectionV1:[];
+   if(m==='consume'&&fragranceSelectionV1.length)fragrance.ledger.planLinkedConsumption(fragrance.rows,fragranceSelectionV1,{id:'preview',kind:'production',date:el('readyDate').value},fragrance.ledger.apply);
    const user=await ensureCloudSession();if(!user||!auth())throw Error('Sessão necessária.');
    const [state,products]=await Promise.all([fetchCloudRowAuthoritative(user),relFetchAll(REL_TABLES.products)]);
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Recebe os dados antes de continuar.');
@@ -203,12 +204,12 @@
    const rawCosts=Object.fromEntries(Object.keys(needs).map(name=>[name,stockByName(name)?.unitCost]));
    const lotCost=productionCostSnapshot(m,n,needs,rawCosts,productCostBreakdownV110(p));
    const run={id:uid('PROD'),kind:'ready_stock',mode:m,date:el('readyDate').value,reason:['consume','already'].includes(m)?'':el('readyReason').value.trim(),products:[{code:p.code,name:p.name,qty:n}],total:n,materials:needs,materialUnitCosts:costs,materialCostTotal:Object.entries(needs).reduce((s,[name,q])=>s+q*costs[name],0),orders:[],orderMaterials:{},orderProducts:{},readyCostSnapshotV20261202:lotCost,...(fragranceSelectionV1.length?{fragranceSelectionV1,fragranceLibraryPolicyV1:m==='already'?'already_accounted':'consume_on_production'}:{})};
-   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_stock',userId:user.id,args:{p_revision:state.revision,p_run:run,p_product:row,p_device:getDeviceId()}}));
+   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_stock',rpcVersion:2,userId:user.id,args:{p_revision:state.revision,p_run:run,p_product:row,p_device:getDeviceId()}}));
    dialog.close();fragranceDraft=null;
   }catch(e){toast(e.message||'Não foi possível preparar o registo.');return}
   finally{busy=false;productionBusyV1926=false;preview()}
   await resumeProductionV1926();
  }
- window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open)dialog.showModal();if(inventoryOnly)el('readyFilter').focus()};
+ window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();fragranceDraft=null;el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open)dialog.showModal();if(inventoryOnly)el('readyFilter').focus()};
  window.closeReadyStockOnLock=()=>{if(dialog?.open)dialog.close()};
 })();
