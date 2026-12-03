@@ -146,7 +146,7 @@
   const submitted=r.personalization?.requested_order;
   if(submitted&&typeof submitted==='object'&&submitted.version===1){
    return {structured:true,qty:Number.isInteger(submitted.quantity)&&submitted.quantity>0?submitted.quantity:null,
-    colors:Array.isArray(submitted.colors)?submitted.colors.map(String).join(', '):'',fragrance:String(submitted.fragrance||''),
+    colors:Array.isArray(submitted.colors)?submitted.colors.map(String).join(', '):'',fragrance:String(submitted.fragrance||''),fragranceId:String(submitted.fragrance_id||''),
     price:submitted.price_mode==='fixed'&&typeof submitted.unit_price==='number'&&Number.isFinite(submitted.unit_price)&&submitted.unit_price>=0?submitted.unit_price:null};
   }
   // Old requests contain free text. Only recognise explicit labels, never infer an unknown choice.
@@ -196,7 +196,15 @@
     const required=recipe.some(part=>/^fragrâncias?(?: |$)/iu.test(String(part.item||'').trim())||/^fragrancias?(?: |$)/i.test(String(part.item||'').trim()));
     aroma.parentElement.hidden=!required;aroma.disabled=!required;aroma.required=required;
     const matches=active.filter(row=>row.name.trim().localeCompare(fragrance.value.trim(),'pt-PT',{sensitivity:'base'})===0);
-    aroma.value=matches.length===1?matches[0].id:'';
+    if(requested.fragranceId){
+     const ref=active.find(row=>row.id===requested.fragranceId);
+     aroma.value=ref?ref.id:'';
+     if(required&&ref)aroma.disabled=true;
+     if(required&&!ref){aroma.setCustomValidity('A referência original está indisponível. Revê o pedido com o cliente.');}
+    }else{
+     // Historical names are not a verified association; require explicit selection.
+     aroma.value='';
+    }
    }
    updateAroma();select.addEventListener('change',updateAroma);
    return {select,qty,price,colors,fragrance,aroma};
@@ -239,6 +247,7 @@
      const p=db.products.find(p=>p.code===select.value&&!productArchivedV1803(p));
      if(!p)throw Error('Artigo indisponível. Volta a verificar.');
      const recipe=window.FragranceLedger.recipeFragrance(db.productRecipes?.[p.code]||[],db.stock||[]);
+     if(recipe&&aroma.disabled&&!aroma.value)throw Error('Referência da fragrância original indisponível.');
      const allocation=recipe?{fragranceSelectionV1:window.FragranceLedger.captureSelection(db.settings?.manualFragranceLibraryV1||[],[{id:aroma.value,qty:Number(qty.value)}],Number(qty.value),recipe)}:{};
      return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({...allocation,code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
     });

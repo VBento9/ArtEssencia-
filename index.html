@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.217">
+<meta name="artessencia-version" content="1.9.218">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6500,7 +6500,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.217';
+const APP_VERSION='1.9.218';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12540,15 +12540,23 @@ function importPersonalizationLibraryV1791(){
  (db.stock||[]).forEach(x=>{const raw=String(x?.name||'').trim();if(!/fragr[aâ]ncia/i.test(raw))return;const n=raw.replace(/^.*?fragr[aâ]ncia\s*[-:–—]?\s*/i,'').trim(),name=n?n.charAt(0).toLocaleUpperCase('pt-PT')+n.slice(1):'',k=personalizationKeyV1792(name);if(name&&!sf.has(k)){sf.add(k);lib.fragrances.push(name);nf++}});
  lib.fragrances.sort((a,b)=>a.localeCompare(b,'pt'));lib.colors.sort((a,b)=>a.name.localeCompare(b.name,'pt'));save();renderPersonalizationLibraryV1791();toast(`Importadas ${nf} fragrância(s) e ${nc} cor(es)`)
 }
-function selectedProductFragrancesV1791(){return parseProductFragrancesV1773(document.getElementById('prodFragrancesV1773')?.value)}
-function setSelectedProductFragrancesV1791(arr){const el=document.getElementById('prodFragrancesV1773');if(el)el.value=(arr||[]).join(', ');renderProductMasterFragrancesV1791();renderDescriptionPreviewV1888()}
-function toggleProductFragranceV1791(encoded){const name=decodeURIComponent(encoded),arr=selectedProductFragrancesV1791(),k=personalizationKeyV1792(name),i=arr.findIndex(x=>personalizationKeyV1792(x)===k);if(i>=0)arr.splice(i,1);else arr.push(name);setSelectedProductFragrancesV1791(arr)}
+// The compatibility selection stores stable library IDs; names are display only.
+let productFragranceReferenceIdsV20261203=[];
+function fragranceReferenceRowsV20261203(){return (db.settings?.manualFragranceLibraryV1||[]).filter(r=>r&&typeof r.id==='string'&&r.id&&typeof r.name==='string'&&r.name);}
+function selectedProductFragrancesV1791(){return fragranceReferenceRowsV20261203().filter(r=>productFragranceReferenceIdsV20261203.includes(r.id)).map(r=>r.name)}
+function refreshProductFragranceReferencesV20261203(){const el=document.getElementById('prodFragrancesV1773');if(el){el.readOnly=true;el.value=selectedProductFragrancesV1791().join(', ');}renderProductMasterFragrancesV1791();}
+
+function setSelectedProductFragrancesV1791(ids){const valid=new Set(fragranceReferenceRowsV20261203().filter(r=>!r.archived).map(r=>r.id));productFragranceReferenceIdsV20261203=[...new Set(ids||[])].filter(id=>valid.has(id));refreshProductFragranceReferencesV20261203();renderDescriptionPreviewV1888()}
+function toggleProductFragranceV1791(encoded){const id=decodeURIComponent(encoded),row=fragranceReferenceRowsV20261203().find(r=>r.id===id&&!r.archived);if(!row)return;const ids=productFragranceReferenceIdsV20261203.slice(),i=ids.indexOf(id);if(i>=0)ids.splice(i,1);else ids.push(id);setSelectedProductFragrancesV1791(ids)}
 function renderProductMasterFragrancesV1791(){
- const box=document.getElementById('productMasterFragrancesV1791');if(!box)return;const lib=personalizationLibraryV1791(),q=String(document.getElementById('productFragranceSearchV1791')?.value||'').trim().toLocaleLowerCase('pt-PT'),cat=document.getElementById('productFragranceCategoryV1792')?.value||'',sel=new Set(selectedProductFragrancesV1791().map(x=>personalizationKeyV1792(x)));
- const arr=lib.fragrances.filter(x=>(!q||x.toLocaleLowerCase('pt-PT').includes(q))&&(!cat||lib.fragranceCategoryMap[personalizationKeyV1792(x)]===cat));
- box.innerHTML=arr.length?arr.map(x=>`<button type="button" class="personalization-option-v1791 ${sel.has(personalizationKeyV1792(x))?'selected':''}" onclick="toggleProductFragranceV1791('${encodeURIComponent(x)}')">${escapeHtml(x)}</button>`).join(''):'<span class="muted">Nenhuma fragrância encontrada.</span>'
+ const box=document.getElementById('productMasterFragrancesV1791');if(!box)return;
+ const q=String(document.getElementById('productFragranceSearchV1791')?.value||'').trim().toLocaleLowerCase('pt-PT'),sel=new Set(productFragranceReferenceIdsV20261203);
+ const rows=fragranceReferenceRowsV20261203().filter(r=>!r.archived&&(!q||r.name.toLocaleLowerCase('pt-PT').includes(q)||String(r.originalName||'').toLocaleLowerCase('pt-PT').includes(q)));
+ box.replaceChildren();
+ for(const r of rows){const btn=document.createElement('button');btn.type='button';btn.className='personalization-option-v1791'+(sel.has(r.id)?' selected':'');btn.textContent=r.name+(r.originalName&&r.originalName!==r.name?' · '+r.originalName:'');btn.setAttribute('aria-pressed',String(sel.has(r.id)));btn.onclick=()=>toggleProductFragranceV1791(encodeURIComponent(r.id));box.append(btn)}
+ if(!rows.length)box.textContent='Nenhuma referência ativa da Biblioteca de Fragrâncias encontrada.';
 }
-function selectAllProductFragrancesV1791(){const lib=personalizationLibraryV1791(),cat=document.getElementById('productFragranceCategoryV1792')?.value||'';setSelectedProductFragrancesV1791(lib.fragrances.filter(x=>!cat||lib.fragranceCategoryMap[personalizationKeyV1792(x)]===cat))}
+function selectAllProductFragrancesV1791(){if(!confirm('Confirmas que todas as referências ativas da Biblioteca são compatíveis com este artigo?'))return;setSelectedProductFragrancesV1791(fragranceReferenceRowsV20261203().filter(r=>!r.archived).map(r=>r.id))}
 function clearProductFragrancesV1791(){setSelectedProductFragrancesV1791([])}
 function selectedProductColorsV1791(){return parseProductColorsV1773(document.getElementById('prodColorsV1773')?.value)}
 function toggleProductColorV1791(index){const master=personalizationLibraryV1791().colors[index];if(!master)return;const arr=selectedProductColorsV1791(),k=normalizeColorNameV1775(master.name),i=arr.findIndex(x=>normalizeColorNameV1775(x.name)===k);if(i>=0)arr.splice(i,1);else arr.push({...master});serializeProductColorsV1775(arr);renderProductColorPreviewV1773();renderProductMasterColorsV1791();renderDescriptionPreviewV1888()}
@@ -12921,9 +12929,9 @@ async function syncProductPublicCharacteristicsV1820(p){
  }
 }
 function syncProductPersonalizationUIV1773(){const n=Math.max(0,Math.min(3,Number(document.getElementById('prodColorMaxV1773')?.value)||0)),fr=!!document.getElementById('prodFragranceEnabledV1773')?.checked;for(let i=1;i<=3;i++){const w=document.getElementById('prodColorLabel'+i+'WrapV1773');if(w)w.hidden=i>n}const cw=document.getElementById('prodColorsWrapV1773');if(cw)cw.hidden=n===0;const fw=document.getElementById('prodFragrancesWrapV1773');if(fw)fw.hidden=!fr;renderProductColorPreviewV1773();renderProductMasterColorsV1791();renderProductMasterFragrancesV1791()}
-function productPersonalizationFromFormV1773(){const max=Math.max(0,Math.min(3,Number(document.getElementById('prodColorMaxV1773')?.value)||0)),palette=parseProductColorsV1773(document.getElementById('prodColorsV1773')?.value),frEnabled=!!document.getElementById('prodFragranceEnabledV1773')?.checked,fragrances=parseProductFragrancesV1773(document.getElementById('prodFragrancesV1773')?.value),labels=[1,2,3].slice(0,max).map((i,idx)=>String(document.getElementById('prodColorLabel'+i+'V1773')?.value||('Cor '+(idx+1))).trim()||('Cor '+(idx+1)));return {version:1,colors:{max,allowFewer:true,labels,palette},fragrance:{enabled:frEnabled,required:frEnabled&&!!document.getElementById('prodFragranceRequiredV1773')?.checked,options:frEnabled?fragrances:[]}}}
-function fillProductPersonalizationV1773(p){const x=p?.personalizationV1773||p?.personalization||{},c=x.colors||{},f=x.fragrance||{};const max=Math.max(0,Math.min(3,Number(c.max)||0));const m=document.getElementById('prodColorMaxV1773');if(m)m.value=String(max);for(let i=1;i<=3;i++){const el=document.getElementById('prodColorLabel'+i+'V1773');if(el)el.value=String((c.labels||[])[i-1]||'')}const colors=document.getElementById('prodColorsV1773');if(colors)colors.value=(Array.isArray(c.palette)?c.palette:[]).map(v=>`${v.name||''}|${v.hex||'#d8c8be'}`).join(', ');const fe=document.getElementById('prodFragranceEnabledV1773');if(fe)fe.checked=!!f.enabled;const fr=document.getElementById('prodFragrancesV1773');if(fr)fr.value=(Array.isArray(f.options)?f.options:[]).join(', ');const req=document.getElementById('prodFragranceRequiredV1773');if(req)req.checked=!!f.required;syncProductPersonalizationUIV1773()}
-function resetProductPersonalizationV1773(){const m=document.getElementById('prodColorMaxV1773');if(m)m.value='0';for(let i=1;i<=3;i++){const e=document.getElementById('prodColorLabel'+i+'V1773');if(e)e.value=''}const c=document.getElementById('prodColorsV1773');if(c)c.value='';const fe=document.getElementById('prodFragranceEnabledV1773');if(fe)fe.checked=false;const fr=document.getElementById('prodFragrancesV1773');if(fr)fr.value='';const req=document.getElementById('prodFragranceRequiredV1773');if(req)req.checked=false;syncProductPersonalizationUIV1773()}
+function productPersonalizationFromFormV1773(){const max=Math.max(0,Math.min(3,Number(document.getElementById('prodColorMaxV1773')?.value)||0)),palette=parseProductColorsV1773(document.getElementById('prodColorsV1773')?.value),frEnabled=!!document.getElementById('prodFragranceEnabledV1773')?.checked,fragrances=parseProductFragrancesV1773(document.getElementById('prodFragrancesV1773')?.value),labels=[1,2,3].slice(0,max).map((i,idx)=>String(document.getElementById('prodColorLabel'+i+'V1773')?.value||('Cor '+(idx+1))).trim()||('Cor '+(idx+1)));return {version:1,colors:{max,allowFewer:true,labels,palette},fragrance:{enabled:frEnabled,required:frEnabled&&!!document.getElementById('prodFragranceRequiredV1773')?.checked,referenceIdsV1:frEnabled?productFragranceReferenceIdsV20261203.slice():[],options:frEnabled?fragrances:[]}}}
+function fillProductPersonalizationV1773(p){const x=p?.personalizationV1773||p?.personalization||{},c=x.colors||{},f=x.fragrance||{};const max=Math.max(0,Math.min(3,Number(c.max)||0));const m=document.getElementById('prodColorMaxV1773');if(m)m.value=String(max);for(let i=1;i<=3;i++){const el=document.getElementById('prodColorLabel'+i+'V1773');if(el)el.value=String((c.labels||[])[i-1]||'')}const colors=document.getElementById('prodColorsV1773');if(colors)colors.value=(Array.isArray(c.palette)?c.palette:[]).map(v=>`${v.name||''}|${v.hex||'#d8c8be'}`).join(', ');const fe=document.getElementById('prodFragranceEnabledV1773');if(fe)fe.checked=!!f.enabled;const fr=document.getElementById('prodFragrancesV1773');productFragranceReferenceIdsV20261203=Array.isArray(f.referenceIdsV1)?[...new Set(f.referenceIdsV1.filter(v=>typeof v==='string'))]:[];if(fr){fr.readOnly=true;fr.value=selectedProductFragrancesV1791().join(', ');fr.title=!Array.isArray(f.referenceIdsV1)&&Array.isArray(f.options)&&f.options.length?'Opções anteriores por confirmar: '+f.options.join(', '):'';}const req=document.getElementById('prodFragranceRequiredV1773');if(req)req.checked=!!f.required;syncProductPersonalizationUIV1773()}
+function resetProductPersonalizationV1773(){const m=document.getElementById('prodColorMaxV1773');if(m)m.value='0';for(let i=1;i<=3;i++){const e=document.getElementById('prodColorLabel'+i+'V1773');if(e)e.value=''}const c=document.getElementById('prodColorsV1773');if(c)c.value='';const fe=document.getElementById('prodFragranceEnabledV1773');if(fe)fe.checked=false;const fr=document.getElementById('prodFragrancesV1773');productFragranceReferenceIdsV20261203=[];if(fr){fr.value='';fr.readOnly=true;fr.title='';}const req=document.getElementById('prodFragranceRequiredV1773');if(req)req.checked=false;syncProductPersonalizationUIV1773()}
 function productIsCustomizableV1773(p){const x=p?.personalizationV1773||p?.personalization||{},c=x.colors||{},f=x.fragrance||{};return Number(c.max)>0||!!f.enabled||!!p?.customizable||!!p?.allowCustomization}
 function saveProduct(){
  ensureProductSafetyEditorV1287();
