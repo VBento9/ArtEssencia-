@@ -76,7 +76,17 @@
    less.setAttribute('aria-label','Retirar uma unidade de '+line.name);more.setAttribute('aria-label','Adicionar uma unidade de '+line.name);
    less.onclick=()=>{line.qty--;if(line.qty===0)lines=lines.filter(l=>l!==line);renderLines()};more.onclick=()=>{const ready=window.readyStockInventory?.().get(line.code);if(ready&&line.qty>=ready.available)return toast('Sem peças prontas suficientes.');line.qty++;renderLines()};
    row.append(less,qty,more);host.append(row);
-   try{const ledger=window.FragranceLedger;const recipe=ledger.recipeFragrance(db.productRecipes?.[line.code]||[],db.stock||[]);ledger.mountSelection(row,line,recipe,db.settings?.manualFragranceLibraryV1||[],{disabled:busy});}catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
+   try{const ledger=window.FragranceLedger;const recipe=ledger.recipeFragrance(db.productRecipes?.[line.code]||[],db.stock||[]);ledger.mountSelection(row,line,recipe,db.settings?.manualFragranceLibraryV1||[],{disabled:busy});
+    if(recipe){
+     const tracked=window.readyStockInventory?.().has(line.code);
+     const label=document.createElement('label');label.style.gridColumn='1/-1';label.textContent='Consumo na Biblioteca de Fragrâncias';
+     const policy=document.createElement('select');policy.disabled=busy;
+     policy.append(new Option('Confirmar estado do consumo',''),new Option('Já contabilizado — não descontar novamente','already_accounted'));
+     if(!tracked)policy.append(new Option('Ainda não contabilizado — descontar nesta venda','consume_on_sale'));
+     policy.value=Array.from(policy.options).some(o=>o.value===line.fragranceLibraryPolicyV1)?line.fragranceLibraryPolicyV1:'';
+     policy.onchange=()=>{line.fragranceLibraryPolicyV1=policy.value;};label.append(policy);row.append(label);
+     if(tracked){const note=document.createElement('small');note.textContent='Peças de stock registado: o consumo é tratado no fabrico. Se o histórico estiver incompleto, reconcilia a Biblioteca antes de vender.';row.append(note);}
+    }}catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
   }
   if(!lines.length)host.textContent='Adicione artigos.';
   const tracked=lines.length&&lines.every(l=>window.readyStockInventory?.().has(l.code));get('posStockConfirmed').closest('label').hidden=!!tracked;
@@ -131,6 +141,11 @@
     const ledger=window.FragranceLedger,recipe=ledger.recipeFragrance(db.productRecipes?.[l.code]||[],db.stock||[]);
     const selected=ledger.lineSelection(l,recipe,db.settings?.manualFragranceLibraryV1||[]);
     const ready=window.readyStockInventory?.().get(l.code);
+    if(recipe){
+     const policy=l.fragranceLibraryPolicyV1;
+     if(!['already_accounted','consume_on_sale'].includes(policy)||ready&&policy!=='already_accounted')throw Error('Confirma se a fragrância já foi contabilizada: '+l.name);
+     selected.fragranceLibraryPolicyV1=policy;
+    }else delete selected.fragranceLibraryPolicyV1;
     if(ready){
      if(ready.available<l.qty)throw Error('Peças prontas insuficientes: '+l.name);
      const valuation=window.readyStockSaleCostV20261202?.(l.code,l.qty);
@@ -142,7 +157,10 @@
    });
    const rid=relUuid({}),day=todayISO(),now=new Date().toISOString(),identity={rid,id:'VD-'+day.replace(/-/g,'')+'-'+rid.replace(/-/g,'').slice(0,16).toUpperCase()};
    if(prepared.some(l=>l.cost===null)&&!confirm('Existem peças sem custo histórico verificável. A margem ficará indisponível. Confirma o registo da venda?'))return;
+   const due=prepared.filter(l=>l.fragranceLibraryPolicyV1==='consume_on_sale').flatMap(l=>l.fragranceSelectionV1||[]);
+   if(due.length)window.FragranceLedger.planLinkedConsumption(db.settings?.manualFragranceLibraryV1||[],due,{kind:'unrecorded_sale',id:identity.id,date:day},window.FragranceLedger.apply);
    const order=buildOrder(prepared,get('posMethod').value,identity,day,now,'PAY-'+rid+'-SALE');
+   order.fragranceContractV1=true;
    if(promoQuote){order.promoCode=promoQuote.application.code;order.promoExpectedTotal=promoQuote.application.total;order.contact=get('posPromoContact').value.trim();order.promoCustomPrepared=get('posCustomPrepared').checked;}
    if((db.orders||[]).some(o=>o.id===order.id))throw Error('Identificador já utilizado.');
    const accepted=await commitSale(order);if(!accepted&&!productionPendingV1926())return;
