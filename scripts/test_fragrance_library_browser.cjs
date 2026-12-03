@@ -20,9 +20,9 @@ async function assertMoreLayout(hasCapacity){
  const menu=card.locator('.fl-card-more'), summary=menu.locator('summary');
  if(await menu.getAttribute('open')!==null)await summary.click();
  const primary=card.locator('.fl-card-primary .btn');
- const before=await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+ const before=await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),c=b.closest('.ae-fl-card-v1').getBoundingClientRect();return [r.x-c.x,r.y-c.y,r.width,r.height]}));
  await summary.click();
- const after=await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+ const after=await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),c=b.closest('.ae-fl-card-v1').getBoundingClientRect();return [r.x-c.x,r.y-c.y,r.width,r.height]}));
  assert.deepEqual(after,before,'primary actions must not move');
  const layout=await card.evaluate(c=>{
   const panel=c.querySelector('.fl-card-secondary'), buttons=[...panel.querySelectorAll('button')], bounds=panel.getBoundingClientRect();
@@ -35,7 +35,7 @@ async function assertMoreLayout(hasCapacity){
  assert.ok(layout.summaryHeight>=44&&!layout.overflow);
  assert.equal(await card.getByRole('button',{name:'Definir capacidade',exact:true}).count(),hasCapacity?1:0);
  await summary.click();
- assert.deepEqual(await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})),before);
+ assert.deepEqual(await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),c=b.closest('.ae-fl-card-v1').getBoundingClientRect();return [r.x-c.x,r.y-c.y,r.width,r.height]})),before);
 }
 for(const view of ['Cartões','Lista compacta']){
  await page.getByRole('button',{name:view,exact:true}).click();
