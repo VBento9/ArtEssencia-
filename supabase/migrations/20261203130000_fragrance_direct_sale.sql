@@ -11,9 +11,6 @@ declare
   run jsonb;
   policy text;
   snapshot public.artessencia_v1_state%rowtype;
-  sale_row public.artessencia_v1_orders%rowtype;
-  revised_items jsonb:='[]'::jsonb;
-  prior_writer text:=coalesce(current_setting('artessencia.ready_writer',true),'');
 begin
   if auth.uid() is null or p_order->'fragranceContractV1' is distinct from 'true'::jsonb
      or p_order->>'status' is distinct from 'Entregue' then raise exception 'INVALID_SALE'; end if;
@@ -31,13 +28,12 @@ begin
   working:=receipt#>'{state,data}';
   for entry in select value,ordinality as pos from jsonb_array_elements(saved->'items') with ordinality loop
     item:=entry.value;
-    if item?'promoGiftCode' then
-      if p_order#>>'{fragranceGiftV1,code}'=item->>'code' and p_order#>'{fragranceGiftV1,qty}'=item->'qty' then
-        -- Preserve the canonical gift code, quantity, cost, price and FIFO valuation.
-        item:=item||jsonb_build_object(
-          'fragranceLibraryPolicyV1',p_order#>'{fragranceGiftV1,fragranceLibraryPolicyV1}',
-          'fragranceSelectionV1',p_order#>'{fragranceGiftV1,fragranceSelectionV1}');
-      end if;
+    if item?'promoGiftCode' and p_order?'fragranceGiftV1' then
+      if p_order#>>'{fragranceGiftV1,code}' is distinct from item->>'code'
+        or p_order#>'{fragranceGiftV1,qty}' is distinct from item->'qty'
+        or p_order#>'{fragranceGiftV1,fragranceSelectionV1}' is distinct from item->'fragranceSelectionV1'
+        or p_order#>'{fragranceGiftV1,fragranceLibraryPolicyV1}' is distinct from item->'fragranceLibraryPolicyV1'
+      then raise exception 'FRAGRANCE_GIFT_CONTRACT_MISMATCH'; end if;
     end if;
     policy:=item->>'fragranceLibraryPolicyV1';
     if policy is not null and policy not in ('already_accounted','consume_on_sale') then raise exception 'INVALID_FRAGRANCE_POLICY'; end if;
@@ -46,17 +42,7 @@ begin
       'products',jsonb_build_array(item),'fragranceSelectionV1',coalesce(item->'fragranceSelectionV1','[]'::jsonb),
       'fragranceLibraryPolicyV1',case policy when 'consume_on_sale' then 'consume_on_production' else policy end);
     working:=public.artessencia_fragrance_ready_ledger_v1(working,run);
-    revised_items:=revised_items||jsonb_build_array(item);
   end loop;
-  if revised_items is distinct from saved->'items' then
-    perform set_config('artessencia.ready_writer','sale',true);
-    update public.artessencia_v1_orders
-      set data=jsonb_set(data,'{items}',revised_items),updated_at=clock_timestamp()
-      where user_id=auth.uid() and id=(p_order->>'_rid')::uuid
-      returning * into strict sale_row;
-    perform set_config('artessencia.ready_writer',prior_writer,true);
-    receipt:=jsonb_set(receipt,'{orders,0}',to_jsonb(sale_row));
-  end if;
   if working is distinct from receipt#>'{state,data}' then
     update public.artessencia_v1_state set data=working where user_id=auth.uid() returning * into strict snapshot;
     receipt:=jsonb_set(receipt,'{state}',to_jsonb(snapshot));
