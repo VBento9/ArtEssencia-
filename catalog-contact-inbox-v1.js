@@ -186,7 +186,20 @@
    select.addEventListener('change',setPrice);setPrice();
    const colors=field('Cor(es) acordada(s)',element('input'));colors.maxLength=200;colors.value=requested.colors;colors.readOnly=requested.structured;
    const fragrance=field('Fragrância acordada',element('input'));fragrance.maxLength=200;fragrance.value=requested.fragrance;fragrance.readOnly=requested.structured;
-   return {select,qty,price,colors,fragrance};
+   const aroma=field('Referência da Biblioteca de Fragrâncias',element('select'));
+   const library=db.settings?.manualFragranceLibraryV1||[];
+   const active=library.filter(row=>!row.archived);
+   const empty=element('option','Seleciona a referência');empty.value='';aroma.append(empty);
+   for(const row of active){const option=element('option',row.name+' · '+row.id);option.value=row.id;aroma.append(option);}
+   function updateAroma(){
+    const recipe=(db.productRecipes?.[select.value]||[]);
+    const required=recipe.some(part=>/^fragrâncias?(?: |$)/iu.test(String(part.item||'').trim())||/^fragrancias?(?: |$)/i.test(String(part.item||'').trim()));
+    aroma.parentElement.hidden=!required;aroma.disabled=!required;aroma.required=required;
+    const matches=active.filter(row=>row.name.trim().localeCompare(fragrance.value.trim(),'pt-PT',{sensitivity:'base'})===0);
+    aroma.value=matches.length===1?matches[0].id:'';
+   }
+   updateAroma();select.addEventListener('change',updateAroma);
+   return {select,qty,price,colors,fragrance,aroma};
   });
   const delivery=field('Data de entrega acordada',element('input'));delivery.type='date';delivery.required=true;delivery.min=todayISO();if(requestedDate(r)>=delivery.min)delivery.value=requestedDate(r);
   const payment=field('Meio de pagamento acordado',element('select'));payment.required=true;
@@ -222,10 +235,12 @@
     if(!navigator.onLine)throw Error('É necessária ligação à Cloud.');
     const {c,user}=await client();if(user.id!==r.user_id)throw Error('A conta mudou. Atualiza os pedidos.');
     const orderId=await nextManualOrderId();
-    const items=controls.map(({select,qty,price,colors,fragrance})=>{
+    const items=controls.map(({select,qty,price,colors,fragrance,aroma})=>{
      const p=db.products.find(p=>p.code===select.value&&!productArchivedV1803(p));
      if(!p)throw Error('Artigo indisponível. Volta a verificar.');
-     return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
+     const recipe=window.FragranceLedger.recipeFragrance(db.productRecipes?.[p.code]||[],db.stock||[]);
+     const allocation=recipe?{fragranceSelectionV1:window.FragranceLedger.captureSelection(db.settings?.manualFragranceLibraryV1||[],[{id:aroma.value,qty:Number(qty.value)}],Number(qty.value),recipe)}:{};
+     return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({...allocation,code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
     });
     if(promotion&&Math.abs(items.reduce((sum,i)=>sum+Math.round(i.qty*i.price*100)/100,0)-promotion.subtotal)>0.005)throw Error('Subtotal divergente da reserva promocional.');
     const orderNotes=['Pedido do catálogo '+r.request_id,r.notes,notes.value].filter(Boolean).join('\n');

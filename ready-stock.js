@@ -104,7 +104,7 @@
  window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);
  window.readyStockValuationV20261202=code=>fifoValuation(db.productionRuns,db.orders,code);
  window.readyStockSaleCostV20261202=(code,qty)=>allocateSaleCost(window.readyStockValuationV20261202(code),qty);
- let dialog,busy=false;
+ let dialog,busy=false,fragranceDraft=null;
  const el=id=>document.getElementById(id);
  const auth=()=>unlocked===true&&(!el('authGateV1880')||el('authGateV1880').classList.contains('hidden'));
  const selected=()=> (db.products||[]).find(p=>p.code===el('readyProduct').value&&productUsableV1803(p));
@@ -140,9 +140,17 @@
   if(adjustment&&!el('readyReason').value.trim())throw Error('Indica o motivo do ajuste.');
   if(adjustment&&mode()!=='correct_up'&&(window.readyStockInventory().get(selected()?.code)?.available||0)<qty())throw Error('Não existem unidades suficientes para retirar.');
  }
+ function fragranceForMovement(p,n,m){
+  if(!['consume','already'].includes(m)||!p)return null;
+  const ledger=window.FragranceLedger,recipe=ledger.recipeFragrance(db.productRecipes?.[p.code]||[],db.stock||[]);
+  if(!recipe)return null;
+  if(!fragranceDraft||fragranceDraft.code!==p.code)fragranceDraft={code:p.code,qty:n};
+  fragranceDraft.qty=n;
+  return {ledger,recipe,rows:db.settings?.manualFragranceLibraryV1||[]};
+ }
  function preview(){
   const host=el('readyPreview');host.replaceChildren();let ok=false;
-  try{validateMovement();const p=selected(),needs=plan(p,qty(),mode(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));const text=document.createElement('p');text.textContent=mode()!=='consume'?'Este movimento regista apenas unidades acabadas.':Object.entries(needs).map(([name,n])=>name+' · '+productionFmtQtyV12632(n)+' '+(stockByName(name)?.unit||'')).join(' | ');host.append(text);ok=true}catch(e){host.textContent=e.message}
+  try{validateMovement();const p=selected(),needs=plan(p,qty(),mode(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));const text=document.createElement('p');text.textContent=mode()!=='consume'?'Este movimento regista apenas unidades acabadas.':Object.entries(needs).map(([name,n])=>name+' · '+productionFmtQtyV12632(n)+' '+(stockByName(name)?.unit||'')).join(' | ');host.append(text);const fragrance=fragranceForMovement(p,qty(),mode());if(fragrance){fragrance.ledger.mountSelection(host,fragranceDraft,fragrance.recipe,fragrance.rows,{disabled:busy,onChange:()=>{el('readyConfirm').checked=false;el('readySubmit').disabled=true}});try{fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows);ok=true}catch(e){ok=false}}else ok=true}catch(e){host.textContent=e.message}
   el('readySubmit').disabled=busy||!ok||!el('readyConfirm').checked;
  }
  function renderList(){
@@ -185,6 +193,8 @@
   busy=true;productionBusyV1926=true;preview();
   try{
    validateMovement();const p=selected(),n=qty(),m=mode(),needs=plan(p,n,m,db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));
+   const fragrance=fragranceForMovement(p,n,m),fragranceSelectionV1=fragrance?fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows).fragranceSelectionV1:[];
+   if(m==='consume'&&fragranceSelectionV1.length)fragrance.ledger.planLinkedConsumption(fragrance.rows,fragranceSelectionV1,{id:'preview',kind:'production',date:el('readyDate').value},fragrance.ledger.apply);
    const user=await ensureCloudSession();if(!user||!auth())throw Error('Sessão necessária.');
    const [state,products]=await Promise.all([fetchCloudRowAuthoritative(user),relFetchAll(REL_TABLES.products)]);
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Recebe os dados antes de continuar.');
@@ -193,13 +203,13 @@
    const costs=Object.fromEntries(Object.keys(needs).map(name=>[name,materialUnitCost(name)]));
    const rawCosts=Object.fromEntries(Object.keys(needs).map(name=>[name,stockByName(name)?.unitCost]));
    const lotCost=productionCostSnapshot(m,n,needs,rawCosts,productCostBreakdownV110(p));
-   const run={id:uid('PROD'),kind:'ready_stock',mode:m,date:el('readyDate').value,reason:['consume','already'].includes(m)?'':el('readyReason').value.trim(),products:[{code:p.code,name:p.name,qty:n}],total:n,materials:needs,materialUnitCosts:costs,materialCostTotal:Object.entries(needs).reduce((s,[name,q])=>s+q*costs[name],0),orders:[],orderMaterials:{},orderProducts:{},readyCostSnapshotV20261202:lotCost};
-   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_stock',userId:user.id,args:{p_revision:state.revision,p_run:run,p_product:row,p_device:getDeviceId()}}));
-   dialog.close();
+   const run={id:uid('PROD'),kind:'ready_stock',mode:m,date:el('readyDate').value,reason:['consume','already'].includes(m)?'':el('readyReason').value.trim(),products:[{code:p.code,name:p.name,qty:n}],total:n,materials:needs,materialUnitCosts:costs,materialCostTotal:Object.entries(needs).reduce((s,[name,q])=>s+q*costs[name],0),orders:[],orderMaterials:{},orderProducts:{},readyCostSnapshotV20261202:lotCost,...(fragranceSelectionV1.length?{fragranceSelectionV1,fragranceLibraryPolicyV1:m==='already'?'already_accounted':'consume_on_production'}:{})};
+   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_stock',rpcVersion:2,userId:user.id,args:{p_revision:state.revision,p_run:run,p_product:row,p_device:getDeviceId()}}));
+   dialog.close();fragranceDraft=null;
   }catch(e){toast(e.message||'Não foi possível preparar o registo.');return}
   finally{busy=false;productionBusyV1926=false;preview()}
   await resumeProductionV1926();
  }
- window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open)dialog.showModal();if(inventoryOnly)el('readyFilter').focus()};
+ window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();fragranceDraft=null;el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open)dialog.showModal();if(inventoryOnly)el('readyFilter').focus()};
  window.closeReadyStockOnLock=()=>{if(dialog?.open)dialog.close()};
 })();
