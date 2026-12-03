@@ -53,8 +53,6 @@
 #technicalLibrary .fl-tank{height:88px;width:38px;background:repeating-linear-gradient(to top,#eeebe4 0,#eeebe4 20px,#d6d0c5 21px,#eeebe4 22px)}
 #technicalLibrary .fl-actions{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:8px}
 #technicalLibrary .fl-actions .btn{width:100%;min-height:44px;white-space:normal;line-height:1.3}
-#technicalLibrary .fl-card-secondary{display:flex;flex-wrap:wrap;gap:6px;padding-top:8px;border-top:1px solid #e9e1d6}
-#technicalLibrary .fl-card-secondary .btn{min-height:40px;font-size:12px;flex:1 1 auto}
 .ae-fl-dialog-v1 .fl-optional{border:1px solid #e6ded3;border-radius:12px;padding:12px;margin:12px 0 16px}
 .ae-fl-dialog-v1 .fl-optional summary{cursor:pointer;font-size:14px;font-weight:650;min-height:24px}
 .ae-fl-dialog-v1 .fl-optional .ae-fl-edit-v1{margin-bottom:0}
@@ -130,16 +128,23 @@
 #technicalLibrary .fl-card-balance .fl-tank{height:68px;width:30px;flex-shrink:0;border-radius:8px}
 #technicalLibrary .fl-card-balance .fl-gauge small{font-size:11px}
 #technicalLibrary .fl-actions{gap:7px}
-#technicalLibrary .fl-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:9px;border-top:1px solid var(--line,#e3d6ca)}
-#technicalLibrary .fl-card-edit{min-height:34px;font-size:12px}
-#technicalLibrary .fl-card-more{min-width:0;position:relative}
-#technicalLibrary .fl-card-more summary{list-style:none;cursor:pointer;padding:7px 4px;font-size:12px;color:var(--muted,#76685c);font-weight:700}
+/* Keep the primary row independent of the expanded secondary actions. */
+#technicalLibrary .fl-card-bottom{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;padding-top:9px;border-top:1px solid var(--line,#e3d6ca);container-type:inline-size}
+#technicalLibrary .fl-card-primary{display:flex;align-items:flex-start;flex-wrap:wrap;gap:8px;min-width:0}
+#technicalLibrary .fl-card-primary .btn{min-height:44px;min-width:0;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:12px;box-sizing:border-box}
+#technicalLibrary .fl-card-more{min-width:0;width:100%;margin:0;box-sizing:border-box}
+#technicalLibrary .fl-card-more summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:8px 10px;box-sizing:border-box;font-size:12px;line-height:1.35;color:var(--muted,#76685c);font-weight:700}
 #technicalLibrary .fl-card-more summary::-webkit-details-marker{display:none}
-#technicalLibrary .fl-card-more summary::after{content:'⌄';margin-left:7px}
-#technicalLibrary .fl-card-more[open]{flex:1}
-#technicalLibrary .fl-card-more[open] .fl-card-secondary{margin-top:9px}
-#technicalLibrary .fl-card-secondary{padding:9px 0 0;border-top:1px dashed var(--line,#e3d6ca);justify-content:flex-end}
-#technicalLibrary .fl-card-secondary .btn{font-size:11px}
+#technicalLibrary .fl-card-more summary::after{content:'⌄';flex:none}
+#technicalLibrary .fl-card-more[open] summary::after{content:'⌃'}
+#technicalLibrary .fl-card-secondary{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:9px 0 0;border-top:1px dashed var(--line,#e3d6ca);min-width:0}
+#technicalLibrary .fl-card-secondary .btn{width:100%;min-width:0;max-width:100%;min-height:44px;height:auto;align-self:stretch;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;line-height:1.35;font-size:13px;padding:10px 12px;text-align:center}
+@container (min-width: 440px){
+ #technicalLibrary .fl-card-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* Avoid vertical redistribution of the primary actions when a menu grows. */
+#technicalLibrary .ae-fl-cards-v1:not([data-view=list]){align-items:start}
+#technicalLibrary .ae-fl-card-v1{justify-content:flex-start}
 #technicalLibrary .fl-library-empty{grid-column:1/-1;border:1px dashed var(--line,#e3d6ca);padding:24px;border-radius:12px;text-align:center}
 #technicalLibrary .fl-library-empty p{margin-bottom:12px;font-size:14px;color:var(--muted,#76685c)}
 #technicalLibrary .fl-library-tools{margin-top:18px;border:1px solid var(--line,#e3d6ca);border-radius:12px;background:rgba(235,222,204,.12)}
@@ -159,7 +164,7 @@
  #technicalLibrary .ae-fl-cards-v1[data-view=list] .fl-card-bottom{grid-column:1/-1}
 }
 @media(max-width:900px){#technicalLibrary .fl-library-summary{grid-template-columns:repeat(3,minmax(0,1fr))}#technicalLibrary .fl-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){#technicalLibrary .fl-library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#technicalLibrary .fl-library-cta{width:100%}#technicalLibrary .fl-library-cta .btn{flex:1 1 135px}#technicalLibrary .fl-filters{grid-template-columns:1fr 1fr}#technicalLibrary .fl-filters label:first-child{grid-column:1/-1}#technicalLibrary .fl-library-controls{padding:10px}#technicalLibrary .fl-library-viewbar{justify-content:space-between}#technicalLibrary .fl-view-switch .btn{padding:6px 8px}#technicalLibrary .fl-card-bottom{flex-wrap:wrap}}
+@media(max-width:560px){#technicalLibrary .fl-library-summary{grid-template-columns:repeat(2,minmax(0,1fr))}#technicalLibrary .fl-library-cta{width:100%}#technicalLibrary .fl-library-cta .btn{flex:1 1 135px}#technicalLibrary .fl-filters{grid-template-columns:1fr 1fr}#technicalLibrary .fl-filters label:first-child{grid-column:1/-1}#technicalLibrary .fl-library-controls{padding:10px}#technicalLibrary .fl-library-viewbar{justify-content:space-between}#technicalLibrary .fl-view-switch .btn{padding:6px 8px}}
 
 
 /* Inline manual consumption: no write until submission and a compact preview. */
@@ -171,8 +176,6 @@
 #technicalLibrary .fl-quick-error{grid-column:1/-1;color:#9c3a2c;margin:0;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
 #technicalLibrary .fl-quick-error:empty{display:none}
 #technicalLibrary .fl-card-refill{min-height:36px;font-size:12px}
-#technicalLibrary .fl-card-bottom{justify-content:flex-start;flex-wrap:wrap}
-#technicalLibrary .fl-card-more{margin-left:auto}
 @media(max-width:420px){#technicalLibrary .fl-quick-use{grid-template-columns:minmax(0,1fr) auto;padding:9px}#technicalLibrary .fl-quick-use .btn{max-width:118px}}
 
 
