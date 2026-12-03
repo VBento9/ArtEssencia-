@@ -204,10 +204,11 @@ function render(){
   balancePanel.append(minimum);
   const quick=makeQuickConsumption(x);
   const bottom=document.createElement('div');bottom.className='fl-card-bottom';
+  const primary=document.createElement('div');primary.className='fl-card-primary';bottom.append(primary);
   const refill=document.createElement('button');refill.type='button';refill.className='btn fl-card-refill';
   refill.textContent='Adicionar fragrância';refill.disabled=!!x.archived;
-  refill.onclick=()=>movement(x.id,'refill');bottom.append(refill);
-  const edit=document.createElement('button');edit.type='button';edit.className='btn fl-card-edit';edit.textContent='Abrir ficha';edit.onclick=()=>openEditor(x.id);bottom.append(edit);
+  refill.onclick=()=>movement(x.id,'refill');primary.append(refill);
+  const edit=document.createElement('button');edit.type='button';edit.className='btn fl-card-edit';edit.textContent='Abrir ficha';edit.onclick=()=>openEditor(x.id);primary.append(edit);
   const more=document.createElement('details');more.className='fl-card-more';
   const moreSummary=document.createElement('summary');moreSummary.textContent='Mais opções';
   const secondary=document.createElement('div');secondary.className='fl-card-secondary';
