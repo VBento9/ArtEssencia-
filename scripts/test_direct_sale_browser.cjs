@@ -34,7 +34,9 @@ const {stageSale}=require('../direct-sale-pos');
     relDetectChangedOrders=()=>{};localStorage.removeItem(REL_DIRTY);
     setCloudMeta({dirty:false,conflict:false});
     cloudClient={rpc:async(name,args)=>{
-      if(name!=='artessencia_commit_ready_sale_v2')throw Error(name);
+      const expected=args.p_order.status==='Cancelado'?'artessencia_commit_ready_sale_v2':'artessencia_commit_fragrance_sale_v1';
+      if(name!==expected)throw Error('RPC inesperada: '+name+'; esperada: '+expected);
+      if(args.p_order.status!=='Cancelado'&&args.p_order.fragranceContractV1!==true)throw Error('Contrato de fragrâncias em falta');
       const sale=await window.fixtureSale(args.p_order);
       return {data:{orders:sale.orders,state:{user_id:user.id,revision:2,data:{...operationalCloudSnapshotV139(),cash:sale.cash},updated_at:new Date().toISOString()}}};
     }};
