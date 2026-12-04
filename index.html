@@ -3779,6 +3779,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="section-title">Encomendas pendentes</div>
     <div class="tablewrap"><table><thead><tr><th>N.º</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Pago</th><th>Estado</th></tr></thead><tbody id="pendingOrders"></tbody></table></div>
     <div class="section-title">Valores a receber</div>
+    <button class="btn" type="button" onclick="openReceivablesOverviewV19223()">Consultar todas as contas a receber</button>
     <div class="tablewrap"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Recebido</th><th>Falta</th><th>Ações</th></tr></thead><tbody id="receivablesBody"></tbody></table></div>
     <div class="section-title">Orçamentos a acompanhar</div>
     <div class="tablewrap"><table><thead><tr><th>Orçamento</th><th>Cliente</th><th>Evento</th><th>Total</th><th>Pagamento</th><th>Situação</th></tr></thead><tbody id="quotePipelineBody"></tbody></table></div>
@@ -5535,6 +5536,15 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     </div>
 
     <div class="grid4 cash-kpis" id="cashKpis"></div>
+<section class="card" id="receivablesOverviewV19223" style="margin-top:12px">
+  <div class="section-title">Contas a receber</div>
+  <small>Saldo global de encomendas confirmadas, independentemente do período do Caixa. Não representa dinheiro já recebido.</small>
+  <div class="grid4 cash-kpis" id="receivablesTotalsV19223" style="margin:12px 0"></div>
+  <div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Nome ou número da encomenda"></div>
+  <div class="field"><label for="receivablesGroupV19223">Situação</label><select id="receivablesGroupV19223" onchange="renderReceivablesOverviewV19223()"><option value="">Todas</option><option value="delivered">Entregues por liquidar</option><option value="ready">Prontas por liquidar</option><option value="future">Confirmadas / em produção</option></select></div>
+  <p id="receivablesNoteV19223" role="status"></p>
+  <div class="tablewrap"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Estado</th><th>Entrega</th><th>Total</th><th>Recebido</th><th>Falta</th><th>Ações</th></tr></thead><tbody id="receivablesRowsV19223"></tbody></table></div>
+</section>
 
     <section class="card cash-form-card cash-register-v1723" style="margin-top:10px">
       <div class="cash-form-head">
@@ -9847,7 +9857,41 @@ function addCash(){
 function editCash(id){const x=db.cash.find(x=>x.id===id);if(!x)return;if(x.source==='purchase')return toast('Corrija este movimento através da compra associada');if(x.source==='quote_payment')return toast(x.orderId?'Corrija este movimento através da encomenda associada':'Corrija este movimento através do orçamento associado');if(['order_payment','order_payment_correction','gateway_fee'].includes(x.source))return toast('Corrija este movimento através da encomenda associada');editingCashId=id;cashDate.value=x.date||todayISO();cashType.value=x.type;cashDesc.value=x.desc||'';cashMethod.value=x.method||'Dinheiro';cashValue.value=x.value;cashSaveBtn.textContent='Guardar correção';cashCancelBtn.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
 function cancelCashEdit(clear=true){editingCashId=null;if(clear){cashDate.value=todayISO();cashType.value='Entrada';cashDesc.value='';cashMethod.value='Dinheiro';cashValue.value=''}cashSaveBtn.textContent='Registar';cashCancelBtn.classList.add('hidden')}
 function deleteCash(id){if(!destructiveDeleteAllowedV1420('o movimento de Caixa'))return;const x=db.cash.find(x=>x.id===id);if(!x)return;if(x.source==='purchase')return toast('Anule a compra associada');if(x.source==='quote_payment')return toast(x.orderId?'Corrija este movimento através da encomenda associada':'Corrija este movimento através do orçamento associado');if(['order_payment','order_payment_correction','gateway_fee'].includes(x.source))return toast('Corrija este movimento através da encomenda associada');if(!confirm('Eliminar este movimento de caixa?'))return;db.cash=db.cash.filter(x=>x.id!==id);save();toast('Movimento eliminado')}
+function receivablesPositionV19223(orders, calculate){
+ const result={rows:[],delivered:0,ready:0,future:0,total:0,unconfirmed:0,invalid:0};
+ for(const o of orders||[]){
+  if(!o||o.voidedAt||o.status==='Cancelado')continue;
+  if(o.status==='Pedido'){result.unconfirmed++;continue;}
+  if(!['Entregue','Pronta','Confirmada','Em produção'].includes(o.status)){result.invalid++;continue;}
+  const raw=calculate(o)?.total, paidRaw=o.paid;
+  if(raw==null||raw===''||!Number.isFinite(Number(raw))||Number(raw)<0||paidRaw==null||paidRaw===''||!Number.isFinite(Number(paidRaw))||Number(paidRaw)<0){result.invalid++;continue;}
+  const total=Math.round(Number(raw)*100),paid=Math.round(Number(paidRaw)*100),due=Math.max(0,total-paid);
+  if(!due)continue;
+  const group=o.status==='Entregue'?'delivered':o.status==='Pronta'?'ready':'future';
+  result[group]+=due;result.total+=due;result.rows.push({o,total,paid,due,group});
+ }
+ return result;
+}
+
+function openReceivablesOverviewV19223(){
+ go('cash');
+ requestAnimationFrame(()=>document.getElementById('receivablesOverviewV19223')?.scrollIntoView({block:'start'}));
+}
+function renderReceivablesOverviewV19223(){
+ const body=document.getElementById('receivablesRowsV19223'),cards=document.getElementById('receivablesTotalsV19223'),note=document.getElementById('receivablesNoteV19223');
+ if(!body||!cards||!note)return;
+ const data=receivablesPositionV19223(db.orders,calcOrder);
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+ const q=norm(document.getElementById('receivablesSearchV19223')?.value),g=document.getElementById('receivablesGroupV19223')?.value||'';
+ cards.innerHTML=[['Entregues por liquidar',data.delivered],['Prontas por liquidar',data.ready],['Confirmadas / em produção',data.future],['Total por receber',data.total]].map(([label,cents])=>'<div class="card"><small>'+escapeHtml(label)+'</small><div style="font-size:1.35rem;font-weight:700">'+euro(cents/100)+'</div></div>').join('');
+ const rows=data.rows.filter(r=>(!g||r.group===g)&&(!q||norm([r.o.id,r.o.client].join(' ')).includes(q))).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
+ note.textContent=rows.length+' de '+data.rows.length+' encomendas com saldo pendente. Saldo da seleção: '+euro(rows.reduce((sum,r)=>sum+r.due,0)/100)+'.'+(data.unconfirmed?' Pedidos não confirmados excluídos: '+data.unconfirmed+'.':'')+(data.invalid?' Atenção: '+data.invalid+' registos com estado ou valores por validar; total potencialmente incompleto.':'');
+ body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(r.o.delivery||'—')+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
+ body.onclick=e=>{const btn=e.target.closest('button[data-receivable-order]');if(btn&&body.contains(btn))showOrder(btn.dataset.receivableOrder);};
+}
+
 function renderCash(){
+ renderReceivablesOverviewV19223();
  ensureRecordIds();
  ensureOrderPaymentCashLedger(db);
  const saleEntries=db.cash.filter(x=>['order_payment','quote_payment'].includes(x.source)&&x.type==='Entrada').reduce((s,x)=>s+(Number(x.value)||0),0);
