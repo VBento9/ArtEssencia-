@@ -25,15 +25,31 @@
   }
   return out;
  }
- function snapshot(db,produced,today){
+ function snapshot(db,produced,today,requests=[]){
   const c=config(db),orders=pending(db,produced),plans=new Map(c.plans.map(p=>[p.id,p.date])),byDate=new Map(),unplanned=[],late=[];
+  const requestMap=new Map(requests.map(r=>[String(r.request_id),r]));
+  const linked=new Set((db.orders||[]).map(o=>String(o.sourceCatalogRequestId||'')).filter(Boolean));
+  const orderMap=new Map((db.orders||[]).map(o=>[String(o.id),o]));
+  const estimate=r=>{const d=r?.personalization?.catalogCapacityV1?.estimatedDate;return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)?d:null};
+  for(const o of orders){const source=orderMap.get(o.id)?.sourceCatalogRequestId;o.reservedDate=estimate(requestMap.get(String(source||'')));o.plannedDate=plans.get(o.id)||o.reservedDate||null;}
+  const seen=new Set(),consultation=[];
+  for(const r of requests){
+   const id=String(r.request_id||''),p=r.personalization||{};
+   if(!id||seen.has(id)||linked.has(id)||!['new','reviewing'].includes(r.status)||p.source!=='catalog'||p.intent!=='order')continue;
+   seen.add(id);
+   const lines=p.requested_order?.items;
+   const units=Array.isArray(lines)?lines.reduce((n,x)=>n+(Number.isSafeInteger(x.quantity)&&x.quantity>0?x.quantity:0),0):0;
+   const o={id:'Pedido '+id.slice(0,8).toUpperCase(),requestId:id,status:r.status==='new'?'Por confirmar':'Em análise',units,client:'Catálogo Digital',delivery:'',plannedDate:estimate(r),isRequest:true};
+   if(p.catalogCapacityV1?.quote===true){consultation.push(o);continue}
+   orders.push(o);
+  }
   for(const o of orders){
-   const date=plans.get(o.id);
+   const date=o.plannedDate;
    if(date&&date>=today){if(!byDate.has(date))byDate.set(date,[]);byDate.get(date).push(o)}
    else unplanned.push({...o,previousPlan:date||null});
    if(o.delivery&&o.delivery<today)late.push(o);
   }
-  return {c,orders,byDate,unplanned,late};
+  return {c,orders,byDate,unplanned,late,consultation};
  }
  const sum=orders=>orders.reduce((a,o)=>a+o.units,0);
  function dayInfo(s,date){
@@ -111,7 +127,10 @@
   if(label)label.textContent=months[m]+' '+y;
   const dates=Array.from({length:new Date(y,m+1,0).getDate()},(_,i)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(i+1).padStart(2,'0')),rows=dates.map(d=>({d,...dayInfo(s,d)}));
   if(kpis){kpis.replaceChildren();for(const [t,n] of [['Encomendas comprometidas',s.orders.length],['Unidades por distribuir',sum(s.unplanned)],['Entregas atrasadas',s.late.length],['Dias fechados neste mês',rows.filter(r=>r.closed).length]]){const c=el('div',null,'capacity-kpi-card');c.append(el('span',t),el('b',String(n)));kpis.append(c)}}
-  box.replaceChildren(el('p','Agenda por data planeada de produção, não por entrega. Cada artigo encomendado ocupa capacidade; o Catálogo funciona exclusivamente por encomenda.','muted'));
+  box.replaceChildren(el('p','Agenda por data prevista de conclusão, não por entrega. Cada artigo encomendado ocupa capacidade, incluindo pedidos do Catálogo por confirmar.','muted'));
+  if(ctx.requestsReady&&!ctx.requestsReady())box.append(el('p','Reservas do Catálogo por atualizar: a capacidade apresentada pode estar incompleta.','muted'));
+  if(ctx.refreshRequests)box.append(button('Atualizar reservas do Catálogo',()=>ctx.refreshRequests()));
+  if(s.consultation.length)box.append(el('p',s.consultation.length+' pedido(s) sob consulta, sem reserva automática de data.','muted'));
   const cal=el('div',null,'capacity-calendar'),head=el('div',null,'capacity-weekdays'),days=el('div',null,'capacity-days');
   for(const n of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'])head.append(el('b',n));
   for(let i=0;i<(month.getDay()+6)%7;i++)days.append(el('div',null,'capacity-day empty'));
@@ -124,19 +143,20 @@
   if(!s.orders.length)list.append(el('p','Sem encomendas pendentes.','muted'));
   const map=new Map(s.c.plans.map(p=>[p.id,p.date]));
   for(const o of [...s.orders].sort((a,b)=>(a.delivery||'9999').localeCompare(b.delivery||'9999'))){
-   const row=el('div',null,'card'),d=input('date');d.value=map.get(o.id)||'';d.min=ctx.today();
+   const row=el('div',null,'card'),d=input('date');d.value=o.plannedDate||'';d.min=ctx.today();
+   if(o.isRequest){row.append(el('strong',o.id+' · '+o.units+' un.'),el('p',o.status+' · Conclusão: '+(o.plannedDate||'por distribuir'),'muted'),button('Rever pedido',()=>ctx.openRequest?.(o.requestId)));list.append(row);continue;}
    row.append(el('strong',o.id+' · '+o.units+' un.'),el('p',(o.client||'Cliente')+' · Entrega: '+(o.delivery||'por definir')+(o.delivery&&o.delivery<ctx.today()?' · ATRASADA':''),'muted'));
-   if(map.get(o.id)&&map.get(o.id)<ctx.today())row.append(el('p','Plano anterior em atraso: '+map.get(o.id),'muted'));
+   if(o.plannedDate&&o.plannedDate<ctx.today())row.append(el('p','Plano anterior em atraso: '+o.plannedDate,'muted'));
    const controls=el('div',null,'btnrow');controls.append(d,button('Guardar planeamento',()=>{try{
     if(!d.value||d.value<ctx.today())throw Error('Seleciona uma data de produção futura ou de hoje');
-    const fresh=snapshot(ctx.db(),ctx.produced,ctx.today());if(!fresh.orders.some(x=>x.id===o.id))throw Error('Encomenda já não está pendente');
+    const fresh=snapshot(ctx.db(),ctx.produced,ctx.today(),ctx.requests?.()||[]);if(!fresh.orders.some(x=>x.id===o.id))throw Error('Encomenda já não está pendente');
     if((fresh.c.plans.find(p=>p.id===o.id)?.date||'')!==(map.get(o.id)||''))throw Error('Planeamento alterado noutra sessão. Atualiza a agenda.');
     saveConfig(ctx,setPlan(fresh.c,o.id,d.value));ctx.render();
-   }catch(e){ctx.notify(e.message)}}),button('Retirar planeamento',()=>{try{const fresh=config(ctx.db());if((fresh.plans.find(p=>p.id===o.id)?.date||'')!==(map.get(o.id)||''))throw Error('Planeamento alterado noutra sessão');saveConfig(ctx,setPlan(fresh,o.id,null));ctx.render()}catch(e){ctx.notify(e.message)}}));row.append(controls,button('Abrir encomenda',()=>ctx.open(o.id)));list.append(row);
+   }catch(e){ctx.notify(e.message)}}),button(o.reservedDate?'Repor previsão do Catálogo':'Retirar planeamento',()=>{try{const fresh=config(ctx.db());if((fresh.plans.find(p=>p.id===o.id)?.date||'')!==(map.get(o.id)||''))throw Error('Planeamento alterado noutra sessão');saveConfig(ctx,setPlan(fresh,o.id,null));ctx.render()}catch(e){ctx.notify(e.message)}}));row.append(controls,button('Abrir encomenda',()=>ctx.open(o.id)));list.append(row);
   }box.append(list);
  }
- function detail(ctx,r){const overlay=el('div',null,'capacity-overlay'),modal=el('div',null,'capacity-modal');modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.append(el('h3',r.d+' · '+r.label),el('p',r.used+' unidades planeadas · '+(r.remaining==null?'sem limite':r.remaining+' restantes')));for(const o of r.orders)modal.append(button(o.id+' · '+o.units+' un.',()=>{overlay.remove();ctx.open(o.id)}));modal.append(button('Fechar',()=>overlay.remove()));overlay.append(modal);document.body.append(overlay);modal.querySelector('button').focus()}
- function render(ctx){try{const s=snapshot(ctx.db(),ctx.produced,ctx.today());renderRules(ctx,s.c);renderAgenda(ctx,s)}catch(e){const box=document.getElementById('shopCapacityAgenda');if(box)box.replaceChildren(el('p','Capacidade indisponível: '+e.message));}}
+ function detail(ctx,r){const overlay=el('div',null,'capacity-overlay'),modal=el('div',null,'capacity-modal');modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.append(el('h3',r.d+' · '+r.label),el('p',r.used+' unidades planeadas · '+(r.remaining==null?'sem limite':r.remaining+' restantes')));for(const o of r.orders)modal.append(button(o.id+' · '+o.units+' un.',()=>{overlay.remove();if(o.isRequest)ctx.openRequest?.(o.requestId);else ctx.open(o.id)}));modal.append(button('Fechar',()=>overlay.remove()));overlay.append(modal);document.body.append(overlay);modal.querySelector('button').focus()}
+ function render(ctx){try{const s=snapshot(ctx.db(),ctx.produced,ctx.today(),ctx.requests?.()||[]);renderRules(ctx,s.c);renderAgenda(ctx,s)}catch(e){const box=document.getElementById('shopCapacityAgenda');if(box)box.replaceChildren(el('p','Capacidade indisponível: '+e.message));}}
  function change(ctx,n){offset+=n;render(ctx)}function today(ctx){offset=0;render(ctx)}
  return Object.freeze({KEY,config,pending,snapshot,dayInfo,setRule,setPlan,render,change,today});
 });
