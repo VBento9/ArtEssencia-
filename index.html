@@ -27,6 +27,8 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
 <script src="material-margin-impact.js"></script>
+<script src="catalog-capacity.js"></script>
+<script src="catalog-capacity-admin.js"></script>
 <link rel="icon" href="icon-192.png">
 <title>ArtEssencia Backoffice</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -4751,7 +4753,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="btnrow" style="margin-top:10px"><button class="btn primary" onclick="savePublicChannelStatusV1785('catalog')">Guardar estado do Catálogo</button></div>
     </section>
-    <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Gestão de capacidade e prazos · Agenda</h3><p class="muted" style="margin:5px 0 0">Encomendas confirmadas por data prevista de entrega, ainda por produzir. Não representa uma data de produção atribuída.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
+    <section class="card" id="catalogCapacityRulesV1" style="margin-top:10px"></section>
+    <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Gestão de capacidade e prazos · Agenda</h3><p class="muted" style="margin:5px 0 0">Encomendas confirmadas por produzir, organizadas por data planeada de produção. A entrega e a produção realizada são independentes.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
     <section class="card" id="catalogAppearanceCardV1864" style="margin:12px 0">
       <div class="catalog-center-section-head-v1733">
         <div>
@@ -11591,115 +11594,10 @@ function renderShopDeliverySettings(){
 }
 
 
-let capacityCalendarOffset=0;
-
-function capacityDayOrders(iso){
- return (db.orders||[]).filter(o=>o.delivery===iso&&!o.voidedAt&&['Confirmada','Em produção','Produção'].includes(o.status)&&!isOrderProduced(o.id));
-}
-function capacityDayUnits(os){
- return (os||[]).reduce((a,o)=>a+(o.items||[]).reduce((b,x)=>b+(Number(x.qty)||0),0),0);
-}
-function capacityPlanningSettingsV20261204(){return {maxOrdersPerDay:0,maxUnitsPerDay:0};}
-function capacityDayState(d,os,units,s){
- const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
- if(!maxO&&!maxU)return {key:'free',label:'SEM REGRAS'};
- const ratio=Math.max(maxO>0?os.length/maxO:0,maxU>0?units/maxU:0);
- if(ratio>=1)return {key:'full',label:'LOTADO'};
- if(ratio>=.7)return {key:'busy',label:'A ENCHER'};
- return {key:'free',label:'DISPONÍVEL'};
-}
-function changeCapacityMonth(delta){capacityCalendarOffset+=delta;renderShopCapacityAgenda()}
-function capacityCalendarToday(){capacityCalendarOffset=0;renderShopCapacityAgenda()}
-function openCapacityDay(iso){
- const d=new Date(iso+'T12:00:00'),os=capacityDayOrders(iso),units=capacityDayUnits(os),s=capacityPlanningSettingsV20261204(),state=capacityDayState(d,os,units,s);
- const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
- const remainO=maxO>0?Math.max(0,maxO-os.length):null,remainU=maxU>0?Math.max(0,maxU-units):null;
- const orderPct=maxO>0?Math.min(100,Math.round(os.length/maxO*100)):0;
- const unitPct=maxU>0?Math.min(100,Math.round(units/maxU*100)):0;
- const details=os.length?os.map(o=>{
-   const q=(o.items||[]).reduce((a,x)=>a+(Number(x.qty)||0),0);
-   const client=escapeHtml(o.client||'Cliente'),status=escapeHtml(o.status||'Pedido');
-   return `<button class="capacity-order capacity-order-pro" onclick="showOrder('${escapeHtml(o.id)}')">
-     <span class="capacity-order-main"><b>${escapeHtml(o.id||'Encomenda')}</b><small>${client} · ${q} un.</small></span>
-     <span class="capacity-order-status">${status}</span><span class="capacity-order-arrow">›</span>
-   </button>`;
- }).join(''):'<div class="capacity-empty-day"><span>📭</span><b>Sem encomendas neste dia</b><small>Não existem encomendas confirmadas por produzir com esta data.</small></div>';
- const overlay=document.createElement('div');
- overlay.className='capacity-overlay';
- overlay.innerHTML=`<div class="capacity-modal capacity-modal-pro">
-  <div class="capacity-modal-head">
-   <div><span class="capacity-modal-kicker">${d.toLocaleDateString('pt-PT',{weekday:'long'})}</span><h3>${d.toLocaleDateString('pt-PT',{day:'2-digit',month:'long',year:'numeric'})}</h3></div>
-   <button class="btn" data-close>Fechar</button>
-  </div>
-  <div class="capacity-summary capacity-summary-pro">
-   <div><span>Estado</span><b class="capacity-state ${state.key}">${state.label}</b></div>
-   <div><span>Encomendas</span><b>${os.length}${maxO?' / '+maxO:''}</b><small>${remainO===null?'Sem limite':remainO+' restantes'}</small></div>
-   <div><span>Unidades</span><b>${units}${maxU?' / '+maxU:''}</b><small>${remainU===null?'Sem limite':remainU+' restantes'}</small></div>
-  </div>
-  <div class="capacity-detail-bars">
-   <div><span><b>Encomendas</b><em>${maxO?orderPct+'%':'Sem limite'}</em></span><div><i class="${state.key}" style="width:${maxO?orderPct:0}%"></i></div></div>
-   <div><span><b>Unidades</b><em>${maxU?unitPct+'%':'Sem limite'}</em></span><div><i class="${state.key}" style="width:${maxU?unitPct:0}%"></i></div></div>
-  </div>
-  <div class="capacity-orders-title"><b>Encomendas do dia</b><span>${os.length}</span></div>
-  <div class="capacity-orders">${details}</div>
- </div>`;
- overlay.querySelector('[data-close]').onclick=()=>overlay.remove();
- overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
- document.body.appendChild(overlay);
-}
-function renderShopCapacityAgenda(){
- const box=document.getElementById('shopCapacityAgenda');if(!box)return;
- const s=capacityPlanningSettingsV20261204(),now=new Date(),view=new Date(now.getFullYear(),now.getMonth()+capacityCalendarOffset,1,12);
- const y=view.getFullYear(),mo=view.getMonth(),label=document.getElementById('capacityMonthLabel');
- if(label)label.textContent=view.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
- const first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();
- const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
-
- let monthOrders=0,monthUnits=0,availableDays=0,fullDays=0,busyDays=0,closedDays=0;
- const monthRows=[];
- for(let day=1;day<=days;day++){
-   const d=new Date(y,mo,day,12),iso=`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-   const os=capacityDayOrders(iso),units=capacityDayUnits(os),state=capacityDayState(d,os,units,s);
-   monthOrders+=os.length;monthUnits+=units;
-   if(state.key==='closed')closedDays++; else availableDays++;
-   if(state.key==='full')fullDays++; else if(state.key==='busy')busyDays++;
-   monthRows.push({day,d,iso,os,units,state});
- }
- const kpis=document.getElementById('capacityMonthKpis');
- if(kpis){
-   kpis.innerHTML=`
-    <div class="capacity-kpi-card"><span>📦 Encomendas</span><b>${monthOrders}</b><small>neste mês</small></div>
-    <div class="capacity-kpi-card"><span>🕯️ Unidades</span><b>${monthUnits}</b><small>reservadas</small></div>
-    <div class="capacity-kpi-card"><span>📅 Dias no calendário</span><b>${availableDays+closedDays}</b><small>Sem calendário produtivo configurado</small></div>
-    <div class="capacity-kpi-card ${fullDays?'warn':''}"><span>⚠️ Pressão</span><b>${fullDays+busyDays}</b><small>${fullDays} lotados · ${busyDays} a encher</small></div>`;
- }
- let html='<div class="capacity-toolbar"><div class="capacity-legend"><span><i class="free"></i>Disponível</span><span><i class="busy"></i>A encher</span><span><i class="full"></i>Lotado</span><span><i class="closed"></i>Fechado</span></div><div class="capacity-limits">';
- html+=`<span>Máx. encomendas/dia: <b>${maxO||'∞'}</b></span><span>Máx. unidades/dia: <b>${maxU||'∞'}</b></span></div></div>`;
- html+='<div class="capacity-calendar capacity-calendar-pro"><div class="capacity-weekdays">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<b>${x}</b>`).join('')+'</div><div class="capacity-days">';
- for(let i=0;i<first;i++)html+='<div class="capacity-day empty"></div>';
- monthRows.forEach(({day,iso,os,units,state})=>{
-   const today=iso===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-   const orderPct=maxO>0?Math.min(100,(os.length/maxO)*100):0;
-   const unitPct=maxU>0?Math.min(100,(units/maxU)*100):0;
-   const pct=Math.max(orderPct,unitPct);
-   const remainOrders=maxO>0?Math.max(0,maxO-os.length):null;
-   const remainUnits=maxU>0?Math.max(0,maxU-units):null;
-   const remainText=state.key==='closed'?'Dia não disponível'
-     :state.key==='full'?'Capacidade atingida'
-     :maxO>0?`${remainOrders} enc. restante${remainOrders===1?'':'s'}`
-     :maxU>0?`${remainUnits} un. restantes`
-     :'Sem regras produtivas';
-   html+=`<button class="capacity-day capacity-day-pro ${state.key}${today?' today':''}" onclick="openCapacityDay('${iso}')">
-    <div class="capacity-day-top"><span class="capacity-date">${day}</span>${today?'<span class="capacity-today">HOJE</span>':''}</div>
-    <span class="capacity-state ${state.key}">${state.label}</span>
-    <div class="capacity-day-metrics"><span><b>${os.length}</b> encom.</span><span><b>${units}</b> un.</span></div>
-    ${state.key!=='closed'&&((maxO>0)||(maxU>0))?`<div class="capacity-mini-progress"><i class="${state.key}" style="width:${pct}%"></i></div>`:''}
-    <span class="capacity-remaining">${remainText}</span>
-   </button>`;
- });
- html+='</div></div>';
- box.innerHTML=html;
-}
+function capacityAdminContextV20261204(){return {db:()=>db,produced:id=>isOrderProduced(id),today:()=>todayISO(),save:()=>save('none'),notify:m=>toast(m),open:id=>showOrder(id),render:()=>renderShopCapacityAgenda()}}
+function renderShopCapacityAgenda(){window.ArtEssenciaCapacityAdmin.render(capacityAdminContextV20261204())}
+function changeCapacityMonth(delta){window.ArtEssenciaCapacityAdmin.change(capacityAdminContextV20261204(),delta)}
+function capacityCalendarToday(){window.ArtEssenciaCapacityAdmin.today(capacityAdminContextV20261204())}
 
 // V1.7.50 — reset seguro do editor de Produtos após guardar; impede herança visual da Ficha Técnica anterior.
 // V1.7.47 — reorganização visual da precificação do produto; cálculos e persistência preservados.
@@ -14431,6 +14329,7 @@ function catalogLiveEditionV160(){
    .sort((a,b)=>(Number(b.data?.catalogPriority)||0)-(Number(a.data?.catalogPriority)||0)||(Number(!!b.data?.featured)-Number(!!a.data?.featured))||(Number(a.sort_order)||0)-(Number(b.sort_order)||0))[0]||null
 }
 function renderCatalogDigitalCenterV160(){
+ if(document.getElementById("catalogDigital")?.classList.contains("active"))renderShopCapacityAgenda();
  const el=$('catalogCenterKpisV160');if(!el)return;const pubs=(db.products||[]).filter(p=>p.shopVisible!==false&&p.active!==false&&!productArchivedV1803(p)&&p?.publicReleasePendingV1803!==true);const eds=Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[],live=catalogLiveEditionV160();const liveCount=eds.filter(ed=>specialEditionIsLiveV1759(ed,{requireCatalog:true})).length;
  const missingPhoto=pubs.filter(p=>!String(p.shopImageUrl||'').trim()).length,missingDescription=pubs.filter(p=>!String(productPublicDescriptionV1762(p)||'').trim()).length,missingPrice=pubs.filter(p=>!(Number(p.price)>0)).length,ready=pubs.filter(p=>String(p.shopImageUrl||'').trim()&&String(productPublicDescriptionV1762(p)||'').trim()&&(Number(p.price)>0)).length;
  el.innerHTML=[[pubs.length,'Produtos publicados','Fichas marcadas para publicação'],[ready,'Prontos no catálogo','Com foto, descrição e preço'],[missingPhoto+missingDescription+missingPrice,'Pontos a rever','Soma de falhas de foto, descrição e preço'],[eds.filter(x=>x.data?.catalogEnabled!==false).length,'Coleções públicas','Preparadas para o catálogo'],[liveCount,'Ocasiões válidas agora','Dentro das respetivas datas'],[live?Number(live.data?.catalogPriority)||0:'—','Prioridade ativa',live?.name||'Tema ArtEssencia']].map(([v,l,n])=>`<div class="card catalog-center-kpi"><small>${escapeHtml(l)}</small><b>${escapeHtml(v)}</b><span>${escapeHtml(n)}</span></div>`).join('');
