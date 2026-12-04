@@ -26,7 +26,7 @@ const active=(r,s)=>r.enabled&&(r.scope==="general"||r.scope==="monthly"&&date(s
 function choose(rs,key){const a=rs.filter(r=>r[key]!=null);if(!a.length)return [];const p=Math.max(...a.map(priority));return a.filter(r=>priority(r)===p).map(r=>r[key])}
 function calendar(rules,s){date(s);const rs=rules.filter(r=>active(r,s)&&r.product==null&&r.minQty==null&&r.maxQty==null);const weekdays=choose(rs,"weekdays"),day=date(s).getUTCDay();return {daily:minLimit(choose(rs,"daily")),weekly:minLimit(choose(rs,"weekly")),closed:choose(rs,"closed").some(Boolean)||weekdays.some(w=>!w.includes(day))}}
 function quantities(items){const m=new Map();if(!Array.isArray(items))throw Error("Artigos inválidos");for(const i of items){if(typeof i.product!=="string"||!i.product.trim()||!int(i.qty,1))throw Error("Artigo inválido");const q=(m.get(i.product)||0)+i.qty;if(!Number.isSafeInteger(q))throw Error("Quantidade inválida");m.set(i.product,q)}return m}
-function estimate({rules=[],items,date:requestDate,stock={},committedStock={},loadByDate={},unallocated=0,horizon=366}){
+function estimate({rules=[],items,date:requestDate,loadByDate={},unallocated=0,horizon=366}){
  date(requestDate);rules=rulesOf(rules);if(!int(horizon,1)||horizon>730||!int(unallocated,0))throw Error("Capacidade inválida");
  const m=quantities(items),total=[...m.values()].reduce((a,b)=>a+b,0);if(!Number.isSafeInteger(total))throw Error("Quantidade inválida");if(!total)return {configured:false,additionalDays:0,quote:false,estimatedDate:null};
  const match=(product,q)=>rules.filter(r=>active(r,requestDate)&&(r.product??null)===product&&q>=(r.minQty??1)&&q<=(r.maxQty??Infinity));
@@ -36,19 +36,20 @@ function estimate({rules=[],items,date:requestDate,stock={},committedStock={},lo
  const configured=groups.some(rs=>rs.length);
  if(!configured)return {configured:false,additionalDays:0,quote:false,estimatedDate:null};
  if(quote)return {configured:true,additionalDays,quote:true,estimatedDate:null};
- let remaining=0;for(const [p,q] of m){const a=Object.hasOwn(stock,p)?stock[p]:0,b=Object.hasOwn(committedStock,p)?committedStock[p]:0;if(!int(a,0)||!int(b,0))throw Error("Stock inválido");remaining+=Math.max(0,q-Math.max(0,a-b))}
- const pending=remaining;let unplanned=unallocated;
+ // Todas as unidades do Catálogo são feitas por encomenda. O limite é
+ // aplicado à data prevista de conclusão de uma encomenda completa.
+ const pending=total;let unplanned=unallocated;
  for(const [s,n] of Object.entries(loadByDate)){date(s);if(!int(n,0))throw Error("Carga inválida")}
- if(!remaining)return {configured:true,additionalDays,quote:false,estimatedDate:add(requestDate,additionalDays),pendingUnits:0};
- let assigned=new Map();
+ const assigned=new Map();
  for(let offset=0;offset<=horizon;offset++){
    const s=add(requestDate,offset),c=calendar(rules,s);
    if(c.closed)continue;
    const w=week(s);let weeklyUsed=assigned.get(w)||0;
-   for(let j=0;j<7;j++)weeklyUsed+=loadByDate[add(w,j)]||0;
-   let free=Math.max(0,Math.min(c.daily==null?Infinity:c.daily-(loadByDate[s]||0),c.weekly==null?Infinity:c.weekly-weeklyUsed));
-   const prior=Math.min(free,unplanned);unplanned-=prior;free-=prior;const used=Math.min(free,remaining);remaining-=used;assigned.set(w,(assigned.get(w)||0)+used+prior);
-   if(!remaining)return {configured:true,additionalDays,quote:false,estimatedDate:add(requestDate,Math.max(offset,additionalDays)),pendingUnits:pending};
+   for(let j=0;j<7;j++)weeklyUsed+=Object.hasOwn(loadByDate,add(w,j))?loadByDate[add(w,j)]:0;
+   let free=Math.max(0,Math.min(c.daily==null?Infinity:c.daily-(Object.hasOwn(loadByDate,s)?loadByDate[s]:0),c.weekly==null?Infinity:c.weekly-weeklyUsed));
+   // Carga anterior ainda não planeada tem precedência. Não descontar stock.
+   const prior=Math.min(free,unplanned);unplanned-=prior;free-=prior;assigned.set(w,(assigned.get(w)||0)+prior);
+   if(offset>=additionalDays&&unplanned===0&&free>=total)return {configured:true,additionalDays,quote:false,estimatedDate:s,pendingUnits:pending};
  }
  return {configured:true,additionalDays,quote:true,estimatedDate:null,pendingUnits:pending};
 }
