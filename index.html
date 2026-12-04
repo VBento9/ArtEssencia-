@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.220">
+<meta name="artessencia-version" content="1.9.221">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6500,7 +6500,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.220';
+const APP_VERSION='1.9.221';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6555,7 +6555,7 @@ function productionBlockedV1926(){return productionBusyV1926||!!productionPendin
 function productionOverlayV1926(message,retry=false){
  let box=document.getElementById('productionTransactionV1926');
  if(!box){box=document.createElement('div');box.id='productionTransactionV1926';box.setAttribute('role','alertdialog');box.setAttribute('aria-modal','true');box.style.cssText='position:fixed;inset:0;z-index:99998;background:#f5f0e9;display:grid;place-content:center;padding:24px;text-align:center;gap:16px';document.body.append(box)}
- box.replaceChildren();const title=document.createElement('h2');title.textContent='Conclusão da produção';const text=document.createElement('p');text.textContent=message;box.append(title,text);
+ box.replaceChildren();const title=document.createElement('h2');title.textContent=productionPendingV1926()?.kind==='ready_sale'?'Conclusão da venda direta':'Conclusão da produção';const text=document.createElement('p');text.textContent=message;box.append(title,text);
  if(retry){const btn=document.createElement('button');btn.className='btn';btn.textContent='Verificar e concluir';btn.onclick=()=>resumeProductionV1926();box.append(btn);btn.focus()}
 }
 function showLocalSaveRecoveryV1926(){
@@ -6605,10 +6605,15 @@ async function resumeProductionV1926(){
  productionBusyV1926=true;productionOverlayV1926('A confirmar a transação na Cloud. Aguarda…');
  let committed=false;
  try{
-  const user=await ensureCloudSession();if(!user||user.id!==pending.userId)throw new Error('Inicia sessão com a conta que iniciou esta produção.');
+  const user=await ensureCloudSession();if(!user||user.id!==pending.userId)throw new Error('Inicia sessão com a conta que iniciou esta operação.');
   if(navigator.onLine===false)throw new Error('Sem internet. Liga a rede e volta a verificar.');
   const {data,error}=await cloudClient.rpc(productionPendingRpcV20261202(pending),pending.args);
   if(error){
+   if(pending.kind==='ready_sale'&&['55P03','57014'].includes(error.code)){
+    const message=error.code==='55P03'?'A sincronização está a usar um registo necessário à venda.':'A confirmação da venda excedeu o tempo disponível.';
+    productionOverlayV1926(message+' Aguarda um momento e escolhe Verificar e concluir. Será usado o mesmo identificador de venda.',true);
+    return false;
+   }
    // These are explicit PostgreSQL rejections: the transaction rolled back.
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
     localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
@@ -6627,7 +6632,7 @@ async function resumeProductionV1926(){
   setCloudMeta({baseRevision:Number(data.state.revision),remoteRevision:Number(data.state.revision),lastCloudAt:data.state.updated_at,lastSync:new Date().toISOString(),dirty:false,verified:true,conflict:false});
   localStorage.removeItem(REL_DIRTY);localStorage.removeItem(PRODUCTION_PENDING_V1926);
   document.getElementById('productionTransactionV1926')?.remove();renderAll();toast(pending.kind==='ready_sale'?'Venda/devolução confirmada na Cloud':pending.kind==='ready_stock'?'Peças prontas registadas na Cloud':'Produção confirmada na Cloud · stock descontado · encomendas Prontas');return true;
- }catch(error){productionOverlayV1926((committed?'A produção ficou confirmada na Cloud, mas a cópia local não foi guardada. ':'O resultado ainda não foi confirmado. ')+(error.message||'Tenta novamente.')+' Verificar novamente não desconta o stock duas vezes.',true);return false}
+ }catch(error){productionOverlayV1926((committed?'A operação ficou confirmada na Cloud, mas a cópia local não foi guardada. ':'O resultado ainda não foi confirmado. ')+(error.message||'Tenta novamente.')+' Verificar novamente não desconta o stock duas vezes.',true);return false}
  finally{productionBusyV1926=false}
 }
 

@@ -22,6 +22,9 @@ const {stageSale}=require('../direct-sale-pos');
    const orders=[],cash=[];
    await page.exposeFunction('fixtureSale',order=>{
     const previous=orders.find(o=>o.id===order.id);
+    if(previous&&JSON.stringify(previous)===JSON.stringify(order)){
+     return {orders:[{id:previous._rid,status:previous.status,data:previous}],cash};
+    }
     const staged=stageSale(orders,cash,order,previous,order.created);
     orders.splice(0,orders.length,...staged.orders);cash.splice(0,cash.length,...staged.cash);
     return {orders:[{id:order._rid,status:order.status,data:order}],cash};
@@ -37,7 +40,12 @@ const {stageSale}=require('../direct-sale-pos');
       const expected=args.p_order.status==='Cancelado'?'artessencia_commit_ready_sale_v2':'artessencia_commit_fragrance_sale_v1';
       if(name!==expected)throw Error('RPC inesperada: '+name+'; esperada: '+expected);
       if(args.p_order.status!=='Cancelado'&&args.p_order.fragranceContractV1!==true)throw Error('Contrato de fragrâncias em falta');
+      if(args.p_order.status!=='Cancelado'){
+       window.saleAttempts=(window.saleAttempts||[]).concat(JSON.stringify(args));
+       if(saleAttempts.length===1)return {error:{code:'55P03',message:'lock_not_available'}};
+      }
       const sale=await window.fixtureSale(args.p_order);
+      if(args.p_order.status!=='Cancelado'&&saleAttempts.length===2)throw Error('Resposta perdida');
       return {data:{orders:sale.orders,state:{user_id:user.id,revision:2,data:{...operationalCloudSnapshotV139(),cash:sale.cash},updated_at:new Date().toISOString()}}};
     }};
    });
@@ -55,7 +63,14 @@ const {stageSale}=require('../direct-sale-pos');
    await ctx.setOffline(false);
    page.once('dialog',async d=>{assert.match(d.message(),/sem custo histórico verificável/);await d.accept()});
    await pos.locator('#posFinish').click();
+   const overlay=page.locator('#productionTransactionV1926');
+   await overlay.getByRole('heading',{name:'Conclusão da venda direta'}).waitFor();
+   await overlay.getByText(/sincronização está a usar/).waitFor();
+   await overlay.getByRole('button',{name:'Verificar e concluir'}).click();
+   await overlay.getByText(/Resposta perdida/).waitFor();
+   await overlay.getByRole('button',{name:'Verificar e concluir'}).click();
    await page.waitForFunction(()=>db.orders.length===1);
+   assert.deepEqual(await page.evaluate(()=>[saleAttempts.length,new Set(saleAttempts).size,productionPendingV1926()]),[3,1,null]);
    await page.evaluate(()=>openDirectSalePOS());
    let r=await page.evaluate(()=>({o:db.orders[0],cash:db.cash,clients:db.clients.length,stock:db.stock[0].qty,runs:db.productionRuns.length,stored:JSON.parse(localStorage.getItem(KEY)).orders.length}));
    assert.equal(r.o.paid,15);assert.equal(r.o.items[0].cost,null);assert.equal(r.o.items[0].readyCostStatusV20261202,'unknown');assert.equal(r.o.clientId,null);assert.equal(r.cash.length,1);assert.equal(r.cash[0].value,15);assert.equal(r.clients,0);assert.equal(r.stock,20000);assert.equal(r.runs,0);assert.equal(r.stored,1);
