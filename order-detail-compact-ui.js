@@ -62,7 +62,7 @@ async function customerOrderPdf(order){
   y+=18;
  }
  for(const item of items){
-  const options=directOrderLineInstructionsV19158(item.directSaleOptionsV19158?item:{...item,directSaleOptionsV19158:{}});
+  const options=directOrderLineInstructionsV19158(item);
   await writeEntry(item.name||'Produto',item.qty,options);
  }
  for(const [index,box] of (order.thematicBoxes||[]).entries()){

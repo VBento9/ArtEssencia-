@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.221">
+<meta name="artessencia-version" content="1.9.222">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6491,7 +6491,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.221';
+const APP_VERSION='1.9.222';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9375,6 +9375,10 @@ function productionOrderBoxesV12653(o){
 }
 function productionOrderPersonalizationV12653(o){
  const arr=[];
+ (Array.isArray(o.items)?o.items:[]).filter(i=>!['quote_discount','quote_adjustment'].includes(i.type)).forEach(i=>{
+  const parts=directOrderLineInstructionsV19158(i);
+  if(parts.length)arr.push((Number(i.qty)||0)+' × '+(i.name||i.code||'Produto')+' — '+parts.join(' · '));
+ });
  (Array.isArray(o.thematicBoxes)?o.thematicBoxes:[]).forEach((b,idx)=>{
   const p=b?.personalization||{},parts=[];
   if(p.name)parts.push('Nome: '+p.name);
@@ -10618,21 +10622,28 @@ function receiveOnlinePaymentPartial(id){
 
 // V12.6.37 — ficha A4 completa da encomenda, incluindo ficha técnica proporcional.
 function directOrderLineInstructionsV19158(line){
- const choices=line?.directSaleOptionsV19158;
- if(!choices)return [];
+ if(!line)return [];
+ const choices=line.directSaleOptionsV19158||{};
  const prod=(db.products||[]).find(p=>String(p.code||'')===String(line.code||''));
  const profile=prod?.personalizationV1773||prod?.personalization||{};
  const cfg=profile.colors||{},fr=profile.fragrance||{},labels=choices.colorLabels||cfg.labels||[];
+ const clean=value=>typeof value==='string'?value.trim():'';
  const details=(Array.isArray(choices.colors)?choices.colors:[]).map((color,index)=>{
-  const value=String(color||'').trim();
+  const value=clean(color);
   if(!value)return '';
-  const label=String(labels[index]||'').trim()||'Cor '+(index+1);
-  return label+': '+value
+  const label=clean(labels[index])||'Cor '+(index+1);
+  return label+': '+value;
  }).filter(Boolean);
- if(!details.length&&Number(cfg.max)>0)details.push('Cores: por definir');
- if(String(choices.fragrance||'').trim())details.push('Fragrância: '+choices.fragrance);
+ if(!details.length){
+  const stored=Array.isArray(line.color)?line.color.map(clean).filter(Boolean).join(' / '):clean(line.color);
+  if(stored)details.push('Cor: '+stored);
+  else if(cfg.required===true||(line.directSaleOptionsV19158&&Number(cfg.max)>0))details.push('Cores: por definir');
+ }
+ const selections=[...new Set((Array.isArray(line.fragranceSelectionV1)?line.fragranceSelectionV1:[]).map(x=>clean(x?.name)).filter(Boolean))];
+ const fragrance=clean(choices.fragrance)||clean(line.fragrance)||selections.join(' / ');
+ if(fragrance)details.push('Fragrância: '+fragrance);
  else if(fr.enabled&&fr.required)details.push('Fragrância: por definir');
- if(String(choices.notes||'').trim())details.push('Instruções: '+String(choices.notes).trim());
+ if(clean(choices.notes))details.push('Instruções: '+clean(choices.notes));
  return details;
 }
 function printOrderCompleteV12634(id){

@@ -89,6 +89,37 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     await submit.click();await d.waitFor({state:'detached'});
     assert.deepEqual(await page.evaluate(()=>[db.orders.length,saveCalls,opened,db.orders[0].items[0].fragrance]),[1,2,'AS-2026-9001','Baunilha']);
     assert.equal(calls,3);
+    // Exercise the real PDF generator in Chromium with the order just confirmed.
+    const html=fs.readFileSync('index.html','utf8');
+    const pdfSource=fs.readFileSync('order-detail-compact-ui.js','utf8');
+    const extract=name=>{
+     const start=html.search(new RegExp('^(?:async )?function '+name+'\\(','m'));
+     assert.ok(start>=0,name);
+     const next=html.slice(start+1).search(/^(?:async )?function \w+\(/m);
+     assert.ok(next>=0,name);
+     return html.slice(start,start+next+1);
+    };
+    const start=pdfSource.indexOf('async function customerOrderPdf('),end=pdfSource.indexOf('function materialPreview(');
+    assert.ok(start>=0&&end>start);
+    await page.addScriptTag({content:['directOrderLineInstructionsV19158','loadCanvasImage','createCatalogPrintCanvas','drawArtEssenciaHeader','wrapCanvasText','jpegBlobToPDF','jpegBlobsToPDF'].map(extract).join('\n')+'\n'+pdfSource.slice(start,end)});
+    const rendered=await page.evaluate(async()=>{
+     window.calcOrder=()=>({total:38});
+     window.onlineRequestedPaymentLabel=()=> 'MB Way';
+     window.mbWayInstructionsForOrderV1800=()=> '';
+     const original=CanvasRenderingContext2D.prototype.fillText,drawn=[];
+     CanvasRenderingContext2D.prototype.fillText=function(value,...args){drawn.push(String(value));return original.call(this,value,...args)};
+     try{
+      const blob=await customerOrderPdf(db.orders[0]);
+      const bytes=await blob.arrayBuffer(),header=new TextDecoder().decode(bytes.slice(0,8));
+      return {drawn,type:blob.type,size:blob.size,header};
+     }finally{CanvasRenderingContext2D.prototype.fillText=original}
+    });
+    assert.equal(rendered.type,'application/pdf');
+    assert.equal(rendered.header,'%PDF-1.4');
+    assert.ok(rendered.size>1000);
+    for(const text of ['Cor: Bege','Fragrância: Baunilha','Fragrância: Lavanda'])assert.ok(rendered.drawn.includes(text),text);
+    assert.ok(!rendered.drawn.some(text=>/^(?:Cores?|Fragrância): (?:por|a) definir/i.test(text)));
+
     assert.deepEqual(await page.evaluate(()=>db.settings.manualFragranceLibraryV1.map(r=>r.movements.length)),[1,1],'Confirmar encomenda não pode consumir fragrâncias');
     assert.doesNotMatch(await page.locator('#catalogOrderInboxV1').innerText(),/Cliente sintético/);
    }else{
