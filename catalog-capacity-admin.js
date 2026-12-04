@@ -64,7 +64,7 @@
   const product=field(grid,'Produto',select([['','Todos os produtos'],...(ctx.db().products||[]).filter(p=>p?.code).map(p=>[String(p.code),String(p.name||p.code)+' · '+p.code])]));
   if(r?.product&&!Array.from(product.options).some(o=>o.value===r.product)){const o=el('option',r.product+' (referência histórica)');o.value=r.product;product.append(o)}
   const min=field(grid,'Quantidade mínima',input('number')),max=field(grid,'Quantidade máxima',input('number'));
-  const days=field(grid,'Dias adicionais de preparação',input('number'));days.min='0';days.max='365';
+  const days=field(grid,'Antecedência mínima (dias adicionais)',input('number'));days.min='0';days.max='365';
   const daily=field(grid,'Capacidade diária (unidades)',input('number')),weekly=field(grid,'Capacidade semanal (unidades)',input('number'));
   const tri=[['','Herdar'],['true','Sim'],['false','Não']];
   const quote=field(grid,'Sob consulta',select(tri)),closed=field(grid,'Encerrar produção',select(tri));
@@ -111,7 +111,7 @@
   if(label)label.textContent=months[m]+' '+y;
   const dates=Array.from({length:new Date(y,m+1,0).getDate()},(_,i)=>y+'-'+String(m+1).padStart(2,'0')+'-'+String(i+1).padStart(2,'0')),rows=dates.map(d=>({d,...dayInfo(s,d)}));
   if(kpis){kpis.replaceChildren();for(const [t,n] of [['Encomendas comprometidas',s.orders.length],['Unidades por distribuir',sum(s.unplanned)],['Entregas atrasadas',s.late.length],['Dias fechados neste mês',rows.filter(r=>r.closed).length]]){const c=el('div',null,'capacity-kpi-card');c.append(el('span',t),el('b',String(n)));kpis.append(c)}}
-  box.replaceChildren(el('p','Agenda por data planeada de produção, não por entrega. As quantidades são brutas: a disponibilidade de stock acabado ainda não é deduzida nesta agenda.','muted'));
+  box.replaceChildren(el('p','Agenda por data planeada de produção, não por entrega. Cada artigo encomendado ocupa capacidade; o Catálogo funciona exclusivamente por encomenda.','muted'));
   const cal=el('div',null,'capacity-calendar'),head=el('div',null,'capacity-weekdays'),days=el('div',null,'capacity-days');
   for(const n of ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'])head.append(el('b',n));
   for(let i=0;i<(month.getDay()+6)%7;i++)days.append(el('div',null,'capacity-day empty'));
