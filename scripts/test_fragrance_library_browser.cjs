@@ -275,5 +275,29 @@ if(width===390){
  assert.doesNotMatch(drawn,/Aroma reservado|Aroma arquivado|Baunilha da Polinésia Francesa|Maçã & Canela|138 ml/);
  assert.match(drawn,/A escolha final depende do artigo e da quantidade pretendida/);
 }
+// Actual manual consumption must not silently consume stock committed to pending orders.
+await page.evaluate(()=>{
+ const row=db.settings.manualFragranceLibraryV1.find(x=>x.name==='Ficha preparada');
+ db.settings.manualFragranceLibraryV1=[{...row,movements:[{id:'synthetic-refill',type:'refill',delta:100000}],catalogMinimumUnitsV1:30000}];
+ db.orders=[{id:'SYNTH-RESERVED',status:'Confirmada',items:[{qty:4,fragranceSelectionV1:[{id:row.id,qty:4,quantityPerUnit:19.7,unit:'ml'}]}]}];
+ db.productionRuns=[];localStorage.setItem(KEY,JSON.stringify(db));aeFragrancesV1.clearFilters();
+});
+assert.match(await page.locator('.fl-availability-detail').innerText(),/Físico: 100 ml · Comprometido: 78,8 ml · Livre: 21,2 ml/);
+assert.equal(await page.locator('#aeFlSummaryV2 [data-filter=available] strong').innerText(),'0');
+await page.getByRole('button',{name:'Filtrar: Disponíveis'}).click();
+assert.equal(await page.locator('.ae-fl-card-v1').count(),0);
+await page.getByRole('button',{name:'Filtrar: Ativas'}).click();
+await page.locator('[name=quickQuantity]').fill('25');
+assert.match(await page.locator('.fl-quick-preview').innerText(),/sem cobertura/);
+const beforeRisk=await page.evaluate(()=>localStorage.getItem(KEY));
+page.removeAllListeners('dialog');
+page.once('dialog',async d=>{assert.match(d.message(),/sem cobertura/);await d.dismiss()});
+await page.locator('.fl-quick-use button[type=submit]').click();
+assert.equal(await page.evaluate(()=>localStorage.getItem(KEY)),beforeRisk);
+page.once('dialog',async d=>{assert.match(d.message(),/Produção/);await d.accept()});
+await page.locator('.fl-quick-use button[type=submit]').click();
+assert.match(await page.locator('.fl-availability-detail').innerText(),/Físico: 75 ml · Comprometido: 78,8 ml · Livre: 0 ml/);
+await page.evaluate(()=>{db.productionRuns=[{orders:['SYNTH-RESERVED']}];aeFragrancesV1.render()});
+assert.match(await page.locator('.fl-availability-detail').innerText(),/Comprometido: 0 ml · Livre: 75 ml/);
 assert.deepEqual(errors,[]);console.log('PASS interactions, persistence, save failure, isolation, layout '+width);await context.close();
 }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
