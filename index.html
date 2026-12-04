@@ -4751,6 +4751,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="btnrow" style="margin-top:10px"><button class="btn primary" onclick="savePublicChannelStatusV1785('catalog')">Guardar estado do Catálogo</button></div>
     </section>
+    <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Gestão de capacidade e prazos · Agenda</h3><p class="muted" style="margin:5px 0 0">Encomendas confirmadas por data prevista de entrega, ainda por produzir. Não representa uma data de produção atribuída.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
     <section class="card" id="catalogAppearanceCardV1864" style="margin:12px 0">
       <div class="catalog-center-section-head-v1733">
         <div>
@@ -6040,7 +6041,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="product-cost-editor-head-v110"><div class="product-block-title-v1748"><span>2</span><div><strong>Precificação</strong><small>Define quatro dados essenciais. O detalhe do cálculo fica disponível apenas quando precisares.</small></div></div><span>método artesanal</span></div>
 
           <div class="pricing-public-mode-v1864">
-            <div><strong>Apresentação pública do preço</strong><small>Não altera custos, margens nem o PVP interno. Define apenas como o preço é mostrado no Catálogo/Loja.</small></div>
+            <div><strong>Apresentação pública do preço</strong><small>Não altera custos, margens nem o PVP interno. Define apenas como o preço é mostrado no Catálogo.</small></div>
             <label><span>Modo de preço</span><select id="prodPublicPriceModeV1864"><option value="fixed">Preço fixo</option><option value="from">Desde</option><option value="quote">Sob consulta</option></select></label>
           </div>
           <div class="pricing-quick-v1762">
@@ -6295,7 +6296,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   </section>
 
   <section id="delivery" class="screen">
-    <div class="delivery-hero card"><div><div class="section-title" style="margin:0">Entregas & Capacidade</div><p class="muted" style="margin:4px 0 0">Gere zonas, horários e condições de entrega.</p></div><div id="deliveryModeHero"></div></div>
+    <div class="delivery-hero card"><div><div class="section-title" style="margin:0">Entregas</div><p class="muted" style="margin:4px 0 0">Gere zonas, horários e condições de entrega.</p></div><div id="deliveryModeHero"></div></div>
     <div id="deliverySummary" class="delivery-summary"></div>
     <div class="card" style="margin-top:10px" id="deliveryZonesV197">
       <h3>Zonas de entrega</h3>
@@ -6310,7 +6311,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </form>
     </div>
     <div class="card delivery-settings-pro" style="margin-top:10px"><div class="delivery-block-head"><div><div class="section-title" style="margin:0">Configuração de entregas</div><small>Definições de datas e métodos de entrega.</small></div></div><div id="shopDeliverySettingsBox"></div></div>
-    <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Agenda de capacidade</h3><p class="muted" style="margin:5px 0 0">Calendário mensal das encomendas online, unidades reservadas e capacidade restante.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
+
   </section>
 
 
@@ -7952,9 +7953,9 @@ function go(id){
  const contextMap={dashboard:'VISÃO GERAL',sale:'ENCOMENDAS',orders:'ENCOMENDAS',quotes:'ORÇAMENTOS',production:'PRODUÇÃO',costs:'GESTÃO',stock:'GESTÃO',purchases:'GESTÃO',cash:'FINANCEIRO',funds:'FINANCEIRO',clients:'CLIENTES',email:'COMUNICAÇÕES',digitalStats:'ESTATÍSTICAS DIGITAIS',reports:'RELATÓRIOS',quantityPricing:'PRECIFICAÇÃO',products:'CATÁLOGO DIGITAL',commercialCalendar:'PLANEAMENTO COMERCIAL',publication:'PUBLICAÇÃO',catalogDigital:'CATÁLOGO DIGITAL',visualCatalogs:'CONTEÚDO',catalogs:'CATÁLOGO DIGITAL',specialEditions:'CONTEÚDO SAZONAL',homepage:'CONTEÚDO PÚBLICO',socialAI:'MARKETING',campaigns:'MARKETING',delivery:'LOJA ONLINE',legal:'CONFORMIDADE',settings:'SISTEMA',cloud:'SISTEMA',backup:'SISTEMA'};
  const pc=document.getElementById('pageContext');if(pc)pc.textContent=contextMap[id]||'GESTÃO ArtEssencia';
  renderAll();if(id==='socialAI')setTimeout(()=>{loadSocialPublicationsV7(false);loadSocialMetaStatusV11(false)},30);if(id==='email')setTimeout(()=>loadEmailModuleV177(false),30);if(id==='digitalStats')setTimeout(()=>loadDigitalStatsV1795(false),30);if(id==='campaigns')setTimeout(()=>loadCampaignDashboardV12626(false),50);
- if(id==='delivery'){renderShopDeliverySettings();renderShopCapacityAgenda();loadDeliveryZonesV197();}
+ if(id==='delivery'){renderShopDeliverySettings();loadDeliveryZonesV197();}
  if(id==='quantityPricing')setTimeout(()=>renderQuantityPricingV1750(),20);if(id==='visualCatalogs')setTimeout(()=>renderVisualCatalogsV192(),20);
- if(id==='commercialCalendar'){renderCommercialCalendarV1850();loadSpecialEditionsAdmin(false).then(()=>renderCommercialCalendarV1850());} if(id==='publication'){renderPublicationCenterV1812();loadPublicationRemoteV1812(false);} if(id==='catalogDigital')loadCatalogDigitalCenterV160(false); if(id==='specialEditions'){renderSpecialEditionProductPicker([]);loadSpecialEditionsAdmin(false);} if(id==='homepage')loadHomepageAdminV12637(false);if(id==='legal')loadLegalAdminV1286(false);
+ if(id==='commercialCalendar'){renderCommercialCalendarV1850();loadSpecialEditionsAdmin(false).then(()=>renderCommercialCalendarV1850());} if(id==='publication'){renderPublicationCenterV1812();loadPublicationRemoteV1812(false);} if(id==='catalogDigital'){renderShopCapacityAgenda();loadCatalogDigitalCenterV160(false);} if(id==='specialEditions'){renderSpecialEditionProductPicker([]);loadSpecialEditionsAdmin(false);} if(id==='homepage')loadHomepageAdminV12637(false);if(id==='legal')loadLegalAdminV1286(false);
  const active=document.querySelector(`.nav button[data-page="${id}"]`);active?.scrollIntoView({block:'nearest',behavior:'smooth'});
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -11381,13 +11382,9 @@ async function saveShopDeliverySettings(){
  if(s.pickupEnabled&&s.pickupStart>=s.pickupEnd){toast('No levantamento, a hora final tem de ser posterior à hora inicial');return;}
  if(s.localDeliveryEnabled&&s.localStart>=s.localEnd){toast('Na entrega local, a hora final tem de ser posterior à hora inicial');return;}
  // Preservar prefixos legados sem os usar como autorização de localidade.
- s.maxOrdersPerDay=Math.max(0,Number(document.getElementById('setMaxOrdersDay')?.value)||0);
- s.maxUnitsPerDay=Math.max(0,Number(document.getElementById('setMaxUnitsDay')?.value)||0);
- s.orderApprovalMode=document.getElementById('setOrderApprovalMode')?.value==='production'?'production':'testing';
  s.note=document.getElementById('setDeliveryNote')?.value.trim()||'';
  s.allowedWeekdays=[0,1]; // Política existente no servidor: domingo e segunda.
  const readiness=deliveryReadinessV140(s);
- if(s.orderApprovalMode==='production'&&!readiness.ok){s.orderApprovalMode='testing';const modeSel=document.getElementById('setOrderApprovalMode');if(modeSel)modeSel.value='testing';toast('Modo Produção não ativado: '+readiness.issues[0]);}
  save();renderShopDeliverySettings();renderShopCapacityAgenda();
  try{
    await syncShopDeliveryCloudV182(s);
@@ -11508,12 +11505,12 @@ function renderShopDeliverySettings(){
  const box=document.getElementById('shopDeliverySettingsBox'); if(!box)return;
  const days=[['Seg',1],['Ter',2],['Qua',3],['Qui',4],['Sex',5],['Sáb',6],['Dom',0]];
  box.innerHTML=`
- <div class="delivery-v33"><p class="soft-note">Regras aplicadas no servidor: apenas domingo e segunda, mínimo de 48 horas e corte à sexta-feira às 00:00 (Europe/Lisbon). Ao guardar, estas regras são alinhadas na configuração antiga. Os portes são definidos por zona; taxa geral e prefixos antigos não autorizam entregas. Uma zona ativa continua bloqueada se a entrega local estiver desativada. A abertura da loja exige validação postal e do checkout.</p>
+ <div class="delivery-v33"><p class="soft-note">Regras aplicadas no servidor: apenas domingo e segunda, mínimo de 48 horas e corte à sexta-feira às 00:00 (Europe/Lisbon). Ao guardar, estas regras são alinhadas na configuração antiga. Os portes são definidos por zona; taxa geral e prefixos antigos não autorizam entregas. Uma zona ativa continua bloqueada se a entrega local estiver desativada. </p>
 
   <div class="delivery-v33-head">
    <div>
     <div class="section-title">Entregas e disponibilidade</div>
-    <p>Configura como o cliente recebe a encomenda, quando pode levantar/receber e a capacidade diária.</p>
+    <p>Configura zonas, condições e horários de entrega.</p>
    </div>
    <span class="delivery-v33-status ${s.orderApprovalMode==='production'?'production':'testing'}">
     ${s.orderApprovalMode==='production'?'🟢 PRODUÇÃO':'🧪 TESTES'}
@@ -11555,12 +11552,10 @@ function renderShopDeliverySettings(){
 
   <section class="delivery-v33-card delivery-v33-wide">
    <div class="delivery-v33-cardhead">
-    <div><strong>📅 Disponibilidade e capacidade</strong><small>Controla antecedência, dias de trabalho e limites diários.</small></div>
+    <div><strong>📅 Disponibilidade de entrega</strong><small>Consulta a antecedência e os dias de entrega.</small></div>
    </div>
    <div class="delivery-v33-fields three">
     <div class="field"><label>Antecedência mínima</label><div class="delivery-input-suffix"><input id="setLeadDays" type="number" value="2" disabled><span>dias</span></div></div>
-    <div class="field"><label>Máx. encomendas/dia</label><input id="setMaxOrdersDay" type="number" min="0" step="1" value="${s.maxOrdersPerDay||0}"><small>0 = sem limite</small></div>
-    <div class="field"><label>Máx. unidades/unidades/dia</label><input id="setMaxUnitsDay" type="number" min="0" step="1" value="${s.maxUnitsPerDay||0}"><small>0 = sem limite</small></div>
     <div class="field full"><label>Dias disponíveis</label>
      <div class="delivery-weekdays">${days.map(([l,n])=>`<label class="delivery-day"><input type="checkbox" data-weekday="${n}" ${(n===0||n===1)?'checked':''} disabled><span>${l}</span></label>`).join('')}</div>
     </div>
@@ -11579,20 +11574,7 @@ function renderShopDeliverySettings(){
    <div id="deliveryExceptionRowsBox" style="display:grid;gap:10px">${deliveryExceptionRows()}</div>
   </section>
 
-  <section class="delivery-v33-card delivery-v33-mode ${s.orderApprovalMode==='production'?'production':'testing'}">
-   <div class="delivery-v33-cardhead">
-    <div><strong>${s.orderApprovalMode==='production'?'🟢':'🧪'} Modo da loja</strong><small>Define quando uma encomenda online pode ser confirmada.</small></div>
-   </div>
-   <div class="field">
-    <select id="setOrderApprovalMode">
-     <option value="testing" ${s.orderApprovalMode!=='production'?'selected':''}>🧪 Testes — permitir confirmação manual</option>
-     <option value="production" ${s.orderApprovalMode==='production'?'selected':''}>🟢 Produção — só confirmar depois de pagamento integral</option>
-    </select>
-    <div class="delivery-mode-note">${s.orderApprovalMode==='production'
-      ?'<b>Produção:</b> encomendas online só passam a Confirmada depois do pagamento integral.'
-      :'<b>Testes:</b> mantém a confirmação manual enquanto continuamos a validar a loja.'}</div>
-   </div>
-  </section>
+
 
   <section class="delivery-v33-card delivery-v33-wide">
    <div class="field"><label>📝 Nota ao cliente</label><textarea id="setDeliveryNote" placeholder="Ex.: instruções de levantamento ou informação de entrega">${s.note||''}</textarea></div>
@@ -11600,7 +11582,7 @@ function renderShopDeliverySettings(){
 
   <div class="delivery-v33-save">
    <button class="btn primary" onclick="saveShopDeliverySettings()">Guardar alterações</button>
-   <small>As alterações ficam guardadas na Cloud e são usadas pela loja online.</small>
+   <small>As alterações ficam guardadas na Cloud.</small>
   </div>
  </div>`;
  renderDeliveryEstimateRowsV1911();
@@ -11612,25 +11594,24 @@ function renderShopDeliverySettings(){
 let capacityCalendarOffset=0;
 
 function capacityDayOrders(iso){
- return (db.orders||[]).filter(o=>o.source==='online_store'&&o.delivery===iso&&o.status!=='Cancelado');
+ return (db.orders||[]).filter(o=>o.delivery===iso&&!o.voidedAt&&['Confirmada','Em produção','Produção'].includes(o.status)&&!isOrderProduced(o.id));
 }
 function capacityDayUnits(os){
  return (os||[]).reduce((a,o)=>a+(o.items||[]).reduce((b,x)=>b+(Number(x.qty)||0),0),0);
 }
+function capacityPlanningSettingsV20261204(){return {maxOrdersPerDay:0,maxUnitsPerDay:0};}
 function capacityDayState(d,os,units,s){
- const weekday=d.getDay(),iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,ex=(s.dateExceptions||[]).find(x=>x&&x.date===iso);
- const allowed=ex?(ex.closed!==true&&(ex.pickupEnabled===true||ex.localDeliveryEnabled===true)):(s.allowedWeekdays||[]).includes(weekday);
  const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
- if(!allowed)return {key:'closed',label:'FECHADO'};
- const orderRatio=maxO>0?os.length/maxO:0,unitRatio=maxU>0?units/maxU:0,ratio=Math.max(orderRatio,unitRatio);
- if((maxO>0&&os.length>=maxO)||(maxU>0&&units>=maxU))return {key:'full',label:'LOTADO'};
+ if(!maxO&&!maxU)return {key:'free',label:'SEM REGRAS'};
+ const ratio=Math.max(maxO>0?os.length/maxO:0,maxU>0?units/maxU:0);
+ if(ratio>=1)return {key:'full',label:'LOTADO'};
  if(ratio>=.7)return {key:'busy',label:'A ENCHER'};
  return {key:'free',label:'DISPONÍVEL'};
 }
 function changeCapacityMonth(delta){capacityCalendarOffset+=delta;renderShopCapacityAgenda()}
 function capacityCalendarToday(){capacityCalendarOffset=0;renderShopCapacityAgenda()}
 function openCapacityDay(iso){
- const d=new Date(iso+'T12:00:00'),os=capacityDayOrders(iso),units=capacityDayUnits(os),s=shopDeliverySettings(),state=capacityDayState(d,os,units,s);
+ const d=new Date(iso+'T12:00:00'),os=capacityDayOrders(iso),units=capacityDayUnits(os),s=capacityPlanningSettingsV20261204(),state=capacityDayState(d,os,units,s);
  const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
  const remainO=maxO>0?Math.max(0,maxO-os.length):null,remainU=maxU>0?Math.max(0,maxU-units):null;
  const orderPct=maxO>0?Math.min(100,Math.round(os.length/maxO*100)):0;
@@ -11642,7 +11623,7 @@ function openCapacityDay(iso){
      <span class="capacity-order-main"><b>${escapeHtml(o.id||'Encomenda')}</b><small>${client} · ${q} un.</small></span>
      <span class="capacity-order-status">${status}</span><span class="capacity-order-arrow">›</span>
    </button>`;
- }).join(''):'<div class="capacity-empty-day"><span>📭</span><b>Sem encomendas neste dia</b><small>A capacidade está livre para novas encomendas, respeitando os limites configurados.</small></div>';
+ }).join(''):'<div class="capacity-empty-day"><span>📭</span><b>Sem encomendas neste dia</b><small>Não existem encomendas confirmadas por produzir com esta data.</small></div>';
  const overlay=document.createElement('div');
  overlay.className='capacity-overlay';
  overlay.innerHTML=`<div class="capacity-modal capacity-modal-pro">
@@ -11668,7 +11649,7 @@ function openCapacityDay(iso){
 }
 function renderShopCapacityAgenda(){
  const box=document.getElementById('shopCapacityAgenda');if(!box)return;
- const s=shopDeliverySettings(),now=new Date(),view=new Date(now.getFullYear(),now.getMonth()+capacityCalendarOffset,1,12);
+ const s=capacityPlanningSettingsV20261204(),now=new Date(),view=new Date(now.getFullYear(),now.getMonth()+capacityCalendarOffset,1,12);
  const y=view.getFullYear(),mo=view.getMonth(),label=document.getElementById('capacityMonthLabel');
  if(label)label.textContent=view.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
  const first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();
@@ -11689,7 +11670,7 @@ function renderShopCapacityAgenda(){
    kpis.innerHTML=`
     <div class="capacity-kpi-card"><span>📦 Encomendas</span><b>${monthOrders}</b><small>neste mês</small></div>
     <div class="capacity-kpi-card"><span>🕯️ Unidades</span><b>${monthUnits}</b><small>reservadas</small></div>
-    <div class="capacity-kpi-card"><span>🟢 Dias disponíveis</span><b>${availableDays}</b><small>${closedDays} fechados</small></div>
+    <div class="capacity-kpi-card"><span>📅 Dias no calendário</span><b>${availableDays+closedDays}</b><small>Sem calendário produtivo configurado</small></div>
     <div class="capacity-kpi-card ${fullDays?'warn':''}"><span>⚠️ Pressão</span><b>${fullDays+busyDays}</b><small>${fullDays} lotados · ${busyDays} a encher</small></div>`;
  }
  let html='<div class="capacity-toolbar"><div class="capacity-legend"><span><i class="free"></i>Disponível</span><span><i class="busy"></i>A encher</span><span><i class="full"></i>Lotado</span><span><i class="closed"></i>Fechado</span></div><div class="capacity-limits">';
@@ -11707,7 +11688,7 @@ function renderShopCapacityAgenda(){
      :state.key==='full'?'Capacidade atingida'
      :maxO>0?`${remainOrders} enc. restante${remainOrders===1?'':'s'}`
      :maxU>0?`${remainUnits} un. restantes`
-     :'Sem limite diário';
+     :'Sem regras produtivas';
    html+=`<button class="capacity-day capacity-day-pro ${state.key}${today?' today':''}" onclick="openCapacityDay('${iso}')">
     <div class="capacity-day-top"><span class="capacity-date">${day}</span>${today?'<span class="capacity-today">HOJE</span>':''}</div>
     <span class="capacity-state ${state.key}">${state.label}</span>
