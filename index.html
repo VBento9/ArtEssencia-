@@ -11594,7 +11594,7 @@ function renderShopDeliverySettings(){
 }
 
 
-function capacityAdminContextV20261204(){return {db:()=>db,produced:id=>isOrderProduced(id),today:()=>todayISO(),save:()=>save('none'),notify:m=>toast(m),open:id=>showOrder(id),render:()=>renderShopCapacityAgenda()}}
+function capacityAdminContextV20261204(){const inbox=window.ArtEssenciaCatalogCapacityInbox;return {db:()=>db,produced:id=>isOrderProduced(id),today:()=>todayISO(),save:()=>save('none'),notify:m=>toast(m),open:id=>showOrder(id),render:()=>renderShopCapacityAgenda(),requests:()=>inbox?.requests()||[],requestsReady:()=>inbox?.ready()===true,refreshRequests:()=>inbox?.refresh(),openRequest:id=>inbox?.open(id)}}
 function renderShopCapacityAgenda(){window.ArtEssenciaCapacityAdmin.render(capacityAdminContextV20261204())}
 function changeCapacityMonth(delta){window.ArtEssenciaCapacityAdmin.change(capacityAdminContextV20261204(),delta)}
 function capacityCalendarToday(){window.ArtEssenciaCapacityAdmin.today(capacityAdminContextV20261204())}
