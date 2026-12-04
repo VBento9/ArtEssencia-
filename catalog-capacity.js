@@ -28,15 +28,15 @@ function calendar(rules,s){date(s);const rs=rules.filter(r=>active(r,s)&&r.produ
 function quantities(items){const m=new Map();if(!Array.isArray(items))throw Error("Artigos inválidos");for(const i of items){if(typeof i.product!=="string"||!i.product.trim()||!int(i.qty,1))throw Error("Artigo inválido");const q=(m.get(i.product)||0)+i.qty;if(!Number.isSafeInteger(q))throw Error("Quantidade inválida");m.set(i.product,q)}return m}
 function estimate({rules=[],items,date:requestDate,stock={},committedStock={},loadByDate={},unallocated=0,horizon=366}){
  date(requestDate);rules=rulesOf(rules);if(!int(horizon,1)||horizon>730||!int(unallocated,0))throw Error("Capacidade inválida");
- const m=quantities(items),total=[...m.values()].reduce((a,b)=>a+b,0);if(!Number.isSafeInteger(total))throw Error("Quantidade inválida");
+ const m=quantities(items),total=[...m.values()].reduce((a,b)=>a+b,0);if(!Number.isSafeInteger(total))throw Error("Quantidade inválida");if(!total)return {configured:false,additionalDays:0,quote:false,estimatedDate:null};
  const match=(product,q)=>rules.filter(r=>active(r,requestDate)&&(r.product??null)===product&&q>=(r.minQty??1)&&q<=(r.maxQty??Infinity));
  const groups=[match(null,total),...[...m].map(([p,q])=>match(p,q))];
  const additionalDays=Math.max(0,...groups.flatMap(rs=>choose(rs,"days")));
  const quote=groups.some(rs=>choose(rs,"quote").some(Boolean));
- const configured=groups.some(rs=>rs.length)||rules.some(r=>r.enabled&&["daily","weekly","weekdays","closed"].some(k=>r[k]!=null));
+ const configured=groups.some(rs=>rs.length);
  if(!configured)return {configured:false,additionalDays:0,quote:false,estimatedDate:null};
  if(quote)return {configured:true,additionalDays,quote:true,estimatedDate:null};
- let remaining=0;for(const [p,q] of m){const a=stock[p]??0,b=committedStock[p]??0;if(!int(a,0)||!int(b,0))throw Error("Stock inválido");remaining+=Math.max(0,q-Math.max(0,a-b))}
+ let remaining=0;for(const [p,q] of m){const a=Object.hasOwn(stock,p)?stock[p]:0,b=Object.hasOwn(committedStock,p)?committedStock[p]:0;if(!int(a,0)||!int(b,0))throw Error("Stock inválido");remaining+=Math.max(0,q-Math.max(0,a-b))}
  const pending=remaining;let unplanned=unallocated;
  for(const [s,n] of Object.entries(loadByDate)){date(s);if(!int(n,0))throw Error("Carga inválida")}
  if(!remaining)return {configured:true,additionalDays,quote:false,estimatedDate:add(requestDate,additionalDays),pendingUnits:0};
