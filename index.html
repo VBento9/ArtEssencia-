@@ -6315,7 +6315,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div><button type="button" class="btn" onclick="newDeliveryZoneV198()">Nova localidade</button><button id="zoneSaveV197" class="btn primary" disabled>Guardar zona na Cloud</button><button type="button" class="btn" onclick="loadDeliveryZonesV197()">Recarregar</button></div>
       </form>
     </div>
-    <div class="card delivery-settings-pro" style="margin-top:10px"><div class="delivery-block-head"><div><div class="section-title" style="margin:0">Configuração da loja</div><small>Definições usadas pela loja para aceitar datas e métodos de entrega.</small></div></div><div id="shopDeliverySettingsBox"></div></div>
+    <div class="card delivery-settings-pro" style="margin-top:10px"><div class="delivery-block-head"><div><div class="section-title" style="margin:0">Configuração de entregas</div><small>Definições de datas e métodos de entrega.</small></div></div><div id="shopDeliverySettingsBox"></div></div>
     <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Agenda de capacidade</h3><p class="muted" style="margin:5px 0 0">Calendário mensal das encomendas online, unidades reservadas e capacidade restante.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
   </section>
 
@@ -11518,7 +11518,7 @@ function renderShopDeliverySettings(){
 
   <div class="delivery-v33-head">
    <div>
-    <div class="section-title">Loja Online · Entregas e disponibilidade</div>
+    <div class="section-title">Entregas e disponibilidade</div>
     <p>Configura como o cliente recebe a encomenda, quando pode levantar/receber e a capacidade diária.</p>
    </div>
    <span class="delivery-v33-status ${s.orderApprovalMode==='production'?'production':'testing'}">
@@ -11526,16 +11526,7 @@ function renderShopDeliverySettings(){
    </span>
   </div>
 
-  <section class="delivery-v33-card delivery-v33-wide">
-   <div class="delivery-v33-cardhead">
-    <div><strong>🌐 Estado público da Loja</strong><small>Independente do Catálogo Digital. Em atualização ou fechada, a Loja fica apenas para consulta.</small></div>
-   </div>
-   <div class="delivery-v33-fields two">
-    <div class="field"><label>Estado</label><select id="storePublicModeV1785" onchange="syncPublicChannelMessageV1802('store')"><option value="open">Aberta — aceitar encomendas</option><option value="updating">Em atualização — só consulta</option><option value="closed">Fechada — só consulta</option></select></div>
-    <div class="field"><label>Mensagem pública</label><input id="storePublicMessageV1785" maxlength="220" placeholder="Mensagem apresentada na Loja"></div>
-   </div>
-   <div class="btnrow" style="margin-top:10px"><button type="button" class="btn primary" onclick="savePublicChannelStatusV1785('store')">Guardar estado da Loja</button></div>
-  </section>
+
 
     <div class="delivery-v33-two">
    <section class="delivery-v33-card">
@@ -14651,6 +14642,7 @@ async function loadPublicChannelStatusV1785(channel){
  }catch(e){console.error(e);cloudLogMsg('Erro a carregar estado público '+channel+': '+cloudErrText(e));return null}
 }
 async function savePublicChannelStatusV1785(channel){
+ if(channel!=='catalog')return toast('Canal indisponível');
  const c=initCloudClient();if(!c)return toast('Liga primeiro a Cloud');
  const u=cloudUser||await ensureCloudSession();if(!u)return toast('Inicia sessão na Cloud');
  const prefix=channel==='store'?'store':'catalog';
