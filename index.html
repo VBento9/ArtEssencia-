@@ -27,6 +27,8 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
 <script src="material-margin-impact.js"></script>
+<script src="catalog-capacity.js"></script>
+<script src="catalog-capacity-admin.js"></script>
 <link rel="icon" href="icon-192.png">
 <title>ArtEssencia Backoffice</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -3659,7 +3661,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 #costs .cost-list-pages-v1927 span{font-size:12px;text-align:center}
 #costs .cost-details-toggle-v1927{display:flex;align-items:center;gap:8px;margin:12px 0;font-size:12px}
 #costs .cost-details-toggle-v1927 input{width:auto}
-#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(2),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(3),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(4),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(5),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(6),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(8),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(11),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(12){display:none}
+#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(2),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(3),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(4),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(5),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(6),#costs #costPanelproducts[data-details="false"] :is(th,td):nth-child(8){display:none}
 #costs .cost-manual-details-v1927{margin-top:14px}#costs .cost-manual-details-v1927 summary{cursor:pointer;padding:14px;border:1px solid #d8c7b5;border-radius:10px;background:#fffaf3;font-weight:700}
 #reports .report-period-v1927{margin:12px 0;padding:14px}#reports .report-period-v1927>small{display:block;margin-top:8px;color:#756251}#reportPeriodErrorV1927{color:#a12626}
 @media(max-width:650px){#costs .cost-tabs-v1927 button{flex:1 1 40%;padding:11px 8px}#reports .report-period-fields-v1927 label{flex:1 1 42%;min-width:0}#reports .report-period-fields-v1927 button{width:100%}#costs .cost-list-pages-v1927 .btn{padding:10px}}
@@ -3724,13 +3726,10 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="account-heading"><div><small>ArtEssencia</small><h1>Conta do atelier</h1></div><button class="btn" type="button" onclick="lockNow()">Bloquear</button></div>
     <nav aria-label="Conta ArtEssencia"><button type="button" data-account-page="cash" onclick="go('cash')">Caixa e movimentos</button><button type="button" data-account-page="purchases" onclick="go('purchases')">Compras de materiais</button></nav>
   </header>
-  <div class="topbar"><div class="art-global-search"><span class="art-search-icon">⌕</span><input id="globalSearchV142" type="search" placeholder="Pesquisar módulos..." autocomplete="off" onkeydown="globalSearchKeyV142(event)"><span class="art-search-hint">Enter</span></div><div class="top-actions"><button id="orderAlertButtonV12624" class="smallbtn order-alert-button-v12624" onclick="toggleOrderNotificationsV12624()" title="Novas encomendas">🔔<span id="orderAlertBadgeV12624" class="order-alert-count-v12624 hidden">0</span></button><button id="installBtn" class="smallbtn hidden" onclick="installApp()">Instalar app</button><button class="pill cloud-status neutral" id="cloudStatus" onclick="go('cloud')" title="Estado da sincronização"><span class="cloud-dot"></span><span id="cloudStatusText">Cloud desligada</span></button><div class="pill art-date-pill" id="today"></div><div class="art-profile"><span>AE</span><div><b>ArtEssencia</b><small>Backoffice privado</small></div></div><span id="runtimeVersion" class="pill art-version-pill">V1.5.0</span></div><div class="page-heading"><span id="pageContext">GESTÃO ArtEssencia</span><h1 id="pageTitle">Dashboard</h1></div></div>
+  <div class="topbar"><div class="art-global-search"><span class="art-search-icon">⌕</span><input id="globalSearchV142" type="search" placeholder="Pesquisar módulos..." autocomplete="off" onkeydown="globalSearchKeyV142(event)"><span class="art-search-hint">Enter</span></div><div class="top-actions"><button id="orderAlertButtonV12624" class="smallbtn order-alert-button-v12624" onclick="openCatalogRequestsV20261204()" title="Pedidos do Catálogo Digital" aria-label="Pedidos do Catálogo Digital">🔔</button><button id="installBtn" class="smallbtn hidden" onclick="installApp()">Instalar app</button><button class="pill cloud-status neutral" id="cloudStatus" onclick="go('cloud')" title="Estado da sincronização"><span class="cloud-dot"></span><span id="cloudStatusText">Cloud desligada</span></button><div class="pill art-date-pill" id="today"></div><div class="art-profile"><span>AE</span><div><b>ArtEssencia</b><small>Backoffice privado</small></div></div><span id="runtimeVersion" class="pill art-version-pill">V1.5.0</span></div><div class="page-heading"><span id="pageContext">GESTÃO ArtEssencia</span><h1 id="pageTitle">Dashboard</h1></div></div>
   <div id="installBanner" class="installBanner hidden"><div><strong>Instalar no dispositivo</strong><br><small>Adiciona a app ao ecrã inicial e abre em modo completo.</small></div><button class="btn primary" onclick="installApp()">Instalar</button></div>
 
-  <div id="orderNotificationPanelV12624" class="order-notification-panel-v12624 hidden" aria-live="polite">
-    <div class="order-notification-head-v12624"><div><span>NOVIDADES DA LOJA</span><strong>Novas encomendas</strong></div><button class="btn" onclick="markAllOrderNotificationsSeenV12624()">Marcar vistas</button></div>
-    <div id="orderNotificationListV12624" class="order-notification-list-v12624"></div>
-  </div>
+  
 
   <section id="dashboard" class="screen active">
     <div class="dashboard-hero">
@@ -3771,7 +3770,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <button class="dashboard-action primary" onclick="go('sale')"><span>➕</span><b>Nova venda</b><small>Criar encomenda</small></button>
       <button class="dashboard-action" onclick="go('orders')"><span>🧾</span><b>Encomendas</b><small>Ver e gerir</small></button>
       <button class="dashboard-action" onclick="go('production')"><span>🕯️</span><b>Produção</b><small>Preparar encomendas</small></button>
-      <button class="dashboard-action" onclick="go('delivery')"><span>📅</span><b>Capacidade</b><small>Agenda mensal</small></button>
+      <button class="dashboard-action" onclick="go('catalogDigital')"><span>📅</span><b>Capacidade</b><small>Agenda mensal</small></button>
       <button class="dashboard-action" onclick="go('stock')"><span>📦</span><b>Stock</b><small>Matérias e alertas</small></button>
       <button class="dashboard-action" onclick="go('cash')"><span>💶</span><b>Caixa</b><small>Entradas e saídas</small></button>
       <button class="dashboard-action" onclick="go('clients')"><span>👥</span><b>Clientes</b><small>Base de clientes</small></button>
@@ -4131,7 +4130,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="costs-recipe-state"><div id="recipeSaveStateV143" class="save-state-v143 neutral"><span>●</span><div><strong>Selecione um produto</strong><small>Cada material fica guardado imediatamente ao carregar em “Guardar material”.</small></div></div></div>
         <div id="productRecipeEditor" style="margin-top:12px"></div>
       </section></div><div id="costPanelproducts" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabproducts" data-details="false" hidden><div class="card costs-table-card"><div class="costs-card-head"><div><div class="section-title" style="margin:0">Custo real e preços recomendados por produto</div><small>O PVP permanece manual; as recomendações acompanham o custo atual.</small></div></div>
-      <div class="cost-list-tools-v1927"><label>Pesquisar produtos<input id="costSearchproducts" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('products')"></label><label>Por página<select id="costSizeproducts" onchange="costListChangedV1927('products')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><label class="cost-details-toggle-v1927"><input type="checkbox" onchange="document.getElementById('costPanelproducts').dataset.details=String(this.checked)"> Ver composição do custo e preços da Loja</label><div class="tablewrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Materiais</th><th>Mão de obra</th><th>Custos gerais</th><th>Outros</th><th>Custo total</th><th>Margem alvo</th><th>PVP definido</th><th>PVP recomendado</th><th>PVP Loja</th><th>Recomendado Loja</th><th>Margem real</th></tr></thead><tbody id="costProductsBody"></tbody></table></div>
+      <div class="cost-list-tools-v1927"><label>Pesquisar produtos<input id="costSearchproducts" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('products')"></label><label>Por página<select id="costSizeproducts" onchange="costListChangedV1927('products')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><label class="cost-details-toggle-v1927"><input type="checkbox" onchange="document.getElementById('costPanelproducts').dataset.details=String(this.checked)"> Ver composição do custo</label><div class="tablewrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Materiais</th><th>Mão de obra</th><th>Custos gerais</th><th>Outros</th><th>Custo total</th><th>Margem alvo</th><th>PVP definido</th><th>PVP recomendado</th><th>Margem real</th></tr></thead><tbody id="costProductsBody"></tbody></table></div>
     <div class="cost-list-pages-v1927"><button id="costPrevproducts" type="button" class="btn" onclick="costPageMoveV1927('products',-1)">Anterior</button><span id="costCountproducts" role="status" aria-live="polite"></span><button id="costNextproducts" type="button" class="btn" onclick="costPageMoveV1927('products',1)">Seguinte</button></div></div></div><div id="costPanelmaterials" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabmaterials" data-details="false" hidden><div class="card costs-table-card"><div class="costs-card-head"><div><div class="section-title" style="margin:0">Custos das matérias-primas</div><small>Valor atual utilizado nas fichas técnicas e no valor de Stock.</small></div></div>
       <div class="cost-list-tools-v1927"><label>Pesquisar matérias-primas<input id="costSearchmaterials" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('materials')"></label><label>Por página<select id="costSizematerials" onchange="costListChangedV1927('materials')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Unidade</th><th>Custo/base</th><th>Stock</th><th>Valor stock</th><th>Origem</th></tr></thead><tbody id="costMaterialsBody"></tbody></table></div>
     <div class="cost-list-pages-v1927"><button id="costPrevmaterials" type="button" class="btn" onclick="costPageMoveV1927('materials',-1)">Anterior</button><span id="costCountmaterials" role="status" aria-live="polite"></span><button id="costNextmaterials" type="button" class="btn" onclick="costPageMoveV1927('materials',1)">Seguinte</button></div></div><details class="cost-manual-details-v1927"><summary>Correção manual de custo</summary><section class="card costs-card costs-manual-section-v1720">
@@ -4743,7 +4742,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     </div>
     <section class="card" style="margin:12px 0">
       <div class="section-title" style="margin:0 0 8px">Estado público do Catálogo</div>
-      <p class="muted" style="margin:0 0 10px">Independente da Loja Online. O Catálogo usa o PVP de venda direta.</p>
+      <p class="muted" style="margin:0 0 10px">O Catálogo usa o PVP de venda direta.</p>
       <div class="form-grid">
         <div class="field"><label>Estado</label><select id="catalogPublicModeV1785"><option value="open">Aberto</option><option value="updating">Em atualização — apenas Catálogo Geral</option><option value="closed">Fechado temporariamente</option></select></div>
         <div class="field span2"><label>Mensagem pública</label><input id="catalogPublicMessageV1785" maxlength="220" placeholder="Mensagem opcional apresentada no Catálogo"></div>
@@ -4751,6 +4750,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="btnrow" style="margin-top:10px"><button class="btn primary" onclick="savePublicChannelStatusV1785('catalog')">Guardar estado do Catálogo</button></div>
     </section>
+    <section class="card" id="catalogCapacityRulesV1" style="margin-top:10px"></section>
+    <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Gestão de capacidade e prazos · Agenda</h3><p class="muted" style="margin:5px 0 0">Encomendas confirmadas por produzir, organizadas por data planeada de produção. A entrega e a produção realizada são independentes.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
     <section class="card" id="catalogAppearanceCardV1864" style="margin:12px 0">
       <div class="catalog-center-section-head-v1733">
         <div>
@@ -4819,7 +4820,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   <div class="catalog-center-section-head-v1733">
     <div>
       <div class="section-title" style="margin:0">Códigos promocionais</div>
-      <p class="muted">Gera códigos ArtEssencia para campanhas, clientes específicos ou primeira compra. Podem ser utilizados numa venda direta ou, quando disponível, na Loja Online.</p>
+      <p class="muted">Gera códigos ArtEssencia para campanhas, clientes específicos ou primeira compra. Podem ser utilizados numa venda direta ou no Catálogo Digital, conforme as regras da campanha.</p>
     </div>
     <button class="btn" onclick="loadPromoCodesV1786(true)">Atualizar</button>
   </div>
@@ -5374,8 +5375,6 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="field"><label>Horas produtivas / mês</label><input id="cfgPricingHoursMonthV1745" type="number" min="1" max="744" step="1"><small>Usadas para calcular o valor/hora e ratear os custos fixos.</small></div>
           <div class="field"><label>Margem padrão sobre a venda</label><div class="cost-input-suffix-v110"><input id="cfgPricingMarginPctV1745" type="number" min="0" max="95" step="0.1"><span>%</span></div><small>É margem real: percentagem do preço de venda que sobra depois dos custos.</small></div>
           <div class="field"><label>Arredondamento PVP</label><select id="cfgPriceRoundStepV1251"><option value="0.05">0,05 €</option><option value="0.1" selected>0,10 €</option><option value="0.5">0,50 €</option><option value="1">1,00 €</option></select></div>
-          <div class="field"><label>Reserva pagamento online (%)</label><input id="cfgOnlinePaymentPctV12620" type="number" min="0" max="20" step="0.01" value="2"></div>
-          <div class="field"><label>Reserva fixa online / unidade €</label><input id="cfgOnlinePaymentFixedV12620" type="number" min="0" step="0.01" value="0.05"></div>
           <div class="field"><label>Desperdício global de materiais</label><div class="cost-input-suffix-v110"><input id="cfgGlobalWastePctV1802" type="number" min="0" max="100" step="0.1"><span>%</span></div><small>Aplicado apenas ao custo dos materiais da Ficha Técnica.</small></div>
           <div class="field"><label>Eletricidade por hora produtiva</label><div class="cost-input-suffix-v110"><input id="cfgElectricityHourlyV1802" type="number" min="0" step="0.01"><span>€/h</span></div><small>Rateada pelo tempo de produção de cada produto.</small></div>
           <div class="field"><label>Trabalho extra sazonal</label><div class="cost-input-suffix-v110"><input id="cfgSeasonalLaborPctV1802" type="number" min="0" max="300" step="0.1"><span>%</span></div><small>Percentagem adicional sobre a mão de obra dos produtos apenas sazonais.</small></div>
@@ -5617,7 +5616,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="clients-form-head">
           <div>
             <div class="section-title" style="margin:0">Novo / editar cliente</div>
-            <small>Telefone é a identificação principal do cliente. O email só é usado como segunda referência quando não existe telefone; na futura loja online serão pedidos ambos.</small>
+            <small>Telefone é a identificação principal do cliente. O email só é usado como segunda referência quando não existe telefone.</small>
           </div>
         </div>
 
@@ -6040,7 +6039,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="product-cost-editor-head-v110"><div class="product-block-title-v1748"><span>2</span><div><strong>Precificação</strong><small>Define quatro dados essenciais. O detalhe do cálculo fica disponível apenas quando precisares.</small></div></div><span>método artesanal</span></div>
 
           <div class="pricing-public-mode-v1864">
-            <div><strong>Apresentação pública do preço</strong><small>Não altera custos, margens nem o PVP interno. Define apenas como o preço é mostrado no Catálogo/Loja.</small></div>
+            <div><strong>Apresentação pública do preço</strong><small>Não altera custos, margens nem o PVP interno. Define apenas como o preço é mostrado no Catálogo.</small></div>
             <label><span>Modo de preço</span><select id="prodPublicPriceModeV1864"><option value="fixed">Preço fixo</option><option value="from">Desde</option><option value="quote">Sob consulta</option></select></label>
           </div>
           <div class="pricing-quick-v1762">
@@ -6048,7 +6047,6 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
               <label><span>Tempo / unidade</span><div class="cost-input-suffix-v110"><input id="prodLaborMinutesQuickV1762" type="number" min="0" step="1" oninput="pricingQuickChangedV1762('minutes',this.value)"><span>min</span></div></label>
               <label><span>Margem pretendida</span><div class="cost-input-suffix-v110"><input id="prodMarginQuickV1762" type="number" min="0" max="95" step="0.1" oninput="pricingQuickChangedV1762('margin',this.value)"><span>%</span></div></label>
               <label><span>PVP direto</span><div class="cost-input-suffix-v110"><input id="prodPriceQuickV1762" type="number" min="0" step="0.01" oninput="pricingQuickChangedV1762('direct',this.value)"><span>€</span></div></label>
-              <label><span>PVP loja</span><div class="cost-input-suffix-v110"><input id="prodOnlinePriceQuickV1762" type="number" min="0" step="0.01" oninput="pricingQuickChangedV1762('online',this.value)"><span>€</span></div></label>
             </div>
             <div class="pricing-margin-guide-v1772" aria-label="Orientação de margem">
               <div class="pricing-margin-guide-copy-v1772"><strong>Orientação de margem</strong><span>Na ArtEssencia esta percentagem é margem real sobre o preço de venda, não markup sobre o custo.</span></div>
@@ -6062,14 +6060,11 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="pricing-quick-results-v1762">
               <div><small>Custo real</small><strong id="pricingQuickCostV1762">0,00 €</strong></div>
               <div><small>PVP recomendado</small><strong id="pricingQuickRecV1762">0,00 €</strong></div>
-              <div><small>Recomendado loja</small><strong id="pricingQuickOnlineRecV1762">0,00 €</strong></div>
               <div><small>Lucro / margem real</small><strong id="pricingQuickProfitV1762">—</strong><span id="pricingQuickMarginV1762">—</span></div>
             </div>
             <div class="pricing-quick-actions-v1762">
               <span id="pricingQuickHealthV1762" class="pricing-health-pill-v1762 neutral">A definir</span>
               <button type="button" class="btn" onclick="applyRecommendedPriceV1742('direct');syncPricingQuickFromBaseV1762()">Usar PVP recomendado</button>
-              <button type="button" class="btn" onclick="applyRecommendedPriceV1742('online');syncPricingQuickFromBaseV1762()">Usar recomendado na loja</button>
-              <button type="button" class="btn ghost" onclick="copyDirectPriceToOnlineV1762()">Copiar PVP → Loja</button>
             </div>
             <div id="pricingAprecoCompareV1762" class="pricing-apreco-compare-v1762 hidden"></div>
           </div>
@@ -6111,11 +6106,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div><span>Lucro real</span><strong id="prodDirectProfitRealV1744">—</strong><small id="prodDirectMarginRealV1744">Margem real: —</small></div>
           </div>
 
-          <div class="apreco-online-v1744">
-            <div><strong>Loja online</strong><small>Mesmo preço base, com a reserva de pagamento online configurada.</small></div>
-            <div><span>PVP recomendado Loja</span><strong id="prodOnlineRecommendedV12620">—</strong></div>
-            <div class="field"><label>PVP definido Loja</label><div class="cost-input-suffix-v110"><input id="prodOnlinePriceV12620" type="number" min="0" step="0.01"><span>€</span></div></div>
-          </div>
+
 
           </details>
           <div class="product-pricing-quantity-link-v1750">
@@ -6125,8 +6116,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
           <div hidden aria-hidden="true">
             <input id="prodWastePctV110"><input id="prodMoldAverageV1740"><input id="prodOperatingAverageV1740">
-            <input id="prodTargetMarginV110"><input id="prodOnlineTargetMarginV110"><input id="prodMoldCostV110"><input id="prodMoldUsesV110"><input id="prodMoldCavitiesV110" value="1"><input id="prodMoldOverrideV110"><input id="prodPackagingCostV110"><input id="prodEquipmentPowerWV133"><input id="prodEquipmentMinutesV133"><input id="prodIndirectCostV110"><input id="prodCost" readonly>
-            <span id="prodCostMaterialsV110"></span><span id="prodCostLaborV110"></span><span id="prodCostMoldV110"></span><span id="prodCostExtrasV110"></span><span id="prodCostWasteV110"></span><span id="prodCostTotalV110"></span><span id="prodDirectActualMarginV1742"></span><span id="prodOnlineActualMarginV1742"></span>
+            <input id="prodTargetMarginV110"><input id="prodMoldCostV110"><input id="prodMoldUsesV110"><input id="prodMoldCavitiesV110" value="1"><input id="prodMoldOverrideV110"><input id="prodPackagingCostV110"><input id="prodEquipmentPowerWV133"><input id="prodEquipmentMinutesV133"><input id="prodIndirectCostV110"><input id="prodCost" readonly>
+            <span id="prodCostMaterialsV110"></span><span id="prodCostLaborV110"></span><span id="prodCostMoldV110"></span><span id="prodCostExtrasV110"></span><span id="prodCostWasteV110"></span><span id="prodCostTotalV110"></span><span id="prodDirectActualMarginV1742"></span>
           </div>
         </div>
         </div>
@@ -6301,11 +6292,11 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   </section>
 
   <section id="delivery" class="screen">
-    <div class="delivery-hero card"><div><div class="section-title" style="margin:0">Entregas & Capacidade</div><p class="muted" style="margin:4px 0 0">Controla levantamento, entrega local, horários, zonas e disponibilidade da loja online.</p></div><div id="deliveryModeHero"></div></div>
+    <div class="delivery-hero card"><div><div class="section-title" style="margin:0">Entregas</div><p class="muted" style="margin:4px 0 0">Gere zonas, horários e condições de entrega.</p></div><div id="deliveryModeHero"></div></div>
     <div id="deliverySummary" class="delivery-summary"></div>
     <div class="card" style="margin-top:10px" id="deliveryZonesV197">
-      <h3>Zonas de Entrega da Loja Online</h3>
-      <p>A gravação das zonas não abre a loja. A loja deve permanecer fechada até validação final.</p>
+      <h3>Zonas de entrega</h3>
+      <p>A gravação das zonas atualiza apenas a configuração de entregas.</p>
       <p id="deliveryZonesStatusV197" role="status">Abre este módulo para carregar as zonas da Cloud.</p>
       <div id="deliveryZonesRowsV197"></div>
       <form id="deliveryZonesFormV197" onsubmit="event.preventDefault();saveDeliveryZoneV197()" class="form-grid">
@@ -6315,8 +6306,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div><button type="button" class="btn" onclick="newDeliveryZoneV198()">Nova localidade</button><button id="zoneSaveV197" class="btn primary" disabled>Guardar zona na Cloud</button><button type="button" class="btn" onclick="loadDeliveryZonesV197()">Recarregar</button></div>
       </form>
     </div>
-    <div class="card delivery-settings-pro" style="margin-top:10px"><div class="delivery-block-head"><div><div class="section-title" style="margin:0">Configuração da loja</div><small>Definições usadas pela loja para aceitar datas e métodos de entrega.</small></div></div><div id="shopDeliverySettingsBox"></div></div>
-    <div class="card delivery-calendar-pro" style="margin-top:10px"><div class="capacity-head capacity-head-pro"><div><span class="capacity-kicker">PLANEAMENTO DE PRODUÇÃO</span><h3 style="margin:2px 0 0">Agenda de capacidade</h3><p class="muted" style="margin:5px 0 0">Calendário mensal das encomendas online, unidades reservadas e capacidade restante.</p></div><div class="capacity-nav"><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(-1)">‹</button><strong id="capacityMonthLabel"></strong><button class="btn capacity-nav-arrow" onclick="changeCapacityMonth(1)">›</button><button class="btn" onclick="capacityCalendarToday()">Hoje</button></div></div><div id="capacityMonthKpis" class="capacity-month-kpis"></div><div id="shopCapacityAgenda"></div></div>
+    <div class="card delivery-settings-pro" style="margin-top:10px"><div class="delivery-block-head"><div><div class="section-title" style="margin:0">Configuração de entregas</div><small>Definições de datas e métodos de entrega.</small></div></div><div id="shopDeliverySettingsBox"></div></div>
+
   </section>
 
 
@@ -6857,7 +6848,7 @@ function importAprecoDataV1753(){
    let p=db.products.find(x=>normalizeImportTextV1753(x?.name)===normalizeImportTextV1753(g.name));
    if(p){p.tagsV1753=uniqueTagsV1753([...(p.tagsV1753||[]),...tags]);if(!p.aprecoImportIdV1753)p.aprecoImportIdV1753=g.id;p.aprecoPricingScenariosV1753=scenarios;p.aprecoNeedsReviewV1753=scenarios.length>1;productsMatched++;continue}
    let code='APR-'+String(g.id).replace(/\D/g,'').padStart(4,'0');let n=1;while(db.products.some(x=>String(x.code)===code))code='APR-'+String(g.id).replace(/\D/g,'').padStart(4,'0')+'-'+(++n);
-   p={code,name:g.name,category:aprecoCategoryForV1753(g.name,base.description||'',tags),tagsV1753:tags,cost:0,price:Number(base.unitPrice)||0,onlinePrice:Number(base.unitPrice)||0,shopVisible:false,shopDescription:String(base.description||''),shopImageUrl:'',personalizationV1773:{version:1,colors:{max:0,allowFewer:true,labels:[],palette:[]},fragrance:{enabled:false,required:false,options:[]}},customizable:false,mixVisible:false,mixMaxQty:0,mixBoxCapacities:[],availabilityType:'regular',editionExclusive:false,editionId:'',editionIds:[],editionExtraLaborMinutes:0,editionExtraWastePct:0,laborMinutes:Math.max(0,(Number(base.hours)||0)*60),profitPct:0,marginPct:null,wastePct:0,moldAverageCost:0,operatingAverageCost:0,moldCost:0,moldUses:0,moldCavities:1,moldUnitOverride:0,packagingCost:0,equipmentPowerW:0,equipmentMinutes:0,indirectCost:0,otherCost:0,targetMarginPct:null,onlineTargetMarginPct:null,productionType:'manufactured',manufactured:true,cureHours:0,productionNotes:'',qualityNotes:'',materialsText:'',careInstructions:'',safetyInstructions:'',additionalIngredientsText:'',additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions:'',consumptionGuidance:'',technicalInfoVerified:false,technicalInfoReviewedAt:'',aprecoImportIdV1753:g.id,aprecoPricingScenariosV1753:scenarios,aprecoNeedsReviewV1753:scenarios.length>1,aprecoImportedAtV1753:new Date().toISOString()};
+   p={code,name:g.name,category:aprecoCategoryForV1753(g.name,base.description||'',tags),tagsV1753:tags,cost:0,price:Number(base.unitPrice)||0,shopVisible:false,shopDescription:String(base.description||''),shopImageUrl:'',personalizationV1773:{version:1,colors:{max:0,allowFewer:true,labels:[],palette:[]},fragrance:{enabled:false,required:false,options:[]}},customizable:false,mixVisible:false,mixMaxQty:0,mixBoxCapacities:[],availabilityType:'regular',editionExclusive:false,editionId:'',editionIds:[],editionExtraLaborMinutes:0,editionExtraWastePct:0,laborMinutes:Math.max(0,(Number(base.hours)||0)*60),profitPct:0,marginPct:null,wastePct:0,moldAverageCost:0,operatingAverageCost:0,moldCost:0,moldUses:0,moldCavities:1,moldUnitOverride:0,packagingCost:0,equipmentPowerW:0,equipmentMinutes:0,indirectCost:0,otherCost:0,targetMarginPct:null,onlineTargetMarginPct:null,productionType:'manufactured',manufactured:true,cureHours:0,productionNotes:'',qualityNotes:'',materialsText:'',careInstructions:'',safetyInstructions:'',additionalIngredientsText:'',additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions:'',consumptionGuidance:'',technicalInfoVerified:false,technicalInfoReviewedAt:'',aprecoImportIdV1753:g.id,aprecoPricingScenariosV1753:scenarios,aprecoNeedsReviewV1753:scenarios.length>1,aprecoImportedAtV1753:new Date().toISOString()};
    db.products.push(p);db.productRecipes[code]=db.productRecipes[code]||[];productsAdded++;
  }
  db.aprecoImportV1753={completedAt:new Date().toISOString(),materialsAdded,materialsSkipped,productsAdded,productsMatched,sourceMaterialRows:165,sourceProductRows:294,productFamilies:238,duplicateGroups:39};
@@ -7250,70 +7241,10 @@ document.getElementById('dashMonth').value=String(new Date().getMonth()+1);
 const $=id=>document.getElementById(id);function euro(v){return(Number(v)||0).toLocaleString('pt-PT',{style:'currency',currency:'EUR'})}function pct(v){return((Number(v)||0)*100).toFixed(1).replace('.',',')+'%'}function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),1800)}
 
 // ArtEssencia V12.6.26 — notificações internas de novas encomendas online.
-const ORDER_NOTIF_KEY_V12624='artessencia_order_notifications_v12624';
-let orderNotifPollTimerV12624=null;
-function orderNotifStateV12624(){
- try{const x=JSON.parse(localStorage.getItem(ORDER_NOTIF_KEY_V12624))||{};return {initialized:!!x.initialized,known:Array.isArray(x.known)?x.known:[],unread:Array.isArray(x.unread)?x.unread:[]}}catch(e){return{initialized:false,known:[],unread:[]}}
-}
-function saveOrderNotifStateV12624(st){
- const clean={initialized:!!st.initialized,known:[...new Set((st.known||[]).map(String))].slice(-700),unread:(st.unread||[]).slice(-100)};
- localStorage.setItem(ORDER_NOTIF_KEY_V12624,JSON.stringify(clean));return clean
-}
-function captureNewOrderNotificationsV12624(rows){
- const st=orderNotifStateV12624();
- if(!st.initialized){const ids=(rows||[]).map(r=>String(r?.id||r?._rid||'')).filter(Boolean);st.initialized=true;st.known=[...new Set(ids)];st.unread=[];saveOrderNotifStateV12624(st);renderOrderNotificationsV12624();return 0}
- const known=new Set(st.known.map(String));let added=0;
- (rows||[]).forEach(r=>{
-   const rid=String(r?.id||r?._rid||'');if(!rid||known.has(rid))return;known.add(rid);
-   const d=(r?.data&&typeof r.data==='object')?r.data:r;
-   const publicId=String(d?.id||('WEB-'+rid.replaceAll('-','').slice(0,10).toUpperCase()));
-   const local=(db.orders||[]).find(o=>String(o?._rid||'')===rid)||(db.orders||[]).find(o=>String(o?.id||'')===publicId);
-   const total=local?calcOrder(local).total:Number(r?.total??d?.total??0)||0;
-   st.unread.push({rid,publicId,client:String(local?.client||d?.client||'Cliente online'),total,at:new Date().toISOString()});added++
- });
- st.known=[...known];saveOrderNotifStateV12624(st);renderOrderNotificationsV12624();
- if(added){toast('🔔 '+(added===1?'Nova encomenda online':'Novas encomendas online')+' · '+added);try{navigator.vibrate?.(120)}catch(e){}}
- return added
-}
-function renderOrderNotificationsV12624(){
- const st=orderNotifStateV12624(),n=st.unread.length;
- const badge=document.getElementById('orderAlertBadgeV12624'),navBadge=document.getElementById('navOrderBadgeV12624');
- [badge,navBadge].forEach(el=>{if(!el)return;el.textContent=n>99?'99+':String(n);el.classList.toggle('hidden',n===0)});
- const list=document.getElementById('orderNotificationListV12624');if(!list)return;
- if(!n){list.innerHTML='<div class="order-notification-empty-v12624">Sem novas encomendas por ver.</div>';return}
- list.innerHTML=st.unread.slice().reverse().map(x=>`<button class="order-notification-item-v12624" onclick="openOrderNotificationV12624('${String(x.publicId).replace(/'/g,"\\'")}','${String(x.rid).replace(/'/g,"\\'")}')"><div class="row"><b>🔔 ${escapeHtml(x.publicId||'Nova encomenda')}</b><strong>${euro(x.total||0)}</strong></div><small>${escapeHtml(x.client||'Cliente online')} · ${new Date(x.at).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</small></button>`).join('')
-}
-function toggleOrderNotificationsV12624(){document.getElementById('orderNotificationPanelV12624')?.classList.toggle('hidden');renderOrderNotificationsV12624()}
-function markOrderNotificationSeenV12624(publicId,rid=''){
- const st=orderNotifStateV12624(),before=st.unread.length;st.unread=st.unread.filter(x=>!(publicId&&String(x.publicId)===String(publicId))&&!(rid&&String(x.rid)===String(rid)));
- if(st.unread.length!==before)saveOrderNotifStateV12624(st);renderOrderNotificationsV12624()
-}
-function markAllOrderNotificationsSeenV12624(){const st=orderNotifStateV12624();st.unread=[];saveOrderNotifStateV12624(st);renderOrderNotificationsV12624();toast('Notificações marcadas como vistas')}
-function openOrderNotificationV12624(publicId,rid=''){
- markOrderNotificationSeenV12624(publicId,rid);document.getElementById('orderNotificationPanelV12624')?.classList.add('hidden');
- go('orders');setTimeout(()=>{let o=(db.orders||[]).find(x=>String(x.id)===String(publicId));if(!o&&rid)o=(db.orders||[]).find(x=>String(x._rid)===String(rid));if(o)showOrder(o.id);else toast('A sincronizar a encomenda…')},120)
-}
-async function checkNewOnlineOrdersV12624(){
- if(document.visibilityState==='hidden'||!navigator.onLine||!cloudStartupDone||cloudHydrating||cloudBusy)return false;
- const u=cloudUser||await ensureCloudSession();if(!u||!cloudClient)return false;
- try{
-   const {data,error}=await cloudClient.rpc('artessencia_get_online_orders_v1');if(error)throw error;
-   const rows=Array.isArray(data)?data:[],st=orderNotifStateV12624();
-   if(!st.initialized){captureNewOrderNotificationsV12624(rows);return true}
-   const known=new Set(st.known.map(String)),newRows=rows.filter(r=>r?.id&&!known.has(String(r.id)));
-   if(!newRows.length)return true;
-   await pullOnlineOrders(false);
-   captureNewOrderNotificationsV12624(newRows);return true
- }catch(e){cloudLogMsg('Avisos de encomendas: '+cloudErrText(e));return false}
-}
-function startOrderNotificationPollingV12624(){clearInterval(orderNotifPollTimerV12624);orderNotifPollTimerV12624=setInterval(()=>checkNewOnlineOrdersV12624(),45000)}
+function openCatalogRequestsV20261204(){go('orders');window.ArtEssenciaCatalogCapacityInbox?.refresh();document.getElementById('catalogOrderInboxSectionV1')?.scrollIntoView({block:'start',behavior:'smooth'})}
 if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('message',async e=>{
  const type=e?.data?.type;
- if(type==='ArtEssencia_PUSH_ORDER'){
-   try{await checkNewOnlineOrdersV12624()}catch(err){}
-   try{navigator.vibrate?.(120)}catch(err){}
-   return
- }
+ if(type==='ArtEssencia_PUSH_ORDER'){return}
  if(type==='ArtEssencia_PUSH_EVENT_REQUEST'){
    try{await loadEventRequestsV1276(false)}catch(err){}
    go('quotes');
@@ -7321,7 +7252,6 @@ if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('messag
    toast('🔔 Novo pedido de orçamento para evento')
  }
 })}
-document.addEventListener('click',e=>{const p=document.getElementById('orderNotificationPanelV12624'),b=document.getElementById('orderAlertButtonV12624');if(p&&!p.classList.contains('hidden')&&!p.contains(e.target)&&!b?.contains(e.target))p.classList.add('hidden')});
 
 
 // ArtEssencia V12.6.26 — Web Push standard (iOS/iPadOS Home Screen + browsers compatíveis).
@@ -7878,13 +7808,13 @@ function renderSocialSuggestionsV1(){
  const host=document.getElementById('socialSuggestionsV1');if(!host)return;
  const all=Array.isArray(db&&db.products)?db.products:[];
  const usable=all.filter(p=>p&&p.active!==false&&!p.archivedV1803);
- const scored=usable.map(p=>{const photo=!!String(p.shopImageUrl||'').trim(),visible=!!p.shopVisible,price=Number(p.onlinePrice||p.price||0)>0;return{p,score:(visible?3:0)+(photo?2:0)+(price?1:0),photo,visible}}).sort((a,b)=>b.score-a.score||String(a.p.name||'').localeCompare(String(b.p.name||''),'pt-PT')).slice(0,6);
+ const scored=usable.map(p=>{const photo=!!String(p.shopImageUrl||'').trim(),visible=!!p.shopVisible,price=Number(p.price||0)>0;return{p,score:(visible?3:0)+(photo?2:0)+(price?1:0),photo,visible}}).sort((a,b)=>b.score-a.score||String(a.p.name||'').localeCompare(String(b.p.name||''),'pt-PT')).slice(0,6);
  if(!scored.length){host.innerHTML='<div class="notice">Ainda não existem produtos disponíveis para sugestões editoriais.</div>';return}
  host.innerHTML='<div class="grid3">'+scored.map(x=>'<div class="card"><div class="section-title">'+escapeHtml(String(x.p.name||x.p.code||'Produto'))+'</div><p class="muted">'+(x.visible?'Publicado no catálogo':'Disponível no Backoffice')+(x.photo?' · com fotografia':' · falta fotografia')+'</p><span class="badge">'+(x.visible?'Conteúdo / conversão':'Descoberta')+'</span><div class="btnrow"><button type="button" class="btn primary" data-social-product="'+escapeHtml(socialProductKeyV2(x.p))+'">Selecionar</button></div></div>').join('')+'</div>';
  host.querySelectorAll('[data-social-product]').forEach(btn=>btn.addEventListener('click',()=>selectSocialProductV2(btn.dataset.socialProduct)));
 }
 function renderLocalSocialProposalV6(p,network,format,goal,tone){
- const name=String(p.name||p.code||'Produto'),description=String(p.shopDescription||'').trim().replace(/\s+/g,' '),category=String(p.category||'').trim(),price=Number(p.onlinePrice||p.price||0);
+ const name=String(p.name||p.code||'Produto'),description=String(p.shopDescription||'').trim().replace(/\s+/g,' '),category=String(p.category||'').trim(),price=Number(p.price||0);
  const baseIntro=goal==='Levar ao catálogo'?'Descobre '+name+' no catálogo digital ArtEssencia.':goal==='Gerar interação'?'O que achas de '+name+'? Conta-nos nos comentários.':goal==='Promover coleção'?'Conhece '+name+', uma peça da seleção ArtEssencia.':'Apresentamos '+name+', criado artesanalmente pela ArtEssencia.';
  const intro=tone==='Comercial'?'Em destaque: '+baseIntro:tone==='Inspirador'?'Um detalhe especial pode transformar um espaço. '+baseIntro:baseIntro;
  const detail=description?description.slice(0,220)+(description.length>220?'…':''):(category?'Uma criação da categoria '+category+'.':'Uma peça criada com o cuidado artesanal ArtEssencia.');
@@ -7904,7 +7834,7 @@ async function generateSocialProposalV3(){
  try{
   const cloud=initCloudClient(),session=cloud?await cloud.auth.getSession():null,token=session?.data?.session?.access_token;
   if(!token)throw new Error('Sessão Cloud expirada');
-  const response=await fetch('/api/social-ai',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({product:{name:String(p.name||p.code||'Produto'),description:String(p.shopDescription||''),category:String(p.category||''),price:Number(p.onlinePrice||p.price||0),imageUrl:String(p.shopImageUrl||'')},network,format,goal,tone})});
+  const response=await fetch('/api/social-ai',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({product:{name:String(p.name||p.code||'Produto'),description:String(p.shopDescription||''),category:String(p.category||''),price:Number(p.price||0),imageUrl:String(p.shopImageUrl||'')},network,format,goal,tone})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data?.ok||!data?.proposal?.copy)throw new Error(data?.error||'IA indisponível');
   if(copyEl)copyEl.value=String(data.proposal.copy||'');
@@ -7958,9 +7888,9 @@ function go(id){
  const contextMap={dashboard:'VISÃO GERAL',sale:'ENCOMENDAS',orders:'ENCOMENDAS',quotes:'ORÇAMENTOS',production:'PRODUÇÃO',costs:'GESTÃO',stock:'GESTÃO',purchases:'GESTÃO',cash:'FINANCEIRO',funds:'FINANCEIRO',clients:'CLIENTES',email:'COMUNICAÇÕES',digitalStats:'ESTATÍSTICAS DIGITAIS',reports:'RELATÓRIOS',quantityPricing:'PRECIFICAÇÃO',products:'CATÁLOGO DIGITAL',commercialCalendar:'PLANEAMENTO COMERCIAL',publication:'PUBLICAÇÃO',catalogDigital:'CATÁLOGO DIGITAL',visualCatalogs:'CONTEÚDO',catalogs:'CATÁLOGO DIGITAL',specialEditions:'CONTEÚDO SAZONAL',homepage:'CONTEÚDO PÚBLICO',socialAI:'MARKETING',campaigns:'MARKETING',delivery:'LOJA ONLINE',legal:'CONFORMIDADE',settings:'SISTEMA',cloud:'SISTEMA',backup:'SISTEMA'};
  const pc=document.getElementById('pageContext');if(pc)pc.textContent=contextMap[id]||'GESTÃO ArtEssencia';
  renderAll();if(id==='socialAI')setTimeout(()=>{loadSocialPublicationsV7(false);loadSocialMetaStatusV11(false)},30);if(id==='email')setTimeout(()=>loadEmailModuleV177(false),30);if(id==='digitalStats')setTimeout(()=>loadDigitalStatsV1795(false),30);if(id==='campaigns')setTimeout(()=>loadCampaignDashboardV12626(false),50);
- if(id==='delivery'){renderShopDeliverySettings();renderShopCapacityAgenda();loadDeliveryZonesV197();}
+ if(id==='delivery'){renderShopDeliverySettings();loadDeliveryZonesV197();}
  if(id==='quantityPricing')setTimeout(()=>renderQuantityPricingV1750(),20);if(id==='visualCatalogs')setTimeout(()=>renderVisualCatalogsV192(),20);
- if(id==='commercialCalendar'){renderCommercialCalendarV1850();loadSpecialEditionsAdmin(false).then(()=>renderCommercialCalendarV1850());} if(id==='publication'){renderPublicationCenterV1812();loadPublicationRemoteV1812(false);} if(id==='catalogDigital')loadCatalogDigitalCenterV160(false); if(id==='specialEditions'){renderSpecialEditionProductPicker([]);loadSpecialEditionsAdmin(false);} if(id==='homepage')loadHomepageAdminV12637(false);if(id==='legal')loadLegalAdminV1286(false);
+ if(id==='commercialCalendar'){renderCommercialCalendarV1850();loadSpecialEditionsAdmin(false).then(()=>renderCommercialCalendarV1850());} if(id==='publication'){renderPublicationCenterV1812();loadPublicationRemoteV1812(false);} if(id==='catalogDigital'){renderShopCapacityAgenda();loadCatalogDigitalCenterV160(false);} if(id==='specialEditions'){renderSpecialEditionProductPicker([]);loadSpecialEditionsAdmin(false);} if(id==='homepage')loadHomepageAdminV12637(false);if(id==='legal')loadLegalAdminV1286(false);
  const active=document.querySelector(`.nav button[data-page="${id}"]`);active?.scrollIntoView({block:'nearest',behavior:'smooth'});
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -10644,7 +10574,7 @@ function orderGatewayFinanceHtmlV12623(o){
    const method=x.method==='mbway'?'MB WAY':x.method==='multibanco'?'Multibanco':String(x.method||'Gateway');
    return `<div style="padding:8px 0;border-top:1px solid #eaded8"><strong>${method}</strong> · ${String(x.date||'').slice(0,10)||'—'}<br><small>Bruto ${euro(x.gross)} · Comissão base ${euro(x.commissionBase)} · IVA ${euro(x.vat)} · Custo gateway <strong>${euro(x.total)}</strong> · Líquido ${euro(x.net)}</small></div>`;
  }).join('');
- return `<div class="soft-note" style="margin-top:8px;line-height:1.65"><strong>Financeiro Ifthenpay</strong><br><div class="grid2" style="margin-top:8px"><div class="mini"><span>Valor bruto</span><strong>${euro(g.gross)}</strong></div><div class="mini"><span>Comissão base</span><strong>${euro(g.commissionBase)}</strong></div><div class="mini"><span>IVA da comissão</span><strong>${euro(g.vat)}</strong></div><div class="mini"><span>Custo total gateway</span><strong>${euro(g.fee)}</strong></div><div class="mini"><span>Valor líquido</span><strong>${euro(g.net)}</strong></div></div>${detail}<small>Tarifário de referência: MB WAY ${euro(tariff.mbway.fixed)} + ${(tariff.mbway.pct*100).toFixed(2).replace('.',',')}% · Multibanco ${euro(tariff.multibanco.fixed)} + ${(tariff.multibanco.pct*100).toFixed(2).replace('.',',')}% · IVA ${(tariff.vat*100).toFixed(0)}%. Estes valores são usados apenas no Financeiro; a provisão do PVP Online continua separada.</small></div>`;
+ return `<div class="soft-note" style="margin-top:8px;line-height:1.65"><strong>Financeiro Ifthenpay</strong><br><div class="grid2" style="margin-top:8px"><div class="mini"><span>Valor bruto</span><strong>${euro(g.gross)}</strong></div><div class="mini"><span>Comissão base</span><strong>${euro(g.commissionBase)}</strong></div><div class="mini"><span>IVA da comissão</span><strong>${euro(g.vat)}</strong></div><div class="mini"><span>Custo total gateway</span><strong>${euro(g.fee)}</strong></div><div class="mini"><span>Valor líquido</span><strong>${euro(g.net)}</strong></div></div>${detail}<small>Tarifário de referência: MB WAY ${euro(tariff.mbway.fixed)} + ${(tariff.mbway.pct*100).toFixed(2).replace('.',',')}% · Multibanco ${euro(tariff.multibanco.fixed)} + ${(tariff.multibanco.pct*100).toFixed(2).replace('.',',')}% · IVA ${(tariff.vat*100).toFixed(0)}%. Valores de referência para os movimentos históricos registados.</small></div>`;
 }
 
 function onlineRequestedPaymentLabel(o){
@@ -10784,7 +10714,7 @@ th{font-size:8px}.muted,small{font-size:7.5px}
 function showOrder(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
  if(o.source==='direct_sale')return openDirectSalePOS(id);
- if(o.source==='online_store')markOrderNotificationSeenV12624(o.id,o._rid||'');
+
  if(!orderDialog.open&&document.getElementById('orders')?.classList.contains('active'))orderListReturnV1928={id:String(id),scroll:window.scrollY};
  orderDetail.dataset.orderId=String(id);
  const c=calcOrder(o),remaining=Math.max(c.total-(+o.paid||0),0),produced=isOrderProduced(id),isOnline=o.source==='online_store';
@@ -10793,7 +10723,7 @@ function showOrder(id){
  const currentBox=o.box||'';
  const boxOptions=[...new Set([currentBox,...(db.packaging||[]).map(p=>p.name)].filter(Boolean))];
  const deliveredInfo=o.status==='Entregue'?`<div class="section-title">Conclusão</div><div class="soft-note" style="line-height:1.65"><strong>Encomenda entregue ✅</strong><br><strong>Data/hora:</strong> ${o.deliveredAt?String(o.deliveredAt).slice(0,16).replace('T',' '):'—'}<br><strong>Saldo:</strong> ${Math.max(c.total-(+o.paid||0),0)<=0?'Pago':'Por liquidar '+euro(Math.max(c.total-(+o.paid||0),0))}</div>`:'';
- const onlineInfo=isOnline?`<div class="section-title">Dados da Loja Online</div>
+ const onlineInfo=isOnline?`<div class="section-title">Dados históricos da antiga loja</div>
  <div class="soft-note" style="line-height:1.65">
  <strong>Origem:</strong> Loja Online<br>
  <strong>Método:</strong> ${o.deliveryMethod==='local_delivery'?'Entrega local':'Levantamento'}<br>
@@ -11387,13 +11317,9 @@ async function saveShopDeliverySettings(){
  if(s.pickupEnabled&&s.pickupStart>=s.pickupEnd){toast('No levantamento, a hora final tem de ser posterior à hora inicial');return;}
  if(s.localDeliveryEnabled&&s.localStart>=s.localEnd){toast('Na entrega local, a hora final tem de ser posterior à hora inicial');return;}
  // Preservar prefixos legados sem os usar como autorização de localidade.
- s.maxOrdersPerDay=Math.max(0,Number(document.getElementById('setMaxOrdersDay')?.value)||0);
- s.maxUnitsPerDay=Math.max(0,Number(document.getElementById('setMaxUnitsDay')?.value)||0);
- s.orderApprovalMode=document.getElementById('setOrderApprovalMode')?.value==='production'?'production':'testing';
  s.note=document.getElementById('setDeliveryNote')?.value.trim()||'';
  s.allowedWeekdays=[0,1]; // Política existente no servidor: domingo e segunda.
  const readiness=deliveryReadinessV140(s);
- if(s.orderApprovalMode==='production'&&!readiness.ok){s.orderApprovalMode='testing';const modeSel=document.getElementById('setOrderApprovalMode');if(modeSel)modeSel.value='testing';toast('Modo Produção não ativado: '+readiness.issues[0]);}
  save();renderShopDeliverySettings();renderShopCapacityAgenda();
  try{
    await syncShopDeliveryCloudV182(s);
@@ -11514,28 +11440,19 @@ function renderShopDeliverySettings(){
  const box=document.getElementById('shopDeliverySettingsBox'); if(!box)return;
  const days=[['Seg',1],['Ter',2],['Qua',3],['Qui',4],['Sex',5],['Sáb',6],['Dom',0]];
  box.innerHTML=`
- <div class="delivery-v33"><p class="soft-note">Regras aplicadas no servidor: apenas domingo e segunda, mínimo de 48 horas e corte à sexta-feira às 00:00 (Europe/Lisbon). Ao guardar, estas regras são alinhadas na configuração antiga. Os portes são definidos por zona; taxa geral e prefixos antigos não autorizam entregas. Uma zona ativa continua bloqueada se a entrega local estiver desativada. A abertura da loja exige validação postal e do checkout.</p>
+ <div class="delivery-v33"><p class="soft-note">Regras aplicadas no servidor: apenas domingo e segunda, mínimo de 48 horas e corte à sexta-feira às 00:00 (Europe/Lisbon). Ao guardar, estas regras são alinhadas na configuração antiga. Os portes são definidos por zona; taxa geral e prefixos antigos não autorizam entregas. Uma zona ativa continua bloqueada se a entrega local estiver desativada. </p>
 
   <div class="delivery-v33-head">
    <div>
-    <div class="section-title">Loja Online · Entregas e disponibilidade</div>
-    <p>Configura como o cliente recebe a encomenda, quando pode levantar/receber e a capacidade diária.</p>
+    <div class="section-title">Entregas e disponibilidade</div>
+    <p>Configura zonas, condições e horários de entrega.</p>
    </div>
    <span class="delivery-v33-status ${s.orderApprovalMode==='production'?'production':'testing'}">
     ${s.orderApprovalMode==='production'?'🟢 PRODUÇÃO':'🧪 TESTES'}
    </span>
   </div>
 
-  <section class="delivery-v33-card delivery-v33-wide">
-   <div class="delivery-v33-cardhead">
-    <div><strong>🌐 Estado público da Loja</strong><small>Independente do Catálogo Digital. Em atualização ou fechada, a Loja fica apenas para consulta.</small></div>
-   </div>
-   <div class="delivery-v33-fields two">
-    <div class="field"><label>Estado</label><select id="storePublicModeV1785" onchange="syncPublicChannelMessageV1802('store')"><option value="open">Aberta — aceitar encomendas</option><option value="updating">Em atualização — só consulta</option><option value="closed">Fechada — só consulta</option></select></div>
-    <div class="field"><label>Mensagem pública</label><input id="storePublicMessageV1785" maxlength="220" placeholder="Mensagem apresentada na Loja"></div>
-   </div>
-   <div class="btnrow" style="margin-top:10px"><button type="button" class="btn primary" onclick="savePublicChannelStatusV1785('store')">Guardar estado da Loja</button></div>
-  </section>
+
 
     <div class="delivery-v33-two">
    <section class="delivery-v33-card">
@@ -11570,12 +11487,10 @@ function renderShopDeliverySettings(){
 
   <section class="delivery-v33-card delivery-v33-wide">
    <div class="delivery-v33-cardhead">
-    <div><strong>📅 Disponibilidade e capacidade</strong><small>Controla antecedência, dias de trabalho e limites diários.</small></div>
+    <div><strong>📅 Disponibilidade de entrega</strong><small>Consulta a antecedência e os dias de entrega.</small></div>
    </div>
    <div class="delivery-v33-fields three">
     <div class="field"><label>Antecedência mínima</label><div class="delivery-input-suffix"><input id="setLeadDays" type="number" value="2" disabled><span>dias</span></div></div>
-    <div class="field"><label>Máx. encomendas/dia</label><input id="setMaxOrdersDay" type="number" min="0" step="1" value="${s.maxOrdersPerDay||0}"><small>0 = sem limite</small></div>
-    <div class="field"><label>Máx. unidades/unidades/dia</label><input id="setMaxUnitsDay" type="number" min="0" step="1" value="${s.maxUnitsPerDay||0}"><small>0 = sem limite</small></div>
     <div class="field full"><label>Dias disponíveis</label>
      <div class="delivery-weekdays">${days.map(([l,n])=>`<label class="delivery-day"><input type="checkbox" data-weekday="${n}" ${(n===0||n===1)?'checked':''} disabled><span>${l}</span></label>`).join('')}</div>
     </div>
@@ -11594,20 +11509,7 @@ function renderShopDeliverySettings(){
    <div id="deliveryExceptionRowsBox" style="display:grid;gap:10px">${deliveryExceptionRows()}</div>
   </section>
 
-  <section class="delivery-v33-card delivery-v33-mode ${s.orderApprovalMode==='production'?'production':'testing'}">
-   <div class="delivery-v33-cardhead">
-    <div><strong>${s.orderApprovalMode==='production'?'🟢':'🧪'} Modo da loja</strong><small>Define quando uma encomenda online pode ser confirmada.</small></div>
-   </div>
-   <div class="field">
-    <select id="setOrderApprovalMode">
-     <option value="testing" ${s.orderApprovalMode!=='production'?'selected':''}>🧪 Testes — permitir confirmação manual</option>
-     <option value="production" ${s.orderApprovalMode==='production'?'selected':''}>🟢 Produção — só confirmar depois de pagamento integral</option>
-    </select>
-    <div class="delivery-mode-note">${s.orderApprovalMode==='production'
-      ?'<b>Produção:</b> encomendas online só passam a Confirmada depois do pagamento integral.'
-      :'<b>Testes:</b> mantém a confirmação manual enquanto continuamos a validar a loja.'}</div>
-   </div>
-  </section>
+
 
   <section class="delivery-v33-card delivery-v33-wide">
    <div class="field"><label>📝 Nota ao cliente</label><textarea id="setDeliveryNote" placeholder="Ex.: instruções de levantamento ou informação de entrega">${s.note||''}</textarea></div>
@@ -11615,125 +11517,19 @@ function renderShopDeliverySettings(){
 
   <div class="delivery-v33-save">
    <button class="btn primary" onclick="saveShopDeliverySettings()">Guardar alterações</button>
-   <small>As alterações ficam guardadas na Cloud e são usadas pela loja online.</small>
+   <small>As alterações ficam guardadas na Cloud.</small>
   </div>
  </div>`;
  renderDeliveryEstimateRowsV1911();
  bindDeliveryEstimatePricingV1911();
- setTimeout(()=>loadPublicChannelStatusV1785('store'),0);
+
 }
 
 
-let capacityCalendarOffset=0;
-
-function capacityDayOrders(iso){
- return (db.orders||[]).filter(o=>o.source==='online_store'&&o.delivery===iso&&o.status!=='Cancelado');
-}
-function capacityDayUnits(os){
- return (os||[]).reduce((a,o)=>a+(o.items||[]).reduce((b,x)=>b+(Number(x.qty)||0),0),0);
-}
-function capacityDayState(d,os,units,s){
- const weekday=d.getDay(),iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,ex=(s.dateExceptions||[]).find(x=>x&&x.date===iso);
- const allowed=ex?(ex.closed!==true&&(ex.pickupEnabled===true||ex.localDeliveryEnabled===true)):(s.allowedWeekdays||[]).includes(weekday);
- const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
- if(!allowed)return {key:'closed',label:'FECHADO'};
- const orderRatio=maxO>0?os.length/maxO:0,unitRatio=maxU>0?units/maxU:0,ratio=Math.max(orderRatio,unitRatio);
- if((maxO>0&&os.length>=maxO)||(maxU>0&&units>=maxU))return {key:'full',label:'LOTADO'};
- if(ratio>=.7)return {key:'busy',label:'A ENCHER'};
- return {key:'free',label:'DISPONÍVEL'};
-}
-function changeCapacityMonth(delta){capacityCalendarOffset+=delta;renderShopCapacityAgenda()}
-function capacityCalendarToday(){capacityCalendarOffset=0;renderShopCapacityAgenda()}
-function openCapacityDay(iso){
- const d=new Date(iso+'T12:00:00'),os=capacityDayOrders(iso),units=capacityDayUnits(os),s=shopDeliverySettings(),state=capacityDayState(d,os,units,s);
- const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
- const remainO=maxO>0?Math.max(0,maxO-os.length):null,remainU=maxU>0?Math.max(0,maxU-units):null;
- const orderPct=maxO>0?Math.min(100,Math.round(os.length/maxO*100)):0;
- const unitPct=maxU>0?Math.min(100,Math.round(units/maxU*100)):0;
- const details=os.length?os.map(o=>{
-   const q=(o.items||[]).reduce((a,x)=>a+(Number(x.qty)||0),0);
-   const client=escapeHtml(o.client||'Cliente'),status=escapeHtml(o.status||'Pedido');
-   return `<button class="capacity-order capacity-order-pro" onclick="showOrder('${escapeHtml(o.id)}')">
-     <span class="capacity-order-main"><b>${escapeHtml(o.id||'Encomenda')}</b><small>${client} · ${q} un.</small></span>
-     <span class="capacity-order-status">${status}</span><span class="capacity-order-arrow">›</span>
-   </button>`;
- }).join(''):'<div class="capacity-empty-day"><span>📭</span><b>Sem encomendas neste dia</b><small>A capacidade está livre para novas encomendas, respeitando os limites configurados.</small></div>';
- const overlay=document.createElement('div');
- overlay.className='capacity-overlay';
- overlay.innerHTML=`<div class="capacity-modal capacity-modal-pro">
-  <div class="capacity-modal-head">
-   <div><span class="capacity-modal-kicker">${d.toLocaleDateString('pt-PT',{weekday:'long'})}</span><h3>${d.toLocaleDateString('pt-PT',{day:'2-digit',month:'long',year:'numeric'})}</h3></div>
-   <button class="btn" data-close>Fechar</button>
-  </div>
-  <div class="capacity-summary capacity-summary-pro">
-   <div><span>Estado</span><b class="capacity-state ${state.key}">${state.label}</b></div>
-   <div><span>Encomendas</span><b>${os.length}${maxO?' / '+maxO:''}</b><small>${remainO===null?'Sem limite':remainO+' restantes'}</small></div>
-   <div><span>Unidades</span><b>${units}${maxU?' / '+maxU:''}</b><small>${remainU===null?'Sem limite':remainU+' restantes'}</small></div>
-  </div>
-  <div class="capacity-detail-bars">
-   <div><span><b>Encomendas</b><em>${maxO?orderPct+'%':'Sem limite'}</em></span><div><i class="${state.key}" style="width:${maxO?orderPct:0}%"></i></div></div>
-   <div><span><b>Unidades</b><em>${maxU?unitPct+'%':'Sem limite'}</em></span><div><i class="${state.key}" style="width:${maxU?unitPct:0}%"></i></div></div>
-  </div>
-  <div class="capacity-orders-title"><b>Encomendas do dia</b><span>${os.length}</span></div>
-  <div class="capacity-orders">${details}</div>
- </div>`;
- overlay.querySelector('[data-close]').onclick=()=>overlay.remove();
- overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
- document.body.appendChild(overlay);
-}
-function renderShopCapacityAgenda(){
- const box=document.getElementById('shopCapacityAgenda');if(!box)return;
- const s=shopDeliverySettings(),now=new Date(),view=new Date(now.getFullYear(),now.getMonth()+capacityCalendarOffset,1,12);
- const y=view.getFullYear(),mo=view.getMonth(),label=document.getElementById('capacityMonthLabel');
- if(label)label.textContent=view.toLocaleDateString('pt-PT',{month:'long',year:'numeric'});
- const first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate();
- const maxO=Number(s.maxOrdersPerDay)||0,maxU=Number(s.maxUnitsPerDay)||0;
-
- let monthOrders=0,monthUnits=0,availableDays=0,fullDays=0,busyDays=0,closedDays=0;
- const monthRows=[];
- for(let day=1;day<=days;day++){
-   const d=new Date(y,mo,day,12),iso=`${y}-${String(mo+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
-   const os=capacityDayOrders(iso),units=capacityDayUnits(os),state=capacityDayState(d,os,units,s);
-   monthOrders+=os.length;monthUnits+=units;
-   if(state.key==='closed')closedDays++; else availableDays++;
-   if(state.key==='full')fullDays++; else if(state.key==='busy')busyDays++;
-   monthRows.push({day,d,iso,os,units,state});
- }
- const kpis=document.getElementById('capacityMonthKpis');
- if(kpis){
-   kpis.innerHTML=`
-    <div class="capacity-kpi-card"><span>📦 Encomendas</span><b>${monthOrders}</b><small>neste mês</small></div>
-    <div class="capacity-kpi-card"><span>🕯️ Unidades</span><b>${monthUnits}</b><small>reservadas</small></div>
-    <div class="capacity-kpi-card"><span>🟢 Dias disponíveis</span><b>${availableDays}</b><small>${closedDays} fechados</small></div>
-    <div class="capacity-kpi-card ${fullDays?'warn':''}"><span>⚠️ Pressão</span><b>${fullDays+busyDays}</b><small>${fullDays} lotados · ${busyDays} a encher</small></div>`;
- }
- let html='<div class="capacity-toolbar"><div class="capacity-legend"><span><i class="free"></i>Disponível</span><span><i class="busy"></i>A encher</span><span><i class="full"></i>Lotado</span><span><i class="closed"></i>Fechado</span></div><div class="capacity-limits">';
- html+=`<span>Máx. encomendas/dia: <b>${maxO||'∞'}</b></span><span>Máx. unidades/dia: <b>${maxU||'∞'}</b></span></div></div>`;
- html+='<div class="capacity-calendar capacity-calendar-pro"><div class="capacity-weekdays">'+['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map(x=>`<b>${x}</b>`).join('')+'</div><div class="capacity-days">';
- for(let i=0;i<first;i++)html+='<div class="capacity-day empty"></div>';
- monthRows.forEach(({day,iso,os,units,state})=>{
-   const today=iso===`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-   const orderPct=maxO>0?Math.min(100,(os.length/maxO)*100):0;
-   const unitPct=maxU>0?Math.min(100,(units/maxU)*100):0;
-   const pct=Math.max(orderPct,unitPct);
-   const remainOrders=maxO>0?Math.max(0,maxO-os.length):null;
-   const remainUnits=maxU>0?Math.max(0,maxU-units):null;
-   const remainText=state.key==='closed'?'Dia não disponível'
-     :state.key==='full'?'Capacidade atingida'
-     :maxO>0?`${remainOrders} enc. restante${remainOrders===1?'':'s'}`
-     :maxU>0?`${remainUnits} un. restantes`
-     :'Sem limite diário';
-   html+=`<button class="capacity-day capacity-day-pro ${state.key}${today?' today':''}" onclick="openCapacityDay('${iso}')">
-    <div class="capacity-day-top"><span class="capacity-date">${day}</span>${today?'<span class="capacity-today">HOJE</span>':''}</div>
-    <span class="capacity-state ${state.key}">${state.label}</span>
-    <div class="capacity-day-metrics"><span><b>${os.length}</b> encom.</span><span><b>${units}</b> un.</span></div>
-    ${state.key!=='closed'&&((maxO>0)||(maxU>0))?`<div class="capacity-mini-progress"><i class="${state.key}" style="width:${pct}%"></i></div>`:''}
-    <span class="capacity-remaining">${remainText}</span>
-   </button>`;
- });
- html+='</div></div>';
- box.innerHTML=html;
-}
+function capacityAdminContextV20261204(){const inbox=window.ArtEssenciaCatalogCapacityInbox;return {db:()=>db,produced:id=>isOrderProduced(id),today:()=>todayISO(),save:()=>save('none'),notify:m=>toast(m),open:id=>showOrder(id),render:()=>renderShopCapacityAgenda(),requests:()=>inbox?.requests()||[],requestsReady:()=>inbox?.ready()===true,refreshRequests:()=>inbox?.refresh(),openRequest:id=>inbox?.open(id)}}
+function renderShopCapacityAgenda(){window.ArtEssenciaCapacityAdmin.render(capacityAdminContextV20261204())}
+function changeCapacityMonth(delta){window.ArtEssenciaCapacityAdmin.change(capacityAdminContextV20261204(),delta)}
+function capacityCalendarToday(){window.ArtEssenciaCapacityAdmin.today(capacityAdminContextV20261204())}
 
 // V1.7.50 — reset seguro do editor de Produtos após guardar; impede herança visual da Ficha Técnica anterior.
 // V1.7.47 — reorganização visual da precificação do produto; cálculos e persistência preservados.
@@ -12081,9 +11877,6 @@ function ensureHistoricalCostSnapshotsV134(){
 function artessenciaPricingTargetMarginV1251(){return Math.max(0,Math.min(.95,(Number(db.settings.pricingDefaultMarginPct)||0)/100))}
 function artessenciaPricingRoundStepV1251(){return Math.max(.01,Number(db.settings.priceRoundStep)||.10)}
 function artessenciaRecommendedPriceV1251(p){return pricingSalePriceV1744(p)}
-function artessenciaOnlinePaymentPctV12620(){const n=productNullableNumberV110(db.settings.onlinePaymentReservePct);return Math.max(0,n===null ? 0.02 : n)}
-function artessenciaOnlinePaymentFixedV12620(){const n=productNullableNumberV110(db.settings.onlinePaymentReserveFixed);return Math.max(0,n===null ? 0.05 : n)}
-function artessenciaRecommendedOnlinePriceV12620(p){const base=pricingBaseCostV1744(p),fee=artessenciaOnlinePaymentPctV12620(),fixed=artessenciaOnlinePaymentFixedV12620(),step=artessenciaPricingRoundStepV1251(),raw=pricingPriceFromMarginV1745(base,pricingProductMarginPctV1745(p),fixed,fee);return raw?Math.ceil((raw-1e-9)/step)*step:0}
 function readProductCostFieldV110(id){const el=document.getElementById(id);return !el||el.value===''?null:Number(el.value)}
 function applyMarginGuideV1772(value,scope){
  const v=Math.max(0,Math.min(95,Number(value)||0));
@@ -12102,25 +11895,24 @@ function scheduleProductPricingRefreshV1801(){
    refreshProductChannelPricingV12620();
  });
 }
-function pricingQuickChangedV1762(kind,value){const map={minutes:'prodLaborMinutesV110',margin:'prodProfitPctV1744',direct:'prodPrice',online:'prodOnlinePriceV12620'},el=document.getElementById(map[kind]||'');if(el)el.value=value;scheduleProductPricingRefreshV1801()}
-function syncPricingQuickFromBaseV1762(){const map=[['prodLaborMinutesQuickV1762','prodLaborMinutesV110'],['prodMarginQuickV1762','prodProfitPctV1744'],['prodPriceQuickV1762','prodPrice'],['prodOnlinePriceQuickV1762','prodOnlinePriceV12620']];for(const[a,b]of map){const q=document.getElementById(a),src=document.getElementById(b);if(q&&src&&document.activeElement!==q)q.value=src.value||''}}
-function copyDirectPriceToOnlineV1762(){const d=document.getElementById('prodPrice'),o=document.getElementById('prodOnlinePriceV12620');if(o&&d)o.value=d.value||'';refreshProductChannelPricingV12620();syncPricingQuickFromBaseV1762()}
+function pricingQuickChangedV1762(kind,value){const map={minutes:'prodLaborMinutesV110',margin:'prodProfitPctV1744',direct:'prodPrice'},el=document.getElementById(map[kind]||'');if(el)el.value=value;scheduleProductPricingRefreshV1801()}
+function syncPricingQuickFromBaseV1762(){const map=[['prodLaborMinutesQuickV1762','prodLaborMinutesV110'],['prodMarginQuickV1762','prodProfitPctV1744'],['prodPriceQuickV1762','prodPrice']];for(const[a,b]of map){const q=document.getElementById(a),src=document.getElementById(b);if(q&&src&&document.activeElement!==q)q.value=src.value||''}}
 function refreshProductChannelPricingV12620(){
  if(!document.getElementById('prodCode'))return;
  const p=productDraftV110(),materials=pricingMaterialCostV1744(p),waste=pricingWasteCostV1802(p),labor=pricingLaborCostV1745(p),seasonalLabor=pricingSeasonalLaborCostV1802(p),electricity=pricingElectricityCostV1802(p),fixed=pricingFixedCostV1745(p),other=pricingOtherCostV1745(p),base=materials+waste+labor+seasonalLabor+electricity+fixed+other,marginPct=pricingProductMarginPctV1745(p),rec=pricingSalePriceV1744(p),profit=rec-base;
  const setE=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=euro(v)};
- setE('prodMaterialsCostV1744',materials);setE('prodLaborCostV1745',labor);setE('prodFixedCostV1745',fixed);setE('prodTimeCostV1744',labor+fixed);setE('prodBasePriceV1744',base);setE('prodProfitValueV1744',profit);setE('prodDirectRecommendedV12620',rec);setE('prodOnlineRecommendedV12620',artessenciaRecommendedOnlinePriceV12620(p));
+ setE('prodMaterialsCostV1744',materials);setE('prodLaborCostV1745',labor);setE('prodFixedCostV1745',fixed);setE('prodTimeCostV1744',labor+fixed);setE('prodBasePriceV1744',base);setE('prodProfitValueV1744',profit);setE('prodDirectRecommendedV12620',rec);
  const ex=document.getElementById('prodProfitExplainV1744');if(ex)ex.textContent=`Custo real ÷ (1 − ${marginPct.toLocaleString('pt-PT')}% de margem).`;
  const defined=Math.max(0,Number(document.getElementById('prodPrice')?.value)||0),realProfit=defined-base,margin=defined>0?realProfit/defined:null;
  const pr=document.getElementById('prodDirectProfitRealV1744');if(pr)pr.textContent=defined>0?euro(realProfit):'—';
  const mr=document.getElementById('prodDirectMarginRealV1744');if(mr)mr.textContent=margin==null?'Margem real: —':'Margem real: '+pct(margin);
  const c=document.getElementById('prodCost');if(c)c.value=base.toFixed(4);
- const qset=(id,text)=>{const el=document.getElementById(id);if(el)el.textContent=text};qset('pricingQuickCostV1762',euro(base));qset('pricingQuickRecV1762',euro(rec));qset('pricingQuickOnlineRecV1762',euro(artessenciaRecommendedOnlinePriceV12620(p)));qset('pricingQuickProfitV1762',defined>0?euro(realProfit):'—');qset('pricingQuickMarginV1762',margin==null?'Margem —':'Margem '+pct(margin));
+ const qset=(id,text)=>{const el=document.getElementById(id);if(el)el.textContent=text};qset('pricingQuickCostV1762',euro(base));qset('pricingQuickRecV1762',euro(rec));qset('pricingQuickProfitV1762',defined>0?euro(realProfit):'—');qset('pricingQuickMarginV1762',margin==null?'Margem —':'Margem '+pct(margin));
  const health=document.getElementById('pricingQuickHealthV1762');if(health){let cls='neutral',txt='A definir';if(defined>0){if(defined+1e-9<base){cls='bad';txt='PVP abaixo do custo'}else if(margin+1e-9<marginPct/100){cls='warn';txt='Abaixo da margem pretendida'}else{cls='good';txt='Margem pretendida atingida'}}health.className='pricing-health-pill-v1762 '+cls;health.textContent=txt}
  const ap=document.getElementById('pricingAprecoCompareV1762'),saved=(db.products||[]).find(x=>String(x.code||'')===String(p.code||''));if(ap){const sc=Array.isArray(saved?.aprecoPricingScenariosV1753)?saved.aprecoPricingScenariosV1753:[],old=Number(sc[0]?.unitPrice)||0;if(old>0){ap.classList.remove('hidden');const diff=defined>0?defined-old:rec-old;ap.innerHTML=`<strong>Referência Apreço:</strong> ${euro(old)}/un. · ${defined>0?'PVP atual':'PVP recomendado'} ${diff>=0?'+':''}${euro(diff)} face ao histórico.`}else{ap.classList.add('hidden');ap.innerHTML=''}}
  syncPricingQuickFromBaseV1762();
 }
-function applyRecommendedPriceV1742(channel){const p=productDraftV110();if(channel==='online'){const el=document.getElementById('prodOnlinePriceV12620');if(el)el.value=artessenciaRecommendedOnlinePriceV12620(p).toFixed(2)}else{const el=document.getElementById('prodPrice');if(el)el.value=artessenciaRecommendedPriceV1251(p).toFixed(2)}refreshProductChannelPricingV12620()}
+function applyRecommendedPriceV1742(channel){if(channel==='online')return;const p=productDraftV110(),el=document.getElementById('prodPrice');if(el)el.value=artessenciaRecommendedPriceV1251(p).toFixed(2);refreshProductChannelPricingV12620()}
 let quantityPricingRowsV1750=[];
 let quantityPricingProductCodeV1750='';
 function quantityPricingProductV1750(){return (db.products||[]).find(p=>String(p.code||'')===String(quantityPricingProductCodeV1750||''))||null}
@@ -12371,7 +12163,6 @@ function cancelProductEditV145(){
  void finalizePendingProductImageV1806(false);void finalizePendingProductGalleryImagesV1860(false);
  ++productEditSessionV1798; // invalida carregamentos assíncronos do produto anterior
  prodName.value=prodCode.value=prodPrice.value=prodShopDescription.value='';const tagsEl=document.getElementById('prodTagsV1753');if(tagsEl)tagsEl.value='';const seasonEl=document.getElementById('prodSeasonTagsV1761');if(seasonEl)seasonEl.value='';fillCatalogEditorV191(null);renderAprecoSourceV1753(null);
- const op=document.getElementById('prodOnlinePriceV12620');if(op)op.value='';
  prodShopVisible.checked=false;resetProductPersonalizationV1773();resetProductPublicCharacteristicsV1820();
  const mv=document.getElementById('prodMixVisible');if(mv)mv.checked=false;
  const mm=document.getElementById('prodMixMaxQty');if(mm)mm.value='0';
@@ -12379,7 +12170,7 @@ function cancelProductEditV145(){
  const av=document.getElementById('prodAvailability');if(av)av.value='regular';
  setProductEditionDraftIdsV1758([]);fillProductEditionOptionsV1244([]);
  for(const id of ['prodEditionExtraLaborMinutes','prodEditionExtraWastePct']){const el=document.getElementById(id);if(el)el.value='0'}
- for(const id of ['prodLaborMinutesV110','prodProfitPctV1744','prodWastePctV110','prodMoldAverageV1740','prodOperatingAverageV1740','prodMoldCostV110','prodMoldUsesV110','prodMoldOverrideV110','prodPackagingCostV110','prodEquipmentPowerWV133','prodEquipmentMinutesV133','prodIndirectCostV110','prodOtherCostV110','prodTargetMarginV110','prodOnlineTargetMarginV110']){const el=document.getElementById(id);if(el)el.value=''}
+ for(const id of ['prodLaborMinutesV110','prodProfitPctV1744','prodWastePctV110','prodMoldAverageV1740','prodOperatingAverageV1740','prodMoldCostV110','prodMoldUsesV110','prodMoldOverrideV110','prodPackagingCostV110','prodEquipmentPowerWV133','prodEquipmentMinutesV133','prodIndirectCostV110','prodOtherCostV110','prodTargetMarginV110']){const el=document.getElementById(id);if(el)el.value=''}
  const cavities=document.getElementById('prodMoldCavitiesV110');if(cavities)cavities.value='1';
  clearProductProductionFieldsV130();clearProductTechnicalFormV1287();setProductShopImagePreview('');setProductGalleryImagePreviewV1860(2,'');setProductGalleryImagePreviewV1860(3,'');
  for(const id of ['prodShopImageFile','prodShopImageFile2','prodShopImageFile3']){const f=document.getElementById(id);if(f)f.value=''};
@@ -12399,7 +12190,6 @@ function resetProductEditorAfterSaveV1749(){
  // não altera o produto/ficha técnica já guardados no modelo de dados.
  prodName.value='';prodCode.value='';prodPrice.value='';prodShopDescription.value='';const tagsEl=document.getElementById('prodTagsV1753');if(tagsEl)tagsEl.value='';const seasonEl=document.getElementById('prodSeasonTagsV1761');if(seasonEl)seasonEl.value='';fillCatalogEditorV191(null);renderAprecoSourceV1753(null);
  const cost=document.getElementById('prodCost');if(cost)cost.value='0.0000';
- const op=document.getElementById('prodOnlinePriceV12620');if(op)op.value='';
  prodShopVisible.checked=false;resetProductPersonalizationV1773();resetProductPublicCharacteristicsV1820();
  const mv=document.getElementById('prodMixVisible');if(mv)mv.checked=false;
  const mm=document.getElementById('prodMixMaxQty');if(mm)mm.value='0';
@@ -12407,7 +12197,7 @@ function resetProductEditorAfterSaveV1749(){
  const av=document.getElementById('prodAvailability');if(av)av.value='regular';
  setProductEditionDraftIdsV1758([]);fillProductEditionOptionsV1244([]);
  for(const id of ['prodEditionExtraLaborMinutes','prodEditionExtraWastePct']){const el=document.getElementById(id);if(el)el.value='0'}
- for(const id of ['prodLaborMinutesV110','prodProfitPctV1744','prodWastePctV110','prodMoldAverageV1740','prodOperatingAverageV1740','prodMoldCostV110','prodMoldUsesV110','prodMoldOverrideV110','prodPackagingCostV110','prodEquipmentPowerWV133','prodEquipmentMinutesV133','prodIndirectCostV110','prodOtherCostV110','prodTargetMarginV110','prodOnlineTargetMarginV110']){const el=document.getElementById(id);if(el)el.value=''}
+ for(const id of ['prodLaborMinutesV110','prodProfitPctV1744','prodWastePctV110','prodMoldAverageV1740','prodOperatingAverageV1740','prodMoldCostV110','prodMoldUsesV110','prodMoldOverrideV110','prodPackagingCostV110','prodEquipmentPowerWV133','prodEquipmentMinutesV133','prodIndirectCostV110','prodOtherCostV110','prodTargetMarginV110']){const el=document.getElementById(id);if(el)el.value=''}
  const cavities=document.getElementById('prodMoldCavitiesV110');if(cavities)cavities.value='1';
  clearProductProductionFieldsV130();clearProductTechnicalFormV1287();
  setProductShopImagePreview('');setProductGalleryImagePreviewV1860(2,'');setProductGalleryImagePreviewV1860(3,'');
@@ -12958,11 +12748,11 @@ function saveProduct(){
  const laborMinutes=readProductCostFieldV110('prodLaborMinutesV110'),wastePct=readProductCostFieldV110('prodWastePctV110');
  const moldAverageCost=readProductCostFieldV110('prodMoldAverageV1740'),operatingAverageCost=readProductCostFieldV110('prodOperatingAverageV1740'),profitPct=readProductCostFieldV110('prodProfitPctV1744'),marginPct=profitPct;
  const moldCost=existing?.moldCost??0,moldUses=existing?.moldUses??0,moldCavities=existing?.moldCavities??1,moldUnitOverride=existing?.moldUnitOverride??null;
- const packagingCost=existing?.packagingCost??0,equipmentPowerW=existing?.equipmentPowerW??0,equipmentMinutes=existing?.equipmentMinutes??null,indirectCost=existing?.indirectCost??0,otherCost=Math.max(0,Number(document.getElementById('prodOtherCostV110')?.value)||0),targetMarginPct=readProductCostFieldV110('prodTargetMarginV110'),onlineTargetMarginPct=readProductCostFieldV110('prodOnlineTargetMarginV110');
+ const packagingCost=existing?.packagingCost??0,equipmentPowerW=existing?.equipmentPowerW??0,equipmentMinutes=existing?.equipmentMinutes??null,indirectCost=existing?.indirectCost??0,otherCost=Math.max(0,Number(document.getElementById('prodOtherCostV110')?.value)||0),targetMarginPct=readProductCostFieldV110('prodTargetMarginV110'),onlineTargetMarginPct=existing?.onlineTargetMarginPct;
  const publicPriceMode=['from','quote'].includes(document.getElementById('prodPublicPriceModeV1864')?.value)?document.getElementById('prodPublicPriceModeV1864').value:'fixed';
- const directPriceText=String(prodPrice.value||'').trim(),directPrice=directPriceText===''?0:Number(directPriceText),onlinePriceText=String(document.getElementById('prodOnlinePriceV12620')?.value||'').trim(),onlinePriceInput=onlinePriceText===''?0:Number(onlinePriceText);
- if(!Number.isFinite(directPrice)||directPrice<0||!Number.isFinite(onlinePriceInput)||onlinePriceInput<0){setProductSaveStateV145('error','Preço inválido','Os preços de venda não podem ser negativos.');return toast('Confirme os preços de venda')}
- const onlinePrice=onlinePriceInput>0?onlinePriceInput:directPrice;
+ const directPriceText=String(prodPrice.value||'').trim(),directPrice=directPriceText===''?0:Number(directPriceText);
+ if(!Number.isFinite(directPrice)||directPrice<0){setProductSaveStateV145('error','Preço inválido','Os preços de venda não podem ser negativos.');return toast('Confirme os preços de venda')}
+ const onlinePrice=existing?.onlinePrice;
  const productionType=document.getElementById('prodProductionTypeV130')?.value||'other',manufactured=!!document.getElementById('prodManufacturedV130')?.checked,cureHours=Math.max(0,Number(document.getElementById('prodCureHoursV130')?.value)||0),prepTemp=readOptionalNumberV130('prodPrepTempV130'),mixTemp=readOptionalNumberV130('prodMixTempV130'),pourTemp=readOptionalNumberV130('prodPourTempV130'),productionNotes=document.getElementById('prodProductionNotesV130')?.value.trim()||'',qualityNotes=document.getElementById('prodQualityNotesV130')?.value.trim()||'';
  const additionalIngredientsText=document.getElementById('prodIngredientsV1287')?.value.trim()||'',storageInstructions=document.getElementById('prodStorageV1287')?.value.trim()||'',consumptionGuidance=document.getElementById('prodConsumptionV1287')?.value.trim()||'',technicalInfoVerified=!!document.getElementById('prodTechnicalVerifiedV1287')?.checked;
  const productTagsV1753=parseProductTagsV1753(document.getElementById('prodTagsV1753')?.value||'');
@@ -13002,8 +12792,7 @@ function editProduct(code){
  const tagsEl=document.getElementById('prodTagsV1753');if(tagsEl)tagsEl.value=(Array.isArray(p.tagsV1753)?p.tagsV1753:[]).join(', ');
  const seasonEl=document.getElementById('prodSeasonTagsV1761');if(seasonEl)seasonEl.value=(Array.isArray(p.seasonalTagsV1761)?p.seasonalTagsV1761:[]).join(', ');
  renderAprecoSourceV1753(p);const ppm=document.getElementById('prodPublicPriceModeV1864');if(ppm)ppm.value=['from','quote'].includes(p.publicPriceMode)?p.publicPriceMode:'fixed';prodCost.value=calculatedProductCost(p).toFixed(4);prodPrice.value=p.price;prodShopVisible.checked=!!p.shopVisible;prodShopDescription.value=p.shopDescription||'';fillProductPersonalizationV1773(p);fillProductPublicCharacteristicsV1820(p);
- const op=document.getElementById('prodOnlinePriceV12620');if(op)op.value=Number(p.onlinePrice??p.price)||0;
- const costFields={prodLaborMinutesV110:p.laborMinutes,prodProfitPctV1744:p.marginPct??p.profitPct,prodWastePctV110:p.wastePct,prodMoldAverageV1740:p.moldAverageCost??productMoldCostV110(p),prodOperatingAverageV1740:p.operatingAverageCost??productOperatingAverageV1740(p),prodMoldCostV110:p.moldCost,prodMoldUsesV110:p.moldUses,prodMoldCavitiesV110:p.moldCavities??1,prodMoldOverrideV110:p.moldUnitOverride,prodPackagingCostV110:p.packagingCost,prodEquipmentPowerWV133:p.equipmentPowerW,prodEquipmentMinutesV133:p.equipmentMinutes,prodIndirectCostV110:p.indirectCost,prodOtherCostV110:p.otherCost,prodTargetMarginV110:p.targetMarginPct,prodOnlineTargetMarginV110:p.onlineTargetMarginPct};
+ const costFields={prodLaborMinutesV110:p.laborMinutes,prodProfitPctV1744:p.marginPct??p.profitPct,prodWastePctV110:p.wastePct,prodMoldAverageV1740:p.moldAverageCost??productMoldCostV110(p),prodOperatingAverageV1740:p.operatingAverageCost??productOperatingAverageV1740(p),prodMoldCostV110:p.moldCost,prodMoldUsesV110:p.moldUses,prodMoldCavitiesV110:p.moldCavities??1,prodMoldOverrideV110:p.moldUnitOverride,prodPackagingCostV110:p.packagingCost,prodEquipmentPowerWV133:p.equipmentPowerW,prodEquipmentMinutesV133:p.equipmentMinutes,prodIndirectCostV110:p.indirectCost,prodOtherCostV110:p.otherCost,prodTargetMarginV110:p.targetMarginPct};
  for(const [id,v] of Object.entries(costFields)){const el=document.getElementById(id);if(el)el.value=v==null?'':v}
  fillProductProductionFieldsV130(p);refreshProductChannelPricingV12620();
  const mv=document.getElementById('prodMixVisible');if(mv)mv.checked=!!p.mixVisible;
@@ -13118,7 +12907,7 @@ function productSearchTextV1752(p){
  return [p?.name,p?.code,p?.shopDescription,p?.category,catalogBreadcrumbV191(p),(Array.isArray(p?.tagsV1753)?p.tagsV1753.join(' '):''),(Array.isArray(p?.seasonalTagsV1761)?p.seasonalTagsV1761.join(' '):''),collections,normalizeProductAvailabilityV1244(p)==='edition'?'sazonal edição especial':''].filter(Boolean).join(' ').toLowerCase();
 }
 function productPublicDescriptionV1762(p){const raw=String(p?.shopDescription||'').trim();if(!raw)return '';if(p?.aprecoImportIdV1753&&/^[\d\s.,x×-]{1,12}$/i.test(raw))return '';return raw}
-function productCompletenessV1762(p){const photo=!!String(p?.shopImageUrl||'').trim(),tech=productTechSheetStateV146(p).ok,description=!!productPublicDescriptionV1762(p),price=(Number(p?.onlinePrice)>0||Number(p?.price)>0),review=(Array.isArray(p?.tagsV1753)&&p.tagsV1753.includes('Por rever'))||!!p?.aprecoNeedsReviewV1753;return{photo,tech,description,price,review,ready:photo&&tech&&description&&price&&!review}}
+function productCompletenessV1762(p){const photo=!!String(p?.shopImageUrl||'').trim(),tech=productTechSheetStateV146(p).ok,description=!!productPublicDescriptionV1762(p),price=(Number(p?.price)>0),review=(Array.isArray(p?.tagsV1753)&&p.tagsV1753.includes('Por rever'))||!!p?.aprecoNeedsReviewV1753;return{photo,tech,description,price,review,ready:photo&&tech&&description&&price&&!review}}
 function renderProductCompletenessEditorV1762(p=null){const el=document.getElementById('productCompletenessEditorV1762');if(!el)return;if(!p){el.innerHTML='<span>Seleciona ou cria um produto para acompanhar o preenchimento.</span>';return}const c=productCompletenessV1762(p);el.innerHTML=[[c.photo,'Fotografia'],[c.tech,'Ficha Técnica'],[c.description,'Descrição'],[c.price,'PVP'],[!c.review,'Revisão']].map(([ok,l])=>`<span class="${ok?'ok':'warn'}">${ok?'✓':'•'} ${l}</span>`).join('')+`<span class="${c.ready?'ok':'warn'}">${c.ready?'✓ Pronto para publicar':'Ainda incompleto'}</span>`}
 function showProductPanelV1762(name='identity'){
  document.querySelectorAll('#products [data-product-panel]').forEach(x=>x.classList.toggle('active',x.dataset.productPanel===name));
@@ -13582,9 +13371,9 @@ function renderCostTablesV1927(){
  costProductsBody.innerHTML=costPageRowsV1927('products',db.products,p=>p.name+' '+p.code+' '+p.category).map(p=>{
    const x=productCostBreakdownV110(p),c=x.total,profit=(Number(p.price)||0)-c,m=p.price?profit/p.price:0;
    const designation=normalizeProductAvailabilityV1244(p)==='edition'?'Edição Especial':p.category;
-   return `<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(designation)}</td><td>${euro(x.materials)}</td><td>${euro(x.labor)}</td><td>${euro(x.fixed)}</td><td>${euro(x.other)}</td><td><strong>${euro(c)}</strong></td><td>${pricingProductMarginPctV1745(p).toLocaleString('pt-PT',{maximumFractionDigits:1})}%</td><td>${euro(p.price)}</td><td><strong>${euro(artessenciaRecommendedPriceV1251(p))}</strong></td><td>${euro(p.onlinePrice??p.price)}</td><td><strong>${euro(artessenciaRecommendedOnlinePriceV12620(p))}</strong></td><td><span class="price-health-v132"><span class="badge ${artessenciaPriceHealthV1251(p).key==='good'?'ok':artessenciaPriceHealthV1251(p).key==='loss'?'bad':'warn'}">${pct(m)}</span><small class="price-health-v1251 ${artessenciaPriceHealthV1251(p).key}">${artessenciaPriceHealthV1251(p).label}</small></span></td></tr>`
+   return `<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(designation)}</td><td>${euro(x.materials)}</td><td>${euro(x.labor)}</td><td>${euro(x.fixed)}</td><td>${euro(x.other)}</td><td><strong>${euro(c)}</strong></td><td>${pricingProductMarginPctV1745(p).toLocaleString('pt-PT',{maximumFractionDigits:1})}%</td><td>${euro(p.price)}</td><td><strong>${euro(artessenciaRecommendedPriceV1251(p))}</strong></td><td><span class="price-health-v132"><span class="badge ${artessenciaPriceHealthV1251(p).key==='good'?'ok':artessenciaPriceHealthV1251(p).key==='loss'?'bad':'warn'}">${pct(m)}</span><small class="price-health-v1251 ${artessenciaPriceHealthV1251(p).key}">${artessenciaPriceHealthV1251(p).label}</small></span></td></tr>`
  }).join('');
- if(!costProductsBody.children.length)costProductsBody.innerHTML='<tr><td colspan="13" class="empty">Sem resultados para esta pesquisa.</td></tr>';
+ if(!costProductsBody.children.length)costProductsBody.innerHTML='<tr><td colspan="11" class="empty">Sem resultados para esta pesquisa.</td></tr>';
 
  costPackagingBody.innerHTML=costPageRowsV1927('packaging',db.packaging||[],x=>x.name).map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.capacity} un.</td><td>${euro(x.cost)}</td><td>${euro(x.capacity?x.cost/x.capacity:0)}</td></tr>`).join('');
  if(!costPackagingBody.children.length)costPackagingBody.innerHTML='<tr><td colspan="4" class="empty">Sem resultados para esta pesquisa.</td></tr>';
@@ -14401,7 +14190,7 @@ function renderSpecialEditionProductPicker(selected=[]){
    return `<div class="special-product-option">
      <input data-role="include" type="checkbox" value="${safeId}" ${checked} onchange="syncSpecialExclusiveState('${safeId}')">
      ${img?`<img src="${escapeHtml(img)}" alt="">`:`<div style="width:42px;height:42px;display:grid;place-items:center;background:#f5efeb;border-radius:9px">🕯️</div>`}
-     <span><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category||'ArtEssencia')} · Loja ${euro(Number(p.onlinePrice)>0?Number(p.onlinePrice):(Number(p.price)||0))}</small></span>
+     <span><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category||'ArtEssencia')} · PVP ${euro(Number(p.price)||0)}</small></span>
      <label class="special-product-exclusive"><input data-role="exclusive" data-product-id="${safeId}" type="checkbox" ${exclusive} ${checked?'':'disabled'}> Apenas nesta edição — fora das datas não aparece na loja</label>
    </div>`;
  }).join('');
@@ -14416,7 +14205,7 @@ function specialEditionProductSnapshot(){
  return ids.map(id=>{
    const p=(db.products||[]).find(x=>String(x._rid)===String(id));
    const ex=[...document.querySelectorAll('#specialEditionProducts input[data-role="exclusive"]')].find(x=>x.dataset.productId===String(id));
-   return p?{id:p._rid,name:p.name,category:p.category||'',price:Number(p.onlinePrice)>0?Number(p.onlinePrice):(Number(p.price)||0),exclusive:!!ex?.checked}:null
+   return p?{id:p._rid,name:p.name,category:p.category||'',price:Number(p.price)||0,exclusive:!!ex?.checked}:null
  }).filter(Boolean);
 }
 
@@ -14465,8 +14254,9 @@ function catalogLiveEditionV160(){
    .sort((a,b)=>(Number(b.data?.catalogPriority)||0)-(Number(a.data?.catalogPriority)||0)||(Number(!!b.data?.featured)-Number(!!a.data?.featured))||(Number(a.sort_order)||0)-(Number(b.sort_order)||0))[0]||null
 }
 function renderCatalogDigitalCenterV160(){
+ if(document.getElementById("catalogDigital")?.classList.contains("active"))renderShopCapacityAgenda();
  const el=$('catalogCenterKpisV160');if(!el)return;const pubs=(db.products||[]).filter(p=>p.shopVisible!==false&&p.active!==false&&!productArchivedV1803(p)&&p?.publicReleasePendingV1803!==true);const eds=Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[],live=catalogLiveEditionV160();const liveCount=eds.filter(ed=>specialEditionIsLiveV1759(ed,{requireCatalog:true})).length;
- const missingPhoto=pubs.filter(p=>!String(p.shopImageUrl||'').trim()).length,missingDescription=pubs.filter(p=>!String(productPublicDescriptionV1762(p)||'').trim()).length,missingPrice=pubs.filter(p=>!(Number(p.onlinePrice)>0||Number(p.price)>0)).length,ready=pubs.filter(p=>String(p.shopImageUrl||'').trim()&&String(productPublicDescriptionV1762(p)||'').trim()&&(Number(p.onlinePrice)>0||Number(p.price)>0)).length;
+ const missingPhoto=pubs.filter(p=>!String(p.shopImageUrl||'').trim()).length,missingDescription=pubs.filter(p=>!String(productPublicDescriptionV1762(p)||'').trim()).length,missingPrice=pubs.filter(p=>!(Number(p.price)>0)).length,ready=pubs.filter(p=>String(p.shopImageUrl||'').trim()&&String(productPublicDescriptionV1762(p)||'').trim()&&(Number(p.price)>0)).length;
  el.innerHTML=[[pubs.length,'Produtos publicados','Fichas marcadas para publicação'],[ready,'Prontos no catálogo','Com foto, descrição e preço'],[missingPhoto+missingDescription+missingPrice,'Pontos a rever','Soma de falhas de foto, descrição e preço'],[eds.filter(x=>x.data?.catalogEnabled!==false).length,'Coleções públicas','Preparadas para o catálogo'],[liveCount,'Ocasiões válidas agora','Dentro das respetivas datas'],[live?Number(live.data?.catalogPriority)||0:'—','Prioridade ativa',live?.name||'Tema ArtEssencia']].map(([v,l,n])=>`<div class="card catalog-center-kpi"><small>${escapeHtml(l)}</small><b>${escapeHtml(v)}</b><span>${escapeHtml(n)}</span></div>`).join('');
  const p=$('catalogCenterPreviewV160');if(!p)return;const d=live?.data||{},theme=d.catalogTheme||'artessencia',pres={artessencia:['#5b3d2b','#c9a78e','✦',['🕯️','✦','❦']],outono:['#704025','#bd7446','🍂',['🍂','🍁','🌿']],halloween:['#211512','#c9672f','🎃',['🎃','🦇','🕯️']],natal:['#274735','#a67b39','🎄',['🎄','✦','❄']],namorados:['#772b42','#d193a4','♡',['♡','♥','✦']],pascoa:['#7e6b94','#d8afc2','🐣',['✿','🐣','❀']],primavera:['#50734e','#c7a9bb','❀',['❀','🌿','✿']],personalizado:['#5b3d2b','#c9a78e','✦',['✦','❦','🕯️']]},x=pres[theme]||pres.artessencia;p.style.setProperty('--cc1',d.themePrimary||x[0]);p.style.setProperty('--cc2',d.themeSecondary||x[1]);p.dataset.decor=x[2];p.querySelector('.ey').textContent=d.badge||'ARTESSENCIA';p.querySelector('h3').textContent=d.heroTitle||live?.name||'Identidade ArtEssencia';p.querySelector('p').textContent=d.subtitle||(live?'Ocasião ativa no Catálogo Digital.':'Nenhuma ocasião sazonal ativa neste momento.');const scene=$('catalogPreviewSceneV161');if(scene)scene.innerHTML=(x[3]||[]).map(v=>`<span>${escapeHtml(v)}</span>`).join('');const st=$('catalogCenterStatusV161');if(st)st.innerHTML=`<span class=\"catalog-status-pill\">Tema: <b>${escapeHtml(theme)}</b></span><span class=\"catalog-status-pill\">Ocasião: <b>${escapeHtml(live?.name||'Nenhuma')}</b></span><span class=\"catalog-status-pill\">Produtos públicos: <b>${pubs.length}</b></span><span class=\"catalog-status-pill\">Prontos: <b>${ready}</b></span><span class=\"catalog-status-pill\">Sem foto: <b>${missingPhoto}</b></span><span class=\"catalog-status-pill\">Sem descrição: <b>${missingDescription}</b></span><span class=\"catalog-status-pill\">Sem preço: <b>${missingPrice}</b></span>`;
 }
@@ -14651,6 +14441,7 @@ async function loadPublicChannelStatusV1785(channel){
  }catch(e){console.error(e);cloudLogMsg('Erro a carregar estado público '+channel+': '+cloudErrText(e));return null}
 }
 async function savePublicChannelStatusV1785(channel){
+ if(channel!=='catalog')return toast('Canal indisponível');
  const c=initCloudClient();if(!c)return toast('Liga primeiro a Cloud');
  const u=cloudUser||await ensureCloudSession();if(!u)return toast('Inicia sessão na Cloud');
  const prefix=channel==='store'?'store':'catalog';
@@ -15200,7 +14991,7 @@ function renderSettings(){renderOperatingModeV1420();
  if(mode)mode.value=db.settings.pricingLaborMode==='salary'?'salary':'hourly';if(ps)ps.value=Number(db.settings.pricingSalaryMonthly||0);if(hr)hr.value=Number(db.settings.pricingHourlyRate||db.settings.laborRate||8);if(hm)hm.value=Number(db.settings.pricingProductiveHoursMonthly||80);if(pm)pm.value=Number(db.settings.pricingDefaultMarginPct||0).toFixed(1).replace(/\.0$/,'');
  const gw=document.getElementById('cfgGlobalWastePctV1802'),ge=document.getElementById('cfgElectricityHourlyV1802'),gs=document.getElementById('cfgSeasonalLaborPctV1802'),ga=document.getElementById('cfgAutoPriceFromCostsV1802');
  if(gw)gw.value=Number(db.settings.pricingGlobalWastePctV1802??0);if(ge)ge.value=Number(db.settings.pricingElectricityHourlyV1802||0);if(gs)gs.value=Number(db.settings.pricingSeasonalLaborPctV1802||0);if(ga)ga.checked=db.settings.pricingAutoPriceFromCostsV1802===true;
- renderPricingLaborModeV1745();setTimeout(renderPricingFixedCostsV1744,0);setTimeout(()=>{let a=document.getElementById('cfgTargetMarginV1251'),b=document.getElementById('cfgPriceRoundStepV1251'),c=document.getElementById('cfgOnlinePaymentPctV12620'),d=document.getElementById('cfgOnlinePaymentFixedV12620');if(a)a.value=Math.round((Number(db.settings.targetMargin)||.70)*100);if(b)b.value=String(Number(db.settings.priceRoundStep)||.10);if(c)c.value=(Math.max(0,Number(db.settings.onlinePaymentReservePct)||.02)*100).toFixed(2);if(d)d.value=Math.max(0,Number(db.settings.onlinePaymentReserveFixed)||.05).toFixed(2)},0);
+ renderPricingLaborModeV1745();setTimeout(renderPricingFixedCostsV1744,0);setTimeout(()=>{let a=document.getElementById('cfgTargetMarginV1251'),b=document.getElementById('cfgPriceRoundStepV1251');if(a)a.value=Math.round((Number(db.settings.targetMargin)||.70)*100);if(b)b.value=String(Number(db.settings.priceRoundStep)||.10)},0);
  syncThemedPackagingSelect();renderSettingsThemedBoxesSummary();
  if(!document.getElementById('packList'))return;
  minMarginInput.value=((db.settings.minMargin??0.65)*100).toFixed(1).replace(/\.0$/,'');
@@ -15236,8 +15027,7 @@ function renderSettings(){renderOperatingModeV1420();
    ['Consumíveis gerais',euro(db.settings.consumablesHourlyRate??0)+'/h'],
    ['Desperdício',pct(db.settings.wasteRate??0.10)],
    ['Embalagem média',euro(avgPack)],
-   ['Reserva online',pct(artessenciaOnlinePaymentPctV12620())+' + '+euro(artessenciaOnlinePaymentFixedV12620())+'/un.'],
-   ['Gateway', 'MB WAY '+euro(artessenciaGatewaySettingsV12621().mbway.fixed)+' + '+pct(artessenciaGatewaySettingsV12621().mbway.pct)+' · MB '+euro(artessenciaGatewaySettingsV12621().multibanco.fixed)+' + '+pct(artessenciaGatewaySettingsV12621().multibanco.pct)]
+
  ].map(([a,b])=>`<div><small>${a}</small><strong>${b}</strong></div>`).join('');
 }
 
@@ -15247,9 +15037,7 @@ function repriceProductsFromGlobalCostsV1802(){
  for(const p of (db.products||[])){
    if(!p||!p.code)continue;
    const direct=artessenciaRecommendedPriceV1251(p);
-   const online=artessenciaRecommendedOnlinePriceV12620(p);
    if(Number.isFinite(direct)&&direct>=0&&Math.abs((Number(p.price)||0)-direct)>0.0001){p.price=direct;updated++}
-   if(Number.isFinite(online)&&online>=0)p.onlinePrice=online;
  }
  return {updated,total:(db.products||[]).length}
 }
@@ -15270,8 +15058,6 @@ function saveSettings(){
  db.settings.pricingSeasonalLaborPctV1802=Math.max(0,Math.min(300,Number(document.getElementById('cfgSeasonalLaborPctV1802')?.value)||0));
  db.settings.pricingAutoPriceFromCostsV1802=!!document.getElementById('cfgAutoPriceFromCostsV1802')?.checked;
  db.settings.priceRoundStep=Math.max(.01,Number(document.getElementById('cfgPriceRoundStepV1251')?.value)||.10);
- db.settings.onlinePaymentReservePct=Math.max(0,Math.min(.20,(Number(document.getElementById('cfgOnlinePaymentPctV12620')?.value)||2)/100));
- db.settings.onlinePaymentReserveFixed=Math.max(0,Number(document.getElementById('cfgOnlinePaymentFixedV12620')?.value)||.05);
  db.settings.laborRate=labor;db.settings.wasteRate=waste;db.settings.laborMinutes=laborMins;db.settings.electricityRate=electricityRate;db.settings.equipmentWearRate=equipmentWearRate;db.settings.consumablesHourlyRate=consumablesHourlyRate;db.settings.defaultOperatingCostPerUnit=defaultOperatingCostPerUnit;db.settings.defaultMoldCostPerUnit=defaultMoldCostPerUnit;
  const repriced=repriceProductsFromGlobalCostsV1802();
  save();renderPricingFixedCostsV1744();refreshProductChannelPricingV12620();toast(db.settings.pricingAutoPriceFromCostsV1802?('Precificação guardada · '+repriced.updated+' produto(s) com PVP atualizado'):'Precificação guardada · PVP atuais preservados')
@@ -16218,7 +16004,7 @@ async function cloudConnect(){
      cloudPushPending=!cloudMeta().conflict&&!cloudConflict;
    }
    cloudHydrating=false;cloudStartupDone=true;
-   await subscribeCloud();await receiveProductsV19107();await publishPublicTechnicalProfilesV12815(false);startOrderNotificationPollingV12624();renderOrderNotificationsV12624();
+   await subscribeCloud();await receiveProductsV19107();await publishPublicTechnicalProfilesV12815(false);window.ArtEssenciaCatalogCapacityInbox?.refresh();
    toast(cloudMeta().conflict||cloudConflict?'Sessão iniciada · conflito Cloud preservado':(cloudMeta().dirty?'Sessão iniciada · sincronização pendente':'ArtEssencia V10 ligada e sincronizada'))
  }catch(e){
    cloudHydrating=false;cloudStartupDone=true;
@@ -17352,7 +17138,7 @@ async function syncPendingProductsIndependentV19104(showToast=false){
          const payload={
            id:snapshot._rid,user_id:u.id,name:snapshot.name||'',
            category:snapshot.category||null,
-           price:Number(snapshot.onlinePrice)>0?Number(snapshot.onlinePrice):(Number(snapshot.price)||0),
+           price:Number(snapshot.price)||0,
            cost:Number(calculatedProductCost(snapshot))||0,
            active:!productArchivedV1803(snapshot),
            data:snapshot,updated_at:new Date(Math.max(Date.now(),Date.parse(old?.updated_at||'1970-01-01')+1)).toISOString()
@@ -17365,7 +17151,7 @@ async function syncPendingProductsIndependentV19104(showToast=false){
        }else if(!productVersionMatchesV19104(snapshot,old.data)){
          const payload={
            name:snapshot.name||'',category:snapshot.category||null,
-           price:Number(snapshot.onlinePrice)>0?Number(snapshot.onlinePrice):(Number(snapshot.price)||0),
+           price:Number(snapshot.price)||0,
            cost:Number(calculatedProductCost(snapshot))||0,
            active:!productArchivedV1803(snapshot),
            data:snapshot,updated_at:new Date(Math.max(Date.now(),Date.parse(old?.updated_at||'1970-01-01')+1)).toISOString()
@@ -17582,7 +17368,7 @@ async function cloudPullNow(force=false){
   if(ok2)await pullOnlineOrders(false);
  if(force&&ok2){
    cloudLogMsg(`Receção manual concluída · ${db.clients.length} clientes · ${db.orders.length} encomendas · ${(db.quotes||[]).length} orçamentos`);
-   toast('Dados V10 + Loja recebidos')
+   toast('Dados de gestão recebidos')
  }
  return ok2
 }
@@ -17665,7 +17451,7 @@ async function cloudResolveConflict(choice){
 function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id='DEV-'+Math.random().toString(36).slice(2,8)+'-'+Date.now().toString(36);localStorage.setItem(DEVICE_KEY,id)}return id}
 window.addEventListener('online',()=>{void receiveProductsV19107();renderCloudUI();if(!hasRestorePendingV12645()&&cloudStartupDone&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending))scheduleCloudPushV1860(700)});window.addEventListener('offline',renderCloudUI);
 function flushCloudIfDirty(){try{clearTimeout(cloudPushTimer);/* pagehide não espera fetch; a alteração já está segura no localStorage e dirty=true */}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudStartupDone){void receiveProductsV19107();const pending=cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending;if(pending&&!cloudMeta().conflict&&!hasRestorePendingV12645())scheduleCloudPushV1860(250);else if(!cloudBusy&&!cloudPushRunning)setTimeout(()=>cloudPullNow(false),150);refreshVisualCatalogsFromCloudV1944(true);setTimeout(()=>checkNewOnlineOrdersV12624(),900)}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudStartupDone){void receiveProductsV19107();const pending=cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending;if(pending&&!cloudMeta().conflict&&!hasRestorePendingV12645())scheduleCloudPushV1860(250);else if(!cloudBusy&&!cloudPushRunning)setTimeout(()=>cloudPullNow(false),150);refreshVisualCatalogsFromCloudV1944(true);setTimeout(()=>window.ArtEssenciaCatalogCapacityInbox?.refresh(),900)}});
 window.addEventListener('pageshow',()=>{if(cloudStartupDone){if((cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending)&&!cloudMeta().conflict&&!hasRestorePendingV12645())scheduleCloudPushV1860(300);refreshVisualCatalogsFromCloudV1944(true)}});
 async function cloudHydrateStartup(){
  return relationalHydrateCore(true)
@@ -17698,8 +17484,8 @@ async function cloudStartup(){
    cloudValidationStageV19131='A receber clientes, produtos e encomendas';renderCloudUI();
    const relationalOk=await relationalHydrateCore(true);
    if(!relationalOk)throw new Error('Receção dos dados relacionais não confirmada');
-   cloudValidationStageV19131='A verificar encomendas online';renderCloudUI();
-   if(!await pullOnlineOrders(false))throw new Error('Encomendas online não confirmadas');
+   cloudValidationStageV19131='A reconciliar histórico comercial';renderCloudUI();
+   if(!await pullOnlineOrders(false))throw new Error('Histórico comercial não confirmado');
    if(relOrderPendingSet().size)await syncPendingOrdersOnly(false);
   }
   completed=true;
@@ -17717,8 +17503,8 @@ async function cloudStartup(){
  if(hasPendingProductEditsV19102())await syncPendingProductsIndependentV19104(false);
  await refreshVisualCatalogsFromCloudV1944(true);
  await publishPublicTechnicalProfilesV12815(false);
- startOrderNotificationPollingV12624();startEmailNotificationPollingV1710();
- renderOrderNotificationsV12624();
+ window.ArtEssenciaCatalogCapacityInbox?.refresh();startEmailNotificationPollingV1710();
+ 
  if((cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending)&&!cloudMeta().conflict&&!cloudConflict&&!hasRestorePendingV12645())scheduleCloudPushV1860(400);
  return true;
 }
@@ -18067,8 +17853,7 @@ async function pullOnlineOrders(showToast=false){
      cloudApplying=false;
    }
 
-   captureNewOrderNotificationsV12624(rows);
-   cloudLogMsg(`Loja online · ${rows.length} Cloud · ${added} nova(s) · ${updated} atualizada(s) · ${removed} removida(s) · ${skippedPending} pendente(s) preservada(s)`);
+   cloudLogMsg(`Histórico comercial · ${rows.length} Cloud · ${added} nova(s) · ${updated} atualizada(s) · ${removed} removida(s) · ${skippedPending} pendente(s) preservada(s)`);
    if(showToast){
      if(removed)toast(`${removed} encomenda(s) online antiga(s) removida(s)`);
      else toast(rows.length?`${rows.length} encomenda(s) online verificadas`:'Sem encomendas online');
@@ -18125,7 +17910,7 @@ async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedP
    const code=String(p?.code||'').trim();if(!code)continue;
    const online=!!p.shopVisible&&!productArchivedV1803(p)&&p?.publicReleasePendingV1803!==true;if(online)visibleCodes.add(code.toLowerCase());
    const category=String(p.category||'Outros produtos artesanais').trim();
-   const price=Number(p.onlinePrice)>0?Number(p.onlinePrice):(Number(p.price)||0);
+   const price=Number(p.price)||0;
    const publicInfoV1809={materials:String(p.materialsText||p.additionalIngredientsText||p.ingredientsText||'').trim(),care:candleCareTextV1853(p),safety:candleSafetyTextV1853(p),gallery:[p.shopImageUrl2,p.shopImageUrl3].map(x=>String(x||'').trim()).filter(Boolean)};
    const hasCurrentPersonalizationV1820=Object.prototype.hasOwnProperty.call(p||{},'personalizationV1773');
    const legacyPersonalizationV1820=p?.personalization&&typeof p.personalization==='object'?p.personalization:{};
@@ -18488,7 +18273,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
    }
  }
 }
-document.addEventListener('input',e=>{if(['prodCode','prodPrice','prodOnlinePriceV12620','prodLaborMinutesV110','prodWastePctV110','prodMoldAverageV1740','prodOperatingAverageV1740','prodOtherCostV110','prodTargetMarginV110','prodOnlineTargetMarginV110','prodEditionExtraLaborMinutes','prodEditionExtraWastePct'].includes(e.target?.id))refreshProductChannelPricingV12620();if(['prodName','prodCode','prodCat'].includes(e.target?.id))refreshProductTechSheetBridgeV1250()});
+document.addEventListener('input',e=>{if(['prodCode','prodPrice','prodLaborMinutesV110','prodWastePctV110','prodMoldAverageV1740','prodOperatingAverageV1740','prodOtherCostV110','prodTargetMarginV110','prodEditionExtraLaborMinutes','prodEditionExtraWastePct'].includes(e.target?.id))refreshProductChannelPricingV12620();if(['prodName','prodCode','prodCat'].includes(e.target?.id))refreshProductTechSheetBridgeV1250()});
 function refreshOperationalViewsV1413(reason='local_change'){
  // Mantém os módulos operacionais coerentes no mesmo ciclo de interface, sem recarregar a página.
  try{
@@ -18500,7 +18285,7 @@ function refreshOperationalViewsV1413(reason='local_change'){
   renderCash();
   renderClients();
   renderReports();
-  renderOrderNotificationsV12624();
+  
   window.dispatchEvent(new CustomEvent('artessencia:datachanged',{detail:{reason,at:Date.now()}}));
  }catch(e){console.error('refreshOperationalViewsV1413',reason,e)}
 }
@@ -18541,7 +18326,7 @@ function productPersonalizationReadyV1850(p){const x=p?.personalizationV1773||p?
 function productWorkflowStateV1851(p){
  if(!p)return{identity:null,pricing:null,production:null,public:null};
  const tech=productTechSheetStateV146(p).ok,identity=!!String(p?.name||'').trim()&&!!String(p?.code||'').trim()&&!!String(p?.category||'').trim()&&tech;
- const pricing=(Number(p?.price)>0||Number(p?.onlinePrice)>0)&&Number(calculatedProductCost(p))>=0;
+ const pricing=(Number(p?.price)>0)&&Number(calculatedProductCost(p))>=0;
  const production=!!String(p?.productionType||'').trim()||!!p?.manufactured||Number(p?.laborMinutes)>0;
  const pc=productCompletenessV1762(p),publicReady=publicationExpectedPublicV1812(p)?(pc.photo&&pc.description&&pc.price):true;
  return{identity,pricing,production,public:publicReady};
@@ -18678,7 +18463,7 @@ function renderPublicationCenterV1812(){
    '<button class="btn" type="button" onclick="publicationOpenCostsV1812(decodeURIComponent(\''+encoded+'\'))">Custos / ficha</button></div></article>';
  }).join(''):'<div class="publication-empty-v1925 empty">Nenhum produto corresponde à pesquisa ou aos filtros.</div>';
 }
- function renderAll(){if(typeof window.renderTechnicalLibraryV1==='function')window.renderTechnicalLibraryV1();ensureQuotePaymentModel();ensureCostModel();syncPackagingSelect();renderTechnicalCategoriesV1863();renderClientSuggestions();renderDashboard();renderPicker();renderCart();renderOrders();renderProduction();renderCosts();renderStock();renderPurchases();renderCash();if(typeof renderFundsV1929==='function')renderFundsV1929();renderClients();renderQuotes();renderQuoteCart();renderProducts();renderProductWorkflowV1851(editingProductCodeV147?findProductByCodeV147(editingProductCodeV147):null);renderProductPublicStatusV1850(editingProductCodeV147?findProductByCodeV147(editingProductCodeV147):null);renderCommercialCalendarV1850();renderPublicationCenterV1812();renderCatalogs();renderVisualCatalogsV192();renderSpecialEditionsAdmin();renderCatalogDigitalCenterV160();renderSettings();renderAprecoImportV1753();renderBusinessSettings();if(!personalizationCategorySelectOpenV1794)renderPersonalizationLibraryV1791();renderReports();renderDigitalStatsV1795();renderLaunchStatsV1813();renderQuantityPricingV1750();renderLegalSummaryV1286();renderCloudUI();renderBackupInfo();renderOrderNotificationsV12624();renderPushStatusV12625();const s=sec();if(document.getElementById('lockMinutes'))document.getElementById('lockMinutes').value=String(s.lockMinutes??15)}
+ function renderAll(){if(typeof window.renderTechnicalLibraryV1==='function')window.renderTechnicalLibraryV1();ensureQuotePaymentModel();ensureCostModel();syncPackagingSelect();renderTechnicalCategoriesV1863();renderClientSuggestions();renderDashboard();renderPicker();renderCart();renderOrders();renderProduction();renderCosts();renderStock();renderPurchases();renderCash();if(typeof renderFundsV1929==='function')renderFundsV1929();renderClients();renderQuotes();renderQuoteCart();renderProducts();renderProductWorkflowV1851(editingProductCodeV147?findProductByCodeV147(editingProductCodeV147):null);renderProductPublicStatusV1850(editingProductCodeV147?findProductByCodeV147(editingProductCodeV147):null);renderCommercialCalendarV1850();renderPublicationCenterV1812();renderCatalogs();renderVisualCatalogsV192();renderSpecialEditionsAdmin();renderCatalogDigitalCenterV160();renderSettings();renderAprecoImportV1753();renderBusinessSettings();if(!personalizationCategorySelectOpenV1794)renderPersonalizationLibraryV1791();renderReports();renderDigitalStatsV1795();renderLaunchStatsV1813();renderQuantityPricingV1750();renderLegalSummaryV1286();renderCloudUI();renderBackupInfo();renderPushStatusV12625();const s=sec();if(document.getElementById('lockMinutes'))document.getElementById('lockMinutes').value=String(s.lockMinutes??15)}
 document.addEventListener('input',e=>{if(e.target&&['costPackQty','costPackPrice'].includes(e.target.id))updateCostPreview()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove('hidden');installBanner.classList.remove('hidden')});
 async function installApp(){if(!deferredPrompt)return toast('No Chrome: menu ⋮ → Adicionar ao ecrã principal / Instalar app');deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add('hidden');installBanner.classList.add('hidden')}

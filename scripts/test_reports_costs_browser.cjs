@@ -37,7 +37,7 @@ scheduleCloudPushV1860=()=>{};
  await page.getByRole('tab',{name:'Produtos',exact:true}).click();assert.equal(await page.locator('#costProductsBody tr').count(),10);assert.equal(await page.locator('#costPanelproducts th:visible').count(),5);
  await page.locator('#costNextproducts').click();assert.match(await page.locator('#costProductsBody tr').first().innerText(),/Produto 10/);
  await page.locator('#costSearchproducts').fill('P036');assert.equal(await page.locator('#costProductsBody tr').count(),1);assert.match(await page.locator('#costProductsBody').innerText(),/Produto 36/);
- await page.getByLabel('Ver composição do custo e preços da Loja').check();assert.equal(await page.locator('#costPanelproducts th:visible').count(),13);
+ await page.getByLabel('Ver composição do custo',{exact:true}).check();assert.equal(await page.locator('#costPanelproducts th:visible').count(),11);
  await page.getByRole('tab',{name:'Matérias-primas',exact:true}).click();await page.locator('#costSearchmaterials').fill('materia 36');assert.match(await page.locator('#costMaterialsBody').innerText(),/Matéria 36/);assert.equal(await page.locator('#costMaterialsBody tr').count(),1);
  await page.locator('#costSearchmaterials').fill('zzzz');assert.match(await page.locator('#costMaterialsBody').innerText(),/Sem resultados/);
  await page.getByRole('tab',{name:'Embalagens',exact:true}).click();await page.locator('#costSizepackaging').selectOption('20');assert.equal(await page.locator('#costPackagingBody tr').count(),20);await page.locator('#costNextpackaging').click();assert.equal(await page.locator('#costPackagingBody tr').count(),3);

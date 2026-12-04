@@ -7,7 +7,7 @@
  const count=document.getElementById('catalogDirectInboxCountV1');
  const button=document.getElementById('catalogDirectInboxRefreshV1');
  if(!root||!state||!button)return;
- let pending=false,records=[];
+ let pending=false,records=[],capacityRecords=[],capacityOwner='',capacityReady=false;
  let noticeOwner='',noticeSeen=new Set();
  function element(tag,text,css){
   const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);
@@ -46,6 +46,7 @@
   return kind==='order'?'Encomenda do Catálogo':kind==='favorites'?'Informações sobre favoritos':kind==='general'?'Contacto geral':'Pedido de informação';
  }
  function render(){
+  if(typeof renderShopCapacityAgenda==='function')renderShopCapacityAgenda();
   renderGroup(root,count,records.filter(r=>!isOrder(r)),false);
   if(orderRoot){const purchases=records.filter(isOrder);orderTabs.replaceChildren();
    for(const [key,label] of orderFilters){const b=element('button',label+' ('+purchases.filter(r=>r.status===key).length+')');b.type='button';b.className=key===orderFilter?'btn primary':'btn';b.setAttribute('aria-pressed',String(key===orderFilter));b.onclick=()=>{orderFilter=key;render()};orderTabs.append(b);}
@@ -75,7 +76,7 @@
    line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?(orderGroup?'Recusada / arquivada':'Arquivado'):r.status==='converted'?'Convertida em encomenda':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
-   if(orderGroup){line(card,'Data pretendida:',requestedDate(r)||'Não indicada (pedido anterior)');
+   if(orderGroup){line(card,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(card,'Data pretendida (histórico):',requestedDate(r));
     const submitted=r.personalization?.requested_order;
     if(submitted?.version===2&&Array.isArray(submitted.items)){submitted.items.forEach((item,i)=>{const entry=element('div',undefined,'border-top:1px solid #d8cbbd;margin-top:8px;padding-top:6px');line(entry,'Artigo '+(i+1)+':',r.products?.[i]||item.product_ref);renderRequested(entry,requestedOrder({personalization:{requested_order:item}}));card.append(entry);});}
     else renderRequested(card,requestedOrder(r));renderPromotion(card,r);}
@@ -112,6 +113,7 @@
    card.append(actions);target.append(card);
   }
  }
+ function capacityDate(r){const c=r.personalization?.catalogCapacityV1;return c?.quote?'Sob consulta':(/^\d{4}-\d{2}-\d{2}$/.test(String(c?.estimatedDate||''))?c.estimatedDate:'A confirmar');}
  function requestedDate(r){const value=String(r.personalization?.requested_delivery_date||r.event_date||'');return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:'';}
  function promotionOf(r){
   const p=r.personalization?.catalogPromotion;
@@ -170,7 +172,7 @@
   dialog.style.cssText='max-width:min(580px,94vw);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d8cbbd;border-radius:12px;width:100%';
   const form=element('form');form.style.cssText='display:grid;gap:12px';
   form.append(element('h2','Confirmar encomenda do catálogo'));
-  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);line(form,'Data pretendida pelo cliente:',requestedDate(r)||'Não indicada (pedido anterior)');
+  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);line(form,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(form,'Data pretendida pelo cliente (histórico):',requestedDate(r));
   form.append(element('p',rows[0].requested.structured?'Dados enviados pelo cliente. As opções solicitadas estão bloqueadas para evitar alterações involuntárias.':'Pedido antigo: os dados explícitos foram recuperados da mensagem. Confirma os elementos que não foram registados.','font-size:13px;color:#735f50'));
   const field=(title,input)=>{const label=element('label',undefined,'display:grid;gap:4px');label.append(element('strong',title),input);form.append(label);return input;};
   const controls=rows.map(({ref,requested},index)=>{
@@ -267,7 +269,7 @@
     }
     // A repetição após falha local também tem de tentar persistir a encomenda.
     if(!save())throw Error('Encomenda confirmada na Cloud; falta concluir a gravação local.');
-    r.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id,...(promotion?{catalogPromotion:{...promotion,state:'transferred'}}:{})};
+    r.status='converted';const projection=capacityRecords.find(x=>x.request_id===r.request_id);if(projection)projection.status='converted';r.personalization={...r.personalization,linked_order_id:data.order.id,...(promotion?{catalogPromotion:{...promotion,state:'transferred'}}:{})};
     dialog.close();render();go('orders');showOrder(data.order.id);
     setState((data.reused?'Encomenda já confirmada: ':'Encomenda confirmada: ')+data.order.id+' · sincroniza a Cloud para atualizar os restantes dispositivos.');
     void load();
@@ -287,6 +289,7 @@
   pending=true;button.disabled=true;if(orderButton)orderButton.disabled=true;setState('A carregar pedidos do catálogo…');
   try{
    const {c,user}=await client();
+   if(capacityOwner!==user.id){capacityRecords=[];capacityReady=false;capacityOwner=user.id;}
    if(records.some(r=>r.user_id!==user.id)){records=[];render();}
    const {data,error}=await c.from('artessencia_shop_event_requests')
     .select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date')
@@ -294,12 +297,23 @@
     .eq('personalization->>request_kind','catalog_contact')
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
-   records=Array.isArray(data)?data:[];render();
+   records=Array.isArray(data)?data:[];
+   const projected=[];let offset=0;
+   for(;;){
+    const {data:page,error:projectionError}=await c.from('artessencia_shop_event_requests')
+     .select('request_id,user_id,personalization,status')
+     .eq('user_id',user.id).eq('personalization->>request_kind','catalog_contact')
+     .eq('personalization->>intent','order').in('status',['new','reviewing','converted'])
+     .order('request_id',{ascending:true}).range(offset,offset+499);
+    if(projectionError)throw projectionError;
+    projected.push(...(page||[]));if(!page||page.length<500)break;offset+=500;
+   }
+   capacityRecords=projected;capacityReady=true;render();
    if(noticeOwner!==user.id){noticeOwner=user.id;noticeSeen=new Set();}
    notifyNewOrder();
    state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
-  }catch(e){records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
+  }catch(e){capacityReady=false;records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
   finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
  }
  async function changeStatus(row,status){
@@ -313,7 +327,7 @@
     .eq('personalization->>request_kind','catalog_contact').eq('status',row.status).neq('status','converted')
     .select('request_id,status').single();
    if(error||!data)throw error||Error('Sem confirmação da Cloud');
-   row.status=status;render();setState('Estado guardado na Cloud.');return true;
+   row.status=status;const projection=capacityRecords.find(x=>x.request_id===row.request_id);if(projection)projection.status=status;render();setState('Estado guardado na Cloud.');return true;
   }catch(e){setState('Não foi possível guardar: '+String(e?.message||e));return false;}
  }
  function notifyNewOrder(){
@@ -322,7 +336,7 @@
   if(!row)return;
   const d=element('dialog');d.id='catalogNewOrderNoticeV1';d.style.cssText='max-width:min(460px,90vw);border:1px solid #d8cbbd;border-radius:12px;padding:20px';
   d.append(element('h2','Nova encomenda do Catálogo'));
-  line(d,'Cliente:',row.customer_name);line(d,'Data pretendida:',requestedDate(row)||'Não indicada (pedido anterior)');line(d,'Artigos:',(row.products||[]).join(', '));
+  line(d,'Cliente:',row.customer_name);line(d,'Conclusão estimada:',capacityDate(row));if(requestedDate(row))line(d,'Data pretendida (histórico):',requestedDate(row));line(d,'Artigos:',(row.products||[]).join(', '));
   const actions=element('div',undefined,'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px');
   const later=element('button','Rever mais tarde'),review=element('button','Rever encomenda');for(const b of [later,review]){b.type='button';b.className='btn';}review.className='btn primary';
   later.onclick=()=>d.close();review.onclick=()=>{d.close();orderFilter='new';go('orders');render();reviewOrder(row);};
@@ -340,6 +354,18 @@
   void load();
  }
  const refresh=()=>{lastRefresh=Date.now();void load()};
+ window.ArtEssenciaCatalogCapacityInbox=Object.freeze({
+  requests:()=>typeof cloudUser!=='undefined'&&cloudUser?.id===capacityOwner?capacityRecords:[],
+  ready:()=>capacityReady&&typeof cloudUser!=='undefined'&&cloudUser?.id===capacityOwner,
+  refresh,
+  open:async id=>{try{
+   const {c,user}=await client();
+   const {data,error}=await c.from('artessencia_shop_event_requests').select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date').eq('user_id',user.id).eq('request_id',id).eq('personalization->>request_kind','catalog_contact').single();
+   if(error||!data||!isOrder(data)||!activeStatus(data.status))throw Error('Pedido já não está pendente. Atualiza as reservas.');
+   const old=records.findIndex(r=>r.request_id===id);if(old>=0)records[old]=data;else records.push(data);
+   go('orders');render();reviewOrder(data);
+  }catch(e){toast(String(e?.message||e));refresh();}}
+ });
  button.addEventListener('click',refresh);
  if(orderButton)orderButton.addEventListener('click',refresh);
  // Atualizar ao entrar no módulo; a verificação periódica é apenas uma salvaguarda.

@@ -12,8 +12,9 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    const page=await browser.newPage({viewport:{width,height:900}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>r.abort());
-   const row={request_id:request,user_id:owner,customer_name:'Cliente sintético',phone:'912345679',products:['TEST — Vela'],personalization:{intent:'order',product_ref:'TEST',requested_order:{version:1,quantity:2,colors:['Bege'],fragrance:'Baunilha',fragrance_id:'F1',price_mode:'fixed',unit_price:8.5}},status:'new',event_date:'2026-12-07',notes:'Duas velas de ensaio.'};
+   const row={request_id:request,user_id:owner,customer_name:'Cliente sintético',phone:'912345679',products:['TEST — Vela'],personalization:{intent:'order',product_ref:'TEST',requested_order:{version:1,quantity:2,colors:['Bege'],fragrance:'Baunilha',fragrance_id:'F1',price_mode:'fixed',unit_price:8.5}},status:'new',event_date:null,notes:'Duas velas de ensaio.'};
    const original={...row.personalization.requested_order,product_ref:'TEST'};
+   row.personalization.catalogCapacityV1={configured:true,quote:false,estimatedDate:'2026-12-07'};
    row.personalization.requested_order={version:2,items:[original,{...original,quantity:1,fragrance:'Lavanda',fragrance_id:''},{version:1,product_ref:'QUOTE',quantity:1,colors:[],fragrance:'',price_mode:'quote',unit_price:null}]};
    row.products=['TEST — Vela','TEST — Vela','QUOTE — Base sob consulta'];
    const info={...row,request_id:'info',customer_name:'Informação sintética',personalization:{intent:'information'}};
@@ -21,7 +22,7 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    await page.exposeFunction('testRead',()=>[canonical?{...row,status:'converted',personalization:{...row.personalization,linked_order_id:canonical.id}}:row,info,refused]);
    await page.exposeFunction('testRpc',(name,args)=>{
     assert.equal(name,'artessencia_confirm_catalog_order_v1');assert.equal(args.p_request,request);
-    assert.equal(args.p_order.items[0].qty,2);assert.equal(args.p_order.items[0].price,8.5);assert.equal(args.p_order.items[0].color,'Bege');assert.equal(args.p_order.items[0].fragrance,'Baunilha');
+    assert.equal(args.p_order.delivery,'2026-12-10');assert.equal(args.p_order.items[0].qty,2);assert.equal(args.p_order.items[0].price,8.5);assert.equal(args.p_order.items[0].color,'Bege');assert.equal(args.p_order.items[0].fragrance,'Baunilha');
     assert.equal(args.p_order.items.length,3);
     assert.equal(args.p_order.items[2].code,'QUOTE');assert.equal(args.p_order.items[2].qty,1);assert.equal(args.p_order.items[2].price,12.5);assert.equal(args.p_order.items[2].fragranceSelectionV1,undefined);
     assert.equal(args.p_order.items[1].fragrance,'Lavanda');assert.equal(args.p_order.items[1].qty,1);
@@ -37,7 +38,7 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    await page.evaluate(({owner,width})=>{
     window.db={products:[{code:'TEST',name:'Vela',price:8.5},{code:'QUOTE',name:'Base sob consulta',price:0}],orders:[],stock:[{name:'Fragrância',qty:200,unit:'ml'}],productRecipes:{TEST:[{item:'Fragrância',qty:15}]},settings:{manualFragranceLibraryV1:[{id:'F1',name:'Baunilha',movements:[{type:'refill',delta:100000}]},{id:'F2',name:'Lavanda',movements:[{type:'refill',delta:100000}]}]}};
     window.cloudUser={id:owner};
-    window.cloudClient={auth:{getUser:async()=>({data:{user:{id:owner}}})},from:()=>({select(){return this},eq(){return this},order(){return this},limit:async()=>({data:await testRead()})}),rpc:testRpc};
+    window.cloudClient={auth:{getUser:async()=>({data:{user:{id:owner}}})},from:()=>({select(){return this},eq(){return this},in(){return this},order(){return this},limit:async()=>({data:await testRead()}),range:async(start,end)=>({data:(await testRead()).filter(r=>r.personalization.intent==='order'&&['new','reviewing','converted'].includes(r.status)).slice(start,end+1)})}),rpc:testRpc};
     window.productArchivedV1803=()=>false;
     window.todayISO=()=> '2026-11-30';
     window.euro=n=>n.toFixed(2)+' €';
@@ -58,7 +59,7 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    assert.doesNotMatch(await page.locator('#catalogDirectInboxV1').innerText(),/Cliente sintético/);
    if(width===390){
     const notice=page.locator('#catalogNewOrderNoticeV1');await notice.waitFor();
-    assert.match(await notice.innerText(),/2026-12-07/);
+    assert.match(await notice.innerText(),/Conclusão estimada:[\s\S]*2026-12-07/);assert.doesNotMatch(await notice.innerText(),/Data pretendida/);
     await notice.getByRole('button',{name:'Rever encomenda',exact:true}).click();
     const d=page.locator('#catalogOrderReviewV1');
     for(const [label,value] of [['Quantidade confirmada','2'],['Preço unitário (€)','8.5'],['Cor(es) acordada(s)','Bege'],['Fragrância acordada','Baunilha']]){
@@ -72,7 +73,8 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     assert.equal(await legacy.isDisabled(),false);
     await legacy.selectOption('F2');
     assert.equal(await legacy.inputValue(),'F2');
-    assert.equal(await d.getByLabel('Data de entrega acordada').inputValue(),'2026-12-07');
+    assert.equal(await d.getByLabel('Data de entrega acordada').inputValue(),'','Conclusão não é data de entrega');
+    await d.getByLabel('Data de entrega acordada').fill('2026-12-10');
     await d.getByLabel('Meio de pagamento acordado').selectOption('MB Way');
     const submit=d.getByRole('button',{name:'Confirmar encomenda',exact:true});
     await submit.click();assert.equal(calls,0);
