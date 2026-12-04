@@ -70,21 +70,42 @@ const assert=require('node:assert/strict');
     });
     assert.equal(layout.cartBelow,true,JSON.stringify(layout));
    }
-   // Reproduce a narrow cart column, including the keyboard-open viewport.
-   for(const size of [250,300,360]){
-    await page.setViewportSize({width,height:430});
-    const layout=await page.locator('#cart .sale-cart-row-v1754').first().evaluate((el,size)=>{
-     el.style.width=size+'px';el.style.maxWidth='100%';
-     const name=el.querySelector('.sale-cart-product-v1754'),total=el.querySelector('.sale-cart-line-total-v1754'),qty=el.querySelector('input'),remove=el.querySelector('.sale-cart-remove-v1754');
-     const field=document.createElement('fieldset');field.style.cssText='grid-column:1/-1;min-width:0;width:100%;margin:4px 0;padding:8px';field.innerHTML='<legend>Fragrância utilizada</legend><label>Aroma <select><option>Fragrância de teste</option></select></label>';el.append(field);
-     const n=name.getBoundingClientRect(),t=total.getBoundingClientRect(),q=qty.getBoundingClientRect(),r=remove.getBoundingClientRect(),b=el.getBoundingClientRect(),a=field.getBoundingClientRect();
-     const result={name:n.width,nameHeight:n.height,totalX:t.x,nameRight:n.right,qtyY:q.y,nameBottom:n.bottom,removeWidth:r.width,fieldsetWidth:a.width,cardWidth:b.width,overflow:el.scrollWidth-el.clientWidth};
-     field.remove();el.style.removeProperty('width');el.style.removeProperty('max-width');return result;
-    },size);
-    assert.ok(layout.name>=120&&layout.nameHeight<95,JSON.stringify(layout));
-    assert.ok(layout.totalX>=layout.nameRight&&layout.qtyY>=layout.nameBottom,JSON.stringify(layout));
-    assert.ok(layout.removeWidth>=44&&layout.fieldsetWidth<=layout.cardWidth&&layout.overflow<=2,JSON.stringify(layout));
+   // Use the real fragrance picker and check both full and keyboard-height viewports.
+   await page.evaluate(()=>{
+    db.productRecipes['VELA-000'].push({item:'Fragrância de teste',qty:2,unit:'ml'});
+    db.settings.manualFragranceLibraryV1=[{id:'teste',name:'Fragrância de teste'}];
+    renderCart();
+   });
+   const row=page.locator('#cart .sale-cart-row-v1754').first();
+   await row.getByRole('combobox').selectOption('teste');
+   for(const height of [920,430]){
+    await page.setViewportSize({width,height});
+    for(const size of [250,300,360]){
+     const layout=await row.evaluate((el,size)=>{
+      el.style.width=size+'px';
+      el.style.maxWidth='100%';
+      const box=selector=>el.querySelector(selector).getBoundingClientRect();
+      const name=box('.sale-cart-product-v1754');
+      const total=box('.sale-cart-line-total-v1754');
+      const [qty,price]=Array.from(el.querySelectorAll('.sale-cart-mini-field-v1754 input'),input=>input.getBoundingClientRect());
+      const remove=box('.sale-cart-remove-v1754');
+      const field=box('fieldset');
+      return {nameWidth:name.width,nameHeight:name.height,nameRight:name.right,totalLeft:total.left,
+       nameBottom:name.bottom,qtyTop:qty.top,priceTop:price.top,qtyRight:qty.right,priceLeft:price.left,
+       removeWidth:remove.width,removeHeight:remove.height,fieldWidth:field.width,
+       gridWidth:el.clientWidth-parseFloat(getComputedStyle(el).paddingLeft)-parseFloat(getComputedStyle(el).paddingRight),
+       cardWidth:el.getBoundingClientRect().width,overflow:el.scrollWidth-el.clientWidth};
+     },size);
+     const evidence=JSON.stringify({width,height,size,...layout});
+     assert.ok(layout.cardWidth<=size+1&&layout.nameWidth>=120&&layout.nameHeight<95,evidence);
+     assert.ok(layout.totalLeft>=layout.nameRight&&layout.qtyTop>=layout.nameBottom,evidence);
+     assert.ok(Math.abs(layout.qtyTop-layout.priceTop)<=1&&layout.priceLeft>=layout.qtyRight,evidence);
+     assert.ok(layout.removeWidth>=44&&layout.removeHeight>=44,evidence);
+     assert.ok(Math.abs(layout.fieldWidth-layout.gridWidth)<=2&&layout.overflow<=2,evidence);
+     console.log('PASS carrinho',evidence);
+    }
    }
+   await row.evaluate(el=>{el.style.removeProperty('width');el.style.removeProperty('max-width')});
    await page.setViewportSize({width,height:920});
    await page.evaluate(()=>saveOrder());
    await page.waitForFunction(()=>db.orders.some(o=>o.id==='AS-2026-6500'));

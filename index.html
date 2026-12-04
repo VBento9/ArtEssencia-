@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.218">
+<meta name="artessencia-version" content="1.9.220">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4023,7 +4023,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         </div>
         <div class="prod-head-actions">
           <div class="field">
-            <label>Data de produção</label>
+            <label for="prodDate">Data de entrega (planeamento)</label>
             <input id="prodDate" type="date" onchange="renderProduction()">
           </div>
           <button class="btn" onclick="productionShiftDateV12653(-1)" title="Dia anterior">‹ Dia</button>
@@ -4103,7 +4103,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="prod-card-title">
           <div>
             <div class="section-title" style="margin:0">Sessões concluídas</div>
-            <small>Histórico da produção já concluída nesta data.</small>
+            <small>Sessões associadas ao prazo de entrega selecionado, com data real e momento de registo separados.</small>
           </div>
         </div>
         <div id="productionHistory"></div>
@@ -6500,7 +6500,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.218';
+const APP_VERSION='1.9.220';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6613,7 +6613,7 @@ async function resumeProductionV1926(){
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
     localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
     const operation=pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
-    const reasons={PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
+    const reasons={INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
     toast(operation+(pending.kind==='ready_stock'?' não concluído. ':' não concluída. ')+(reasons[error.message]||error.message||'Dados alterados na Cloud.')+' Recebe os dados da Cloud e revê o registo.');return false;
    }
    throw new Error(error.message||'A Cloud não confirmou o resultado.');
@@ -9567,7 +9567,7 @@ function renderProduction(){
  const missingLabels=[...unresolved.map(x=>x.name+' ('+x.orderId+')'),...missing.map(x=>x.name)];const pr=document.getElementById('productionRecipe');if(pr)pr.innerHTML=blocked?`<div class="empty prod-warning">Não é seguro calcular o total: falta localizar/configurar ${missingLabels.map(escapeHtml).join(' · ')}.</div>`:needEntries.length?`<div class="prod-recipe-head"><span>Consumo total calculado</span><strong>${manufactured.length} produto(s)</strong></div>${needEntries.map(([name,q])=>{const st=stockByName(name),unit=st?.unit||'';return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,unit)}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(unit)}</strong></div>`}).join('')}`:'<div class="empty">Sem materiais a preparar.</div>';
  const stockBox=document.getElementById('productionStockCheck');if(stockBox){stockBox.innerHTML=blocked?'<div class="empty prod-warning">Verificação bloqueada enquanto existirem produtos por localizar ou fichas técnicas em falta.</div>':needEntries.length?needEntries.map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',committedToDate=Number(committed[name])||0,prior=Math.max(0,committedToDate-(Number(need)||0)),availableAfterPrior=Math.max(0,have-prior),ok=!!x&&availableAfterPrior+1e-9>=need;return `<div class="prod-stock-line ${ok?'':'prod-stock-missing'}"><div><strong>${escapeHtml(name)}</strong><small>Hoje precisa ${productionFmtQtyV12632(need)} ${escapeHtml(unit)} · já comprometido antes/até à data ${productionFmtQtyV12632(prior)} ${escapeHtml(unit)}</small></div><div class="prod-stock-right"><strong>${productionFmtQtyV12632(availableAfterPrior)} ${escapeHtml(unit)} disponíveis</strong><span class="badge ${ok?'ok':'bad'}">${ok?'OK':'FALTA'}</span></div></div>`}).join(''):(ords.length?'<div class="empty">Esta produção não tem materiais para descontar.</div>':'<div class="empty">Sem necessidades de stock para esta data.</div>');}
  const pk=document.getElementById('productionPackaging');if(pk)pk.innerHTML=Object.keys(packs).length?`<div class="prod-recipe-head"><span>Total de embalagens</span><strong>${packTotal}</strong></div>${Object.entries(packs).map(([n,q])=>`<div class="prod-line"><span>${escapeHtml(n)}</span><strong>${q} un.</strong></div>`).join('')}`:'<div class="empty">Sem embalagens previstas.</div>';
- const runs=(db.productionRuns||[]).filter(r=>r.date===d&&r.kind!=='ready_stock'),hist=document.getElementById('productionHistory');if(hist)hist.innerHTML=runs.length?runs.map((r,i)=>`<div class="prod-history"><div><strong>Sessão ${i+1}</strong><small>${(r.orders||[]).map(escapeHtml).join(', ')}</small></div><div><strong>${r.total||0} un.</strong><small>${r.createdAt?new Date(r.createdAt).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):'Concluída'}</small></div></div>`).join(''):'<div class="empty">Ainda não há sessões concluídas neste dia.</div>';
+ const runs=(db.productionRuns||[]).filter(r=>(r.deliveryDateV1||r.date)===d&&r.kind!=='ready_stock'),hist=document.getElementById('productionHistory');if(hist)hist.innerHTML=runs.length?runs.map((r,i)=>`<div class="prod-history"><div><strong>Sessão ${i+1}</strong><small>${(r.orders||[]).map(escapeHtml).join(', ')}</small><small>Data real de produção: ${escapeHtml(r.actualProductionDateV1===r.date&&r.actualProductionDateV1?r.date:'Não registada (sessão antiga)')}</small><small>Prazo de entrega: ${escapeHtml(r.deliveryDateV1||'Não confirmado · filtro antigo '+(r.date||'—'))}</small><small>Registo guardado: ${escapeHtml(r.createdAt?new Date(r.createdAt).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}):'Não registado')}</small></div><div><strong>${r.total||0} un.</strong></div></div>`).join(''):'<div class="empty">Sem sessões associadas a este prazo de entrega.</div>';
  renderProductionDailyCenterV12653(d)
 }
 function setStockSaveStateV143(type,title,detail){
@@ -13609,16 +13609,49 @@ function renderProductionFlowV147(){
  ];
  el.innerHTML=`<div class="production-flow-head-v147"><div><strong>Fluxo da encomenda → produção</strong><br><small>O stock só é descontado quando conclui a produção. Não é necessário fazer movimentos manuais.</small></div>${missing.length?`<span class="badge bad">Falta ficha: ${escapeHtml(missing.join(' · '))}</span>`:'<span class="badge ok">Fichas técnicas verificadas</span>'}</div><div class="production-flow-steps-v147">${steps.map(x=>`<div class="production-flow-step-v147 ${x.blocked?'blocked':x.current?'current':x.done?'done':''}"><span>${x.done?'✓':x.n}</span><div><b>${x.t}</b><small>${escapeHtml(x.v)}</small></div></div>`).join('')}</div>`;
 }
-async function consumeProduction(){
+function productionLisbonTodayV1(now=new Date()){
+ const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+ const part=type=>parts.find(p=>p.type===type)?.value;
+ return part('year')+'-'+part('month')+'-'+part('day');
+}
+function validProductionActualDateV1(value,today=productionLisbonTodayV1()){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const date=new Date(value+'T12:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value&&value<=today;
+}
+function requestProductionActualDateV1(orders,delivery){
+ if(document.getElementById('productionDateConfirmV1'))return Promise.resolve(null);
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.id='productionDateConfirmV1';d.setAttribute('aria-labelledby','productionDateTitleV1');d.style.cssText='width:min(540px,calc(100vw - 28px));max-height:90dvh;overflow:auto;box-sizing:border-box;padding:20px;border-radius:14px';
+  d.innerHTML='<form><h2 id="productionDateTitleV1">Confirmar produção realizada</h2><p>Prazo de entrega: <strong data-delivery></strong></p><ul data-orders style="max-height:34vh;overflow:auto;padding-left:22px"></ul><label style="display:grid;gap:6px;margin:12px 0">Data real de produção<input name="actualProductionDate" type="date" required></label><p class="muted">Confirma apenas produção já realizada. O prazo de entrega não muda e o stock é descontado uma única vez.</p><p role="alert"></p><div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn primary">Confirmar produção</button></div></form>';
+  const form=d.querySelector('form'),input=form.elements.actualProductionDate;
+  d.querySelector('[data-delivery]').textContent=delivery;
+  for(const order of orders){const li=document.createElement('li');li.textContent=String(order.id)+' · '+String(order.client||'Cliente não identificado')+' · '+String(calcOrder(order).qty)+' un.';d.querySelector('[data-orders]').append(li)}
+  input.value=productionLisbonTodayV1();input.max=input.value;
+  let result=null;form.querySelector('[type=button]').onclick=()=>d.close();
+  form.addEventListener('submit',e=>{e.preventDefault();if(!validProductionActualDateV1(input.value)){form.querySelector('[role=alert]').textContent='A data real de produção não pode ser futura. Indica hoje ou uma data anterior.';return}result=input.value;d.close()});
+  input.addEventListener('invalid',()=>{form.querySelector('[role=alert]').textContent='Indica uma data real válida, não posterior ao dia de hoje em Lisboa.'});
+  d.addEventListener('close',()=>{d.remove();resolve(result)},{once:true});document.body.append(d);d.showModal();input.focus();
+ });
+}
+async function consumeProduction(confirmation=null){
  if(productionPendingV1926())return resumeProductionV1926();
  if(productionBusyV1926)return;
  const d=prodDate.value||todayISO(),done=orderAlreadyProducedIds(),ords=db.orders.filter(o=>o.delivery===d&&['Em produção','Produção'].includes(o.status)&&!done.has(o.id));if(!ords.length)return toast('Sem encomendas em produção para concluir');
  const unresolved=productionUnresolvedLinesV148(ords);if(unresolved.length)return toast('Produção bloqueada — produto não encontrado no catálogo: '+unresolved.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const products=new Map();ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name,cur=products.get(key)||{p,name:p?.name||line.name||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);products.set(key,cur)}));const manufactured=[...products.values()].filter(x=>x.p&&productManufacturedV130(x.p)),missing=productionMissingRecipesV1757(ords);if(missing.length)return toast('Produção bloqueada — falta a ficha técnica de: '+missing.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const needs={},addNeed=(n,q)=>needs[n]=(needs[n]||0)+(Number(q)||0);ords.forEach(o=>Object.entries(productionOrderNeedsV12632(o)).forEach(([name,qty])=>addNeed(name,qty)));const committed=productionOtherCommitmentsV20261021(d,ords);const shortages=Object.entries(needs).filter(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,prior=Math.max(0,Number(committed[name])||0);return !x||have-prior+1e-9<need});if(shortages.length){const msg=shortages.slice(0,5).map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',prior=Math.max(0,Number(committed[name])||0),available=Math.max(0,have-prior);return name+': precisa '+Number(need).toLocaleString('pt-PT')+' '+unit+', disponível após compromissos '+available.toLocaleString('pt-PT')+' '+unit}).join(' · ');return toast('Produção bloqueada — stock comprometido/insuficiente. '+msg)}
+ const signature=stableStringify({delivery:d,orders:ords.map(o=>productionComparableV1926(o)),needs});
+ if(!confirmation){
+  const actualDate=await requestProductionActualDateV1(ords,d);
+  if(!actualDate)return false;
+  return consumeProduction({actualDate,signature});
+ }
+ if(confirmation.signature!==signature)return toast('As encomendas ou os materiais mudaram. Revê e confirma novamente.');
+ if(!validProductionActualDateV1(confirmation.actualDate))return toast('A data real de produção não pode ser futura.');
  const orderMaterials={},orderProducts={};ords.forEach(o=>{orderMaterials[o.id]=productionNeedsSnapshotV148(productionOrderNeedsV12632(o));orderProducts[o.id]=(o.items||[]).filter(line=>!productionLineIgnoredV148(line)).map(line=>({code:line.code||'',name:line.name||'',qty:Number(line.qty)||0}))});
  const runId=uid('PROD');const total=ords.reduce((sum,o)=>sum+calcOrder(o).qty,0);const materialUnitCosts={};let materialCostTotal=0;Object.entries(needs).forEach(([name,need])=>{const uc=materialUnitCost(name);materialUnitCosts[name]=uc;materialCostTotal+=(Number(need)||0)*uc});
- const run={id:runId,date:d,createdAt:new Date().toISOString(),total,batches:0,orders:ords.map(o=>o.id),materials:{...needs},orderMaterials,orderProducts,materialUnitCosts,materialCostTotal,materialCostSnapshotAt:new Date().toISOString(),products:[...products.values()].map(x=>({code:x.p?.code||'',name:x.name,qty:x.qty,productionType:productProductionTypeV130(x.p)})),orderInstructions:ords.map(o=>({orderId:o.id,instructions:productionOrderInstructionsV136(o)})),missing:[]};
+ const run={id:runId,date:confirmation.actualDate,actualProductionDateV1:confirmation.actualDate,deliveryDateV1:d,createdAt:new Date().toISOString(),total,batches:0,orders:ords.map(o=>o.id),materials:{...needs},orderMaterials,orderProducts,materialUnitCosts,materialCostTotal,materialCostSnapshotAt:new Date().toISOString(),products:[...products.values()].map(x=>({code:x.p?.code||'',name:x.name,qty:x.qty,productionType:productProductionTypeV130(x.p)})),orderInstructions:ords.map(o=>({orderId:o.id,instructions:productionOrderInstructionsV136(o)})),missing:[]};
  return completeProductionAtomicV1926(run,ords);
 
 }
