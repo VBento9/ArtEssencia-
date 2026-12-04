@@ -3771,7 +3771,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <button class="dashboard-action primary" onclick="go('sale')"><span>➕</span><b>Nova venda</b><small>Criar encomenda</small></button>
       <button class="dashboard-action" onclick="go('orders')"><span>🧾</span><b>Encomendas</b><small>Ver e gerir</small></button>
       <button class="dashboard-action" onclick="go('production')"><span>🕯️</span><b>Produção</b><small>Preparar encomendas</small></button>
-      <button class="dashboard-action" onclick="go('delivery')"><span>📅</span><b>Capacidade</b><small>Agenda mensal</small></button>
+      <button class="dashboard-action" onclick="go('catalogDigital')"><span>📅</span><b>Capacidade</b><small>Agenda mensal</small></button>
       <button class="dashboard-action" onclick="go('stock')"><span>📦</span><b>Stock</b><small>Matérias e alertas</small></button>
       <button class="dashboard-action" onclick="go('cash')"><span>💶</span><b>Caixa</b><small>Entradas e saídas</small></button>
       <button class="dashboard-action" onclick="go('clients')"><span>👥</span><b>Clientes</b><small>Base de clientes</small></button>
@@ -6852,7 +6852,7 @@ function importAprecoDataV1753(){
    let p=db.products.find(x=>normalizeImportTextV1753(x?.name)===normalizeImportTextV1753(g.name));
    if(p){p.tagsV1753=uniqueTagsV1753([...(p.tagsV1753||[]),...tags]);if(!p.aprecoImportIdV1753)p.aprecoImportIdV1753=g.id;p.aprecoPricingScenariosV1753=scenarios;p.aprecoNeedsReviewV1753=scenarios.length>1;productsMatched++;continue}
    let code='APR-'+String(g.id).replace(/\D/g,'').padStart(4,'0');let n=1;while(db.products.some(x=>String(x.code)===code))code='APR-'+String(g.id).replace(/\D/g,'').padStart(4,'0')+'-'+(++n);
-   p={code,name:g.name,category:aprecoCategoryForV1753(g.name,base.description||'',tags),tagsV1753:tags,cost:0,price:Number(base.unitPrice)||0,onlinePrice:Number(base.unitPrice)||0,shopVisible:false,shopDescription:String(base.description||''),shopImageUrl:'',personalizationV1773:{version:1,colors:{max:0,allowFewer:true,labels:[],palette:[]},fragrance:{enabled:false,required:false,options:[]}},customizable:false,mixVisible:false,mixMaxQty:0,mixBoxCapacities:[],availabilityType:'regular',editionExclusive:false,editionId:'',editionIds:[],editionExtraLaborMinutes:0,editionExtraWastePct:0,laborMinutes:Math.max(0,(Number(base.hours)||0)*60),profitPct:0,marginPct:null,wastePct:0,moldAverageCost:0,operatingAverageCost:0,moldCost:0,moldUses:0,moldCavities:1,moldUnitOverride:0,packagingCost:0,equipmentPowerW:0,equipmentMinutes:0,indirectCost:0,otherCost:0,targetMarginPct:null,onlineTargetMarginPct:null,productionType:'manufactured',manufactured:true,cureHours:0,productionNotes:'',qualityNotes:'',materialsText:'',careInstructions:'',safetyInstructions:'',additionalIngredientsText:'',additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions:'',consumptionGuidance:'',technicalInfoVerified:false,technicalInfoReviewedAt:'',aprecoImportIdV1753:g.id,aprecoPricingScenariosV1753:scenarios,aprecoNeedsReviewV1753:scenarios.length>1,aprecoImportedAtV1753:new Date().toISOString()};
+   p={code,name:g.name,category:aprecoCategoryForV1753(g.name,base.description||'',tags),tagsV1753:tags,cost:0,price:Number(base.unitPrice)||0,shopVisible:false,shopDescription:String(base.description||''),shopImageUrl:'',personalizationV1773:{version:1,colors:{max:0,allowFewer:true,labels:[],palette:[]},fragrance:{enabled:false,required:false,options:[]}},customizable:false,mixVisible:false,mixMaxQty:0,mixBoxCapacities:[],availabilityType:'regular',editionExclusive:false,editionId:'',editionIds:[],editionExtraLaborMinutes:0,editionExtraWastePct:0,laborMinutes:Math.max(0,(Number(base.hours)||0)*60),profitPct:0,marginPct:null,wastePct:0,moldAverageCost:0,operatingAverageCost:0,moldCost:0,moldUses:0,moldCavities:1,moldUnitOverride:0,packagingCost:0,equipmentPowerW:0,equipmentMinutes:0,indirectCost:0,otherCost:0,targetMarginPct:null,onlineTargetMarginPct:null,productionType:'manufactured',manufactured:true,cureHours:0,productionNotes:'',qualityNotes:'',materialsText:'',careInstructions:'',safetyInstructions:'',additionalIngredientsText:'',additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions:'',consumptionGuidance:'',technicalInfoVerified:false,technicalInfoReviewedAt:'',aprecoImportIdV1753:g.id,aprecoPricingScenariosV1753:scenarios,aprecoNeedsReviewV1753:scenarios.length>1,aprecoImportedAtV1753:new Date().toISOString()};
    db.products.push(p);db.productRecipes[code]=db.productRecipes[code]||[];productsAdded++;
  }
  db.aprecoImportV1753={completedAt:new Date().toISOString(),materialsAdded,materialsSkipped,productsAdded,productsMatched,sourceMaterialRows:165,sourceProductRows:294,productFamilies:238,duplicateGroups:39};
@@ -12928,7 +12928,7 @@ function saveProduct(){
  const publicPriceMode=['from','quote'].includes(document.getElementById('prodPublicPriceModeV1864')?.value)?document.getElementById('prodPublicPriceModeV1864').value:'fixed';
  const directPriceText=String(prodPrice.value||'').trim(),directPrice=directPriceText===''?0:Number(directPriceText);
  if(!Number.isFinite(directPrice)||directPrice<0){setProductSaveStateV145('error','Preço inválido','Os preços de venda não podem ser negativos.');return toast('Confirme os preços de venda')}
- const onlinePrice=existing?.onlinePrice??directPrice;
+ const onlinePrice=existing?.onlinePrice;
  const productionType=document.getElementById('prodProductionTypeV130')?.value||'other',manufactured=!!document.getElementById('prodManufacturedV130')?.checked,cureHours=Math.max(0,Number(document.getElementById('prodCureHoursV130')?.value)||0),prepTemp=readOptionalNumberV130('prodPrepTempV130'),mixTemp=readOptionalNumberV130('prodMixTempV130'),pourTemp=readOptionalNumberV130('prodPourTempV130'),productionNotes=document.getElementById('prodProductionNotesV130')?.value.trim()||'',qualityNotes=document.getElementById('prodQualityNotesV130')?.value.trim()||'';
  const additionalIngredientsText=document.getElementById('prodIngredientsV1287')?.value.trim()||'',storageInstructions=document.getElementById('prodStorageV1287')?.value.trim()||'',consumptionGuidance=document.getElementById('prodConsumptionV1287')?.value.trim()||'',technicalInfoVerified=!!document.getElementById('prodTechnicalVerifiedV1287')?.checked;
  const productTagsV1753=parseProductTagsV1753(document.getElementById('prodTagsV1753')?.value||'');
@@ -15214,9 +15214,7 @@ function repriceProductsFromGlobalCostsV1802(){
  for(const p of (db.products||[])){
    if(!p||!p.code)continue;
    const direct=artessenciaRecommendedPriceV1251(p);
-   const online=artessenciaRecommendedOnlinePriceV12620(p);
    if(Number.isFinite(direct)&&direct>=0&&Math.abs((Number(p.price)||0)-direct)>0.0001){p.price=direct;updated++}
-   if(Number.isFinite(online)&&online>=0)p.onlinePrice=online;
  }
  return {updated,total:(db.products||[]).length}
 }
@@ -17319,7 +17317,7 @@ async function syncPendingProductsIndependentV19104(showToast=false){
          const payload={
            id:snapshot._rid,user_id:u.id,name:snapshot.name||'',
            category:snapshot.category||null,
-           price:Number(snapshot.onlinePrice)>0?Number(snapshot.onlinePrice):(Number(snapshot.price)||0),
+           price:Number(snapshot.price)||0,
            cost:Number(calculatedProductCost(snapshot))||0,
            active:!productArchivedV1803(snapshot),
            data:snapshot,updated_at:new Date(Math.max(Date.now(),Date.parse(old?.updated_at||'1970-01-01')+1)).toISOString()
@@ -17332,7 +17330,7 @@ async function syncPendingProductsIndependentV19104(showToast=false){
        }else if(!productVersionMatchesV19104(snapshot,old.data)){
          const payload={
            name:snapshot.name||'',category:snapshot.category||null,
-           price:Number(snapshot.onlinePrice)>0?Number(snapshot.onlinePrice):(Number(snapshot.price)||0),
+           price:Number(snapshot.price)||0,
            cost:Number(calculatedProductCost(snapshot))||0,
            active:!productArchivedV1803(snapshot),
            data:snapshot,updated_at:new Date(Math.max(Date.now(),Date.parse(old?.updated_at||'1970-01-01')+1)).toISOString()
