@@ -36,6 +36,19 @@ const ml=n=>n.toLocaleString('pt-PT',{maximumFractionDigits:3})+' ml';
 const time=()=>new Date().toISOString();
 const uid=()=>typeof crypto!=='undefined'&&typeof crypto.randomUUID==='function'?crypto.randomUUID():'frag-'+Date.now()+'-'+Math.random().toString(36).slice(2);
 const hasBalance=row=>(row.movements||[]).some(move=>move.type!=='capacity');
+const commitments=()=>ledger.fragranceCommitments(db,db.orders);
+const availability=(row,snapshot=commitments())=>ledger.fragranceAvailability(row,rows(),snapshot);
+const availableForCatalog=(row,snapshot)=>availability(row,snapshot).eligible;
+const formatUnits=value=>value===null?'Por confirmar':ml(value/1000);
+function consumptionWarning(before,after){
+ const risk=ledger.fragranceConsumptionWarning(before,after,rows(),commitments());
+ return !risk?'':risk.unknown?'Não foi possível confirmar os compromissos das encomendas. Confirma apenas um consumo real ainda não contabilizado.':'Este consumo deixará encomendas sem cobertura de '+ml(risk.shortfall/1000)+'.';
+}
+function confirmManualConsumption(before,after){
+ const warning=consumptionWarning(before,after);
+ if(!warning)return true;
+ return confirm(warning+'\n\nConfirma apenas se a utilização já ocorreu fisicamente e ainda NÃO foi contabilizada pela Produção. Não registes novamente um consumo já descontado.');
+}
 const today=()=>new Date().toLocaleDateString('sv-SE');
 function initialize(row,quantity,capacity){
  const values=[['correction',quantity,'Contagem inicial'],['capacity',capacity,'Capacidade inicial']];
@@ -78,17 +91,17 @@ function makeGauge(x){
  return gauge;
 }
 let fragranceView='cards';
-function statusOfFragrance(row){
+function statusOfFragrance(row,snapshot=commitments()){
  if(row.archived)return 'archived';
  if(!hasBalance(row))return 'pending';
  if(ledger.balance(row)===0)return 'empty';
  const percent=ledger.tank(row).percent;
- return percent!==null&&percent<=20?'low':'available';
+ return percent!==null&&percent<=20?'low':availableForCatalog(row,snapshot)?'available':'unavailable';
 }
-function matchesFragranceStatus(row,status){
- const state=statusOfFragrance(row);
+function matchesFragranceStatus(row,status,snapshot=commitments()){
+ const state=statusOfFragrance(row,snapshot);
  return status==='all'||status==='active'&&!row.archived||
-  status==='available'&&!row.archived&&hasBalance(row)&&ledger.balance(row)>0||
+  status==='available'&&availableForCatalog(row,snapshot)||
   status===state;
 }
 function quickFilter(status){
@@ -125,10 +138,11 @@ function makeQuickConsumption(row){
  function updatePreview(){
   error.textContent='';
   const value=input.value.trim();
-  if(!value){preview.textContent='Disponível: '+balanceLabel(row);return}
+  if(!value){preview.textContent='Saldo físico: '+balanceLabel(row)+' · Livre: '+formatUnits(availability(row).free);return}
   try{
    const after=ledger.apply(row,operation(value));
    preview.textContent=ml(ledger.balance(row)/1000)+' → '+ml(ledger.balance(after)/1000)+' após confirmação';
+   const warning=consumptionWarning(row,after);if(warning)preview.textContent+=' · '+warning;
   }catch(e){preview.textContent=e.message||'Quantidade inválida.'}
  }
  input.addEventListener('input',updatePreview);updatePreview();
@@ -143,6 +157,7 @@ function makeQuickConsumption(row){
    const current=rows().find(item=>item.id===row.id);
    if(!current||JSON.stringify(current)!==snapshot)throw Error('A ficha foi alterada. Atualiza a lista antes de registar a utilização.');
    const after=ledger.apply(current,operation(quantity));
+   if(!confirmManualConsumption(current,after)){confirmed=false;button.disabled=false;return}
    if(!saveRows(rows().map(item=>item.id===row.id?after:item)))throw Error('Não foi possível guardar. Nenhum consumo foi confirmado.');
    toast('Consumo guardado neste dispositivo: '+ml((ledger.balance(current)-ledger.balance(after))/1000)+
     ' · restam '+ml(ledger.balance(after)/1000)+'. Confirma a sincronização Cloud no indicador da aplicação.');
@@ -156,16 +171,16 @@ function makeQuickConsumption(row){
 function render(){
  const root=document.getElementById('technicalLibrary');if(!root)return;
  const q=document.getElementById('aeFlSearchV1'),f=document.getElementById('aeFlFamilyV1'),s=document.getElementById('aeFlStatusV1');
- const family=f.value,list=rows(),used=[...new Set(list.map(x=>x.family||FAMILIES[0]))].sort((a,b)=>a.localeCompare(b,'pt-PT'));
+ const family=f.value,list=rows(),availabilitySnapshot=commitments(),used=[...new Set(list.map(x=>x.family||FAMILIES[0]))].sort((a,b)=>a.localeCompare(b,'pt-PT'));
  f.replaceChildren(new Option('Todas as famílias',''),...used.map(x=>new Option(x,x)));f.value=family;
  const search=norm(q.value),status=s.value;
- const shown=list.filter(x=>(!family||x.family===family)&&matchesFragranceStatus(x,status)&&
+ const shown=list.filter(x=>(!family||x.family===family)&&matchesFragranceStatus(x,status,availabilitySnapshot)&&
   (!search||norm([x.name,x.originalName,x.supplier,x.description,x.family].join(' ')).includes(search)))
   .sort((a,b)=>document.getElementById('aeFlSort').value==='quantity'?ledger.balance(a)-ledger.balance(b):String(a.name).localeCompare(String(b.name),'pt-PT'));
  const summary=document.getElementById('aeFlSummaryV2');
  if(summary)for(const b of summary.querySelectorAll('button[data-filter]')){
   const value=b.dataset.filter;
-  b.querySelector('strong').textContent=String(list.filter(row=>matchesFragranceStatus(row,value)).length);
+  b.querySelector('strong').textContent=String(list.filter(row=>matchesFragranceStatus(row,value,availabilitySnapshot)).length);
   b.setAttribute('aria-pressed',String(value===status));
  }
  for(const button of root.querySelectorAll('.fl-view-switch [data-view]'))button.setAttribute('aria-pressed',String(button.dataset.view===fragranceView));
@@ -179,7 +194,7 @@ function render(){
   empty.append(message,reset);box.append(empty);return;
  }
  for(const x of shown){
-  const card=document.createElement('article');card.className='ae-fl-card-v1';card.dataset.status=statusOfFragrance(x);
+  const card=document.createElement('article');card.className='ae-fl-card-v1';card.dataset.status=statusOfFragrance(x,availabilitySnapshot);
   const main=document.createElement('div');main.className='ae-fl-card-main-v1';
   const photo=document.createElement('button');photo.type='button';photo.className='fl-photo-slot';
   photo.setAttribute('aria-label','Fotografia de '+x.name);photo.onclick=()=>openEditor(x.id,true);
@@ -192,8 +207,8 @@ function render(){
   }
   if(x.description){const description=document.createElement('p');description.textContent=x.description;identity.append(description)}
   main.append(photo,identity);
-  const level=ledger.tank(x),state=statusOfFragrance(x);
-  const labels={archived:'Arquivada',pending:'Por registar',empty:'Esgotada',low:'Nível baixo',available:level.percent===null?'Sem capacidade':'Disponível'};
+  const level=ledger.tank(x),state=statusOfFragrance(x,availabilitySnapshot),stockAvailability=availability(x,availabilitySnapshot);
+  const labels={archived:'Arquivada',pending:'Por registar',empty:'Esgotada',low:'Nível baixo',available:'Disponível',unavailable:'Indisponível para o Catálogo'};
   const balancePanel=document.createElement('div');balancePanel.className='fl-card-balance';
   const statusBadge=document.createElement('span');statusBadge.className='fl-status-label';statusBadge.textContent=labels[state];
   balancePanel.append(statusBadge,makeGauge(x));
@@ -202,6 +217,11 @@ function render(){
     ?'Mínimo para o Catálogo: '+ml(x.catalogMinimumUnitsV1/1000)
     :'Mínimo para o Catálogo por definir';
   balancePanel.append(minimum);
+   const stockDetails=document.createElement('small');stockDetails.className='fl-availability-detail';
+   stockDetails.textContent='Físico: '+formatUnits(stockAvailability.physical)+' · Comprometido: '+formatUnits(stockAvailability.committed)+' · Livre: '+formatUnits(stockAvailability.free);
+   const catalogStatus=document.createElement('small');
+   catalogStatus.textContent=stockAvailability.eligible?'Disponível para o Catálogo (sujeito à dose e quantidade)':stockAvailability.free===null||stockAvailability.minimum===null?'Disponibilidade por confirmar':'Indisponível para o Catálogo';
+   balancePanel.append(stockDetails,catalogStatus);
   const quick=makeQuickConsumption(x);
   const bottom=document.createElement('div');bottom.className='fl-card-bottom';
   const primary=document.createElement('div');primary.className='fl-card-primary';bottom.append(primary);
@@ -265,7 +285,7 @@ function dialog(title,fields,existing,focusPhoto=false){
  const minimumLabel=document.createElement('label');
  minimumLabel.textContent='Mínimo para disponibilidade no Catálogo (ml)';
  const minimumInput=document.createElement('input');minimumInput.name='catalogMinimumMl';minimumInput.inputMode='decimal';minimumInput.placeholder='Por definir';
- minimumInput.value=Number.isSafeInteger(existing?.catalogMinimumUnitsV1)&&existing.catalogMinimumUnitsV1>=0?String(existing.catalogMinimumUnitsV1/1000).replace('.',','):'';
+ minimumInput.value=!existing?String(ledger.DEFAULT_CATALOG_MINIMUM_UNITS/1000):Number.isSafeInteger(existing.catalogMinimumUnitsV1)&&existing.catalogMinimumUnitsV1>=0?String(existing.catalogMinimumUnitsV1/1000).replace('.',','):'';
  const minimumHelp=document.createElement('small');minimumHelp.textContent='Sem mínimo confirmado, a disponibilidade automática fica por definir. O mínimo não altera o saldo nem regista um movimento.';
  minimumLabel.append(minimumInput,minimumHelp);grid.append(minimumLabel);
  if(!existing){
@@ -354,7 +374,7 @@ function importReceipt(){
   const candidate={id:'receipt-67827-'+String(i+1).padStart(2,'0'),name,originalName,
    family:'Por classificar',description:'',applications:'',supplier:'',reference:'',
    technicalNotes:'',photoUrl:'',ifraUrl:'',sdsUrl:'',source:'Recibo 67827 — 09/11/2026',
-   archived:false,createdAt:time(),updatedAt:time()};
+   archived:false,catalogMinimumUnitsV1:ledger.DEFAULT_CATALOG_MINIMUM_UNITS,createdAt:time(),updatedAt:time()};
   if(next.some(x=>x.id===candidate.id)||duplicate(next,candidate)){skipped++;return}
   next.push(candidate);added++;
  });
@@ -575,7 +595,8 @@ function drawCustomerPdfCover(ctx,logo,groups,pages,contacts,totalPages){
   ctx.fillStyle=PDF_KRAFT_PALETTE.rule;ctx.fillRect(x,y+14,505,1);
  });
  ctx.fillStyle=PDF_KRAFT_PALETTE.muted;ctx.font='22px Arial, sans-serif';
- ctx.fillText('Escolhe as tuas favoritas e indica os nomes quando fizeres o pedido.',76,1535,1088);
+ ctx.fillText('Escolhe as tuas favoritas e indica os nomes quando fizeres o pedido.',76,1505,1088);
+ ctx.fillText('A escolha final depende do artigo e da quantidade pretendida.',76,1535,1088);
  drawCustomerPdfFooter(ctx,contacts,1,totalPages);
 }
 function drawCustomerPdfPage(ctx,logo,page,contacts,pageNumber,totalPages){
@@ -636,8 +657,9 @@ async function buildCustomerPdf(available,contacts){
  return jpegBlobsToPDF(pages,width,height);
 }
 function downloadCustomerPdf(){
- const available=rows().filter(row=>!row.archived&&ledger.balance(row)>0);
- if(!available.length){toast('Regista uma quantidade positiva numa fragrância ativa para gerar o PDF.');return}
+ const snapshot=commitments();
+ const available=rows().filter(row=>availableForCatalog(row,snapshot));
+ if(!available.length){toast('Não existem fragrâncias com saldo livre e mínimo confirmado suficientes para o PDF.');return}
  const phone=String(db.settings.businessPhone||'').trim();
  const email=String(db.settings.businessEmail||'').trim()||'geral@artessenciatlier.pt';
  const contacts=[email,phone].filter(Boolean);
@@ -671,7 +693,7 @@ function movement(id,type,host=null,panel=false){
  }
  const form=d.querySelector('form');form.elements.date.value=new Date().toLocaleDateString('sv-SE');
  const preview=document.createElement('output');preview.className='fl-movement-preview';preview.setAttribute('aria-live','polite');
- const hint=document.createElement('p');hint.className='muted';hint.textContent=type==='capacity'?'A referência define o tanque. Não altera os mililitros disponíveis.':'O saldo só muda depois de confirmares.';
+ const hint=document.createElement('p');hint.className='muted';hint.textContent=type==='capacity'?'A referência define o tanque. Não altera os mililitros disponíveis.':'O saldo só muda depois de confirmares. Não registes consumos já contabilizados pela Produção.';
  form.querySelector('[role=alert]').before(preview,hint);
  function updatePreview(){
   const value=form.elements.quantity.value;
@@ -679,7 +701,7 @@ function movement(id,type,host=null,panel=false){
   try{
    const next=ledger.apply(existing,{id:opId,type,quantity:value,date:form.elements.date.value,note:form.elements.note.value||'Pré-visualização'});
    if(type==='capacity'){const level=ledger.tank(next);preview.textContent=level.percent===null?'Capacidade por definir':ml(level.available)+' disponíveis · referência '+ml(level.capacity)+' · '+level.percent.toLocaleString('pt-PT',{maximumFractionDigits:1})+'%'}
-   else preview.textContent=ml(ledger.balance(existing)/1000)+' → '+ml(ledger.balance(next)/1000)+' após confirmação';
+   else {preview.textContent=ml(ledger.balance(existing)/1000)+' → '+ml(ledger.balance(next)/1000)+' após confirmação';if(type==='consumption'){const warning=consumptionWarning(existing,next);if(warning)preview.textContent+=' · '+warning}}
   }catch(error){preview.textContent=error.message}
  }
  form.addEventListener('input',updatePreview);updatePreview();
@@ -687,6 +709,7 @@ function movement(id,type,host=null,panel=false){
  let done=false;form.onsubmit=e=>{e.preventDefault();if(done)return;try{
  const current=rows().find(x=>x.id===id);if(JSON.stringify(current)!==snapshot)throw Error('A ficha mudou. Fecha e volta a abrir para usar o saldo atualizado.');
  const next=ledger.apply(current,{id:opId,type,quantity:form.elements.quantity.value,date:form.elements.date.value,note:form.elements.note.value});
+ if(type==='consumption'&&!confirmManualConsumption(current,next))return;
  if(saveRows(rows().map(x=>x.id===id?next:x))){done=true;if(panel)movement(id,type,d,true);else d.close()}else throw Error('Não foi possível guardar. A operação não foi confirmada.');
  }catch(error){form.querySelector('[role=alert]').textContent=error.message}};
  if(!host){d.onclose=()=>d.remove();document.body.append(d);d.showModal()}
