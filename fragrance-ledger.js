@@ -106,7 +106,66 @@ function mountSelection(host,line,recipe,rows,options={}){
  updateSummary();host.append(field);
 }
 
-const api={units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;
+// Read-only counterpart of the Cloud availability rule (integer microlitres).
+// A null commitment means the snapshot cannot establish safe availability.
+const MAX_AVAILABILITY_UNITS=1e12;
+const DEFAULT_CATALOG_MINIMUM_UNITS=30000;
+function fragranceCommitments(state,orders){
+ if(!Array.isArray(orders)||!Array.isArray(state?.productionRuns??[]))return null;
+ const completed=new Set();
+ for(const run of state.productionRuns||[]){
+  if(Array.isArray(run?.orders)){for(const id of run.orders)if(typeof id==='string')completed.add(id)}
+  else if(run?.orders&&typeof run.orders==='object'){for(const id of Object.keys(run.orders))completed.add(id)}
+ }
+ const totals=new Map();
+ for(const order of orders){
+  if(!['Confirmada','Em produção','Produção'].includes(order?.status)||order.source==='direct_sale'||completed.has(order.id))continue;
+  if(!Array.isArray(order.items))return null;
+  for(const line of order.items){
+   if(!line||typeof line!=='object')return null;
+   if(['quote_discount','quote_adjustment','quote_extra'].includes(line.type)||line.fragranceLibraryPolicyV1==='already_accounted')continue;
+   const allocations=line.fragranceSelectionV1;
+   if(!Array.isArray(allocations)||!allocations.length){
+    const recipe=state?.productRecipes?.[line.code]??[];
+    if(!Array.isArray(recipe)||recipe.some(r=>/^fragrancias?(?: |$)/.test(String(r?.item??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())))return null;
+    continue;
+   }
+   if(!Number.isFinite(line.qty))return null;
+   let allocated=0;const seen=new Set();
+   for(const a of allocations){
+    if(!a||typeof a.id!=='string'||!a.id||seen.has(a.id)||a.unit!=='ml'||!Number.isSafeInteger(a.qty)||a.qty<1||typeof a.quantityPerUnit!=='number'||!Number.isFinite(a.quantityPerUnit)||a.quantityPerUnit<=0)return null;
+    const raw=a.qty*a.quantityPerUnit*1000,amount=Math.round(raw);
+    if(!Number.isSafeInteger(amount)||amount<=0||Math.abs(raw-amount)>1e-6)return null;
+    const total=(totals.get(a.id)||0)+amount;
+    if(!Number.isSafeInteger(total))return null;
+    totals.set(a.id,total);seen.add(a.id);allocated+=a.qty;
+   }
+   if(allocated!==line.qty)return null;
+  }
+ }
+ return totals;
+}
+function fragranceAvailability(row,library,commitments){
+ const moves=row?.movements;
+ let physical=null;
+ if(Array.isArray(moves)&&moves.some(m=>['refill','correction','consumption'].includes(m?.type))&&moves.every(m=>Number.isSafeInteger(m?.delta))){
+  const n=balance(row);if(Number.isSafeInteger(n)&&n>=0&&n<=MAX_AVAILABILITY_UNITS)physical=n;
+ }
+ const unique=Array.isArray(library)&&typeof row?.id==='string'&&row.id&&library.filter(x=>x?.id===row.id).length===1;
+ const committed=unique&&commitments instanceof Map?(commitments.get(row.id)||0):null;
+ const free=physical===null||committed===null?null:Math.max(0,physical-committed);
+ const minimum=Number.isSafeInteger(row?.catalogMinimumUnitsV1)&&row.catalogMinimumUnitsV1>=0&&row.catalogMinimumUnitsV1<=MAX_AVAILABILITY_UNITS?row.catalogMinimumUnitsV1:null;
+ return {physical,committed,free,minimum,eligible:!!(unique&&!row.archived&&row.name&&free!==null&&free>0&&minimum!==null&&free>=minimum)};
+}
+function fragranceConsumptionWarning(before,after,library,commitments){
+ const current=fragranceAvailability(before,library,commitments);
+ const remaining=fragranceAvailability(after,library,commitments);
+ if(current.committed===null||remaining.physical===null)return {unknown:true,shortfall:null};
+ const shortfall=Math.max(0,current.committed-remaining.physical);
+ return shortfall>0?{unknown:false,shortfall}:null;
+}
+
+const api={DEFAULT_CATALOG_MINIMUM_UNITS,fragranceCommitments,fragranceAvailability,fragranceConsumptionWarning,units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;
 else {
  root.FragranceLedger=api;
  // Route new ready-stock requests to the atomic fragrance-aware transaction.
