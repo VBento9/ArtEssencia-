@@ -70,6 +70,22 @@ const assert=require('node:assert/strict');
     });
     assert.equal(layout.cartBelow,true,JSON.stringify(layout));
    }
+   // Reproduce a narrow cart column, including the keyboard-open viewport.
+   for(const size of [250,300,360]){
+    await page.setViewportSize({width,height:430});
+    const layout=await page.locator('#cart .sale-cart-row-v1754').first().evaluate((el,size)=>{
+     el.style.width=size+'px';el.style.maxWidth='100%';
+     const name=el.querySelector('.sale-cart-product-v1754'),total=el.querySelector('.sale-cart-line-total-v1754'),qty=el.querySelector('input'),remove=el.querySelector('.sale-cart-remove-v1754');
+     const field=document.createElement('fieldset');field.style.cssText='grid-column:1/-1;min-width:0;width:100%;margin:4px 0;padding:8px';field.innerHTML='<legend>Fragrância utilizada</legend><label>Aroma <select><option>Fragrância de teste</option></select></label>';el.append(field);
+     const n=name.getBoundingClientRect(),t=total.getBoundingClientRect(),q=qty.getBoundingClientRect(),r=remove.getBoundingClientRect(),b=el.getBoundingClientRect(),a=field.getBoundingClientRect();
+     const result={name:n.width,nameHeight:n.height,totalX:t.x,nameRight:n.right,qtyY:q.y,nameBottom:n.bottom,removeWidth:r.width,fieldsetWidth:a.width,cardWidth:b.width,overflow:el.scrollWidth-el.clientWidth};
+     field.remove();el.style.removeProperty('width');el.style.removeProperty('max-width');return result;
+    },size);
+    assert.ok(layout.name>=120&&layout.nameHeight<95,JSON.stringify(layout));
+    assert.ok(layout.totalX>=layout.nameRight&&layout.qtyY>=layout.nameBottom,JSON.stringify(layout));
+    assert.ok(layout.removeWidth>=44&&layout.fieldsetWidth<=layout.cardWidth&&layout.overflow<=2,JSON.stringify(layout));
+   }
+   await page.setViewportSize({width,height:920});
    await page.evaluate(()=>saveOrder());
    await page.waitForFunction(()=>db.orders.some(o=>o.id==='AS-2026-6500'));
    const saved=await page.evaluate(()=>{
