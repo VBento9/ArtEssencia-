@@ -75,7 +75,7 @@
    line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?(orderGroup?'Recusada / arquivada':'Arquivado'):r.status==='converted'?'Convertida em encomenda':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
-   if(orderGroup){line(card,'Data pretendida:',requestedDate(r)||'Não indicada (pedido anterior)');
+   if(orderGroup){line(card,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(card,'Data pretendida (histórico):',requestedDate(r));
     const submitted=r.personalization?.requested_order;
     if(submitted?.version===2&&Array.isArray(submitted.items)){submitted.items.forEach((item,i)=>{const entry=element('div',undefined,'border-top:1px solid #d8cbbd;margin-top:8px;padding-top:6px');line(entry,'Artigo '+(i+1)+':',r.products?.[i]||item.product_ref);renderRequested(entry,requestedOrder({personalization:{requested_order:item}}));card.append(entry);});}
     else renderRequested(card,requestedOrder(r));renderPromotion(card,r);}
@@ -112,6 +112,7 @@
    card.append(actions);target.append(card);
   }
  }
+ function capacityDate(r){const c=r.personalization?.catalogCapacityV1;return c?.quote?'Sob consulta':(/^\d{4}-\d{2}-\d{2}$/.test(String(c?.estimatedDate||''))?c.estimatedDate:'A confirmar');}
  function requestedDate(r){const value=String(r.personalization?.requested_delivery_date||r.event_date||'');return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:'';}
  function promotionOf(r){
   const p=r.personalization?.catalogPromotion;
@@ -170,7 +171,7 @@
   dialog.style.cssText='max-width:min(580px,94vw);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d8cbbd;border-radius:12px;width:100%';
   const form=element('form');form.style.cssText='display:grid;gap:12px';
   form.append(element('h2','Confirmar encomenda do catálogo'));
-  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);line(form,'Data pretendida pelo cliente:',requestedDate(r)||'Não indicada (pedido anterior)');
+  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);line(form,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(form,'Data pretendida pelo cliente (histórico):',requestedDate(r));
   form.append(element('p',rows[0].requested.structured?'Dados enviados pelo cliente. As opções solicitadas estão bloqueadas para evitar alterações involuntárias.':'Pedido antigo: os dados explícitos foram recuperados da mensagem. Confirma os elementos que não foram registados.','font-size:13px;color:#735f50'));
   const field=(title,input)=>{const label=element('label',undefined,'display:grid;gap:4px');label.append(element('strong',title),input);form.append(label);return input;};
   const controls=rows.map(({ref,requested},index)=>{
@@ -322,7 +323,7 @@
   if(!row)return;
   const d=element('dialog');d.id='catalogNewOrderNoticeV1';d.style.cssText='max-width:min(460px,90vw);border:1px solid #d8cbbd;border-radius:12px;padding:20px';
   d.append(element('h2','Nova encomenda do Catálogo'));
-  line(d,'Cliente:',row.customer_name);line(d,'Data pretendida:',requestedDate(row)||'Não indicada (pedido anterior)');line(d,'Artigos:',(row.products||[]).join(', '));
+  line(d,'Cliente:',row.customer_name);line(d,'Conclusão estimada:',capacityDate(row));if(requestedDate(row))line(d,'Data pretendida (histórico):',requestedDate(row));line(d,'Artigos:',(row.products||[]).join(', '));
   const actions=element('div',undefined,'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px');
   const later=element('button','Rever mais tarde'),review=element('button','Rever encomenda');for(const b of [later,review]){b.type='button';b.className='btn';}review.className='btn primary';
   later.onclick=()=>d.close();review.onclick=()=>{d.close();orderFilter='new';go('orders');render();reviewOrder(row);};
