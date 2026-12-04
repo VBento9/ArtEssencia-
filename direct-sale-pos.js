@@ -130,7 +130,7 @@
    const u=await ensureCloudSession();if(!u||!authorized())throw Error('Sessão necessária.');
    const state=await fetchCloudRowAuthoritative(u);
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Receba os dados antes de continuar.');
-   if(!authorized()||externalWrite)throw Error('Dados ou sessão alterados.');
+   if(!authorized()||externalWrite||productionPendingV1926())throw Error('Dados, sessão ou operação pendente alterados.');
    localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_sale',rpcVersion:order.fragranceContractV1 && order.status==='Entregue'?3:2,userId:u.id,args:{p_revision:state.revision,p_order:order,p_device:getDeviceId()}}));
    dialog.close();
   }finally{productionBusyV1926=false}
@@ -139,7 +139,7 @@
  async function finish(){
   if(busy||!authorized())return;
   if(lines.some(l=>!window.readyStockInventory?.().has(l.code))&&!get('posStockConfirmed').checked)return toast('Confirme que os materiais das peças prontas não registadas já foram contabilizados.');
-  if(productionBlockedV1926())return toast('Resolva primeiro a produção pendente.');
+  if(productionBlockedV1926())return toast('Conclui primeiro a operação pendente.');
   if(get('posPromoCode').value.trim()&&(!promoQuote||promoQuote.context!==promoContext()))return toast('Valida o código e confirma o total antes de finalizar.');
   if(promoQuote?.application.prize.kind==='custom'&&!get('posCustomPrepared').checked)return toast('Confirma a preparação da oferta personalizada.');
   busy=true;renderLines();
@@ -196,7 +196,7 @@
    row.innerHTML='<strong>'+h(o.created)+' · '+euro(calcOrder(o).total)+' · '+h(o.status==='Cancelado'?'Anulada':'Paga')+'</strong><small>'+h(o.id)+' · '+h(o.payment)+'</small><p>'+h(o.items.map(i=>i.qty+' × '+i.name).join(' · '))+'</p>';
    if(o.status!=='Cancelado'){
     const btn=document.createElement('button');btn.type='button';btn.className='btn danger';btn.textContent='Anular e registar devolução';
-    btn.onclick=async()=>{if(busy||!authorized())return;if(productionBlockedV1926())return toast('Resolva primeiro a produção pendente.');const current=(db.orders||[]).find(x=>x.id===o.id);if(current!==o||current.status!=='Entregue')return viewHistory(id);if(!confirm('Confirma que devolveu integralmente o pagamento ao cliente?'))return;busy=true;try{const next=refundOrder(current,new Date().toISOString(),'PAY-'+current._rid+'-REFUND',todayISO());if(current.items.some(i=>i.readyStockTracked))next.readyRestocked=confirm('As peças devolvidas estão fisicamente disponíveis e em condições de voltar a vender?');if(!await commitSale(next))return;viewHistory(id);toast('Venda anulada e devolução registada.')}catch(e){toast(e.message)}finally{busy=false}};
+    btn.onclick=async()=>{if(busy||!authorized())return;if(productionBlockedV1926())return toast('Conclui primeiro a operação pendente.');const current=(db.orders||[]).find(x=>x.id===o.id);if(current!==o||current.status!=='Entregue')return viewHistory(id);if(!confirm('Confirma que devolveu integralmente o pagamento ao cliente?'))return;busy=true;try{const next=refundOrder(current,new Date().toISOString(),'PAY-'+current._rid+'-REFUND',todayISO());if(current.items.some(i=>i.readyStockTracked))next.readyRestocked=confirm('As peças devolvidas estão fisicamente disponíveis e em condições de voltar a vender?');if(!await commitSale(next))return;viewHistory(id);toast('Venda anulada e devolução registada.')}catch(e){toast(e.message)}finally{busy=false}};
     row.append(btn);
    }
    host.append(row);

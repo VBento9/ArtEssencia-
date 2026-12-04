@@ -46,5 +46,42 @@ begin
  if (select state from public.ae_promo_codes_v1 where code=current_setting('ae_test.gift_code'))<>'used' then raise exception 'CODE_REACTIVATED';end if;
  if (result#>>'{state,data,settings,manualFragranceLibraryV1,0,movements,-1,after}')::numeric is distinct from 40000 then raise exception 'REFUND_CHANGED_FRAGRANCE'; end if;
 end $$;
+set local role authenticated;
+do $test$
+declare
+  sale jsonb; receipt jsonb; replay jsonb; invalid_sale jsonb;
+  rid uuid:=gen_random_uuid(); rev bigint; original jsonb; rejection text;
+begin
+  select data,revision into strict original,rev from public.artessencia_v1_state where user_id=auth.uid();
+  select data->'promoPOSRequest' into strict sale from public.artessencia_v1_orders
+    where user_id=auth.uid() and data->'promoPOSRequest' is not null order by created_at limit 1;
+  sale:=(sale-'promoCode'-'promoExpectedTotal'-'fragranceGiftV1')||
+    jsonb_build_object('id','VD-TEST-'||rid,'_rid',rid);
+  sale:=jsonb_set(sale,'{paymentHistory,0,id}',to_jsonb('PAY-'||rid||'-SALE'));
+  -- A stale device cannot overwrite a newer operational snapshot.
+  begin
+    perform public.artessencia_commit_fragrance_sale_v1(rev-1,sale,'synthetic');
+    raise exception 'STALE_REVISION_ACCEPTED';
+  exception when serialization_failure then
+    if sqlerrm<>'cloud_revision_conflict' then raise; end if;
+  end;
+  -- The base sale and payment are staged before the ledger checks this reference.
+  invalid_sale:=jsonb_set(sale,'{items,0,fragranceSelectionV1,0,id}','"missing-fixture"');
+  begin
+    perform public.artessencia_commit_fragrance_sale_v1(rev,invalid_sale,'synthetic');
+  exception when raise_exception then rejection:=sqlerrm; end;
+  if rejection is null or exists(select 1 from public.artessencia_v1_orders where id=rid)
+     or not exists(select 1 from public.artessencia_v1_state where user_id=auth.uid() and revision=rev and data=original)
+    then raise exception 'PARTIAL_SALE_AFTER_LEDGER_FAILURE'; end if;
+  receipt:=public.artessencia_commit_fragrance_sale_v1(rev,sale,'synthetic');
+  replay:=public.artessencia_commit_fragrance_sale_v1(rev,sale,'synthetic');
+  if replay->'replayed' is distinct from 'true'::jsonb or receipt->'state' is distinct from replay->'state'
+     or (receipt#>>'{state,data,settings,manualFragranceLibraryV1,0,movements,-1,after}')::numeric is distinct from 10000
+     or jsonb_array_length(receipt#>'{state,data,cash}')<>jsonb_array_length(original->'cash')+1
+     or (select count(*) from public.artessencia_v1_orders where id=rid)<>1 then
+    raise exception 'NON_PROMO_RECOVERY_OR_REPLAY_FAILED';
+  end if;
+end $test$;
+reset role;
 select 'PASS isolated Cloud: authenticated POS quote/commit/replay, net payment and Caixa, gift stock, refund and restock, code stays consumed' as result;
 rollback;
