@@ -1259,3 +1259,67 @@
   .ae-bulk-dialog .ae-bulk-foot .btn{width:100%}
  }
 }
+
+/* Consolidação UI/UX — campanhas, zonas e capacidade no módulo atual.
+   Mantém os controlos e regras de envio, entregas e planeamento. */
+@media screen {
+ .app #campaigns .campaign-card,.app #delivery #deliveryZonesV197,
+ .app #catalogDigital #catalogCapacityRulesV1,
+ .app #catalogDigital .delivery-calendar-pro{container-type:inline-size;min-width:0}
+ .app #campaigns .campaign-card .form-grid>.field,
+ .app #delivery #deliveryZonesFormV197>.field,
+ .app #catalogDigital #catalogCapacityRulesV1 .form-grid>*{min-width:0;max-width:100%}
+ .app #campaigns #campaignPresetV183{min-width:0!important;max-width:100%;flex:1 1 160px!important}
+ .app #campaigns .campaign-card :is(input:not([type=hidden]),select,textarea),
+ .app #delivery #deliveryZonesFormV197 :is(input,select),
+ .app #catalogDigital #catalogCapacityRulesV1 :is(input:not([type=checkbox]),select),
+ .app #catalogDigital #shopCapacityAgenda input[type=date]{min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #campaigns .campaign-card .btn,
+ .app #delivery #deliveryZonesFormV197 .btn,
+ .app #catalogDigital #catalogCapacityRulesV1 .btn,
+ .app #catalogDigital #shopCapacityAgenda .btn,
+ .app #catalogDigital .capacity-nav .btn{min-height:44px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #campaigns .campaign-card .btnrow{display:flex;flex-wrap:wrap;gap:8px}
+ .app #campaigns .campaign-card .btnrow>.btn{flex:1 1 180px;margin:0}
+ .app #campaigns .campaign-card .btnrow>.primary{min-height:48px}
+ .app #campaigns .campaign-note,.app #delivery #deliveryZonesStatusV197,
+ .app #catalogDigital #catalogCapacityRulesV1 p,
+ .app #catalogDigital #shopCapacityAgenda p{line-height:1.45;overflow-wrap:anywhere}
+ .app #delivery #deliveryZonesFormV197>div:last-child{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ .app #delivery #deliveryZonesFormV197>div:last-child>.btn{flex:1 1 140px;margin:0}
+ .app #catalogDigital #catalogCapacityRulesV1 fieldset{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:8px;box-sizing:border-box}
+ .app #catalogDigital #catalogCapacityRulesV1 fieldset label{display:flex;align-items:center;gap:6px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+ .app #catalogDigital #catalogCapacityRulesV1 input[type=checkbox]{width:18px;height:18px;flex:0 0 18px}
+ .app #catalogDigital .capacity-head-pro{flex-wrap:wrap;gap:10px}
+ .app #catalogDigital .capacity-head-pro>div:first-child{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
+ .app #catalogDigital .capacity-nav{max-width:100%;flex-wrap:wrap;gap:8px}
+ .app #catalogDigital .capacity-nav strong{min-width:0;flex:1 1 110px}
+ .app #catalogDigital .capacity-nav-arrow{width:44px;min-width:44px}
+ .app #catalogDigital .capacity-month-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+ .app #catalogDigital .capacity-kpi-card{min-width:0;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda{min-width:0;max-width:100%}
+ .app #catalogDigital #shopCapacityAgenda .capacity-calendar{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+ .app #catalogDigital #shopCapacityAgenda :is(.capacity-weekdays,.capacity-days){min-width:650px;grid-template-columns:repeat(7,minmax(0,1fr))}
+ .app #catalogDigital #shopCapacityAgenda .capacity-day-pro{min-width:0;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda .capacity-day-pro :is(.capacity-state,.capacity-count,.capacity-remaining){font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda section>.card{min-width:0;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda .btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ .capacity-overlay{box-sizing:border-box;padding:12px}
+ .capacity-modal{box-sizing:border-box;max-width:100%;max-height:85vh;max-height:85dvh;overflow:auto;overflow-wrap:anywhere}
+ .capacity-modal .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app :is(#campaigns,#delivery,#commercialCalendar,#catalogDigital) :is(button,input,select,textarea,summary):focus-visible,
+ .capacity-modal button:focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 520px) {
+  .app #campaigns .campaign-card .form-grid,
+  .app #delivery #deliveryZonesV197 #deliveryZonesFormV197,
+  .app #catalogDigital #catalogCapacityRulesV1 .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app #campaigns .campaign-card .form-grid>.field,
+  .app #delivery #deliveryZonesV197 #deliveryZonesFormV197>*,
+  .app #catalogDigital #catalogCapacityRulesV1 .form-grid>*{grid-column:1/-1}
+  .app #catalogDigital #catalogCapacityRulesV1 .btnrow,
+  .app #catalogDigital #shopCapacityAgenda .btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
+  .app #catalogDigital #shopCapacityAgenda .btnrow input[type=date]{width:100%;grid-column:1/-1}
+  .app #catalogDigital #catalogCapacityRulesV1 .btnrow>.btn,
+  .app #catalogDigital #shopCapacityAgenda .btnrow>.btn{width:100%;margin:0}
+ }
+}
