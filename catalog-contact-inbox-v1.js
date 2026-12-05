@@ -171,7 +171,7 @@
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
     if(orderGroup){renderCommunicationStatus(card,r,'receipt');renderCommunicationStatus(card,r,'confirmation');}
-   const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
+   const actions=element('div');actions.className='ae-catalog-action-group';actions.setAttribute('role','group');actions.setAttribute('aria-label','Ações do pedido');
    const reply=businessReplyLink(r,navigator.userAgent);
    if(reply){
     const link=element('a','Responder por WhatsApp Business');
@@ -184,17 +184,17 @@
    }
    if(orderGroup&&['new','reviewing'].includes(r.status)){
     const review=element('button','Rever e confirmar encomenda');review.className='btn primary';review.type='button';
-    review.onclick=()=>reviewOrder(r);actions.append(review);
+    review.classList.add('ae-catalog-action-main');review.onclick=()=>reviewOrder(r);actions.prepend(review);
    }
    if(orderGroup&&r.status==='converted'&&r.personalization?.linked_order_id){
     const view=element('button','Ver encomenda '+r.personalization.linked_order_id);view.className='btn';view.type='button';
-    view.onclick=()=>{const id=r.personalization.linked_order_id;if(db.orders.some(o=>o.id===id))showOrder(id);else toast('Sincroniza a Cloud para abrir esta encomenda.');};
-    actions.append(view);
+    view.classList.add('ae-catalog-action-main');view.onclick=()=>{const id=r.personalization.linked_order_id;if(db.orders.some(o=>o.id===id))showOrder(id);else toast('Sincroniza a Cloud para abrir esta encomenda.');};
+    actions.prepend(view);
    }
    for(const [status,label] of [['reviewing','Em análise'],['dismissed',orderGroup?'Recusar encomenda':'Arquivar']]){
     if(r.status==='converted'||(orderGroup&&!activeStatus(r.status)))continue;
     if(status===r.status)continue;
-    const b=element('button',label);b.className='btn';b.type='button';
+    const b=element('button',label);b.className=orderGroup&&status==='dismissed'?'btn ae-catalog-action-danger':'btn';b.type='button';
     b.onclick=()=>{if(orderGroup&&status==='dismissed'&&!window.confirm('Recusar esta encomenda? O pedido ficará no histórico.'))return;void changeStatus(r,status);};
     actions.append(b);
    }
@@ -256,10 +256,11 @@
   const products=(db.products||[]).filter(p=>!productArchivedV1803(p));
   const findProduct=ref=>products.find(p=>String(p.code).toUpperCase()===String(ref||'').toUpperCase());
   if(rows.some(row=>row.ref&&!findProduct(row.ref))){setState('Um artigo original está indisponível. Revê a ficha antes de confirmar.');return;}
-  const dialog=element('dialog');dialog.id='catalogOrderReviewV1';
-  dialog.style.cssText='max-width:min(580px,94vw);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d8cbbd;border-radius:12px;width:100%';
+  const dialog=element('dialog');dialog.id='catalogOrderReviewV1';dialog.setAttribute('aria-labelledby','catalogOrderReviewTitleV1');
+  dialog.style.cssText='box-sizing:border-box;max-width:min(580px,94vw);max-height:88vh;overflow:auto;padding:20px;border:1px solid #d8cbbd;border-radius:12px;width:100%';
+  dialog.style.maxHeight='88dvh';
   const form=element('form');form.style.cssText='display:grid;gap:12px';
-  form.append(element('h2','Confirmar encomenda do catálogo'));
+  const title=element('h2','Confirmar encomenda do catálogo');title.id='catalogOrderReviewTitleV1';form.append(title);
   line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);line(form,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(form,'Data pretendida pelo cliente (histórico):',requestedDate(r));
   form.append(element('p',rows[0].requested.structured?'Dados enviados pelo cliente. As opções solicitadas estão bloqueadas para evitar alterações involuntárias.':'Pedido antigo: os dados explícitos foram recuperados da mensagem. Confirma os elementos que não foram registados.','font-size:13px;color:#735f50'));
   const field=(title,input)=>{const label=element('label',undefined,'display:grid;gap:4px');label.append(element('strong',title),input);form.append(label);return input;};
@@ -318,12 +319,12 @@
   const consent=element('input');consent.type='checkbox';consent.required=true;
   const label=element('label',undefined,'display:flex;align-items:center;gap:8px');label.append(consent,document.createTextNode('Confirmei com o cliente os artigos, personalização, preço, pagamento e entrega.'));form.append(label);
   const result=element('p');result.setAttribute('role','status');form.append(result);
-  const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap');
+  const actions=element('div');actions.className='ae-catalog-action-group';actions.setAttribute('role','group');actions.setAttribute('aria-label','Decisão sobre a encomenda');
   const cancel=element('button','Cancelar');cancel.type='button';cancel.className='btn';cancel.onclick=()=>dialog.close();
-  const submit=element('button','Confirmar encomenda');submit.type='submit';submit.className='btn primary';
+  const submit=element('button','Confirmar encomenda');submit.type='submit';submit.className='btn primary ae-catalog-action-main';
   const analyse=element('button','Em análise'),reject=element('button','Recusar encomenda');for(const b of [analyse,reject]){b.type='button';b.className='btn';}
   async function reviewStatus(next){if(confirming)return;if(next==='dismissed'&&!window.confirm('Recusar esta encomenda? O pedido ficará no histórico.'))return;confirming=true;for(const b of [cancel,submit,analyse,reject])b.disabled=true;try{if(await changeStatus(r,next))dialog.close();else result.textContent='Não foi possível guardar a decisão. Atualiza os pedidos e tenta novamente.';}finally{confirming=false;for(const b of [cancel,submit,analyse,reject])b.disabled=false;}}
-  analyse.onclick=()=>reviewStatus('reviewing');reject.onclick=()=>reviewStatus('dismissed');analyse.hidden=r.status==='reviewing';actions.append(cancel,analyse,reject,submit);form.append(actions);
+  analyse.onclick=()=>reviewStatus('reviewing');reject.onclick=()=>reviewStatus('dismissed');analyse.hidden=r.status==='reviewing';reject.classList.add('ae-catalog-action-danger');actions.append(submit,cancel,analyse,reject);form.append(actions);
   dialog.addEventListener('cancel',e=>{if(confirming)e.preventDefault();});
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.addEventListener('submit',async e=>{
