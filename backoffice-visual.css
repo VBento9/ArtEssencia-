@@ -1323,3 +1323,54 @@
   .app #catalogDigital #shopCapacityAgenda .btnrow>.btn{width:100%;margin:0}
  }
 }
+
+/* Consolidação UI/UX — comunicações, métricas e controlo público.
+   Apenas apresentação; não modifica envio, seleção, sincronização ou publicação. */
+@media screen {
+ .app #email .email1715-compose,
+ .app #digitalStats #launchCampaignCardV1813,
+ .app #publication .publication-search-card-v1925{container-type:inline-size;min-width:0}
+ .app #email #emailComposeToggleV1715,
+ .app #email #emailSyncBtnV177,
+ .app #email .email1715-bulk .email1715-link,
+ .app #email .email1715-trashbar .btn,
+ .app #email .email1715-compose-actions .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #email .email1715-compose-body .form-grid>.field{min-width:0;max-width:100%}
+ .app #email .email1715-compose-body :is(input,select,textarea){min-height:44px;box-sizing:border-box}
+ .app #email .email1715-compose-actions .btn{flex:1 1 140px;margin:0}
+ .app #email #emailComposeSendV1715{min-height:48px}
+ .app #email .email1715-bulk>div,
+ .app #email .email1715-trashbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+ .app #email .email1715-bulk>div.hidden,.app #email .email1715-trashbar.hidden{display:none!important}
+ .app #email .email1715-trashbar>span{min-width:0;flex:1 1 180px;overflow-wrap:anywhere}
+ .app #email .email177-row b{white-space:normal;overflow-wrap:anywhere}
+ .app #email :is(.email177-status,.email1711-search-meta){overflow-wrap:anywhere;line-height:1.45}
+ .app #digitalStats :is(.reports-actions,.reports-section-head-v1725){display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ .app #digitalStats :is(.reports-actions,.reports-section-head-v1725) .btn,
+ .app #digitalStats #launchCampaignCardV1813 .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #digitalStats #launchCampaignCardV1813 .form-grid>.field{min-width:0;max-width:100%}
+ .app #digitalStats #launchCampaignCardV1813 :is(input:not([type=hidden]):not([type=checkbox]),select,textarea),
+ .app #digitalStats .ds-trend-head-v1966 select{min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #digitalStats :is(.ds-trend-head-v1966,.ae-compare-head-v1967){flex-wrap:wrap;min-width:0}
+ .app #digitalStats .ds-day-bars-v1966{max-width:100%;overscroll-behavior-inline:contain}
+ .app #publication .publication-shortcuts-v1926 .btn,
+ .app #publication .publication-pagination-v1925 .btn,
+ .app #publication .publication-filter-drawer-v1925>summary,
+ .app #publication .publication-note-v1812>summary{min-height:44px;box-sizing:border-box;overflow-wrap:anywhere}
+ .app #publication .publication-tools-v1812 :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #publication .publication-sync-v1812{flex-wrap:wrap;gap:8px}
+ .app #publication .publication-sync-v1812>div{min-width:0;overflow-wrap:anywhere}
+ .app #commercialCalendar .commercial-card-head-v1850>div{min-width:0;overflow-wrap:anywhere}
+ .app #commercialCalendar :is(.commercial-hero-v1850,.commercial-card-v1850) .btn{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app :is(#email,#digitalStats,#publication,#commercialCalendar) :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 520px) {
+  .app #email .email1715-compose-body .form-grid,
+  .app #digitalStats #launchCampaignCardV1813 .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app #email .email1715-compose-body .form-grid>.field,
+  .app #digitalStats #launchCampaignCardV1813 .form-grid>.field{grid-column:1/-1}
+  .app #publication .publication-search-card-v1925 .publication-tools-v1812{grid-template-columns:minmax(0,1fr)}
+  .app #publication .publication-search-card-v1925 .publication-shortcuts-v1926{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #publication .publication-shortcuts-label-v1926{grid-column:1/-1}
+  .app #publication .publication-shortcuts-v1926>.btn{width:100%}
+ }
+}
