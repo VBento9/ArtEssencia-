@@ -1060,3 +1060,21 @@
   .app #settings .settings-summary,.app #cloud .cloud-pro-summary,.app #backup .backup-pro-summary,.app #legal .legal-summary-v1286{grid-template-columns:minmax(0,1fr)}
  }
 }
+
+@media screen {
+  .operation-warning {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-block: 8px;
+    padding: 12px;
+    color: #492d20;
+    background: #fff7e8;
+    border: 1px solid #986b47;
+    border-radius: 12px;
+  }
+  .operation-warning-text { flex: 1 1 16rem; overflow-wrap: anywhere; }
+}
+@media print { .operation-warning { display: none; } }
