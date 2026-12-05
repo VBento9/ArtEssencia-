@@ -1,4 +1,5 @@
 -- Owner-authorized retry of a known failed communication only.
+-- Expedite a scheduled retry or retry an eligible reviewed failure.
 -- Never resend an accepted message or reset provider idempotency lifetime.
 create function public.artessencia_retry_catalog_communication_v1(p_request uuid,p_kind text) returns boolean
 language plpgsql security definer set search_path='' as $$
@@ -11,7 +12,7 @@ begin
  update ae_promo_private.catalog_receipt_queue_v1 q
  set status='retry',next_attempt_at=now(),updated_at=now()
  where q.request_id=p_request and q.kind=p_kind and q.user_id=auth.uid()
- and q.status='review' and q.provider_id is null and q.attempts<6
+ and (q.status='review' or (q.status='retry' and q.next_attempt_at>now())) and q.provider_id is null and q.attempts<6
  and q.first_attempt_at>now()-interval '23 hours'
  and q.last_error in ('provider_http_429','provider_http_408','provider_http_500','provider_http_502','provider_http_503','provider_http_504','provider_network_or_timeout','provider_concurrent_request','provider_missing_id')
  and (q.lease_until is null or q.lease_until<=now());
