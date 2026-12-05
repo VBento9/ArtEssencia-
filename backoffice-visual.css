@@ -1177,3 +1177,32 @@
   .app #costs .recipe-line-v146 .btn {justify-self:start}
  }
 }
+
+/* Consolidação UI/UX — correção manual e análise de margens, apenas apresentação. */
+@media screen {
+ .app #costs .costs-manual-section-v1720{container-type:inline-size;min-width:0}
+ .app #costs .costs-manual-grid-v1720>.field,
+ .app #costs .costs-manual-footer-v1720>*{min-width:0;max-width:100%}
+ .app #costs .costs-manual-grid-v1720 :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #costs .costs-manual-grid-v1720 .field :is(label,small),
+ .app #costs .costs-manual-help-v1720,
+ .app #costs #materialMarginImpactPanelV20261202 p{line-height:1.45;overflow-wrap:anywhere}
+ .app #costs .costs-manual-footer-v1720{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+ .app #costs .costs-manual-footer-v1720>.btn{min-height:48px;white-space:normal;overflow-wrap:anywhere}
+ .app #costs .cost-list-pages-v1927 .btn,
+ .app #costs .costs-card-head>.btn,
+ .app #costs .costs-hero>.btn{min-height:44px;max-width:100%;white-space:normal}
+ .app #costs .cost-details-toggle-v1927{min-height:44px;display:flex;align-items:center;gap:8px;line-height:1.45}
+ .app #costs .cost-details-toggle-v1927 input{width:18px;height:18px;flex:0 0 18px}
+ .app #costs :is(button,input,select,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 700px) {
+  .app #costs .costs-manual-grid-v1720{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .app #costs .costs-manual-grid-v1720>.costs-manual-reason-v1720{grid-column:1/-1}
+  .app #costs .costs-manual-footer-v1720{flex-direction:column;align-items:stretch}
+  .app #costs .costs-manual-footer-v1720>.btn{width:100%}
+ }
+ @container (max-width: 400px) {
+  .app #costs .costs-manual-grid-v1720{grid-template-columns:minmax(0,1fr)!important}
+  .app #costs .costs-manual-grid-v1720>.field{grid-column:1/-1}
+ }
+}
