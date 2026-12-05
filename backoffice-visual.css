@@ -1144,3 +1144,36 @@
   .app #dashboard .dashboard-period {grid-template-columns:minmax(0,1fr)}
  }
 }
+
+/* Consolidação UI/UX: Fichas Técnicas — formulário e linhas de materiais.
+ * Apresentação apenas; não modifica quantidades, custos ou gravação. */
+@media screen {
+ .app #costs .costs-recipe-section-v1720 {container-type:inline-size;min-width:0}
+ .app #costs .costs-recipe-form {min-width:0;gap:12px}
+ .app #costs .costs-recipe-form>.field {min-width:0;max-width:100%}
+ .app #costs .recipe-touch-choice-v1763,
+ .app #costs .recipe-search-row-v1763 {min-width:0;max-width:100%}
+ .app #costs .recipe-choice-display-v1763 {min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .app #costs .recipe-search-panel-v1763 {min-width:0;max-width:100%;box-sizing:border-box}
+ .app #costs .recipe-search-row-v1763 input {min-width:0;max-width:100%;min-height:44px}
+ .app #costs .recipe-search-row-v1763 button,
+ .app #costs .recipe-search-button-v1763 {min-height:44px;min-width:0;white-space:normal}
+ .app #costs #recipeSaveBtnV143 {min-height:48px;white-space:normal}
+ .app #costs .recipe-line-v146 {min-width:0}
+ .app #costs .recipe-line-v146 .recipe-warning-v146 {font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+ .app #costs .recipe-line-v146 .btn {min-height:44px;min-width:0;white-space:normal}
+ .app #costs #materialMarginImpactPanelV20261202>summary {min-height:44px;box-sizing:border-box;padding-block:12px;cursor:pointer;line-height:1.45;overflow-wrap:anywhere}
+ @container (max-width: 760px) {
+  .app #costs .costs-recipe-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #costs .costs-recipe-form>.recipe-product-picker-v1763,
+  .app #costs .costs-recipe-form>.recipe-material-picker-v1758 {grid-column:1/-1}
+  .app #costs #recipeSaveBtnV143 {width:100%}
+ }
+ @container (max-width: 450px) {
+  .app #costs .costs-recipe-form {grid-template-columns:minmax(0,1fr)}
+  .app #costs .recipe-line-v146 {grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  .app #costs .recipe-touch-choice-v1763,
+  .app #costs .recipe-search-row-v1763 {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .app #costs .recipe-line-v146 .btn {justify-self:start}
+ }
+}
