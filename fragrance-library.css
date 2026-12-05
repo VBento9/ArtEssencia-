@@ -303,3 +303,24 @@
   #technicalLibrary .fl-library-summary button strong{font-size:20px}
  }
 }
+
+/* Consolidação UI/UX: ações táteis e lista ajustada à largura do painel. */
+@media screen {
+ #technicalLibrary .fl-view-switch .btn,
+ #technicalLibrary .fl-card-refill {min-height:44px}
+ #technicalLibrary .fl-quick-use input {height:auto;min-height:44px}
+ #technicalLibrary .fl-quick-use label {font-size:12px;line-height:1.4}
+ #technicalLibrary .fl-quick-use .btn {min-width:0;max-width:100%;overflow-wrap:anywhere}
+ #technicalLibrary .fl-card-more summary {overflow-wrap:anywhere}
+ @container (max-width: 900px) {
+  #technicalLibrary .ae-fl-cards-v1[data-view=list] .ae-fl-card-v1 {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch}
+ }
+ @container (max-width: 300px) {
+  #technicalLibrary .fl-quick-use {grid-template-columns:minmax(0,1fr)}
+  #technicalLibrary .fl-quick-use .btn {width:100%;max-width:100%}
+ }
+ :is(.fl-history-dialog,.fl-report-dialog) :is(input,select) {min-height:44px;min-width:0}
+ :is(.fl-history-dialog,.fl-report-dialog) :is(.fl-history-more,.fl-report-more,.fl-report-item-bottom .btn) {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .fl-report-item-bottom {flex-wrap:wrap}
+ .fl-report-item-bottom .btn {max-width:100%}
+}
