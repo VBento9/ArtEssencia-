@@ -37,5 +37,40 @@ const nr=s=>s.trim().split(/\s+/).filter(Boolean).length;
   if(v.delivery<650)assert.ok(v.capacityScroll>0,'Vista de sete dias perdeu scroll lateral: '+JSON.stringify({width,v}));
   await page.close();
  }
+ // Fase 5: prove the three removed declarations are equivalent to the previous CSS.
+ const css=require('node:fs').readFileSync(path.resolve(__dirname,'..','backoffice-visual.css'),'utf8');
+ const restorations=[[" @container (max-width: 590px) {\n","  .app #catalogDigital .catalog-center-workflow{grid-template-columns:repeat(2,minmax(0,1fr))}\n"],["  .app #campaigns .campaign-card .form-grid{grid-template-columns:minmax(0,1fr)}\n","  .app #campaigns .campaign-links-v1856{grid-template-columns:repeat(2,minmax(0,1fr))}\n"],["  .app #digitalStats #launchCampaignCardV1813 .form-grid>.field{grid-column:1/-1}\n","  .app #publication .publication-search-card-v1925 .publication-tools-v1812{grid-template-columns:minmax(0,1fr)}\n"]];
+ let previous=css;
+ for(const [anchor,rule] of restorations){
+  assert.equal(previous.split(anchor).length,2,'CSS equivalence anchor changed');
+  previous=previous.replace(anchor,()=>anchor+rule);
+ }
+ const publication='<section id="publication" class="screen"><div class="card publication-search-card-v1925"><div class="publication-tools-v1812"><input aria-label="Pesquisar"><select aria-label="Estado"><option>Todos</option></select></div></div></section>';
+ const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
+ await page.route('**/*',r=>r.abort());
+ await page.setContent(html.replace('</main>',publication+'</main>'));
+ const style=await page.addStyleTag({content:css});
+ const measure=()=>page.evaluate(()=>{
+  const out={};
+  for(const s of ['#catalogDigital .catalog-center-workflow','#campaigns .campaign-links-v1856','#publication .publication-tools-v1812']){
+   const el=document.querySelector(s),c=getComputedStyle(el),r=el.getBoundingClientRect();
+   out[s]={columns:c.gridTemplateColumns,width:r.width,height:r.height,children:[...el.children].map(n=>{const b=n.getBoundingClientRect();return [b.x-r.x,b.y-r.y,b.width,b.height]})};
+  }
+  return out;
+ });
+ // Sweep both sides of each affected container threshold, with sidebar and full-width content.
+ for(const width of [320,350,351,475,476,520,521,590,591,650,651,760,761,800,1024,1090,1091,1250,1440]){
+  await page.setViewportSize({width,height:900});
+  for(const sidebar of [true,false]){
+   await page.evaluate(v=>{document.querySelector('.app').style.gridTemplateColumns=v?'205px minmax(0,1fr)':'minmax(0,1fr)';document.querySelector('.side').style.display=v?'block':'none'},sidebar);
+   await style.evaluate((el,s)=>el.textContent=s,previous);
+   const before=await measure();
+   await style.evaluate((el,s)=>el.textContent=s,css);
+   const after=await measure();
+   assert.deepEqual(after,before,'Fase 5: grid changed at '+JSON.stringify({width,sidebar}));
+  }
+ }
+ await page.close();
+ console.log('PASS Fase 5: equivalência das três grelhas em 38 combinações sintéticas de largura e menu');
  console.log('PASS: Catálogo Digital, Entregas, Campanhas, Calendário Comercial e Email — 1440/1024/800/390px');
 }finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
