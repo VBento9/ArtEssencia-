@@ -1374,3 +1374,49 @@
   .app #publication .publication-shortcuts-v1926>.btn{width:100%}
  }
 }
+
+/* Consolidação UI/UX — administração, recuperação e editores de catálogos.
+   Só ecrã; não altera autenticação, dados, impressão ou operações de recuperação. */
+@media screen {
+ .app #settings .settings-card,
+ .app #cloud .cloud-pro-card,
+ .app #legal .legal-section-v1286,
+ .app #homepage .homepage-card,
+ .app #catalogs .catalog-editor-card-v1731,
+ .app #visualCatalogs #visualCatalogEditorV192{container-type:inline-size;min-width:0}
+ .app :is(#settings,#cloud,#legal,#homepage,#catalogs,#visualCatalogs) .form-grid>.field{min-width:0;max-width:100%}
+ .app :is(#settings,#cloud,#legal,#homepage,#catalogs,#visualCatalogs) .form-grid :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app :is(#settings,#cloud,#backup,#legal,#homepage,#catalogs,#visualCatalogs) .btn{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #cloud :is(.cloud-primary-actions,.cloud-sync-actions,.cloud-safety-actions,.push-actions-v12625){gap:8px;flex-wrap:wrap;min-width:0}
+ .app #cloud :is(.cloud-primary-actions,.cloud-sync-actions,.cloud-safety-actions)>.btn{flex:1 1 150px;min-height:44px;margin:0}
+ .app #cloud .cloud-safety-actions>.btn.danger{flex-basis:100%}
+ .app #cloud .cloud-info-item{min-width:0;overflow-wrap:anywhere}
+ .app #cloud .cloud-safety-note,.app #backup .backup-safety-note{overflow-wrap:anywhere;line-height:1.5}
+ .app #backup .backup-file-picker{position:relative;font-size:13px;line-height:1.45;text-align:center;min-height:54px;box-sizing:border-box}
+ .app #backup .backup-file-picker input[type=file]{display:block;position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;margin:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .app #backup .backup-file-picker:focus-within{outline:3px solid #79512d;outline-offset:3px}
+ .app #backup .backup-actions .btn{box-sizing:border-box;min-width:0}
+ .app #backup .backup-preview{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .app #homepage .homepage-media-control-v12649{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ .app #homepage .homepage-media-control-v12649>.btn{flex:1 1 130px;min-height:44px;margin:0}
+ .app #homepage .homepage-media-control-v12649>.danger{flex-basis:100%}
+ .app #catalogs .catalog-theme-action-v1731 .btn,
+ .app #visualCatalogs #visualCatalogEditorV192 .btn,
+ .app #visualCatalogs #visualFilterMoreV192{min-height:44px}
+ .app #visualCatalogs .visual-filter-field-v20261023{min-width:0}
+ .app #visualCatalogs .visual-filter-field-v20261023 :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #visualCatalogs :is(.visual-catalog-picker,.visual-order-list){min-width:0;max-width:100%}
+ .app :is(#settings,#cloud,#backup,#legal,#homepage,#catalogs,#visualCatalogs) :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 500px) {
+  .app #settings .settings-card .form-grid,
+  .app #cloud .cloud-pro-card .form-grid,
+  .app #legal .legal-section-v1286 .form-grid,
+  .app #homepage .homepage-card .form-grid,
+  .app #catalogs .catalog-editor-card-v1731 .form-grid,
+  .app #visualCatalogs #visualCatalogEditorV192 .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app :is(#settings,#cloud,#legal,#homepage,#catalogs,#visualCatalogs) .form-grid>.field{grid-column:1/-1}
+  .app #visualCatalogs #visualCatalogEditorV192 .visual-catalog-picker,
+  .app #visualCatalogs #visualCatalogEditorV192 .visual-filter-row-v20261023,
+  .app #cloud .cloud-pro-card .cloud-info-grid{grid-template-columns:minmax(0,1fr)!important}
+ }
+}
