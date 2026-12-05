@@ -4926,7 +4926,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="special-editor-head">
         <div>
           <div class="section-title" style="margin:0">Criar / editar edição</div>
-          <small>Define datas, capa e produtos. Edições futuras aparecem automaticamente no carrossel “Em breve” da loja.</small>
+          <small>Define datas, capa e produtos. A visibilidade no Catálogo Digital depende das datas e da configuração da edição.</small>
         </div>
         <span id="specialEditorMode" class="badge">Nova edição</span>
       </div>
@@ -5245,8 +5245,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   <section id="legal" class="screen">
     <div class="card legal-hero-v1286">
       <div>
-        <div class="section-title" style="margin:0">Informação Legal da Loja</div>
-        <p class="muted" style="margin:5px 0 0">Centraliza os dados e textos que mais tarde serão publicados no rodapé da Loja. Nesta fase, guardar aqui não altera o site público.</p>
+        <div class="section-title" style="margin:0">Informação Legal pública</div>
+        <p class="muted" style="margin:5px 0 0">Centraliza os dados e textos legais destinados à presença pública da ArtEssencia. Guardar aqui não altera, por si só, o site público.</p>
       </div>
       <button class="btn" type="button" onclick="loadLegalAdminV1286(true)">↻ Atualizar da Cloud</button>
     </div>
@@ -5501,14 +5501,14 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="settings-card-head">
         <div>
           <div class="section-title" style="margin:0">Negócio e mensagens ao cliente</div>
-          <small>Dados usados nos contactos públicos da Loja e do Catálogo e nos documentos gerados pela ArtEssencia.</small>
+          <small>Dados usados nos contactos públicos do Catálogo Digital e nos documentos gerados pela ArtEssencia.</small>
         </div>
       </div>
       <div class="form-grid settings-form-grid-v1732">
         <div class="field span2"><label for="businessNameInput">Nome comercial</label><input id="businessNameInput" placeholder="ArtEssencia"></div>
         <div class="field span2"><label for="businessLegalNameV140">Nome legal / titular</label><input id="businessLegalNameV140" placeholder="Nome completo ou denominação legal"></div>
         <div class="field"><label for="businessTaxIdV140">NIF / NIPC</label><input id="businessTaxIdV140" inputmode="numeric" maxlength="9" placeholder="123456789"></div>
-        <div class="field"><label for="businessPhone">WhatsApp / Telemóvel público</label><input id="businessPhone" inputmode="tel" maxlength="9" placeholder="9xxxxxxxx" aria-describedby="businessPhoneAjuda"><small id="businessPhoneAjuda" class="muted">Usado nos contactos da Loja e do Catálogo e também como número MB Way, quando aplicável.</small></div>
+        <div class="field"><label for="businessPhone">WhatsApp / Telemóvel público</label><input id="businessPhone" inputmode="tel" maxlength="9" placeholder="9xxxxxxxx" aria-describedby="businessPhoneAjuda"><small id="businessPhoneAjuda" class="muted">Usado nos contactos do Catálogo Digital e também como número MB Way, quando aplicável.</small></div>
         <div class="field span2"><label for="businessEmailV140">Email comercial</label><input id="businessEmailV140" type="email" placeholder="geral@exemplo.pt"></div>
         <div class="field span2"><label for="businessAddressV140">Morada</label><input id="businessAddressV140" placeholder="Rua, número e localidade"></div>
         <div class="field"><label for="businessPostalCodeV140">Código postal</label><input id="businessPostalCodeV140" placeholder="0000-000"></div>
@@ -5675,10 +5675,10 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="reports-hero card">
       <div>
         <div class="section-title" style="margin:0">Estatísticas Digitais</div>
-        <small>Visitas e interações da Loja e do Catálogo, sempre apresentadas separadamente.</small>
+        <small>Visitas e interações do Catálogo Digital e do histórico da antiga Loja, apresentadas separadamente.</small>
       </div>
       <div class="reports-actions">
-        <button class="btn" id="digitalStatsShopBtnV1795" onclick="setDigitalStatsSourceV1795('shop')">Loja</button>
+        <button class="btn" id="digitalStatsShopBtnV1795" onclick="setDigitalStatsSourceV1795('shop')">Loja (histórico)</button>
         <button class="btn" id="digitalStatsCatalogBtnV1795" onclick="setDigitalStatsSourceV1795('catalog')">Catálogo</button>
         <button class="btn primary" onclick="loadDigitalStatsV1795(true)">Atualizar</button>
       </div>
