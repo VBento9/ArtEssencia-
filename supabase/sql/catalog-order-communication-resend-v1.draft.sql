@@ -179,3 +179,27 @@ begin
 end $$;
 revoke all on function public.artessencia_catalog_communication_history_v3(uuid[]) from public,anon,authenticated;
 grant execute on function public.artessencia_catalog_communication_history_v3(uuid[]) to authenticated;
+
+-- Final server-side authorization immediately before contacting the provider.
+create or replace function public.artessencia_authorize_catalog_send_v1(p_request uuid,p_lease uuid,p_recipient text) returns boolean
+language sql stable security definer set search_path='' as $$
+ select exists(
+  select 1 from ae_promo_private.catalog_receipt_queue_v1 c
+  join public.artessencia_shop_event_requests r on r.request_id=c.request_id and r.user_id=c.user_id
+  where c.request_id=p_request and c.lease_token=p_lease and c.status='processing' and c.lease_until>now()
+  and c.recipient=p_recipient and r.email=c.recipient and r.status<>'dismissed'
+  and (c.kind='receipt' or (c.kind='confirmation' and r.status='converted' and exists(
+   select 1 from public.artessencia_v1_orders o
+   where o.user_id=r.user_id and o.id::text=r.personalization->>'linked_order_rid'
+   and o.status in ('Confirmada','Em produção','Pronta','Entregue')
+   and o.data->>'email'=c.recipient
+   and o.data->'items' is not distinct from c.snapshot#>'{order,items}'
+   and o.data->'total' is not distinct from c.snapshot#>'{order,total}'
+   and coalesce(nullif(o.data->'discountTotal','null'::jsonb),'0'::jsonb) is not distinct from coalesce(nullif(c.snapshot#>'{order,discountTotal}','null'::jsonb),'0'::jsonb)
+   and o.data->'delivery' is not distinct from c.snapshot#>'{order,delivery}'
+   and o.data->'payment' is not distinct from c.snapshot#>'{order,payment}'
+  )))
+ );
+$$;
+revoke all on function public.artessencia_authorize_catalog_send_v1(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.artessencia_authorize_catalog_send_v1(uuid,uuid,text) to service_role;
