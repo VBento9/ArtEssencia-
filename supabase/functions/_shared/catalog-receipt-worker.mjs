@@ -5,7 +5,13 @@ export async function processCatalogReceipt(job,deps){
   return outcome;
  };
  let receipt;
- try{receipt=deps.build(job.snapshot);if(receipt.requestId!==job.request_id)throw Error("snapshot_mismatch");}
+ try{
+  receipt=deps.build(job.snapshot);
+  if(receipt.requestId!==job.request_id)throw Error("snapshot_mismatch");
+  const sendNo=job.send_no??1;
+  if(!Number.isInteger(sendNo)||sendNo<1||sendNo>3)throw Error("invalid_send_no");
+  if(sendNo>1)receipt={...receipt,idempotencyKey:receipt.idempotencyKey+"/resend/"+sendNo};
+ }
  catch{return settle("review",null,"invalid_snapshot");}
  let response,data;
  try{response=await deps.send(receipt);data=await response.json().catch(()=>({}));}
