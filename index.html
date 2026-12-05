@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.222">
+<meta name="artessencia-version" content="1.9.223">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -22,6 +22,20 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 #products .catalog-classification-info-v191{display:block;font-size:11px;color:#756654;align-self:center}
 #products .product-catalog-label-v191{display:block;margin-top:4px;color:#74604d}
 @media(max-width:650px){.product-browse-actions-v191 button{width:100%}.product-theme-tags-v191 button{min-height:36px}.catalog-classification-info-v191{width:100%}}
+</style>
+<style id="receivables-overview-style-v19223">
+.business-account #receivablesOverviewV19223{display:none!important}
+#cash #receivablesOverviewV19223{min-width:0;scroll-margin-top:90px}
+#cash #receivablesTotalsV19223{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+#cash #receivablesTotalsV19223 .card{min-width:0;overflow-wrap:anywhere}
+#cash .receivables-filters-v19223{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px}
+#cash .receivables-filters-v19223 input,#cash .receivables-filters-v19223 select{width:100%;min-height:44px}
+#cash #receivablesOverviewV19223 .tablewrap{max-width:100%;overflow-x:auto}
+#cash #receivablesOverviewV19223 table{min-width:760px}
+#cash #receivablesOverviewV19223 td:nth-child(5),#cash #receivablesOverviewV19223 td:nth-child(6),#cash #receivablesOverviewV19223 td:nth-child(7){white-space:nowrap;font-variant-numeric:tabular-nums}
+#cash #receivablesOverviewV19223 button{min-height:44px}
+@media(max-width:600px){#cash #receivablesTotalsV19223{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:320px){#cash #receivablesTotalsV19223{grid-template-columns:1fr}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
@@ -3779,6 +3793,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="section-title">Encomendas pendentes</div>
     <div class="tablewrap"><table><thead><tr><th>N.º</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Pago</th><th>Estado</th></tr></thead><tbody id="pendingOrders"></tbody></table></div>
     <div class="section-title">Valores a receber</div>
+    <small>Resumo do período selecionado · até 12 encomendas. Para consultar o saldo global, abre Contas a receber.</small>
     <button class="btn" type="button" onclick="openReceivablesOverviewV19223()">Consultar todas as contas a receber</button>
     <div class="tablewrap"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Entrega</th><th>Total</th><th>Recebido</th><th>Falta</th><th>Ações</th></tr></thead><tbody id="receivablesBody"></tbody></table></div>
     <div class="section-title">Orçamentos a acompanhar</div>
@@ -5536,14 +5551,14 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     </div>
 
     <div class="grid4 cash-kpis" id="cashKpis"></div>
-<section class="card" id="receivablesOverviewV19223" style="margin-top:12px">
-  <div class="section-title">Contas a receber</div>
+<section class="card" id="receivablesOverviewV19223" aria-labelledby="receivablesHeadingV19223" style="margin-top:12px">
+  <div class="section-title" id="receivablesHeadingV19223">Contas a receber</div>
   <small>Saldo global de encomendas confirmadas, independentemente do período do Caixa. Não representa dinheiro já recebido.</small>
   <div class="grid4 cash-kpis" id="receivablesTotalsV19223" style="margin:12px 0"></div>
-  <div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Nome ou número da encomenda"></div>
-  <div class="field"><label for="receivablesGroupV19223">Situação</label><select id="receivablesGroupV19223" onchange="renderReceivablesOverviewV19223()"><option value="">Todas</option><option value="delivered">Entregues por liquidar</option><option value="ready">Prontas por liquidar</option><option value="future">Confirmadas / em produção</option></select></div>
+  <div class="receivables-filters-v19223"><div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Nome ou número da encomenda"></div>
+  <div class="field"><label for="receivablesGroupV19223">Situação</label><select id="receivablesGroupV19223" onchange="renderReceivablesOverviewV19223()"><option value="">Todas</option><option value="delivered">Entregues por liquidar</option><option value="ready">Prontas por liquidar</option><option value="future">Confirmadas / em produção</option></select></div></div>
   <p id="receivablesNoteV19223" role="status"></p>
-  <div class="tablewrap"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Estado</th><th>Entrega</th><th>Total</th><th>Recebido</th><th>Falta</th><th>Ações</th></tr></thead><tbody id="receivablesRowsV19223"></tbody></table></div>
+  <div class="tablewrap" tabindex="0" role="region" aria-label="Lista de contas a receber; desloca horizontalmente para ver todas as colunas"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Estado</th><th>Entrega</th><th>Total</th><th>Recebido</th><th>Falta</th><th>Ações</th></tr></thead><tbody id="receivablesRowsV19223"></tbody></table></div>
 </section>
 
     <section class="card cash-form-card cash-register-v1723" style="margin-top:10px">
@@ -6501,7 +6516,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.222';
+const APP_VERSION='1.9.223';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9891,7 +9906,7 @@ function renderReceivablesOverviewV19223(){
 }
 
 function renderCash(){
- renderReceivablesOverviewV19223();
+ if(!businessAccountMode)renderReceivablesOverviewV19223();
  ensureRecordIds();
  ensureOrderPaymentCashLedger(db);
  const saleEntries=db.cash.filter(x=>['order_payment','quote_payment'].includes(x.source)&&x.type==='Entrada').reduce((s,x)=>s+(Number(x.value)||0),0);
