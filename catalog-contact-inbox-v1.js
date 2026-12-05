@@ -9,6 +9,8 @@
  if(!root||!state||!button)return;
  let pending=false,records=[],capacityRecords=[],capacityOwner='',capacityReady=false;
  let noticeOwner='',noticeSeen=new Set();
+ let receiptStates=new Map(),receiptHistory=new Map(),receiptStatusReady=false;
+ const communicationRetryPending=new Set();
  function element(tag,text,css){
   const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);
   if(css)node.style.cssText=css;return node;
@@ -41,6 +43,91 @@
  function line(parent,title,value){
   const p=element('p',undefined,'margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45');
   const label=element('strong',title+' ');p.append(label,document.createTextNode(String(value||'—')));parent.append(p);
+ }
+ function receiptLabel(row,ready,state,kind='receipt'){
+  if(!row.email)return 'Sem email registado';
+  if(!ready)return 'Estado indisponível — atualiza os pedidos';
+  if(!state)return kind==='confirmation'&&['new','reviewing'].includes(row.status)?'Aguarda confirmação da encomenda':'Sem registo de envio automático';
+  const labels={pending:'A aguardar envio',processing:'Envio em processamento',retry:'Nova tentativa prevista',sent:'Enviado ao fornecedor de email',review:'Requer revisão manual'};
+  return (labels[state.status]||'Estado por confirmar')+(Number.isInteger(state.attempts)&&state.attempts>0?' · '+state.attempts+' tentativa(s)':'');
+ }
+ async function refreshReceiptStates(c,rows){
+  receiptStates=new Map();receiptHistory=new Map();receiptStatusReady=false;
+  const ids=rows.filter(isOrder).map(r=>r.request_id).filter(Boolean);
+  if(!ids.length){receiptStatusReady=true;return;}
+  try{
+   const {data,error}=await c.rpc('artessencia_catalog_communication_history_v3',{p_requests:ids.slice(0,100)});
+   if(error||!Array.isArray(data))return;
+   const requested=new Set(ids);
+   for(const r of data){
+    if(!requested.has(r.request_id)||!['receipt','confirmation'].includes(r.kind)||!Number.isInteger(r.send_no)||r.send_no<1||r.send_no>3)continue;
+    const key=r.request_id+':'+r.kind;
+    const history=receiptHistory.get(key)||[];
+    if(!history.some(h=>h.send_no===r.send_no))history.push(r);
+    history.sort((a,b)=>a.send_no-b.send_no);
+    receiptHistory.set(key,history);receiptStates.set(key,history[history.length-1]);
+   }
+   receiptStatusReady=true;
+  }catch{/* Receipt metadata must not block the order inbox. */}
+ }
+ function canRequestCommunicationRetry(row,ready,state){
+  return !!(row.email&&ready&&state&&['retry','review'].includes(state.status)&&Number.isInteger(state.attempts)&&state.attempts>0&&state.attempts<6);
+ }
+ async function requestCommunicationRetry(row,kind){
+  const key=row.request_id+':'+kind;
+  if(communicationRetryPending.has(key)||!['receipt','confirmation'].includes(kind)||!canRequestCommunicationRetry(row,receiptStatusReady,receiptStates.get(key)))return;
+  if(!window.confirm('Solicitar nova tentativa de envio do '+(kind==='receipt'?'resumo do pedido':'email de confirmação')+'? O servidor verificará se ainda é possível fazê-lo em segurança.'))return;
+  communicationRetryPending.add(key);render();
+  try{
+   const {c,user}=await client();
+   if(user.id!==row.user_id)throw Error('owner_changed');
+   const {data,error}=await c.rpc('artessencia_retry_catalog_communication_v1',{p_request:row.request_id,p_kind:kind});
+   if(error)throw error;
+   if(data===true)toast('Nova tentativa solicitada. O email ainda não foi enviado.');
+   else toast('Não foi possível solicitar nova tentativa em segurança. Consulta o estado ou contacta o cliente manualmente.');
+  }catch{toast('Não foi possível confirmar a solicitação. Atualiza os pedidos antes de repetir.');}
+  finally{communicationRetryPending.delete(key);await load();render();}
+ }
+ function canRequestCommunicationResend(row,ready,state,now=Date.now()){
+  return !!(row.email&&row.status!=='dismissed'&&ready&&state?.status==='sent'&&Number.isInteger(state.send_no)&&state.send_no>=1&&state.send_no<3&&Number.isFinite(Date.parse(state.updated_at))&&Date.parse(state.updated_at)<=now-120000);
+ }
+ async function requestCommunicationResend(row,kind){
+  const key=row.request_id+':'+kind,state=receiptStates.get(key);
+  if(communicationRetryPending.has(key)||!['receipt','confirmation'].includes(kind)||!canRequestCommunicationResend(row,receiptStatusReady,state))return;
+  if(!window.confirm('Reenviar o '+(kind==='receipt'?'resumo original do pedido':'email de confirmação')+' para '+row.email+'? Será criado um novo envio, preservando o histórico.'))return;
+  communicationRetryPending.add(key);render();
+  try{
+   const {c,user}=await client();
+   if(user.id!==row.user_id)throw Error('owner_changed');
+   const {data,error}=await c.rpc('artessencia_resend_catalog_communication_v1',{p_request:row.request_id,p_kind:kind,p_expected_send_no:state.send_no});
+   if(error)throw error;
+   if(data===true)toast('Reenvio solicitado. O email ainda não foi enviado.');
+   else toast('Reenvio não autorizado: verifica o estado, os dados da encomenda ou o limite de reenvios.');
+  }catch{toast('Não foi possível confirmar o pedido de reenvio. Atualiza antes de repetir.');}
+  finally{communicationRetryPending.delete(key);await load();render();}
+ }
+ function renderCommunicationStatus(card,row,kind){
+  const key=row.request_id+':'+kind,state=receiptStates.get(key);
+  line(card,kind==='receipt'?'Resumo por email:':'Confirmação por email:',receiptLabel(row,receiptStatusReady,state,kind));
+  const history=receiptHistory.get(key)||[];
+  if(history.length>1){
+   const details=element('details'),summary=element('summary','Histórico de envios ('+history.length+')');details.append(summary);
+   for(const h of history){
+    const stamp=Number.isFinite(Date.parse(h.updated_at))?new Date(h.updated_at).toLocaleString('pt-PT'):'Data indisponível';
+    line(details,h.send_no===1?'Original:':'Reenvio '+(h.send_no-1)+':',receiptLabel(row,true,h,kind)+' · '+stamp);
+   }
+   card.append(details);
+  }
+  if(canRequestCommunicationResend(row,receiptStatusReady,state)){
+   const b=element('button',kind==='receipt'?'Reenviar resumo':'Reenviar confirmação');
+   b.type='button';b.className='btn';b.disabled=communicationRetryPending.has(key);
+   b.onclick=()=>void requestCommunicationResend(row,kind);card.append(b);
+  }
+  if(canRequestCommunicationRetry(row,receiptStatusReady,state)){
+   const b=element('button',kind==='receipt'?'Nova tentativa — resumo':'Nova tentativa — confirmação');
+   b.type='button';b.className='btn';b.disabled=communicationRetryPending.has(key);
+   b.onclick=()=>void requestCommunicationRetry(row,kind);card.append(b);
+  }
  }
  function message(kind){
   return kind==='order'?'Encomenda do Catálogo':kind==='favorites'?'Informações sobre favoritos':kind==='general'?'Contacto geral':'Pedido de informação';
@@ -83,6 +170,7 @@
    line(card,'Mensagem:',r.notes||'');
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
+    if(orderGroup){renderCommunicationStatus(card,r,'receipt');renderCommunicationStatus(card,r,'confirmation');}
    const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
    const reply=businessReplyLink(r,navigator.userAgent);
    if(reply){
@@ -290,7 +378,7 @@
   try{
    const {c,user}=await client();
    if(capacityOwner!==user.id){capacityRecords=[];capacityReady=false;capacityOwner=user.id;}
-   if(records.some(r=>r.user_id!==user.id)){records=[];render();}
+   if(records.some(r=>r.user_id!==user.id)){records=[];receiptStates=new Map();receiptHistory=new Map();receiptStatusReady=false;render();}
    const {data,error}=await c.from('artessencia_shop_event_requests')
     .select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date')
     .eq('user_id',user.id)
@@ -298,6 +386,7 @@
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
    records=Array.isArray(data)?data:[];
+    await refreshReceiptStates(c,records);
    const projected=[];let offset=0;
    for(;;){
     const {data:page,error:projectionError}=await c.from('artessencia_shop_event_requests')
@@ -313,7 +402,7 @@
    notifyNewOrder();
    state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
-  }catch(e){capacityReady=false;records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
+  }catch(e){capacityReady=false;records=[];receiptStates=new Map();receiptHistory=new Map();receiptStatusReady=false;render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
   finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
  }
  async function changeStatus(row,status){
