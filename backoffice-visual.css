@@ -934,7 +934,6 @@
   .app #campaigns .campaign-card .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  }
  @container (max-width: 590px) {
-  .app #catalogDigital .catalog-center-workflow{grid-template-columns:repeat(2,minmax(0,1fr))}
   .app #commercialCalendar .commercial-tools-v1850{grid-template-columns:minmax(0,1fr)}
   .app #email .email177-toolbar{grid-template-columns:minmax(0,1fr) auto}
   .app #email .email1711-search-meta{grid-column:1/-1}
@@ -947,7 +946,6 @@
   .app #delivery #deliveryZonesFormV197{grid-template-columns:minmax(0,1fr)}
   .app #delivery #deliveryZonesRowsV197 p{grid-template-columns:minmax(0,1fr)}
   .app #campaigns .campaign-card .form-grid{grid-template-columns:minmax(0,1fr)}
-  .app #campaigns .campaign-links-v1856{grid-template-columns:repeat(2,minmax(0,1fr))}
   .app #commercialCalendar .commercial-kpis-v1850{grid-template-columns:minmax(0,1fr)}
   .app #email .email177-toolbar{grid-template-columns:minmax(0,1fr)}
   .app #email .email177-tabs,.app #email .email1711-search-meta{grid-column:1}
@@ -1368,7 +1366,6 @@
   .app #digitalStats #launchCampaignCardV1813 .form-grid{grid-template-columns:minmax(0,1fr)!important}
   .app #email .email1715-compose-body .form-grid>.field,
   .app #digitalStats #launchCampaignCardV1813 .form-grid>.field{grid-column:1/-1}
-  .app #publication .publication-search-card-v1925 .publication-tools-v1812{grid-template-columns:minmax(0,1fr)}
   .app #publication .publication-search-card-v1925 .publication-shortcuts-v1926{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .app #publication .publication-shortcuts-label-v1926{grid-column:1/-1}
   .app #publication .publication-shortcuts-v1926>.btn{width:100%}
