@@ -38,8 +38,11 @@ export function buildCatalogReceipt(request){
  lines.push('');
  if(quote)lines.push(subtotal>0?'Subtotal dos artigos com preço definido: '+money(total):'Preço sob consulta.','Total final a confirmar.');
  else lines.push('Total estimado dos artigos: '+money(total));
- const date=String(request.event_date??p.requested_delivery_date??'');
- if(/^\d{4}-\d{2}-\d{2}$/.test(date))lines.push((p.capacity_mode==='completion_v1'?'Previsão de conclusão: ':'Data indicada no pedido: ')+date.split('-').reverse().join('/'));
+ const capacity=p.catalogCapacityV1;
+ const date=String(p.capacity_mode==='completion_v1'?(capacity?.estimatedDate??''):(request.event_date??p.requested_delivery_date??''));
+ if(p.capacity_mode==='completion_v1'&&capacity?.quote===true)lines.push('Previsão de conclusão: Sob consulta');
+ else if(/^\d{4}-\d{2}-\d{2}$/.test(date))lines.push((p.capacity_mode==='completion_v1'?'Previsão de conclusão: ':'Data indicada no pedido: ')+date.split('-').reverse().join('/'));
+ else if(p.capacity_mode==='completion_v1')lines.push('Previsão de conclusão: A confirmar');
  if(clean(request.notes,1500))lines.push('','Observações do pedido: '+clean(request.notes,1500));
  lines.push('','A data de entrega ou levantamento será combinada posteriormente. O envio deste pedido não implica pagamento nem constitui aceitação da encomenda.','','ArtEssencia — Ateliê Artesanal');
  return {to,subject:'ArtEssencia | Pedido recebido '+ref,text:lines.join('\n'),requestId:id,idempotencyKey:'catalog-receipt/'+id,templateKind:'catalog_order_received'};
