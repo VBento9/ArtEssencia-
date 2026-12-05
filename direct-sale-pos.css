@@ -29,3 +29,30 @@
 #readyList summary img{vertical-align:middle;margin-right:7px}
 #readyList summary small{display:block;margin-top:4px}
 #readyList details p{margin:4px 0;font-size:12px}
+
+/* Consolidação UI/UX: venda direta e produtos acabados, apenas ecrã. */
+@media screen {
+ #directSalePOS,#readyStockDialog {box-sizing:border-box;max-height:94vh;max-height:94dvh}
+ #directSalePOS .pos-body,#readyStockDialog .ready-body {min-width:0}
+ #directSalePOS header>div,#readyStockDialog header>div {min-width:0;overflow-wrap:anywhere}
+ #directSalePOS header .btn,#readyStockDialog header .btn,#directSalePOS nav .btn {min-height:44px;white-space:normal}
+ #directSalePOS :is(input:not([type=checkbox]),select),#readyStockDialog :is(input:not([type=checkbox]),select) {min-height:44px;max-width:100%;box-sizing:border-box}
+ #directSalePOS .pos-products {grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr))}
+ #directSalePOS .pos-product small {font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+ #directSalePOS .pos-checkout {container-type:inline-size}
+ #directSalePOS .pos-line {min-width:0;gap:8px;grid-template-columns:minmax(0,1fr) repeat(4,auto)}
+ #directSalePOS .pos-line>.btn {min-width:44px;min-height:44px}
+ #directSalePOS .pos-line>span {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ #directSalePOS .pos-total {flex-wrap:wrap;gap:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+ #directSalePOS .pos-confirm,#readyStockDialog .ready-confirm {min-height:44px;font-size:12px;line-height:1.45}
+ #directSalePOS .pos-confirm input,#readyStockDialog .ready-confirm input {flex:0 0 18px;width:18px;height:18px}
+ #posFinish,#readySubmit {min-height:48px;white-space:normal;overflow-wrap:anywhere}
+ #readyList summary {min-height:44px;line-height:1.45}
+ #directSalePOS :is(button,input,select):focus-visible,#readyStockDialog :is(button,input,select,summary):focus-visible {outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 380px) {
+  #directSalePOS .pos-line {grid-template-columns:repeat(3,minmax(0,1fr));align-items:center}
+  #directSalePOS .pos-line>strong,#directSalePOS .pos-line>span:nth-child(2) {grid-column:1/-1}
+  #directSalePOS .pos-line>.btn {width:100%;min-width:0}
+  #directSalePOS .pos-line>span:nth-child(4) {text-align:center}
+ }
+}
