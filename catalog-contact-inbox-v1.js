@@ -43,10 +43,10 @@
   const p=element('p',undefined,'margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45');
   const label=element('strong',title+' ');p.append(label,document.createTextNode(String(value||'—')));parent.append(p);
  }
- function receiptLabel(row,ready,state){
+ function receiptLabel(row,ready,state,kind='receipt'){
   if(!row.email)return 'Sem email registado';
   if(!ready)return 'Estado indisponível — atualiza os pedidos';
-  if(!state)return 'Sem registo de envio automático';
+  if(!state)return kind==='confirmation'&&['new','reviewing'].includes(row.status)?'Aguarda confirmação da encomenda':'Sem registo de envio automático';
   const labels={pending:'A aguardar envio',processing:'Envio em processamento',retry:'Nova tentativa prevista',sent:'Enviado ao fornecedor de email',review:'Requer revisão manual'};
   return (labels[state.status]||'Estado por confirmar')+(Number.isInteger(state.attempts)&&state.attempts>0?' · '+state.attempts+' tentativa(s)':'');
  }
@@ -55,10 +55,10 @@
   const ids=rows.filter(isOrder).map(r=>r.request_id).filter(Boolean);
   if(!ids.length){receiptStatusReady=true;return;}
   try{
-   const {data,error}=await c.rpc('artessencia_catalog_receipt_status_v1',{p_requests:ids.slice(0,100)});
+   const {data,error}=await c.rpc('artessencia_catalog_communication_status_v2',{p_requests:ids.slice(0,100)});
    if(error||!Array.isArray(data))return;
    const requested=new Set(ids);
-   receiptStates=new Map(data.filter(r=>requested.has(r.request_id)).map(r=>[r.request_id,r]));
+   receiptStates=new Map(data.filter(r=>requested.has(r.request_id)&&['receipt','confirmation'].includes(r.kind)).map(r=>[r.request_id+':'+r.kind,r]));
    receiptStatusReady=true;
   }catch{/* Receipt metadata must not block the order inbox. */}
  }
@@ -103,7 +103,7 @@
    line(card,'Mensagem:',r.notes||'');
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
-    if(orderGroup)line(card,'Resumo por email:',receiptLabel(r,receiptStatusReady,receiptStates.get(r.request_id)));
+    if(orderGroup){line(card,'Resumo por email:',receiptLabel(r,receiptStatusReady,receiptStates.get(r.request_id+':receipt')));line(card,'Confirmação por email:',receiptLabel(r,receiptStatusReady,receiptStates.get(r.request_id+':confirmation'),'confirmation'));}
    const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
    const reply=businessReplyLink(r,navigator.userAgent);
    if(reply){
