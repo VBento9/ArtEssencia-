@@ -9,6 +9,7 @@
  if(!root||!state||!button)return;
  let pending=false,records=[],capacityRecords=[],capacityOwner='',capacityReady=false;
  let noticeOwner='',noticeSeen=new Set();
+ let receiptStates=new Map(),receiptStatusReady=false;
  function element(tag,text,css){
   const node=document.createElement(tag);if(text!==undefined)node.textContent=String(text);
   if(css)node.style.cssText=css;return node;
@@ -41,6 +42,25 @@
  function line(parent,title,value){
   const p=element('p',undefined,'margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.45');
   const label=element('strong',title+' ');p.append(label,document.createTextNode(String(value||'—')));parent.append(p);
+ }
+ function receiptLabel(row,ready,state){
+  if(!row.email)return 'Sem email registado';
+  if(!ready)return 'Estado indisponível — atualiza os pedidos';
+  if(!state)return 'Sem registo de envio automático';
+  const labels={pending:'A aguardar envio',processing:'Envio em processamento',retry:'Nova tentativa prevista',sent:'Enviado ao fornecedor de email',review:'Requer revisão manual'};
+  return (labels[state.status]||'Estado por confirmar')+(Number.isInteger(state.attempts)&&state.attempts>0?' · '+state.attempts+' tentativa(s)':'');
+ }
+ async function refreshReceiptStates(c,rows){
+  receiptStates=new Map();receiptStatusReady=false;
+  const ids=rows.filter(isOrder).map(r=>r.request_id).filter(Boolean);
+  if(!ids.length){receiptStatusReady=true;return;}
+  try{
+   const {data,error}=await c.rpc('artessencia_catalog_receipt_status_v1',{p_requests:ids.slice(0,100)});
+   if(error||!Array.isArray(data))return;
+   const requested=new Set(ids);
+   receiptStates=new Map(data.filter(r=>requested.has(r.request_id)).map(r=>[r.request_id,r]));
+   receiptStatusReady=true;
+  }catch{/* Receipt metadata must not block the order inbox. */}
  }
  function message(kind){
   return kind==='order'?'Encomenda do Catálogo':kind==='favorites'?'Informações sobre favoritos':kind==='general'?'Contacto geral':'Pedido de informação';
@@ -83,6 +103,7 @@
    line(card,'Mensagem:',r.notes||'');
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
+    if(orderGroup)line(card,'Resumo por email:',receiptLabel(r,receiptStatusReady,receiptStates.get(r.request_id)));
    const actions=element('div',undefined,'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px');
    const reply=businessReplyLink(r,navigator.userAgent);
    if(reply){
@@ -290,7 +311,7 @@
   try{
    const {c,user}=await client();
    if(capacityOwner!==user.id){capacityRecords=[];capacityReady=false;capacityOwner=user.id;}
-   if(records.some(r=>r.user_id!==user.id)){records=[];render();}
+   if(records.some(r=>r.user_id!==user.id)){records=[];receiptStates=new Map();receiptStatusReady=false;render();}
    const {data,error}=await c.from('artessencia_shop_event_requests')
     .select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date')
     .eq('user_id',user.id)
@@ -298,6 +319,7 @@
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
    records=Array.isArray(data)?data:[];
+    await refreshReceiptStates(c,records);
    const projected=[];let offset=0;
    for(;;){
     const {data:page,error:projectionError}=await c.from('artessencia_shop_event_requests')
@@ -313,7 +335,7 @@
    notifyNewOrder();
    state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
-  }catch(e){capacityReady=false;records=[];render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
+  }catch(e){capacityReady=false;records=[];receiptStates=new Map();receiptStatusReady=false;render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
   finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
  }
  async function changeStatus(row,status){
