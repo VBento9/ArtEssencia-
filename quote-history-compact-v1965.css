@@ -89,3 +89,18 @@
   #quotes .quotes-history-card-v1730 .qh-secondary-1965{grid-template-columns:minmax(0,1fr)}
  }
 }
+
+/* Consolidação UI/UX — ações e paginação do histórico de Orçamentos. */
+@media screen {
+ #quotes .quotes-history-card-v1730 .qh-toolbar-1965 :is(input,select),
+ #quotes .quotes-history-card-v1730 .quotes-history-table-v1730 tbody td:nth-child(7) select,
+ #quotes .quotes-history-card-v1730 .qh-more-1965>summary{min-height:44px;box-sizing:border-box;min-width:0;max-width:100%}
+ #quotes .quotes-history-card-v1730 .quotes-history-table-v1730 tbody td:nth-child(8) button,
+ #quotes .quotes-history-card-v1730 .qh-nav-1965 button{min-height:44px!important;max-width:100%;overflow-wrap:anywhere;white-space:normal!important}
+ #quotes .quotes-history-card-v1730 .qh-nav-1965{flex-wrap:wrap;gap:8px}
+ #quotes .quotes-history-card-v1730 :is(button,input,select,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 540px) {
+  #quotes .quotes-history-card-v1730 .qh-more-1965>summary{width:100%}
+  #quotes .quotes-history-card-v1730 .qh-secondary-1965 .danger{grid-column:1/-1;margin-left:0}
+ }
+}
