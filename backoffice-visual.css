@@ -1112,7 +1112,8 @@
  .ae-catalog-action-group > .ae-catalog-action-main,
  .ae-catalog-action-group > .ae-catalog-action-danger {grid-column:1/-1}
  .ae-catalog-action-group > .ae-catalog-action-main {min-height:48px}
- .ae-catalog-action-group > .ae-catalog-action-danger {
+ .ae-catalog-action-group > .btn.ae-catalog-action-danger,
+ .app .main .ae-catalog-action-group > .btn.ae-catalog-action-danger {
   color:#87382e;
   background:#fff3ef;
   border:1px solid #bc8073;
@@ -1121,4 +1122,25 @@
  #catalogOrderReviewV1 {max-inline-size:min(580px,94vw);overflow-wrap:anywhere}
  #catalogOrderReviewV1 :is(input:not([type=checkbox]),select,textarea) {min-width:0;max-width:100%;box-sizing:border-box}
  #catalogOrderReviewV1 input[type=checkbox] {width:auto;min-width:0;flex:0 0 auto}
+}
+
+/* BO-05: fit the available dashboard width, not just the viewport width.
+ * Keep the chart and tables scrollable locally instead of clipping the document. */
+@media screen {
+ .app #dashboard {container-type:inline-size;min-inline-size:0}
+ .app #dashboard > :is(.card,.tablewrap,.dashboard-hero,.dashboard-ops-strip,.dashboard-daily,.dashboard-kpis,.dashboard-actions,.dashboard-profitability-v1769) {min-inline-size:0;max-inline-size:100%}
+ .app #dashboard .dashboard-period {min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+ .app #dashboard .dashboard-period :is(input,select) {min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+ .app #dashboard .dashboard-hero > div:first-child {min-inline-size:0;overflow-wrap:anywhere}
+ .app #dashboard .tablewrap {overflow-x:auto;overscroll-behavior-inline:contain}
+ .app #dashboard .trend {min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-x:auto;overscroll-behavior-inline:contain}
+ .app #dashboard .trend-col {min-inline-size:0}
+ @container (max-width: 650px) {
+  .app #dashboard .dashboard-hero {align-items:stretch;flex-direction:column}
+  .app #dashboard .dashboard-period {width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #dashboard .dashboard-update {grid-column:1/-1;min-width:0;white-space:normal}
+ }
+ @container (max-width: 330px) {
+  .app #dashboard .dashboard-period {grid-template-columns:minmax(0,1fr)}
+ }
 }
