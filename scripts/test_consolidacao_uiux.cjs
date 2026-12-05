@@ -56,6 +56,48 @@ fs.mkdirSync(evidence,{recursive:true});
   }
   fs.writeFileSync(evidence+'/medidas.json',JSON.stringify(summary,null,2));
   console.log('Dashboard a 800 px:',summary.filter(r=>r.largura===800&&r.id==='dashboard'));
+  // BO-05: enforce the previously reported overflow instead of only logging it.
+  const tablet=summary.filter(r=>r.largura===800&&r.id==='dashboard');
+  assert.equal(tablet.length,2);
+  for(const row of tablet){
+   assert.ok(row.documento<=row.viewport+1,'BO-05: documento excede a largura: '+JSON.stringify(row));
+   assert.ok(row.conteudo<=row.modulo+1,'BO-05: conteúdo excede o módulo: '+JSON.stringify(row));
+  }
+  // Also exercise populated chart and table with long synthetic labels and amounts.
+  await page.evaluate(()=>{
+   for(const module of document.querySelectorAll('.main .screen[id]'))module.classList.toggle('active',module.id==='dashboard');
+   const trend=document.getElementById('trendChart');
+   trend.replaceChildren();
+   for(let i=0;i<12;i++){
+    const col=document.createElement('div');col.className='trend-col';
+    const value=document.createElement('span');value.className='trend-value';value.textContent='12 345,67 €';
+    const bars=document.createElement('div');bars.className='trend-bars';
+    for(const profit of [false,true]){const bar=document.createElement('div');bar.className='trend-bar'+(profit?' profit':'');bar.style.height='60%';bars.append(bar)}
+    const label=document.createElement('span');label.className='trend-label';label.textContent='Mês '+(i+1);
+    col.append(value,bars,label);trend.append(col);
+   }
+   const tr=document.createElement('tr');
+   for(const text of ['TESTE-0001','Cliente sintético com designação longa','2030-01-02','12 345,67 €','1 234,56 €','Confirmada']){const td=document.createElement('td');td.textContent=text;tr.append(td)}
+   document.getElementById('pendingOrders').replaceChildren(tr);
+  });
+  const populated=[];
+  for(const [w,h,folded] of [[320,680,false],[800,1280,false],[800,1280,true],[1200,800,false],[1200,800,true]]){
+   await page.setViewportSize({width:w,height:h});
+   await page.evaluate(v=>document.body.classList.toggle('ae-tablet-menu-collapsed',v),folded);
+   const result=await page.evaluate(()=>{
+    const d=document.getElementById('dashboard'),chart=document.getElementById('trendChart'),table=document.getElementById('pendingOrders').closest('.tablewrap');
+    const period=d.querySelector('.dashboard-period'),r=d.getBoundingClientRect();
+    const controls=[...period.querySelectorAll('input,select,button')].map(e=>{const b=e.getBoundingClientRect();return b.width>0&&b.height>0&&b.left>=r.left-1&&b.right<=r.right+1});
+    return {viewport:document.documentElement.clientWidth,documento:document.documentElement.scrollWidth,modulo:d.clientWidth,conteudo:d.scrollWidth,chartWidth:chart.clientWidth,chartContent:chart.scrollWidth,chartOverflow:getComputedStyle(chart).overflowX,tableWidth:table.clientWidth,tableContent:table.scrollWidth,controls};
+   });
+   populated.push({w,h,folded,...result});
+   assert.ok(result.documento<=result.viewport+1&&result.conteudo<=result.modulo+1,'BO-05: '+JSON.stringify(result));
+   assert.ok(result.controls.every(Boolean),'BO-05: filtros fora do módulo');
+   assert.match(result.chartOverflow,/auto|scroll/);
+   await page.screenshot({path:evidence+'/dashboard-preenchido-'+w+'-'+(folded?'recolhido':'aberto')+'.png'});
+  }
+  fs.writeFileSync(evidence+'/bo-05-preenchido.json',JSON.stringify(populated,null,2));
+  console.log('BO-05: Dashboard validado em cinco perfis com dados sintéticos');
   await page.setViewportSize({width:390,height:844});
   const opener=page.getByRole('button',{name:'Módulos',exact:true});await opener.click();
   const panel=page.getByRole('dialog',{name:'Escolher módulo'});
