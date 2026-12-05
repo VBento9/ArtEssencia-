@@ -52,16 +52,42 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     window.go=()=>{};window.showOrder=id=>window.opened=id;window.toast=()=>{};
    },{owner,width});
    await page.addScriptTag({content:fs.readFileSync('fragrance-ledger.js','utf8')});
+   await page.addStyleTag({content:fs.readFileSync('backoffice-visual.css','utf8')});
    await page.addScriptTag({content:source});
    await page.getByRole('button',{name:/Pendentes \(/}).waitFor();
    assert.doesNotMatch(await page.locator('#catalogOrderInboxV1').innerText(),/Recusada sintética/);
    assert.match(await page.locator('#catalogDirectInboxV1').innerText(),/Informação sintética/);
    assert.doesNotMatch(await page.locator('#catalogDirectInboxV1').innerText(),/Cliente sintético/);
+   // Measure the real generated groups, without accessing any production service.
+   const verifyActions=async group=>{
+    const layout=await group.evaluate(el=>{
+     const outer=el.getBoundingClientRect();
+     const children=[...el.querySelectorAll(':scope > .btn')].filter(b=>b.getClientRects().length).map(b=>{const r=b.getBoundingClientRect();return {text:b.textContent,x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,main:b.classList.contains('ae-catalog-action-main'),danger:b.classList.contains('ae-catalog-action-danger')}});
+     return {display:getComputedStyle(el).display,left:outer.left,right:outer.right,width:outer.width,children};
+    });
+    assert.equal(layout.display,'grid');
+    assert.ok(layout.children.length>0);
+    for(const b of layout.children){
+     assert.ok(b.height>=43.9,JSON.stringify(b));
+     assert.ok(b.x>=layout.left-1&&b.right<=layout.right+1,JSON.stringify(layout));
+     if(b.main||b.danger)assert.ok(Math.abs(b.width-layout.width)<=1,JSON.stringify(layout));
+    }
+    for(let i=0;i<layout.children.length;i++)for(let j=i+1;j<layout.children.length;j++){
+     const a=layout.children[i],b=layout.children[j];
+     assert.ok(a.right<=b.x+1||b.right<=a.x+1||a.bottom<=b.y+1||b.bottom<=a.y+1,'Ações sobrepostas');
+    }
+   };
+   await verifyActions(page.locator('#catalogDirectInboxV1 .ae-catalog-action-group').first());
+   await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
+
    if(width===390){
     const notice=page.locator('#catalogNewOrderNoticeV1');await notice.waitFor();
     assert.match(await notice.innerText(),/Conclusão estimada:[\s\S]*2026-12-07/);assert.doesNotMatch(await notice.innerText(),/Data pretendida/);
     await notice.getByRole('button',{name:'Rever encomenda',exact:true}).click();
     const d=page.locator('#catalogOrderReviewV1');
+    await verifyActions(d.locator('.ae-catalog-action-group'));
+    assert.equal(await d.getAttribute('aria-labelledby'),'catalogOrderReviewTitleV1');
+
     for(const [label,value] of [['Quantidade confirmada','2'],['Preço unitário (€)','8.5'],['Cor(es) acordada(s)','Bege'],['Fragrância acordada','Baunilha']]){
      const input=d.getByLabel(label).first();assert.equal(await input.inputValue(),value);assert.equal(await input.getAttribute('readonly'),'');
     }
