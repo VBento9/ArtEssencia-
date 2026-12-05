@@ -1078,3 +1078,47 @@
   .operation-warning-text { flex: 1 1 16rem; overflow-wrap: anywhere; }
 }
 @media print { .operation-warning { display: none; } }
+
+/* UI/UX consolidation: reusable action group, first applied to catalogue requests. */
+@media screen {
+ .ae-catalog-action-group {
+  --ae-action-gap:8px;
+  --ae-action-min-height:44px;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+  align-items:stretch;
+  gap:var(--ae-action-gap);
+  margin-block-start:12px;
+  min-width:0;
+ }
+ .ae-catalog-action-group > .btn {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:var(--ae-action-min-height);
+  margin:0;
+  padding:10px 12px;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+  text-decoration:none;
+ }
+ .ae-catalog-action-group > .btn[hidden] {display:none!important}
+ .ae-catalog-action-group > .ae-catalog-action-main,
+ .ae-catalog-action-group > .ae-catalog-action-danger {grid-column:1/-1}
+ .ae-catalog-action-group > .ae-catalog-action-main {min-height:48px}
+ .ae-catalog-action-group > .ae-catalog-action-danger {
+  color:#87382e;
+  background:#fff3ef;
+  border:1px solid #bc8073;
+ }
+ .ae-catalog-action-group > .btn:focus-visible {outline:3px solid #79512d;outline-offset:2px}
+ #catalogOrderReviewV1 {max-inline-size:min(580px,94vw);overflow-wrap:anywhere}
+ #catalogOrderReviewV1 :is(input:not([type=checkbox]),select,textarea) {min-width:0;max-width:100%;box-sizing:border-box}
+ #catalogOrderReviewV1 input[type=checkbox] {width:auto;min-width:0;flex:0 0 auto}
+}
