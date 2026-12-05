@@ -69,6 +69,23 @@ begin
  set status='review',last_error='retry_window_or_attempts_exhausted',lease_token=null,lease_until=null,updated_at=now()
  where status in ('retry','processing') and (lease_until is null or lease_until<=now())
  and (attempts>=6 or first_attempt_at<=now()-interval '23 hours');
+ -- Revalidate confirmation before every claim, including recovered leases.
+ update ae_promo_private.catalog_receipt_queue_v1 c
+ set status='review',last_error='confirmation_no_longer_current',lease_token=null,lease_until=null,updated_at=now()
+ where c.kind='confirmation'
+ and ((c.status in ('pending','retry') and c.next_attempt_at<=now()) or (c.status='processing' and c.lease_until<=now()))
+ and not exists(
+  select 1 from public.artessencia_shop_event_requests r
+  join public.artessencia_v1_orders o on o.user_id=r.user_id and o.id::text=r.personalization->>'linked_order_rid'
+  where r.request_id=c.request_id and r.user_id=c.user_id and r.status='converted'
+  and r.email=c.recipient and o.data->>'email'=c.recipient
+  and o.status in ('Confirmada','Em produção','Pronta','Entregue')
+  and o.data->'items' is not distinct from c.snapshot#>'{order,items}'
+  and o.data->'total' is not distinct from c.snapshot#>'{order,total}'
+  and coalesce(o.data->'discountTotal','0'::jsonb) is not distinct from coalesce(nullif(c.snapshot#>'{order,discountTotal}','null'::jsonb),'0'::jsonb)
+  and o.data->'delivery' is not distinct from c.snapshot#>'{order,delivery}'
+  and o.data->'payment' is not distinct from c.snapshot#>'{order,payment}'
+ );
  select * into q from ae_promo_private.catalog_receipt_queue_v1 candidate
  where (kind='receipt' or exists(select 1 from ae_promo_private.catalog_receipt_queue_v1 prev where prev.request_id=candidate.request_id and prev.kind='receipt' and prev.send_no=1 and prev.status in ('sent','review')))
  and ((status in ('pending','retry') and next_attempt_at<=now()) or (status='processing' and lease_until<=now()))
