@@ -26,6 +26,7 @@ Deno.serve(async(req:Request)=>{
    if(!job)break;
    const result=await processCatalogReceipt(job,{
     build:job.kind==='confirmation'?buildCatalogConfirmation:job.kind==='receipt'?buildCatalogReceipt:()=>{throw Error('unknown_kind');},
+    authorize:async(receipt:any)=>{const {data,error}=await admin.rpc("artessencia_authorize_catalog_send_v1",{p_request:job.request_id,p_lease:job.lease_token,p_recipient:receipt.to});if(error)throw Error("authorization_failed");return data===true;},
     send:(receipt:any)=>sendCatalogReceipt(receipt,config,fetch,AbortSignal.timeout(15000)),
     settle:async(args:any)=>{const {data,error}=await admin.rpc("artessencia_settle_catalog_receipt_v1",args);if(error)throw Error("settle_failed");return data===true;}
    });
