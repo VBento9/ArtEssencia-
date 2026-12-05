@@ -11,7 +11,7 @@ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,
 Deno.serve(async(req:Request)=>{
  if(req.method!=="POST")return json({ok:false,error:"method_not_allowed"},405);
  const secret=env("ARTESSENCIA_RECEIPT_WORKER_SECRET");
- if(!secret||req.headers.get("Authorization")!=="Bearer "+secret)return json({ok:false,error:"unauthorized"},401);
+ if(!secret||req.headers.get("X-ArtEssencia-Worker-Secret")!==secret)return json({ok:false,error:"unauthorized"},401);
  if(env("ARTESSENCIA_RECEIPT_WORKER_ENABLED")!=="true")return json({ok:false,error:"disabled"},503);
  const url=env("SUPABASE_URL"),key=env("SUPABASE_SERVICE_ROLE_KEY");
  const config={apiKey:env("RESEND_API_KEY"),from:env("ARTESSENCIA_EMAIL_FROM"),replyTo:env("ARTESSENCIA_EMAIL_REPLY_TO")};
