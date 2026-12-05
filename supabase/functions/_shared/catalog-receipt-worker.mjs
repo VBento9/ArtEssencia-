@@ -13,6 +13,9 @@ export async function processCatalogReceipt(job,deps){
   if(sendNo>1)receipt={...receipt,idempotencyKey:receipt.idempotencyKey+"/resend/"+sendNo};
  }
  catch{return settle("review",null,"invalid_snapshot");}
+ // Fail closed on stale authorization or unavailable authorization service.
+ if(typeof deps.authorize!=="function")throw Error("missing_send_authorization");
+ if(await deps.authorize(receipt)!==true)return settle("review",null,"send_no_longer_authorized");
  let response,data;
  try{response=await deps.send(receipt);data=await response.json().catch(()=>({}));}
  catch{return settle("retry",null,"provider_network_or_timeout");}
