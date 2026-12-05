@@ -40,3 +40,30 @@
 @media screen and (max-width:1023px){
  body:has(#orders.active) #orderDialog[open]{width:100%!important}
 }
+
+/* Consolidação UI/UX: detalhe pela largura real do painel lateral. */
+@media screen {
+ #orderDialog {box-sizing:border-box;scroll-padding-block-start:72px}
+ #orderDetail {container-type:inline-size;min-width:0}
+ #orderDetail .ae-order-detail-layout,
+ #orderDetail .ae-order-detail-section {min-width:0;max-width:100%;box-sizing:border-box}
+ #orderDetail .ae-order-detail-section>summary {min-height:44px;box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
+ #orderDetail .ae-order-detail-section>summary:focus-visible {outline:3px solid #79512d;outline-offset:2px}
+ #orderDetail .ae-order-detail-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));align-items:stretch;gap:8px}
+ #orderDetail .ae-order-detail-tools>.btn {width:100%;min-width:0;min-height:44px;max-width:100%;box-sizing:border-box;margin:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ #orderDetail .ae-order-detail-tools>.btn.primary {min-height:48px}
+ #orderDetail .totalbox>div,
+ #orderDetail .ae-material-values>div {min-width:0;overflow-wrap:anywhere}
+ #orderDetail .ae-order-price-open-v19168 {min-height:44px;max-width:100%;box-sizing:border-box}
+ #orderDetail .ae-order-price-history-v19168 summary {min-height:44px;box-sizing:border-box;padding-block:10px;overflow-wrap:anywhere}
+ @container (max-width: 620px) {
+  #orderDetail .totalbox,
+  #orderDetail .ae-material-values {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #orderDetail .cart-row:has(>.danger) {grid-template-columns:minmax(0,1fr) 60px 74px!important;gap:8px}
+  #orderDetail .cart-row>.danger {grid-column:1/-1;justify-self:end}
+ }
+ @container (max-width: 290px) {
+  #orderDetail .totalbox,
+  #orderDetail .ae-material-values {grid-template-columns:minmax(0,1fr)}
+ }
+}
