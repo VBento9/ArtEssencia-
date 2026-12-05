@@ -78,9 +78,14 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     }
    };
    await verifyActions(page.locator('#catalogDirectInboxV1 .ae-catalog-action-group').first());
-   await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
-
    if(width===390){
+    // The following two contexts deliberately reuse the converted canonical order.
+    // Measure the pending card before confirmation, including the tablet and desktop widths.
+    for(const actionWidth of [320,390,800,1280]){
+     await page.setViewportSize({width:actionWidth,height:900});
+     await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
+    }
+    await page.setViewportSize({width,height:900});
     const notice=page.locator('#catalogNewOrderNoticeV1');await notice.waitFor();
     assert.match(await notice.innerText(),/Conclusão estimada:[\s\S]*2026-12-07/);assert.doesNotMatch(await notice.innerText(),/Data pretendida/);
     await notice.getByRole('button',{name:'Rever encomenda',exact:true}).click();
@@ -151,10 +156,12 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    }else{
     await page.getByRole('button',{name:/Confirmadas \(/}).click();
     await page.getByRole('button',{name:'Ver encomenda AS-2026-9001'}).waitFor();
+    await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
     assert.equal(await page.getByRole('button',{name:'Rever e confirmar encomenda'}).count(),0);
    }
    await page.getByRole('button',{name:/Recusadas \/ arquivadas/}).click();
    assert.match(await page.locator('#catalogOrderInboxV1').innerText(),/Recusada sintética/);
+   await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
    assert.equal(await page.locator('#catalogOrderInboxV1').getByRole('button',{name:'Rever e confirmar encomenda'}).count(),0);
    assert.deepEqual(errors,[]);
    await page.close();
