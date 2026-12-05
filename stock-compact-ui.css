@@ -209,3 +209,24 @@
  }
 
 }
+
+/* Consolidação UI/UX: criação e movimentos de stock pela largura útil. */
+@media screen {
+ .app #stock :is(.stock-hero,.stock-create-section-v1736,.stock-move-section-v1721){container-type:inline-size}
+ .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736,.stock-auto-calc-v1736){min-width:0}
+ .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736)>.field{min-width:0;max-width:100%}
+ .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736) :is(input,select){min-width:0;max-width:100%;box-sizing:border-box}
+ .app #stock .stock-advanced-v1736>summary{min-height:44px;box-sizing:border-box;padding-block:12px;line-height:1.45;overflow-wrap:anywhere}
+ .app #stock .stock-auto-item-v1736{min-width:0;overflow-wrap:anywhere}
+ .app #stock .stock-auto-item-v1736 span{font-size:12px;line-height:1.4}
+ .app #stock .stock-auto-item-v1736 strong{font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums}
+ .app #stock .stock-form-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;min-width:0}
+ .app #stock .stock-form-actions>.btn{width:100%;min-width:0;min-height:44px;margin:0;white-space:normal;overflow-wrap:anywhere}
+ .app #stock :is(#stockSaveBtnV143,.stock-move-action-v1721>.btn){min-height:48px;white-space:normal}
+ @container (max-width: 500px) {
+  .app #stock .stock-tools{grid-template-columns:minmax(0,1fr)!important}
+  .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736,.stock-auto-calc-v1736){grid-template-columns:minmax(0,1fr)!important}
+  .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736)>.field{grid-column:1/-1}
+  .app #stock .stock-move-action-v1721>.btn{width:100%}
+ }
+}
