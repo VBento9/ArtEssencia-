@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { buildCatalogReceipt } from "../_shared/catalog-order-receipt.mjs";
+import { buildCatalogConfirmation } from "../_shared/catalog-order-confirmation.mjs";
 import { processCatalogReceipt, sendCatalogReceipt } from "../_shared/catalog-receipt-worker.mjs";
 
 // No browser access; dedicated scheduler secret plus explicit enable flag.
@@ -24,7 +25,7 @@ Deno.serve(async(req:Request)=>{
    if(error)throw Error("claim_failed");
    if(!job)break;
    const result=await processCatalogReceipt(job,{
-    build:buildCatalogReceipt,
+    build:job.kind==='confirmation'?buildCatalogConfirmation:job.kind==='receipt'?buildCatalogReceipt:()=>{throw Error('unknown_kind');},
     send:(receipt:any)=>sendCatalogReceipt(receipt,config,fetch,AbortSignal.timeout(15000)),
     settle:async(args:any)=>{const {data,error}=await admin.rpc("artessencia_settle_catalog_receipt_v1",args);if(error)throw Error("settle_failed");return data===true;}
    });
