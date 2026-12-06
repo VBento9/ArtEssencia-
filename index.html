@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.225">
+<meta name="artessencia-version" content="1.9.226">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6517,7 +6517,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.225';
+const APP_VERSION='1.9.226';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -8281,7 +8281,12 @@ function dashboardProductionMaterialCostV1769(order){
 }
 function dashboardOrderCostComponentsV1769(order){
  let materials=0,labor=0,fixed=0,other=0,estimated=false,missing=false;
- for(const line of (order?.items||[])){const c=dashboardLineCostComponentsV1769(line);materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;}
+ for(const [index,line] of (order?.items||[]).entries()){
+ const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,order,index);
+ const unknown=order?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0;
+ const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:false,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
+ materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
+ }
  const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
  const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
  const recordedMaterials=prod.found&&!prod.incomplete?prod.cost+(prod.includesPackaging?0:boxCost):null;
@@ -8421,7 +8426,7 @@ function sendReadyPaymentWhatsAppV20261013(id){
  openWhatsAppBusinessV1801(phone,msg);
 }
 function sendSMS(id){const o=db.orders.find(x=>x.id===id);if(!o)return;const phone=normalizePhone(o.contact);if(!phone)return toast('Cliente sem número de telemóvel');location.href='sms:'+phone+'?body='+encodeURIComponent(orderMessage(id))}
-function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const sales=os.reduce((a,o)=>a+calcOrder(o).total,0),profit=os.reduce((a,o)=>a+calcOrder(o).profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div><div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div></div><div class="trend-label">${x.label}</div></div>`).join('')}
+function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const sales=os.reduce((a,o)=>a+calcOrder(o).total,0),profit=os.some(o=>calcOrder(o).missingCost)?null:os.reduce((a,o)=>a+calcOrder(o).profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div>${x.profit===null?'':`<div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div>`}</div><div class="trend-label">${x.label}</div></div>`).join('')}
 function dashboardKpiGo(label){
  const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem estimada':'reports','Pendentes':'orders','Stock baixo':'stock'};
  go(map[label]||'dashboard');
@@ -8521,11 +8526,18 @@ function calcOrder(o){
  const useServerTotal=isOnline&&Number.isFinite(serverTotal)&&serverTotal>=0;
  const calculatedOnlineTotal=Math.max(0,subtotal+thematicExtra+fulfillmentFee-discountTotal);
  const directTotal=Math.max(0,itemsTotal-discountTotal);const total=useServerTotal?serverTotal:(isOnline?calculatedOnlineTotal:directTotal);
- const itemCost=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:(Number(line?.qty)||0)*(Number(line?.cost)||0)),0);
+ let missingCost=false;
+ const itemCost=items.reduce((sum,line,index)=>{
+  if(['quote_discount','quote_adjustment'].includes(line?.type))return sum;
+  const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,o,index);
+  if(verified)return sum+verified.total;
+  if((Number(line?.qty)||0)>0&&(!knownLineCostV20261202(line?.cost)||(o?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0)))missingCost=true;
+  return sum+(Number(line?.qty)||0)*(Number(line?.cost)||0);
+ },0);
  const boxes=Math.max(0,Number(o?.boxes)||0),boxCost=Math.max(0,Number(o?.boxCostSnapshot)||0)*boxes;
  const cost=itemCost+boxCost,profit=total-cost;
  const qty=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:Math.max(0,Number(line?.qty)||0)),0);
- return {qty,total,cost,profit,margin:total?profit/total:0,itemCost,boxCost,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+ return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
 }
 function saleProductFilterOptionsV1754(){
  const products=(db.products||[]).filter(productUsableV1803),types=new Set(),tags=new Set(),collections=new Set();
@@ -10882,7 +10894,7 @@ function showOrder(id){
  <div class="field span2"><label>Notas / personalização</label><textarea id="detailNotes" rows="3" ${produced?'disabled':''}>${escapeHtml(o.notes||'')}</textarea><small class="muted">Segue para Produção e para a ordem de produção.</small></div><div class="field"><label>&nbsp;</label><button class="btn primary" onclick="updateOrderDetails('${o.id}')">Guardar dados</button></div></div>
  ${produced?'<div class="badge warn" style="margin-top:10px">Produção já concluída: quantidades e data de entrega ficam bloqueadas.</div>':''}<div class="btnrow"><button class="btn primary" onclick="printOrderCompleteV12634('${o.id}')">🖨️ Imprimir encomenda completa</button><button class="btn" onclick="sendWhatsApp('${o.id}')">Enviar WhatsApp</button><button class="btn" onclick="shareOrderMessage('${o.id}')">Partilhar</button><button class="btn" onclick="copyOrderMessage('${o.id}')">Copiar mensagem</button></div>
  <div class="section-title">Produtos</div>${!produced&&['Pedido','Confirmada'].includes(String(o.status||'Pedido'))&&o.source!=='online_store'&&!o.voidedAt?`<div class="ae-existing-order-add-entry-v19160"><button type="button" class="btn primary" data-existing-order-add-v19160="${escapeAttr(o.id)}">+ Adicionar artigos</button><small>Antes de iniciar a produção · mantém a encomenda e os pagamentos</small></div>`:''}${o.items.map((i,ix)=>produced?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
- <div class="totalbox"><div class="mini"><span>Total</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Pago</span><strong>${euro(o.paid)}</strong></div><div class="mini"><span>Falta</span><strong>${euro(remaining)}</strong></div><div class="mini"><span>Margem</span><strong>${pct(c.margin)}</strong></div></div>
+ <div class="totalbox"><div class="mini"><span>Total</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Pago</span><strong>${euro(o.paid)}</strong></div><div class="mini"><span>Falta</span><strong>${euro(remaining)}</strong></div><div class="mini"><span>Margem</span><strong>${c.missingCost?'N/D':pct(c.margin)}</strong></div></div>
  <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Novo pagamento (€)</label><input id="detailNewPaid" type="number" min="0" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Registar pagamento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
  <div class="section-title">Anulação / eliminação</div><div class="soft-note">${o.status==='Cancelado'?'Esta encomenda está anulada e não entra nos resultados. ':''}${produced?'Produção já concluída: se anular, o stock consumido é mantido.':'Ainda não existe produção concluída.'}${canDeleteTestOrder(o)?'<br><strong>Modo Testes:</strong> podes limpar esta encomenda WEB mesmo concluída/paga. A app remove o Caixa associado e, se a produção for exclusiva desta encomenda, repõe o stock consumido.':''}</div><div class="btnrow">${o.status!=='Cancelado'?`<button class="btn danger" onclick="voidOrder('${o.id}')">Anular encomenda</button>`:''}${canDeleteTestOrder(o)?`<button class="btn danger test-clean-btn" onclick="deleteTestOrder('${o.id}')">🧪 Eliminar encomenda de teste</button>`:`<button class="btn danger" onclick="deleteOrder('${o.id}')">${canDeleteOrder(o)?'Eliminar':'Eliminar definitivamente'}</button>`}</div>`;
@@ -15168,7 +15180,7 @@ function saveSettings(){
 
 function csvEscape(v){v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function downloadCSV(name,headers,rows){const body='\ufeff'+[headers,...rows].map(r=>r.map(csvEscape).join(';')).join('\n'),blob=new Blob([body],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'_'+todayISO()+'.csv';a.click();URL.revokeObjectURL(a.href)}
-function exportOrdersCSV(){const rows=db.orders.map(o=>{const c=calcOrder(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost,c.profit,c.margin]});downloadCSV('ArtEssencia_encomendas',['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
+function exportOrdersCSV(){const rows=db.orders.map(o=>{const c=calcOrder(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.missingCost?'':c.cost,c.missingCost?'':c.profit,c.missingCost?'':c.margin]});downloadCSV('ArtEssencia_encomendas',['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
 function exportPurchasesCSV(){downloadCSV('ArtEssencia_compras',['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]))}
 function exportCashCSV(){downloadCSV('ArtEssencia_caixa',['Data','Tipo','Descrição','Meio','Valor','Origem'],db.cash.map(c=>[c.date,c.type,c.desc,c.method,c.value,c.source||'manual']))}
 // Report filters are independent from Dashboard and never modify business data.
