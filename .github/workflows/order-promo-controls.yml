@@ -1,0 +1,28 @@
+name: Order promo controls
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'tests/promotional-order-controls.test.cjs'
+      - 'supabase/migrations/**launch_disable_admin_only.sql'
+      - '.github/workflows/order-promo-controls.yml'
+  push:
+    branches:
+      - 'fix/order-promo-controls-20261206'
+    paths:
+      - 'index.html'
+      - 'tests/promotional-order-controls.test.cjs'
+      - 'supabase/migrations/**launch_disable_admin_only.sql'
+      - '.github/workflows/order-promo-controls.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/promotional-order-controls.test.cjs
