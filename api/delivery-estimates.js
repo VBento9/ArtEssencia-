@@ -4,6 +4,8 @@ const {getVercelOidcToken}=require('@vercel/oidc');
 async function runtimeToken(){try{return await getVercelOidcToken()}catch{return null}}
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');
+ // Preserve dedicated delivery preview; UIUX must not forward tokens to another app.
+ if(process.env.VERCEL_ENV==='preview'&&['feature/launch-engine-admin-20261206','feature/consolidacao-uiux-20261205'].includes(process.env.VERCEL_GIT_COMMIT_REF))return res.status(503).json({ok:false,error:'ISOLATED_PREVIEW_EXTERNAL_SERVICE_DISABLED'});
  if(req.method==='GET'&&process.env.VERCEL_ENV==='preview'){
   const token=await runtimeToken();
   if(!token)return res.status(503).json({ok:false,error:'preview_link_unconfigured',credentialConfigured:false});
