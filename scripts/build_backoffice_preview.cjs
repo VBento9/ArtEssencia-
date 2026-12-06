@@ -14,7 +14,7 @@ if (process.env.VERCEL_ENV === 'preview') {
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
   const permitted = promoPermitted || uiuxPermitted;
-  const config = promoPermitted
+  const config = permitted
     ? {url: isolatedProjectUrl, key: uiuxPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
     : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
