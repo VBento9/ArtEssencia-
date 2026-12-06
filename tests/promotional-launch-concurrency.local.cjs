@@ -135,7 +135,7 @@ let started=false;
   assert.deepEqual(JSON.parse(restoredQuery(snapshotSql)),before,'Restored rows differ from source');
   assert.deepEqual(JSON.parse(restoredQuery(schemaSql)),schemaBefore,'Restored schema or grants differ');
   assert.equal(restoredQuery("select count(*) from public.ae_promo_codes_v1 where state='reserved';"),'2');
-  assert.equal(restoredQuery("select sum((application->>'discount')::numeric) from public.ae_promo_codes_v1;"),'6');
+  assert.equal(restoredQuery("select sum((application->>'discount')::numeric)=6::numeric from public.ae_promo_codes_v1;"),'t');
   assert.equal(restoredQuery("select count(*) from public.ae_promo_events_v1 where action='reserved';"),'2');
   // Verify a restored public RPC can replay an existing reward without creating a third one.
   const recovered=JSON.parse(restoredQuery("set role anon; select public.artessencia_catalog_launch_claim_v1('"+v(223)+"','"+p(221)+"');"));
