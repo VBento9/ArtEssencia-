@@ -5723,6 +5723,13 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field"><label for="launchEndV1813">Fim</label><input id="launchEndV1813" type="datetime-local"></div>
       </div>
       <div class="card" style="margin-top:12px;padding:14px">
+        <div class="section-title" style="margin:0 0 4px">Motor promocional atual</div>
+        <p>Seleciona uma campanha dedicada, ativa, de atribuição manual, com prémio, quantidade e orçamento definidos no módulo Campanhas. A associação não ativa nem cria campanhas.</p>
+        <div class="form-grid"><div class="field span2"><label for="launchEngineCampaignV20261206">Campanha associada</label><select id="launchEngineCampaignV20261206" disabled><option value="">Não carregada</option></select></div></div>
+        <div id="launchEngineStatusV20261206" role="status" aria-live="polite">Atualiza a campanha para consultar a associação.</div>
+        <div class="btnrow"><button id="launchEngineLinkV20261206" class="btn" type="button" disabled onclick="linkLaunchEngineV20261206()">Associar campanha selecionada</button></div>
+      </div>
+      <div class="card" style="margin-top:12px;padding:14px">
         <div class="section-title" style="margin:0 0 4px">Texto apresentado ao cliente</div>
         <small>Estes textos aparecem no bloco do desafio no Catálogo. Podes usar <b>{count}</b> para o número de favoritos e <b>{value}</b> para o desconto.</small>
         <div class="form-grid" style="margin-top:10px">
@@ -14398,21 +14405,60 @@ async function validateSalePromoV1813(){
  if(error||!data?.ok){clearSalePromoV1813(false,'Código inválido, já utilizado ou sem condições para esta compra.');toast('Código promocional não elegível');return null}
  salePromoV1813={...data,_context:salePromoContextV1813()};renderSalePromoV1813();return salePromoV1813
 }
+let launchEngineV20261206={loaded:false,linked:null,campaigns:[]};
+function resetLaunchEngineV20261206(message){
+ launchEngineV20261206={loaded:false,linked:null,campaigns:[]};
+ const select=document.getElementById('launchEngineCampaignV20261206'),btn=document.getElementById('launchEngineLinkV20261206'),status=document.getElementById('launchEngineStatusV20261206');
+ if(select){select.replaceChildren(new Option('Não carregada',''));select.disabled=true}if(btn)btn.disabled=true;if(status)status.textContent=message;
+}
+async function loadLaunchEngineV20261206(cl,u,config){
+ resetLaunchEngineV20261206('A consultar campanhas…');
+ if(!config||!Object.prototype.hasOwnProperty.call(config,'engine_campaign_id')){resetLaunchEngineV20261206('Motor de lançamento ainda não atualizado. Associação indisponível.');return}
+ try{
+ const {data,error}=await cl.from('ae_promo_campaigns_v1').select('id,data').eq('user_id',u.id);
+ if(error)throw error;
+ const list=Array.isArray(data)?data:[],linked=config.engine_campaign_id||null;
+ const candidates=list.filter(c=>c.id===linked||(c.data?.state==='active'&&c.data?.distribution==='manual'&&c.data?.stackable===false&&Number(c.data?.perCustomer)===1&&Number(c.data?.budgetCents)>0&&Number(c.data?.quantity)>0&&Array.isArray(c.data?.prizes)&&c.data.prizes.length===1&&['fixed','percent'].includes(c.data.prizes[0]?.kind)));
+ const select=document.getElementById('launchEngineCampaignV20261206'),btn=document.getElementById('launchEngineLinkV20261206'),status=document.getElementById('launchEngineStatusV20261206');
+ if(!select||!btn||!status)return;
+ select.replaceChildren(new Option('Selecionar campanha dedicada',''));
+ for(const c of candidates){const d=c.data||{};select.add(new Option(String(d.name||'Campanha sem nome')+' · '+String(d.state||'')+' · '+promoMoneyV1786(Number(d.budgetCents||0)/100),c.id))}
+ if(linked&&!candidates.some(c=>c.id===linked))select.add(new Option('Associação existente indisponível',linked));
+ select.value=linked||'';select.disabled=false;
+ launchEngineV20261206={loaded:true,linked,campaigns:candidates};
+ const change=()=>{btn.disabled=!candidates.some(c=>c.id===select.value)||select.value===launchEngineV20261206.linked;};
+ select.onchange=change;change();status.textContent=linked?'Campanha associada. Alterar a associação requer confirmação.':'Sem campanha associada. Não é possível ativar o desafio.';
+ }catch(e){resetLaunchEngineV20261206('Não foi possível consultar o motor promocional. Tenta atualizar.')}
+}
+async function linkLaunchEngineV20261206(){
+ const select=document.getElementById('launchEngineCampaignV20261206'),btn=document.getElementById('launchEngineLinkV20261206'),status=document.getElementById('launchEngineStatusV20261206');
+ const chosen=launchEngineV20261206.campaigns.find(c=>c.id===select?.value);
+ if(!launchEngineV20261206.loaded||!chosen||chosen.id===launchEngineV20261206.linked)return;
+ const d=chosen.data||{};if(!confirm('Associar '+String(d.name||'a campanha selecionada')+' ao desafio de lançamento? Esta ação não ativa a campanha.'))return;
+ const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();if(!cl||!u)return operationWarning('Liga primeiro a Cloud');
+ btn.disabled=true;select.disabled=true;status.textContent='A associar…';
+ try{
+ const {data,error}=await cl.rpc('artessencia_catalog_launch_link_campaign_admin_v1',{p_campaign_id:chosen.id});
+ if(error||!data?.ok)throw error||Error('Associação não confirmada');
+ launchEngineV20261206.linked=chosen.id;status.textContent='Campanha associada.';toast('Campanha associada');
+ await Promise.all([loadLaunchConfigV1813(false),loadLaunchStatsV1813(false)]);
+ }catch(e){status.textContent='Não foi possível confirmar a associação.';operationWarning('Não foi possível associar a campanha');select.disabled=false;btn.disabled=false}
+}
 function launchLocalDateV1813(v){if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())}
 const LAUNCH_CONTENT_DEFAULTS_V1814={eyebrow:'DESAFIO DE LANÇAMENTO ARTESSENCIA',title:'Completa os 4 passos e recebe o teu código',intro:'Completa o desafio de lançamento e recebe um código individual ArtEssencia para utilizares numa compra elegível.',installTitle:'Instalar a app',installText:'Adiciona o Catálogo ArtEssencia ao ecrã principal e abre-o a partir daí.',shareTitle:'Partilhar o Catálogo',shareText:'Partilha o Catálogo ArtEssencia através do botão de partilha.',favoritesTitle:'Guardar {count} favoritos',favoritesText:'Escolhe e guarda {count} artigos de que gostas.',notificationsTitle:'Ativar notificações',notificationsText:'Ativa as notificações para receberes novidades e lançamentos ArtEssencia.',conditions:'O código é individual, só pode ser reclamado uma vez e fica sujeito às condições da campanha.',completedTitle:'Desafio concluído',completedText:'Indica o teu telemóvel para receberes o teu código individual ArtEssencia.',claimButton:'Reclamar o meu código',codeText:'Guarda este código. Podes utilizá-lo numa compra direta ArtEssencia ou, quando disponível, na Loja Online.'};
 const LAUNCH_CONTENT_FIELDS_V1814={eyebrow:'launchContentEyebrowV1813',title:'launchContentTitleV1813',intro:'launchContentIntroV1813',installTitle:'launchContentInstallTitleV1813',installText:'launchContentInstallTextV1813',shareTitle:'launchContentShareTitleV1813',shareText:'launchContentShareTextV1813',favoritesTitle:'launchContentFavoritesTitleV1813',favoritesText:'launchContentFavoritesTextV1813',notificationsTitle:'launchContentNotificationsTitleV1813',notificationsText:'launchContentNotificationsTextV1813',conditions:'launchContentConditionsV1813',completedTitle:'launchContentCompletedTitleV1813',completedText:'launchContentCompletedTextV1813',claimButton:'launchContentClaimButtonV1813',codeText:'launchContentCodeTextV1813'};
 function fillLaunchContentV1814(data){const x={...LAUNCH_CONTENT_DEFAULTS_V1814,...(data||{})};Object.entries(LAUNCH_CONTENT_FIELDS_V1814).forEach(([k,id])=>{const e=document.getElementById(id);if(e)e.value=x[k]??''})}
 function launchContentFormV1814(){const out={};Object.entries(LAUNCH_CONTENT_FIELDS_V1814).forEach(([k,id])=>{out[k]=String(document.getElementById(id)?.value||'').trim()||LAUNCH_CONTENT_DEFAULTS_V1814[k]});return out}
 async function loadLaunchConfigV1813(showToast=false){
- const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();if(!cl||!u)return;
- const [{data,error},{data:content,error:contentError}]=await Promise.all([cl.rpc('artessencia_catalog_launch_config_admin_v1',{p_save:false}),cl.rpc('artessencia_catalog_launch_content_admin_v1',{p_save:false})]);if(error||contentError){if(showToast)operationWarning('Não foi possível carregar a campanha');return}
+ resetLaunchEngineV20261206('A carregar campanha…');const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();if(!cl||!u){resetLaunchEngineV20261206('Sessão Cloud necessária.');return}
+ const [{data,error},{data:content,error:contentError}]=await Promise.all([cl.rpc('artessencia_catalog_launch_config_admin_v1',{p_save:false}),cl.rpc('artessencia_catalog_launch_content_admin_v1',{p_save:false})]);if(error||contentError){resetLaunchEngineV20261206('Não foi possível carregar a campanha.');if(showToast)operationWarning('Não foi possível carregar a campanha');return}
  const set=(id,v)=>{const e=document.getElementById(id);if(e)e.value=v??''};
- set('launchEnabledV1813',data?.enabled?'1':'0');set('launchTypeV1813',data?.discount_type||'FIXED');set('launchValueV1813',data?.discount_value??3);set('launchMaxV1813',data?.max_discount??'');set('launchMinV1813',data?.min_order??25);set('launchDaysV1813',data?.validity_days??60);set('launchFavsV1813',data?.required_favorites??3);set('launchStartV1813',launchLocalDateV1813(data?.starts_at));set('launchEndV1813',launchLocalDateV1813(data?.ends_at));fillLaunchContentV1814(content);if(showToast)toast('Campanha atualizada')
+ set('launchEnabledV1813',data?.enabled?'1':'0');set('launchTypeV1813',data?.discount_type||'FIXED');set('launchValueV1813',data?.discount_value??3);set('launchMaxV1813',data?.max_discount??'');set('launchMinV1813',data?.min_order??25);set('launchDaysV1813',data?.validity_days??60);set('launchFavsV1813',data?.required_favorites??3);set('launchStartV1813',launchLocalDateV1813(data?.starts_at));set('launchEndV1813',launchLocalDateV1813(data?.ends_at));fillLaunchContentV1814(content);await loadLaunchEngineV20261206(cl,u,data);if(showToast)toast('Campanha atualizada')
 }
 async function saveLaunchConfigV1813(){
  const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();if(!cl||!u)return toast('Liga primeiro a Cloud');
  const v=id=>document.getElementById(id)?.value||'',type=v('launchTypeV1813'),value=Number(v('launchValueV1813')||0),maxRaw=v('launchMaxV1813'),start=v('launchStartV1813'),end=v('launchEndV1813');
- if(!(value>0))return toast('Indica um desconto válido');if(type==='PERCENT'&&value>100)return toast('A percentagem não pode ser superior a 100%');if(maxRaw&&Number(maxRaw)<0)return toast('O desconto máximo não pode ser negativo');if(start&&end&&new Date(end)<=new Date(start))return toast('A data final tem de ser posterior à inicial');
+ if(!(value>0))return toast('Indica um desconto válido');if(type==='PERCENT'&&value>100)return toast('A percentagem não pode ser superior a 100%');if(type==='PERCENT'&&!(Number(maxRaw)>0))return toast('Indica um desconto máximo positivo para a percentagem');if(maxRaw&&!(Number(maxRaw)>0))return toast('O desconto máximo tem de ser positivo');if(v('launchEnabledV1813')==='1'&&(!launchEngineV20261206.loaded||!launchEngineV20261206.linked))return operationWarning('Associa primeiro uma campanha promocional dedicada');if(start&&end&&new Date(end)<=new Date(start))return toast('A data final tem de ser posterior à inicial');
  const args={p_enabled:v('launchEnabledV1813')==='1',p_discount_type:type,p_discount_value:value,p_max_discount:maxRaw?Number(maxRaw):null,p_min_order:Number(v('launchMinV1813')||0),p_validity_days:Number(v('launchDaysV1813')||60),p_required_favorites:Number(v('launchFavsV1813')||3),p_starts_at:start?new Date(start).toISOString():null,p_ends_at:end?new Date(end).toISOString():null,p_save:true};
  const {error}=await cl.rpc('artessencia_catalog_launch_config_admin_v1',args);if(error)return operationWarning('Não foi possível guardar a campanha');
  const {error:contentError}=await cl.rpc('artessencia_catalog_launch_content_admin_v1',{p_content:launchContentFormV1814(),p_save:true});if(contentError)return toast('Campanha guardada, mas falhou o texto público');
@@ -14421,13 +14467,19 @@ async function saveLaunchConfigV1813(){
 function renderLaunchStatsV1813(){
  const k=document.getElementById('launchStatsKpisV1813'),h=document.getElementById('launchStatsTableV1813');if(!k||!h)return;
  const x=launchStatsV1813||{},a=Array.isArray(x.participants)?x.participants:[],required=Math.max(1,Number(x.required_favorites)||3);
- k.innerHTML=[['Iniciaram',x.started||0],['Concluíram',x.completed||0],['Códigos gerados',x.claimed||0],['Utilizados',x.used||0]].map(([l,v])=>'<div class="card report-kpi"><span>'+l+'</span><strong>'+v+'</strong></div>').join('');
- const state=r=>r.used_at?'Utilizado':(r.code&&r.promo_ends_at&&new Date(r.promo_ends_at).getTime()<Date.now())?'Expirado':r.code?'Disponível':'Concluído',badge=s=>s==='Utilizado'?'ok':s==='Expirado'?'bad':s==='Disponível'?'warn':'';
- h.innerHTML=a.length?'<div class="tablewrap"><table><thead><tr><th>Contacto</th><th>Código</th><th>Passos</th><th>Estado</th><th>Canal</th></tr></thead><tbody>'+a.map(r=>{const steps=(r.installed?1:0)+(r.shared?1:0)+(Number(r.favorites_count||0)>=required?1:0)+(r.notifications?1:0),s=state(r);return '<tr><td>'+escapeHtml(r.phone||'—')+'</td><td><b>'+escapeHtml(r.code||'Por reclamar')+'</b></td><td>'+steps+'/4 · Favoritos '+Number(r.favorites_count||0)+'/'+required+'</td><td><span class="badge '+badge(s)+'">'+s+'</span></td><td>'+escapeHtml(r.channel==='DIRECT'?'Venda direta':r.channel==='ONLINE'?'Loja Online':'—')+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem desafios concluídos.</div>'
+ const n=v=>v==null?'—':Number.isFinite(Number(v))?String(Number(v)):'—',money=v=>v==null?'—':promoMoneyV1786(v),pct=v=>v==null?'—':n(v)+'%';
+ const modern=Object.prototype.hasOwnProperty.call(x,'engine_claimed');
+ const fields=[['Iniciaram',n(x.started)],['Concluíram',n(x.completed)],['Códigos atribuídos',n(x.claimed)],['Utilizados (motor atual)',modern?n(x.used):'—'],['Disponíveis',n(x.available)],['Reservados',n(x.reserved)],['Expirados',n(x.expired)],['Anulados',n(x.voided)],['Códigos antigos por reconciliar',n(x.legacy_claimed)],['Descontos utilizados',money(x.discount_total)],['Orçamento total',money(x.budget_total)],['Orçamento comprometido',money(x.budget_committed)],['Orçamento disponível',money(x.budget_available)],['Taxa de conclusão',pct(x.completion_rate)],['Taxa de utilização (motor atual)',pct(x.redemption_rate)]];
+ k.innerHTML=fields.map(([l,v])=>'<div class="card report-kpi"><span>'+escapeHtml(l)+'</span><strong>'+escapeHtml(v)+'</strong></div>').join('');
+ const state=r=>({used:'Utilizado',expired:'Expirado',available:'Disponível',reserved:'Reservado',void:'Anulado',legacy_unverified:'Antigo · por reconciliar'})[r.promo_state]||(r.code?'Estado por confirmar':'Concluído');
+ const badge=s=>s==='Utilizado'?'ok':s==='Expirado'||s==='Anulado'?'bad':s==='Disponível'||s==='Reservado'?'warn':'';
+ const warning=!modern?'Estatísticas do motor atual indisponíveis.':x.budget_incomplete?'Orçamento incompleto ou campanha ainda não associada.':'';
+ const legacy=x.legacy_usage_verified===false&&Number(x.legacy_claimed)>0?'Os códigos antigos não entram nos valores de utilização confirmados.':'';
+ h.innerHTML=[warning,legacy].filter(Boolean).map(t=>'<p role="status">'+escapeHtml(t)+'</p>').join('')+(a.length?'<div class="tablewrap"><table><thead><tr><th>Contacto</th><th>Código</th><th>Passos</th><th>Estado</th><th>Canal</th><th>Desconto utilizado</th></tr></thead><tbody>'+a.map(r=>{const steps=(r.installed?1:0)+(r.shared?1:0)+(Number(r.favorites_count||0)>=required?1:0)+(r.notifications?1:0),s=state(r);return '<tr><td>'+escapeHtml(r.phone||'—')+'</td><td><b>'+escapeHtml(r.code||'Por reclamar')+'</b></td><td>'+steps+'/4 · Favoritos '+Number(r.favorites_count||0)+'/'+required+'</td><td><span class="badge '+badge(s)+'">'+escapeHtml(s)+'</span></td><td>'+escapeHtml(r.channel==='DIRECT'?'Venda direta':r.channel==='CATALOG'?'Catálogo Digital':r.channel==='ONLINE'?'Histórico':'—')+'</td><td>'+escapeHtml(money(r.discount_total))+'</td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">Ainda não existem desafios concluídos.</div>');
 }
 async function loadLaunchStatsV1813(showToast=false){
  const c=initCloudClient(),u=cloudUser||await ensureCloudSession();if(!c||!u)return;
- const {data,error}=await c.rpc('artessencia_catalog_launch_stats_admin_v1');if(error){if(showToast)operationWarning('Não foi possível carregar o lançamento');return}
+ const {data,error}=await c.rpc('artessencia_catalog_launch_stats_admin_v1');if(error){launchStatsV1813={};renderLaunchStatsV1813();const h=document.getElementById('launchStatsTableV1813');if(h)h.textContent='Não foi possível carregar as estatísticas. Atualiza para tentar novamente.';if(showToast)operationWarning('Não foi possível carregar o lançamento');return}
  launchStatsV1813=data||{};renderLaunchStatsV1813();if(showToast)toast('Lançamento atualizado');
 }
 let promoCodesV1786=[];
