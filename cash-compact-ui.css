@@ -85,3 +85,39 @@
  #cash.ae-cash-compact .ae-cash-pages{justify-content:center}
  #cash.ae-cash-compact .ae-cash-pages label{margin-left:0;justify-content:center;width:100%}
 }
+
+/* Consolidação UI/UX — Caixa e Contas a receber, sem alterar movimentos. */
+@media screen {
+ #cash .cash-register-v1723,#cash #receivablesOverviewV19223{container-type:inline-size;min-width:0}
+ #cash .cash-register-v1723 :is(input,select),#cash .cash-tools :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ #cash .cash-form-actions-v1723{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ #cash .cash-form-actions-v1723 .btn,#cash .ae-cash-pages .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #cash #receivablesOverviewV19223 .tablewrap{max-width:100%;overflow-x:auto}
+ #cash #receivablesOverviewV19223 .tablewrap:focus-visible,
+ #cash :is(button,input,select):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ #cash #receivablesOverviewV19223 td:nth-child(2){overflow-wrap:anywhere}
+ #cash #receivablesOverviewV19223 :is(td,th):nth-child(5),
+ #cash #receivablesOverviewV19223 :is(td,th):nth-child(6),
+ #cash #receivablesOverviewV19223 :is(td,th):nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+ @container (max-width: 680px) {
+  #cash .cash-register-v1723 .cash-main-grid-v1723{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #cash .cash-register-v1723 :is(.cash-desc-v1723,.cash-action-v1723){grid-column:1/-1}
+  #cash .cash-form-actions-v1723 .btn{flex:1 1 140px}
+ }
+ @container (max-width: 390px) {
+  #cash .cash-register-v1723 .cash-main-grid-v1723{grid-template-columns:minmax(0,1fr)!important}
+  #cash #receivablesOverviewV19223 .receivables-filters-v19223,
+  #cash #receivablesOverviewV19223 #receivablesTotalsV19223{grid-template-columns:minmax(0,1fr)}
+ }
+ @container (min-width:480px) and (max-width:700px) {
+  #cash.ae-cash-compact .cash-list-card .cash-table tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:none;align-items:start}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(n){grid-area:auto;text-align:left}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(3),
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(7),
+  #cash.ae-cash-compact .cash-list-card .cash-table td[colspan]{grid-column:1/-1}
+  #cash.ae-cash-compact .cash-list-card .cash-table td::before{display:block}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(7)::before{display:none}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(5){white-space:normal!important}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(5) strong{white-space:normal;overflow-wrap:anywhere}
+ }
+}

@@ -26,3 +26,38 @@
   .app #production .prod-head-actions{grid-template-columns:minmax(0,1fr)!important}
  }
 }
+
+/* Consolidação UI/UX: agenda operacional, em função do espaço disponível. */
+@media screen {
+ .app #production .prod-day-agenda-v12653 {container-type:inline-size;min-width:0}
+ .app #production .prod-day-agenda-head-v12653 {flex-wrap:wrap;gap:12px}
+ .app #production .prod-day-agenda-head-v12653>div {min-width:0}
+ .app #production .prod-day-agenda-head-v12653 small {font-size:12px;line-height:1.45;color:#65554b}
+ .app #production .prod-day-agenda-meta-v12653 {min-width:0;gap:8px;justify-content:flex-start}
+ .app #production .prod-day-agenda-meta-v12653 span {font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+ .app #production .prod-day-row-main-v12653 {grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px}
+ .app #production .prod-day-row-main-v12653>div {grid-column:auto}
+ .app #production .prod-day-row-main-v12653 small,
+ .app #production .prod-day-detail-block-v12653 small {font-size:12px;color:#65554b;line-height:1.4;overflow-wrap:anywhere}
+ .app #production .prod-day-row-main-v12653 strong,
+ .app #production .prod-day-row-main-v12653 .prod-day-id-v12653 {font-size:14px!important;line-height:1.4;overflow:visible;white-space:normal;overflow-wrap:anywhere}
+ .app #production .prod-day-row-detail-v12653 {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px}
+ .app #production .prod-day-detail-block-v12653 span {font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+ .app #production .prod-day-actions-v12653 {grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:8px;align-items:stretch}
+ .app #production .prod-day-actions-v12653 .order-status-pill {grid-column:1/-1;justify-self:start;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+ .app #production .prod-day-actions-v12653 .btn {min-height:44px;min-width:0;margin:0;font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+ .app #production .prod-day-actions-v12653 .btn.primary {min-height:48px}
+ .app #production #orderProductionContextV1915:not([hidden]) {flex-wrap:wrap;gap:8px;min-width:0}
+ .app #production #orderProductionContextV1915 .btn {min-height:44px;white-space:normal;max-width:100%}
+ .app #production #orderProductionMessageV1915 {min-width:0;overflow-wrap:anywhere}
+ @container (max-width: 720px) {
+  .app #production .prod-day-row-main-v12653 {grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+ @container (max-width: 420px) {
+  .app #production .prod-day-row-main-v12653>div:first-child {grid-column:1/-1}
+  .app #production .prod-day-row-detail-v12653 {grid-template-columns:minmax(0,1fr)}
+ }
+ @container (max-width: 280px) {
+  .app #production .prod-day-row-main-v12653 {grid-template-columns:minmax(0,1fr)}
+ }
+}

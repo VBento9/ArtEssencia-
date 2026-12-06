@@ -52,3 +52,28 @@
   .app #clients.ae-clients-compact .clients-list-card .client-card-main{padding:10px!important}
  }
 }
+
+/* Consolidação UI/UX — formulários de Clientes pela largura útil. */
+@media screen {
+ #clients.ae-clients-compact .clients-hero,
+ #clients.ae-clients-compact .clients-form-card{container-type:inline-size;min-width:0}
+ #clients.ae-clients-compact .clients-tools{min-width:0;max-width:100%}
+ #clients.ae-clients-compact .clients-tools>*,
+ #clients.ae-clients-compact .clients-form-card :is(input,textarea){min-width:0;max-width:100%;box-sizing:border-box}
+ #clients.ae-clients-compact :is(.clients-tools input,.clients-tools select,.clients-form-card input,.ae-clients-pages select){min-height:44px}
+ #clients.ae-clients-compact :is(.clients-form-actions,.ae-clients-toolbar,.ae-clients-pages) .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #clients.ae-clients-compact .clients-form-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ #clients.ae-clients-compact .clients-identity-note-v1724{min-width:0;overflow-wrap:anywhere}
+ #clients.ae-clients-compact :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 520px) {
+  #clients.ae-clients-compact .clients-form-card .clients-form-grid-v1724{grid-template-columns:minmax(0,1fr)!important}
+  #clients.ae-clients-compact .clients-form-card .clients-form-grid-v1724>.field{grid-column:1/-1}
+  #clients.ae-clients-compact .clients-form-card .clients-form-footer-v1724{flex-direction:column;align-items:stretch}
+  #clients.ae-clients-compact .clients-form-card .clients-form-actions .btn{flex:1 1 140px}
+ }
+ @container (max-width: 480px) {
+  #clients.ae-clients-compact .clients-hero .clients-tools{display:grid;grid-template-columns:minmax(0,1fr)!important;width:100%}
+  #clients.ae-clients-compact .clients-hero .clients-tools>*{width:100%}
+  #clients.ae-clients-compact .clients-list-card .ae-clients-pages label{margin-left:0;width:100%;flex-wrap:wrap}
+ }
+}

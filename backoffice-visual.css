@@ -934,7 +934,6 @@
   .app #campaigns .campaign-card .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  }
  @container (max-width: 590px) {
-  .app #catalogDigital .catalog-center-workflow{grid-template-columns:repeat(2,minmax(0,1fr))}
   .app #commercialCalendar .commercial-tools-v1850{grid-template-columns:minmax(0,1fr)}
   .app #email .email177-toolbar{grid-template-columns:minmax(0,1fr) auto}
   .app #email .email1711-search-meta{grid-column:1/-1}
@@ -947,7 +946,6 @@
   .app #delivery #deliveryZonesFormV197{grid-template-columns:minmax(0,1fr)}
   .app #delivery #deliveryZonesRowsV197 p{grid-template-columns:minmax(0,1fr)}
   .app #campaigns .campaign-card .form-grid{grid-template-columns:minmax(0,1fr)}
-  .app #campaigns .campaign-links-v1856{grid-template-columns:repeat(2,minmax(0,1fr))}
   .app #commercialCalendar .commercial-kpis-v1850{grid-template-columns:minmax(0,1fr)}
   .app #email .email177-toolbar{grid-template-columns:minmax(0,1fr)}
   .app #email .email177-tabs,.app #email .email1711-search-meta{grid-column:1}
@@ -1058,5 +1056,364 @@
  @container (max-width: 405px){
   .app #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750){grid-template-columns:minmax(0,1fr)}
   .app #settings .settings-summary,.app #cloud .cloud-pro-summary,.app #backup .backup-pro-summary,.app #legal .legal-summary-v1286{grid-template-columns:minmax(0,1fr)}
+ }
+}
+
+@media screen {
+  .operation-warning {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-block: 8px;
+    padding: 12px;
+    color: #492d20;
+    background: #fff7e8;
+    border: 1px solid #986b47;
+    border-radius: 12px;
+  }
+  .operation-warning-text { flex: 1 1 16rem; overflow-wrap: anywhere; }
+}
+@media print { .operation-warning { display: none; } }
+
+/* UI/UX consolidation: reusable action group, first applied to catalogue requests. */
+@media screen {
+ .ae-catalog-action-group {
+  --ae-action-gap:8px;
+  --ae-action-min-height:44px;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));
+  align-items:stretch;
+  gap:var(--ae-action-gap);
+  margin-block-start:12px;
+  min-width:0;
+ }
+ .ae-catalog-action-group > .btn {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:var(--ae-action-min-height);
+  margin:0;
+  padding:10px 12px;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.35;
+  text-decoration:none;
+ }
+ .ae-catalog-action-group > .btn[hidden] {display:none!important}
+ .ae-catalog-action-group > .ae-catalog-action-main,
+ .ae-catalog-action-group > .ae-catalog-action-danger {grid-column:1/-1}
+ .ae-catalog-action-group > .ae-catalog-action-main {min-height:48px}
+ .ae-catalog-action-group > .btn.ae-catalog-action-danger,
+ .app .main .ae-catalog-action-group > .btn.ae-catalog-action-danger {
+  color:#87382e;
+  background:#fff3ef;
+  border:1px solid #bc8073;
+ }
+ .ae-catalog-action-group > .btn:focus-visible {outline:3px solid #79512d;outline-offset:2px}
+ #catalogOrderReviewV1 {max-inline-size:min(580px,94vw);overflow-wrap:anywhere}
+ #catalogOrderReviewV1 :is(input:not([type=checkbox]),select,textarea) {min-width:0;max-width:100%;box-sizing:border-box}
+ #catalogOrderReviewV1 input[type=checkbox] {width:auto;min-width:0;flex:0 0 auto}
+}
+
+/* BO-05: fit the available dashboard width, not just the viewport width.
+ * Keep the chart and tables scrollable locally instead of clipping the document. */
+@media screen {
+ .app #dashboard {container-type:inline-size;min-inline-size:0}
+ .app #dashboard > :is(.card,.tablewrap,.dashboard-hero,.dashboard-ops-strip,.dashboard-daily,.dashboard-kpis,.dashboard-actions,.dashboard-profitability-v1769) {min-inline-size:0;max-inline-size:100%}
+ .app #dashboard .dashboard-period {min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+ .app #dashboard .dashboard-period :is(input,select) {min-inline-size:0;max-inline-size:100%;box-sizing:border-box}
+ .app #dashboard .dashboard-hero > div:first-child {min-inline-size:0;overflow-wrap:anywhere}
+ .app #dashboard .tablewrap {overflow-x:auto;overscroll-behavior-inline:contain}
+ .app #dashboard .trend {min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-x:auto;overscroll-behavior-inline:contain}
+ .app #dashboard .trend-col {min-inline-size:0}
+ @container (max-width: 650px) {
+  .app #dashboard .dashboard-hero {align-items:stretch;flex-direction:column}
+  .app #dashboard .dashboard-period {width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #dashboard .dashboard-update {grid-column:1/-1;min-width:0;white-space:normal}
+ }
+ @container (max-width: 330px) {
+  .app #dashboard .dashboard-period {grid-template-columns:minmax(0,1fr)}
+ }
+}
+
+/* Consolidação UI/UX: Fichas Técnicas — formulário e linhas de materiais.
+ * Apresentação apenas; não modifica quantidades, custos ou gravação. */
+@media screen {
+ .app #costs .costs-recipe-section-v1720 {container-type:inline-size;min-width:0}
+ .app #costs .costs-recipe-form {min-width:0;gap:12px}
+ .app #costs .costs-recipe-form>.field {min-width:0;max-width:100%}
+ .app #costs .recipe-touch-choice-v1763,
+ .app #costs .recipe-search-row-v1763 {min-width:0;max-width:100%}
+ .app #costs .recipe-choice-display-v1763 {min-width:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+ .app #costs .recipe-search-panel-v1763 {min-width:0;max-width:100%;box-sizing:border-box}
+ .app #costs .recipe-search-row-v1763 input {min-width:0;max-width:100%;min-height:44px}
+ .app #costs .recipe-search-row-v1763 button,
+ .app #costs .recipe-search-button-v1763 {min-height:44px;min-width:0;white-space:normal}
+ .app #costs #recipeSaveBtnV143 {min-height:48px;white-space:normal}
+ .app #costs .recipe-line-v146 {min-width:0}
+ .app #costs .recipe-line-v146 .recipe-warning-v146 {font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+ .app #costs .recipe-line-v146 .btn {min-height:44px;min-width:0;white-space:normal}
+ .app #costs #materialMarginImpactPanelV20261202>summary {min-height:44px;box-sizing:border-box;padding-block:12px;cursor:pointer;line-height:1.45;overflow-wrap:anywhere}
+ @container (max-width: 760px) {
+  .app #costs .costs-recipe-form {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #costs .costs-recipe-form>.recipe-product-picker-v1763,
+  .app #costs .costs-recipe-form>.recipe-material-picker-v1758 {grid-column:1/-1}
+  .app #costs #recipeSaveBtnV143 {width:100%}
+ }
+ @container (max-width: 450px) {
+  .app #costs .costs-recipe-form {grid-template-columns:minmax(0,1fr)}
+  .app #costs .recipe-line-v146 {grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+  .app #costs .recipe-touch-choice-v1763,
+  .app #costs .recipe-search-row-v1763 {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .app #costs .recipe-line-v146 .btn {justify-self:start}
+ }
+}
+
+/* Consolidação UI/UX — correção manual e análise de margens, apenas apresentação. */
+@media screen {
+ .app #costs .costs-manual-section-v1720{container-type:inline-size;min-width:0}
+ .app #costs .costs-manual-grid-v1720>.field,
+ .app #costs .costs-manual-footer-v1720>*{min-width:0;max-width:100%}
+ .app #costs .costs-manual-grid-v1720 :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #costs .costs-manual-grid-v1720 .field :is(label,small),
+ .app #costs .costs-manual-help-v1720,
+ .app #costs #materialMarginImpactPanelV20261202 p{line-height:1.45;overflow-wrap:anywhere}
+ .app #costs .costs-manual-footer-v1720{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+ .app #costs .costs-manual-footer-v1720>.btn{min-height:48px;white-space:normal;overflow-wrap:anywhere}
+ .app #costs .cost-list-pages-v1927 .btn,
+ .app #costs .costs-card-head>.btn,
+ .app #costs .costs-hero>.btn{min-height:44px;max-width:100%;white-space:normal}
+ .app #costs .cost-details-toggle-v1927{min-height:44px;display:flex;align-items:center;gap:8px;line-height:1.45}
+ .app #costs .cost-details-toggle-v1927 input{width:18px;height:18px;flex:0 0 18px}
+ .app #costs :is(button,input,select,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 700px) {
+  .app #costs .costs-manual-grid-v1720{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .app #costs .costs-manual-grid-v1720>.costs-manual-reason-v1720{grid-column:1/-1}
+  .app #costs .costs-manual-footer-v1720{flex-direction:column;align-items:stretch}
+  .app #costs .costs-manual-footer-v1720>.btn{width:100%}
+ }
+ @container (max-width: 400px) {
+  .app #costs .costs-manual-grid-v1720{grid-template-columns:minmax(0,1fr)!important}
+  .app #costs .costs-manual-grid-v1720>.field{grid-column:1/-1}
+ }
+}
+
+/* Consolidação UI/UX — gestão de edições, catálogo e classificação.
+   Apenas ecrã: mantém eventos, validações, estados e regras de publicação. */
+@media screen {
+ .app #specialEditions .special-editor-card-v1734{container-type:inline-size;min-width:0}
+ .app #specialEditions .special-form-grid-v1816>.field,
+ .app #specialEditions .special-editor-grid-v1734>*{min-width:0;max-width:100%}
+ .app #specialEditions .special-form-grid-v1816 :is(input:not([type=checkbox]):not([type=range]):not([type=hidden]),select,textarea),
+ .app #specialEditions .ae-edition-hints-controls-v193 select{min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #specialEditions :is(.special-step-nav-v1963,.special-clear-filters-v1963),
+ .app #specialEditions .special-editor-actions-v1734 .btn{min-height:44px!important;white-space:normal;overflow-wrap:anywhere;min-width:0}
+ .app #specialEditions .ae-edition-hints-buttons-v193 .btn{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+ .app #specialEditions .ae-edition-hints-v193>summary{min-height:44px;box-sizing:border-box;padding-block:10px;overflow-wrap:anywhere}
+ .app #specialEditions .special-editor-actions-v1734{scroll-margin-bottom:16px}
+ .app #specialEditions :is(button,input,select,textarea,summary):focus-visible,
+ .app #catalogDigital :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 550px) {
+  .app #specialEditions .special-editor-card-v1734 .special-form-grid-v1816,
+  .app #specialEditions .special-editor-card-v1734 .ae-edition-hints-controls-v193{grid-template-columns:minmax(0,1fr)!important}
+  .app #specialEditions .special-editor-card-v1734 .special-form-grid-v1816>.field{grid-column:1/-1}
+  .app #specialEditions .special-editor-card-v1734 .special-editor-actions-v1734{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .app #specialEditions .special-editor-card-v1734 .special-editor-actions-v1734 .btn{width:100%;margin:0}
+ }
+ @container (max-width: 320px) {
+  .app #specialEditions .special-editor-card-v1734 .special-editor-actions-v1734{grid-template-columns:minmax(0,1fr)}
+ }
+ .app #catalogDigital :is(#catalogAppearanceCardV1864,#technicalCategoriesCardV1863,#catalogFamiliesCardV1823,#promoCodesCardV1786){container-type:inline-size;min-width:0}
+ .app #catalogDigital .form-grid>.field{min-width:0;max-width:100%}
+ .app #catalogDigital .form-grid :is(input:not([type=checkbox]):not([type=range]):not([type=hidden]),select,textarea){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #catalogDigital .btnrow>.btn{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #catalogDigital #promoCodeV1786{flex:1 1 0;min-width:0}
+ .app #catalogDigital #promoCodeV1786+.btn{flex:0 0 auto;min-height:44px}
+ .app #catalogDigital :is(.catalog-center-section-head-v1733,.soft-note){overflow-wrap:anywhere}
+ @container (max-width: 530px) {
+  .app #catalogDigital :is(#catalogAppearanceCardV1864,#technicalCategoriesCardV1863,#promoCodesCardV1786) .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app #catalogDigital :is(#catalogAppearanceCardV1864,#technicalCategoriesCardV1863,#promoCodesCardV1786) .form-grid>.field{grid-column:1/-1}
+  .app #catalogDigital :is(#catalogAppearanceCardV1864,#catalogFamiliesCardV1823,#promoCodesCardV1786) .btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+  .app #catalogDigital :is(#catalogAppearanceCardV1864,#catalogFamiliesCardV1823,#promoCodesCardV1786) .btnrow>.btn{width:100%;margin:0}
+  .app #catalogDigital #catalogAppearanceCardV1864 .btnrow>.danger{grid-column:1/-1}
+  .app #catalogDigital #catalogAppearanceCardV1864 .btnrow>.primary{grid-column:1/-1;min-height:48px}
+ }
+ .ae-bulk-dialog{box-sizing:border-box;max-height:91vh;max-height:91dvh;overflow:auto;container-type:inline-size}
+ .ae-bulk-dialog .ae-bulk-content,.ae-bulk-dialog .ae-bulk-row>span{min-width:0;overflow-wrap:anywhere}
+ .ae-bulk-dialog :is(.ae-bulk-controls input,.ae-bulk-controls select,.ae-bulk-target select,.btn){box-sizing:border-box;min-height:44px;max-width:100%}
+ .ae-bulk-dialog .btn{min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .ae-bulk-dialog :is(button,input,select):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 550px) {
+  .ae-bulk-dialog :is(.ae-bulk-controls,.ae-bulk-target){grid-template-columns:minmax(0,1fr)}
+  .ae-bulk-dialog .ae-bulk-row{grid-template-columns:25px minmax(0,1fr)}
+  .ae-bulk-dialog .ae-bulk-row em{grid-column:2;max-width:100%;text-align:left;overflow-wrap:anywhere}
+  .ae-bulk-dialog .ae-bulk-foot .btn{width:100%}
+ }
+}
+
+/* Consolidação UI/UX — campanhas, zonas e capacidade no módulo atual.
+   Mantém os controlos e regras de envio, entregas e planeamento. */
+@media screen {
+ .app #campaigns .campaign-card,.app #delivery #deliveryZonesV197,
+ .app #catalogDigital #catalogCapacityRulesV1,
+ .app #catalogDigital .delivery-calendar-pro{container-type:inline-size;min-width:0}
+ .app #campaigns .campaign-card .form-grid>.field,
+ .app #delivery #deliveryZonesFormV197>.field,
+ .app #catalogDigital #catalogCapacityRulesV1 .form-grid>*{min-width:0;max-width:100%}
+ .app #campaigns #campaignPresetV183{min-width:0!important;max-width:100%;flex:1 1 160px!important}
+ .app #campaigns .campaign-card :is(input:not([type=hidden]),select,textarea),
+ .app #delivery #deliveryZonesFormV197 :is(input,select),
+ .app #catalogDigital #catalogCapacityRulesV1 :is(input:not([type=checkbox]),select),
+ .app #catalogDigital #shopCapacityAgenda input[type=date]{min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #campaigns .campaign-card .btn,
+ .app #delivery #deliveryZonesFormV197 .btn,
+ .app #catalogDigital #catalogCapacityRulesV1 .btn,
+ .app #catalogDigital #shopCapacityAgenda .btn,
+ .app #catalogDigital .capacity-nav .btn{min-height:44px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #campaigns .campaign-card .btnrow{display:flex;flex-wrap:wrap;gap:8px}
+ .app #campaigns .campaign-card .btnrow>.btn{flex:1 1 180px;margin:0}
+ .app #campaigns .campaign-card .btnrow>.primary{min-height:48px}
+ .app #campaigns .campaign-note,.app #delivery #deliveryZonesStatusV197,
+ .app #catalogDigital #catalogCapacityRulesV1 p,
+ .app #catalogDigital #shopCapacityAgenda p{line-height:1.45;overflow-wrap:anywhere}
+ .app #delivery #deliveryZonesFormV197>div:last-child{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ .app #delivery #deliveryZonesFormV197>div:last-child>.btn{flex:1 1 140px;margin:0}
+ .app #catalogDigital #catalogCapacityRulesV1 fieldset{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:8px;box-sizing:border-box}
+ .app #catalogDigital #catalogCapacityRulesV1 fieldset label{display:flex;align-items:center;gap:6px;min-height:44px;max-width:100%;overflow-wrap:anywhere}
+ .app #catalogDigital #catalogCapacityRulesV1 input[type=checkbox]{width:18px;height:18px;flex:0 0 18px}
+ .app #catalogDigital .capacity-head-pro{flex-wrap:wrap;gap:10px}
+ .app #catalogDigital .capacity-head-pro>div:first-child{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}
+ .app #catalogDigital .capacity-nav{max-width:100%;flex-wrap:wrap;gap:8px}
+ .app #catalogDigital .capacity-nav strong{min-width:0;flex:1 1 110px}
+ .app #catalogDigital .capacity-nav-arrow{width:44px;min-width:44px}
+ .app #catalogDigital .capacity-month-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+ .app #catalogDigital .capacity-kpi-card{min-width:0;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda{min-width:0;max-width:100%}
+ .app #catalogDigital #shopCapacityAgenda .capacity-calendar{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+ .app #catalogDigital #shopCapacityAgenda :is(.capacity-weekdays,.capacity-days){min-width:650px;grid-template-columns:repeat(7,minmax(0,1fr))}
+ .app #catalogDigital #shopCapacityAgenda .capacity-day-pro{min-width:0;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda .capacity-day-pro :is(.capacity-state,.capacity-count,.capacity-remaining){font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda section>.card{min-width:0;overflow-wrap:anywhere}
+ .app #catalogDigital #shopCapacityAgenda .btnrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ .capacity-overlay{box-sizing:border-box;padding:12px}
+ .capacity-modal{box-sizing:border-box;max-width:100%;max-height:85vh;max-height:85dvh;overflow:auto;overflow-wrap:anywhere}
+ .capacity-modal .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app :is(#campaigns,#delivery,#commercialCalendar,#catalogDigital) :is(button,input,select,textarea,summary):focus-visible,
+ .capacity-modal button:focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 520px) {
+  .app #campaigns .campaign-card .form-grid,
+  .app #delivery #deliveryZonesV197 #deliveryZonesFormV197,
+  .app #catalogDigital #catalogCapacityRulesV1 .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app #campaigns .campaign-card .form-grid>.field,
+  .app #delivery #deliveryZonesV197 #deliveryZonesFormV197>*,
+  .app #catalogDigital #catalogCapacityRulesV1 .form-grid>*{grid-column:1/-1}
+  .app #catalogDigital #catalogCapacityRulesV1 .btnrow,
+  .app #catalogDigital #shopCapacityAgenda .btnrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
+  .app #catalogDigital #shopCapacityAgenda .btnrow input[type=date]{width:100%;grid-column:1/-1}
+  .app #catalogDigital #catalogCapacityRulesV1 .btnrow>.btn,
+  .app #catalogDigital #shopCapacityAgenda .btnrow>.btn{width:100%;margin:0}
+ }
+}
+
+/* Consolidação UI/UX — comunicações, métricas e controlo público.
+   Apenas apresentação; não modifica envio, seleção, sincronização ou publicação. */
+@media screen {
+ .app #email .email1715-compose,
+ .app #digitalStats #launchCampaignCardV1813,
+ .app #publication .publication-search-card-v1925{container-type:inline-size;min-width:0}
+ .app #email #emailComposeToggleV1715,
+ .app #email #emailSyncBtnV177,
+ .app #email .email1715-bulk .email1715-link,
+ .app #email .email1715-trashbar .btn,
+ .app #email .email1715-compose-actions .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #email .email1715-compose-body .form-grid>.field{min-width:0;max-width:100%}
+ .app #email .email1715-compose-body :is(input,select,textarea){min-height:44px;box-sizing:border-box}
+ .app #email .email1715-compose-actions .btn{flex:1 1 140px;margin:0}
+ .app #email #emailComposeSendV1715{min-height:48px}
+ .app #email .email1715-bulk>div,
+ .app #email .email1715-trashbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+ .app #email .email1715-bulk>div.hidden,.app #email .email1715-trashbar.hidden{display:none!important}
+ .app #email .email1715-trashbar>span{min-width:0;flex:1 1 180px;overflow-wrap:anywhere}
+ .app #email .email177-row b{white-space:normal;overflow-wrap:anywhere}
+ .app #email :is(.email177-status,.email1711-search-meta){overflow-wrap:anywhere;line-height:1.45}
+ .app #digitalStats :is(.reports-actions,.reports-section-head-v1725){display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ .app #digitalStats :is(.reports-actions,.reports-section-head-v1725) .btn,
+ .app #digitalStats #launchCampaignCardV1813 .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #digitalStats #launchCampaignCardV1813 .form-grid>.field{min-width:0;max-width:100%}
+ .app #digitalStats #launchCampaignCardV1813 :is(input:not([type=hidden]):not([type=checkbox]),select,textarea),
+ .app #digitalStats .ds-trend-head-v1966 select{min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #digitalStats :is(.ds-trend-head-v1966,.ae-compare-head-v1967){flex-wrap:wrap;min-width:0}
+ .app #digitalStats .ds-day-bars-v1966{max-width:100%;overscroll-behavior-inline:contain}
+ .app #publication .publication-shortcuts-v1926 .btn,
+ .app #publication .publication-pagination-v1925 .btn,
+ .app #publication .publication-filter-drawer-v1925>summary,
+ .app #publication .publication-note-v1812>summary{min-height:44px;box-sizing:border-box;overflow-wrap:anywhere}
+ .app #publication .publication-tools-v1812 :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #publication .publication-sync-v1812{flex-wrap:wrap;gap:8px}
+ .app #publication .publication-sync-v1812>div{min-width:0;overflow-wrap:anywhere}
+ .app #commercialCalendar .commercial-card-head-v1850>div{min-width:0;overflow-wrap:anywhere}
+ .app #commercialCalendar :is(.commercial-hero-v1850,.commercial-card-v1850) .btn{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app :is(#email,#digitalStats,#publication,#commercialCalendar) :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 520px) {
+  .app #email .email1715-compose-body .form-grid,
+  .app #digitalStats #launchCampaignCardV1813 .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app #email .email1715-compose-body .form-grid>.field,
+  .app #digitalStats #launchCampaignCardV1813 .form-grid>.field{grid-column:1/-1}
+  .app #publication .publication-search-card-v1925 .publication-shortcuts-v1926{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #publication .publication-shortcuts-label-v1926{grid-column:1/-1}
+  .app #publication .publication-shortcuts-v1926>.btn{width:100%}
+ }
+}
+
+/* Consolidação UI/UX — administração, recuperação e editores de catálogos.
+   Só ecrã; não altera autenticação, dados, impressão ou operações de recuperação. */
+@media screen {
+ .app #settings .settings-card,
+ .app #cloud .cloud-pro-card,
+ .app #legal .legal-section-v1286,
+ .app #homepage .homepage-card,
+ .app #catalogs .catalog-editor-card-v1731,
+ .app #visualCatalogs #visualCatalogEditorV192{container-type:inline-size;min-width:0}
+ .app :is(#settings,#cloud,#legal,#homepage,#catalogs,#visualCatalogs) .form-grid>.field{min-width:0;max-width:100%}
+ .app :is(#settings,#cloud,#legal,#homepage,#catalogs,#visualCatalogs) .form-grid :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app :is(#settings,#cloud,#backup,#legal,#homepage,#catalogs,#visualCatalogs) .btn{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #cloud :is(.cloud-primary-actions,.cloud-sync-actions,.cloud-safety-actions,.push-actions-v12625){gap:8px;flex-wrap:wrap;min-width:0}
+ .app #cloud :is(.cloud-primary-actions,.cloud-sync-actions,.cloud-safety-actions)>.btn{flex:1 1 150px;min-height:44px;margin:0}
+ .app #cloud .cloud-safety-actions>.btn.danger{flex-basis:100%}
+ .app #cloud .cloud-info-item{min-width:0;overflow-wrap:anywhere}
+ .app #cloud .cloud-safety-note,.app #backup .backup-safety-note{overflow-wrap:anywhere;line-height:1.5}
+ .app #backup .backup-file-picker{position:relative;font-size:13px;line-height:1.45;text-align:center;min-height:54px;box-sizing:border-box}
+ .app #backup .backup-file-picker input[type=file]{display:block;position:absolute;width:1px;height:1px;min-width:0;min-height:0;padding:0;margin:0;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .app #backup .backup-file-picker:focus-within{outline:3px solid #79512d;outline-offset:3px}
+ .app #backup .backup-actions .btn{box-sizing:border-box;min-width:0}
+ .app #backup .backup-preview{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .app #homepage .homepage-media-control-v12649{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ .app #homepage .homepage-media-control-v12649>.btn{flex:1 1 130px;min-height:44px;margin:0}
+ .app #homepage .homepage-media-control-v12649>.danger{flex-basis:100%}
+ .app #catalogs .catalog-theme-action-v1731 .btn,
+ .app #visualCatalogs #visualCatalogEditorV192 .btn,
+ .app #visualCatalogs #visualFilterMoreV192{min-height:44px}
+ .app #visualCatalogs .visual-filter-field-v20261023{min-width:0}
+ .app #visualCatalogs .visual-filter-field-v20261023 :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ .app #visualCatalogs :is(.visual-catalog-picker,.visual-order-list){min-width:0;max-width:100%}
+ .app :is(#settings,#cloud,#backup,#legal,#homepage,#catalogs,#visualCatalogs) :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 500px) {
+  .app #settings .settings-card .form-grid,
+  .app #cloud .cloud-pro-card .form-grid,
+  .app #legal .legal-section-v1286 .form-grid,
+  .app #homepage .homepage-card .form-grid,
+  .app #catalogs .catalog-editor-card-v1731 .form-grid,
+  .app #visualCatalogs #visualCatalogEditorV192 .form-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app :is(#settings,#cloud,#legal,#homepage,#catalogs,#visualCatalogs) .form-grid>.field{grid-column:1/-1}
+  .app #visualCatalogs #visualCatalogEditorV192 .visual-catalog-picker,
+  .app #visualCatalogs #visualCatalogEditorV192 .visual-filter-row-v20261023,
+  .app #cloud .cloud-pro-card .cloud-info-grid{grid-template-columns:minmax(0,1fr)!important}
  }
 }

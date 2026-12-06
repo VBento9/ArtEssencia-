@@ -133,3 +133,37 @@
   #funds #fundsMovementBodyV1929>tr>td:nth-child(1){white-space:nowrap}
  }
 }
+
+/* Consolidação UI/UX — controlos e conciliação pela largura útil, só em ecrã. */
+@media screen {
+ #funds .funds-hero-v1929>.btn,#funds .funds-card-head-v1929 .btn,
+ #funds .funds-pagination-v1929 .btn,#funds .funds-rule-fields-v1929 .btn,
+ #funds .funds-history-actions-v1 .btn,#funds .funds-history-row-actions-v1 .btn {
+  min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box
+ }
+ #funds .funds-controls-v1929 :is(input,select),
+ #funds .funds-rule-fields-v1929 :is(input,select),
+ #funds .funds-history-grid-v1 input {min-height:44px;min-width:0}
+ #funds .funds-history-row-v1>div,#funds .funds-history-grid-v1 label,
+ #funds .funds-history-line-v1 {min-width:0;overflow-wrap:anywhere}
+ #funds .funds-history-row-actions-v1,#funds .funds-pagination-v1929 {flex-wrap:wrap}
+ #funds .funds-history-confirm-v1 input {width:18px;height:18px;flex:0 0 18px}
+ #funds .funds-rule-v1929 summary,#funds .funds-history-verified-v1 summary {
+  min-height:44px;box-sizing:border-box;padding-block:10px;overflow-wrap:anywhere
+ }
+ #funds :is(button,input,select,summary,textarea):focus-visible {
+  outline:3px solid #79512d;outline-offset:2px
+ }
+ @container (max-width: 650px) {
+  #funds .funds-rule-fields-v1929 {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #funds .funds-rule-fields-v1929 .btn {grid-column:1/-1}
+  #funds .funds-history-grid-v1 {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #funds .funds-history-row-v1 {flex-wrap:wrap;align-items:flex-start}
+  #funds .funds-history-row-actions-v1 {width:100%;justify-content:space-between}
+ }
+ @container (max-width: 360px) {
+  #funds .funds-hero-v1929>.btn {width:100%}
+  #funds .funds-rule-fields-v1929,#funds .funds-history-grid-v1 {grid-template-columns:minmax(0,1fr)}
+  #funds .funds-history-actions-v1 .btn {width:100%}
+ }
+}
