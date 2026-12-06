@@ -3831,7 +3831,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field"><label for="saleDate">Data entrega</label><input id="saleDate" type="date"></div>
         <div class="field"><label for="salePayment">Pagamento</label><select id="salePayment"><option>Dinheiro</option><option>MB Way</option><option>Transferência</option><option>Outro</option></select></div>
         <div class="sale-legacy-packaging-v19165" hidden aria-hidden="true"><input id="saleBox" type="hidden" value=""><input id="saleBoxes" type="hidden" value="0"></div>
-        <div class="field"><label for="salePaid">Valor pago</label><input id="salePaid" type="number" step="0.01" value="0"></div><div class="field span2 sale-promo-v19165"><label for="salePromoCodeV1813">Código promocional / voucher</label><div class="sale-promo-controls-v19165"><input id="salePromoCodeV1813" maxlength="32" placeholder="AE-LANC-XXXXXXX" oninput="clearSalePromoV1813(false)"><button type="button" class="btn" onclick="validateSalePromoV1813()">Validar</button></div><small id="salePromoStatusV1813" class="muted">Opcional · válido em campanhas ArtEssencia.</small></div>
+        <div class="field"><label for="salePaid">Valor pago</label><input id="salePaid" type="number" step="0.01" value="0"></div><div class="field span2 sale-promo-v19165"><label for="salePromoCodeV1813">Código promocional / voucher</label><div class="sale-promo-controls-v19165"><input id="salePromoCodeV1813" maxlength="32" placeholder="AE-LANC-XXXXXXX" oninput="clearSalePromoV1813(false)"><button type="button" class="btn" onclick="validateSalePromoV1813()">Validar</button></div><small id="salePromoStatusV1813" class="muted" role="status">Opcional · válido em campanhas ArtEssencia.</small><div class="btnrow" style="margin-top:6px"><button type="button" class="btn" onclick="clearSalePromoV1813(true,'Código retirado desta encomenda.')">Retirar código da encomenda</button></div><details style="margin-top:8px"><summary>Gerir lançamento no Catálogo · ação global</summary><p class="muted">Desativar o desafio impede novas atribuições, não retira o voucher desta encomenda nem anula códigos já emitidos.</p><div class="btnrow"><button type="button" class="btn danger" data-launch-disable-v20261206 onclick="disableLaunchCampaignV20261206()">Desativar lançamento no Catálogo</button></div></details></div>
         <div class="field sale-notes-v1727"><label for="saleNotes">Notas / personalização da encomenda</label><textarea id="saleNotes" rows="3" placeholder="Ex.: nome a colocar, cor pretendida, fita, mensagem, acabamento ou outras instruções para produção" aria-describedby="saleNotesAjuda"></textarea><small id="saleNotesAjuda" class="muted">Estas instruções seguem para a Produção e para a ordem de produção.</small></div>
       </div>
     </section>
@@ -5216,6 +5216,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <button type="button" onclick="go('catalogDigital');setTimeout(()=>document.getElementById('promoCodesCardV1786')?.scrollIntoView({behavior:'smooth',block:'start'}),120)"><b>Promoções</b><small>Códigos promocionais</small></button>
       <button type="button" onclick="go('digitalStats');setTimeout(()=>document.getElementById('launchCampaignCardV1813')?.scrollIntoView({behavior:'smooth',block:'start'}),120)"><b>Lançamento</b><small>Desafio e vouchers omnicanal</small></button>
     </div>
+    <section class="card" style="margin-top:10px"><div class="section-title">Desafio de lançamento no Catálogo</div><small>Ação global independente do envio de notificações. Os códigos já emitidos são preservados.</small><div class="btnrow"><button type="button" class="btn danger" data-launch-disable-v20261206 onclick="disableLaunchCampaignV20261206()">Desativar lançamento no Catálogo</button></div></section>
     <div id="campaignKpisV12626" class="campaign-kpis"></div>
     <div class="campaign-grid">
       <div class="card campaign-card">
@@ -5744,7 +5745,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="field span2"><label for="launchContentCodeTextV1813">Mensagem junto ao código</label><textarea id="launchContentCodeTextV1813" rows="2" maxlength="500"></textarea></div>
         </div>
       </div>
-      <div class="btnrow"><button class="btn primary" type="button" onclick="saveLaunchConfigV1813()">Guardar campanha</button></div>
+      <div class="btnrow"><button class="btn primary" type="button" onclick="saveLaunchConfigV1813()">Guardar campanha</button><button type="button" class="btn danger" data-launch-disable-v20261206 onclick="disableLaunchCampaignV20261206()">Desativar lançamento no Catálogo</button></div><small class="muted">A desativação é independente dos campos e dos textos publicitários; não guarda as restantes alterações do formulário.</small>
       <div id="launchStatsKpisV1813" class="reports-kpis" style="margin-top:14px"></div><div id="launchStatsTableV1813" style="margin-top:10px"></div>
     </section>
 
@@ -14394,8 +14395,9 @@ function renderSalePromoV1813(){
  saleUpdateCartShortcutV19166(totalText);
  if(st&&salePromoV1813&&valid)st.textContent='✓ '+(salePromoV1813.label||salePromoV1813.code)+' · desconto '+euro(disc);
 }
+let salePromoValidationRequestV20261206=0;
 function clearSalePromoV1813(clearInput=true,message='Opcional · válido em campanhas ArtEssencia.'){
- salePromoV1813=null;if(clearInput&&document.getElementById('salePromoCodeV1813'))document.getElementById('salePromoCodeV1813').value='';
+ salePromoValidationRequestV20261206++;salePromoV1813=null;if(clearInput&&document.getElementById('salePromoCodeV1813'))document.getElementById('salePromoCodeV1813').value='';
  const st=document.getElementById('salePromoStatusV1813');if(st)st.textContent=message;renderSalePromoV1813()
 }
 function invalidateSalePromoIfContextChangedV1813(){
@@ -14403,12 +14405,39 @@ function invalidateSalePromoIfContextChangedV1813(){
  salePromoV1813=null;const st=document.getElementById('salePromoStatusV1813');if(st)st.textContent='Dados alterados · valida novamente o código.';renderSalePromoV1813();return true
 }
 async function validateSalePromoV1813(){
- const code=String(document.getElementById('salePromoCodeV1813')?.value||'').trim().toUpperCase();if(!code){clearSalePromoV1813();return null}
- const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();if(!cl||!u||!navigator.onLine){clearSalePromoV1813(false,'É necessária ligação à Cloud para validar o voucher.');toast('É necessária ligação à Cloud para validar o voucher');return null}
- const subtotal=saleSubtotalV1813(),phone=String(document.getElementById('saleContact')?.value||''),email=String(document.getElementById('saleEmail')?.value||'');
- const {data,error}=await cl.rpc('store_validate_promo_code_v1',{p_code:code,p_subtotal:subtotal,p_phone:phone,p_email:email});
- if(error||!data?.ok){clearSalePromoV1813(false,'Código inválido, já utilizado ou sem condições para esta compra.');toast('Código promocional não elegível');return null}
- salePromoV1813={...data,_context:salePromoContextV1813()};renderSalePromoV1813();return salePromoV1813
+ const readCode=()=>String(document.getElementById('salePromoCodeV1813')?.value||'').trim().toUpperCase();
+ const code=readCode();if(!code){clearSalePromoV1813();return null}
+ clearSalePromoV1813(false,'A validar o código…');
+ const request=salePromoValidationRequestV20261206,context=salePromoContextV1813();
+ const current=()=>request===salePromoValidationRequestV20261206&&readCode()===code&&salePromoContextV1813()===context;
+ const ignoreStale=()=>{if(request===salePromoValidationRequestV20261206)clearSalePromoV1813(false,'Dados alterados · valida novamente o código.');return null};
+ try{
+  const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();
+  if(!current())return ignoreStale();
+  if(!cl||!u||!navigator.onLine){clearSalePromoV1813(false,'É necessária ligação à Cloud para validar o voucher.');toast('É necessária ligação à Cloud para validar o voucher');return null}
+  const subtotal=saleSubtotalV1813(),phone=String(document.getElementById('saleContact')?.value||''),email=String(document.getElementById('saleEmail')?.value||'');
+  const {data,error}=await cl.rpc('store_validate_promo_code_v1',{p_code:code,p_subtotal:subtotal,p_phone:phone,p_email:email});
+  if(!current())return ignoreStale();
+  if(error||!data?.ok){clearSalePromoV1813(false,'Código inválido, já utilizado ou sem condições para esta compra.');toast('Código promocional não elegível');return null}
+  salePromoV1813={...data,_context:context};renderSalePromoV1813();return salePromoV1813
+ }catch(e){if(!current())return ignoreStale();clearSalePromoV1813(false,'Não foi possível validar o voucher. Tenta novamente.');operationWarning('Não foi possível validar o voucher');return null}
+}
+let launchDisableBusyV20261206=false;
+async function disableLaunchCampaignV20261206(){
+ if(launchDisableBusyV20261206)return;
+ if(!confirm('Desativar o desafio de lançamento para todos os visitantes do Catálogo? Os códigos já atribuídos e a encomenda atual serão preservados.'))return;
+ launchDisableBusyV20261206=true;
+ const buttons=()=>document.querySelectorAll('[data-launch-disable-v20261206]');
+ buttons().forEach(b=>b.disabled=true);
+ try{
+  const cl=initCloudClient(),u=cloudUser||await ensureCloudSession();
+  if(!cl||!u||!navigator.onLine){operationWarning('Liga primeiro a Cloud para desativar a campanha.');return}
+  const {data,error}=await cl.rpc('artessencia_catalog_launch_disable_admin_v1');
+  if(error||data?.ok!==true||data?.enabled!==false){operationWarning('Não foi possível confirmar a desativação na Cloud. Verifica a configuração da campanha.');return}
+  const select=document.getElementById('launchEnabledV1813');if(select)select.value='0';
+  toast(data.exists===false?'Não existe desafio de lançamento configurado.':data.changed?'Lançamento desativado na Cloud.':'O lançamento já se encontra inativo.');
+ }catch(e){operationWarning('Não foi possível confirmar a desativação na Cloud.');}
+ finally{launchDisableBusyV20261206=false;buttons().forEach(b=>b.disabled=false);}
 }
 function launchLocalDateV1813(v){if(!v)return '';const d=new Date(v);if(Number.isNaN(d.getTime()))return '';const z=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate())+'T'+z(d.getHours())+':'+z(d.getMinutes())}
 const LAUNCH_CONTENT_DEFAULTS_V1814={eyebrow:'DESAFIO DE LANÇAMENTO ARTESSENCIA',title:'Completa os 4 passos e recebe o teu código',intro:'Completa o desafio de lançamento e recebe um código individual ArtEssencia para utilizares numa compra elegível.',installTitle:'Instalar a app',installText:'Adiciona o Catálogo ArtEssencia ao ecrã principal e abre-o a partir daí.',shareTitle:'Partilhar o Catálogo',shareText:'Partilha o Catálogo ArtEssencia através do botão de partilha.',favoritesTitle:'Guardar {count} favoritos',favoritesText:'Escolhe e guarda {count} artigos de que gostas.',notificationsTitle:'Ativar notificações',notificationsText:'Ativa as notificações para receberes novidades e lançamentos ArtEssencia.',conditions:'O código é individual, só pode ser reclamado uma vez e fica sujeito às condições da campanha.',completedTitle:'Desafio concluído',completedText:'Indica o teu telemóvel para receberes o teu código individual ArtEssencia.',claimButton:'Reclamar o meu código',codeText:'Guarda este código. Podes utilizá-lo numa compra direta ArtEssencia ou, quando disponível, na Loja Online.'};
