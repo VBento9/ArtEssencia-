@@ -10,9 +10,12 @@ if (process.env.VERCEL_ENV === 'preview') {
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const permitted = promoPermitted;
-  const config = promoPermitted
-    ? {url: isolatedProjectUrl, key: env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
+  const uiuxPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/launch-engine-admin-20261206'
+    && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
+    && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
+  const permitted = promoPermitted || uiuxPermitted;
+  const config = permitted
+    ? {url: isolatedProjectUrl, key: uiuxPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
     : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');

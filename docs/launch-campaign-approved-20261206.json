@@ -1,0 +1,43 @@
+{
+  "status": "approved_pending_release",
+  "approval_date": "2026-12-06",
+  "campaign": {
+    "quantity": 20,
+    "budgetCents": 10000,
+    "minimumCents": 3000,
+    "perCustomer": 1,
+    "stackable": false,
+    "distribution": "manual",
+    "prizes": [
+      {
+        "kind": "fixed",
+        "value": 500,
+        "costCents": 0,
+        "quantity": 20,
+        "label": "5 € de desconto",
+        "units": 1
+      }
+    ],
+    "start": null,
+    "end": null
+  },
+  "launch": {
+    "discount_type": "FIXED",
+    "discount_value": 5,
+    "max_discount": 5,
+    "min_order": 30,
+    "validity_days": 30
+  },
+  "release": {
+    "authorized": false,
+    "requires_explicit_campaign_dates": true,
+    "requires_dedicated_campaign": true,
+    "preserve_existing_campaigns": true
+  },
+  "test_evidence": {
+    "isolated_issuance_checks": 8,
+    "isolated_money_checks": 7,
+    "fixtures_rolled_back": true,
+    "production_write": false
+  }
+}

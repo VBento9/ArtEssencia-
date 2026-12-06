@@ -1,0 +1,53 @@
+name: Promotional launch concurrency (disposable PostgreSQL)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tests/promotional-launch-concurrency.local.cjs'
+      - 'supabase/migrations/**launch_reward_engine**.sql'
+      - '.github/workflows/promotional-launch-concurrency.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promo-launch-races-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-races:
+    if: github.event.repository.private == false && github.repository == 'VBento9/ArtEssencia-'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Locate PostgreSQL server binaries
+        shell: bash
+        run: |
+          set -euo pipefail
+          bindir=""
+          for dir in /usr/lib/postgresql/*/bin; do
+            if [[ -x "$dir/initdb" && -x "$dir/pg_ctl" && -x "$dir/psql" ]]; then
+              bindir="$dir"
+            fi
+          done
+          if [[ -z "$bindir" ]]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends postgresql-16
+            bindir=/usr/lib/postgresql/16/bin
+          fi
+          test -x "$bindir/initdb"
+          test -x "$bindir/pg_ctl"
+          test -x "$bindir/psql"
+          "$bindir/postgres" --version
+          echo "PG_BINDIR=$bindir" >> "$GITHUB_ENV"
+      - name: Observe actual lock contention and verify financial invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check tests/promotional-launch-concurrency.local.cjs
+          node tests/promotional-launch-concurrency.local.cjs
