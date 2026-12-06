@@ -8282,7 +8282,7 @@ function dashboardProductionMaterialCostV1769(order){
 function dashboardOrderCostComponentsV1769(order){
  let materials=0,labor=0,fixed=0,other=0,estimated=false,missing=false;
  for(const [index,line] of (order?.items||[]).entries()){
- const verified=window.aeFundsVerifiedLineCostV20261206?.(line,order,index);
+ const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,order,index);
  const unknown=order?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0;
  const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:false,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
@@ -8529,7 +8529,7 @@ function calcOrder(o){
  let missingCost=false;
  const itemCost=items.reduce((sum,line,index)=>{
   if(['quote_discount','quote_adjustment'].includes(line?.type))return sum;
-  const verified=window.aeFundsVerifiedLineCostV20261206?.(line,o,index);
+  const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,o,index);
   if(verified)return sum+verified.total;
   if((Number(line?.qty)||0)>0&&(!knownLineCostV20261202(line?.cost)||(o?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0)))missingCost=true;
   return sum+(Number(line?.qty)||0)*(Number(line?.cost)||0);
