@@ -7,7 +7,7 @@ const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 let html = fs.readFileSync('index.html', 'utf8');
 if (process.env.VERCEL_ENV === 'preview') {
   const env = process.env;
-  const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
+  const promoPermitted = ['feature/promo-campaigns-20261129', 'test/direct-sale-historical-cost-isolated-20261206'].includes(env.VERCEL_GIT_COMMIT_REF)
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
   const permitted = promoPermitted;
