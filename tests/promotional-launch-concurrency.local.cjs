@@ -110,6 +110,41 @@ let started=false;
   assert.equal(query("select count(*) from public.ae_promo_events_v1 where action='reserved';"),'2');
   assert.equal(query("select count(*) from public.artessencia_v1_orders where total=27;"),'1');
   console.log('PASS: 4 races, exactly 2 issued and reserved, EUR 6 maximum exposure, no duplicate reservation.');
+  // Exercise an actual logical backup and restore, after rewards and reservations
+  // exist. Both databases are in the private disposable Unix-socket cluster.
+  // Never connect to a managed project or upload an archive.
+  for(const name of ['pg_dump','pg_restore'])fs.accessSync(path.join(bin,name),fs.constants.X_OK);
+  const archive=path.join(tmp,'synthetic-recovery.dump');
+  const restoreDb='ae_restore_fixture';
+  const restoredArgs=args.map((v,i)=>i===args.length-1?restoreDb:v);
+  const restoredQuery=sql=>cp.execFileSync(path.join(bin,'psql'),restoredArgs,{env,input:sql+'\n',encoding:'utf8',timeout:15000}).trim();
+  const tables=['auth.users','public.store_owner','public.ae_promo_campaigns_v1','public.ae_promo_codes_v1','public.ae_promo_events_v1','public.artessencia_catalog_launch_config','public.artessencia_catalog_launch_challenges','public.artessencia_shop_event_requests','public.artessencia_v1_orders','public.artessencia_v1_products','public.artessencia_v1_state','public.artessencia_promo_codes','artessencia_private.public_action_attempts'];
+  // Canonical row content, including IDs, amounts, timestamps and JSON; no row values logged.
+  const snapshotSql='select jsonb_build_object('+tables.map(t=>"'"+t+"',(select jsonb_build_object('count',count(*),'hash',md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'[]'))) from "+t+" t)").join(',')+');';
+  const schemaSql=`select jsonb_build_object(
+   'functions',(select jsonb_object_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',md5(pg_get_functiondef(p.oid)||coalesce(p.proacl::text,''))) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('auth','ae_promo_private','artessencia_private','public')),
+   'constraints',(select jsonb_agg(n.nspname||'.'||c.relname||':'||x.conname||':'||pg_get_constraintdef(x.oid) order by n.nspname,c.relname,x.conname) from pg_constraint x join pg_class c on c.oid=x.conrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('auth','public','artessencia_private')),
+   'triggers',(select jsonb_agg(n.nspname||'.'||c.relname||':'||t.tgname||':'||pg_get_triggerdef(t.oid)||':'||t.tgenabled order by n.nspname,c.relname,t.tgname) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where not t.tgisinternal and n.nspname in ('auth','public','artessencia_private')),
+   'privileges',jsonb_build_array(has_function_privilege('anon','public.artessencia_catalog_launch_claim_v1(uuid,text)','EXECUTE'),has_function_privilege('anon','ae_promo_private.checkout_v2(text,uuid,text,jsonb)','EXECUTE')),
+   'event_sequence',(select last_value from public.ae_promo_events_v1_id_seq));`;
+  const before=JSON.parse(query(snapshotSql)),schemaBefore=JSON.parse(query(schemaSql));
+  cp.execFileSync(path.join(bin,'pg_dump'),['-h',socket,'-p',port,'-U','postgres','-d','postgres','-Fc','-f',archive],{env,timeout:30000,stdio:'pipe'});
+  assert.ok(fs.statSync(archive).size>0,'Backup archive is empty');
+  query('create database '+restoreDb+';');
+  cp.execFileSync(path.join(bin,'pg_restore'),['-h',socket,'-p',port,'-U','postgres','-d',restoreDb,'--exit-on-error','--single-transaction',archive],{env,timeout:30000,stdio:'pipe'});
+  assert.deepEqual(JSON.parse(restoredQuery(snapshotSql)),before,'Restored rows differ from source');
+  assert.deepEqual(JSON.parse(restoredQuery(schemaSql)),schemaBefore,'Restored schema or grants differ');
+  assert.equal(restoredQuery("select count(*) from public.ae_promo_codes_v1 where state='reserved';"),'2');
+  assert.equal(restoredQuery("select sum((application->>'discount')::numeric) from public.ae_promo_codes_v1;"),'6');
+  assert.equal(restoredQuery("select count(*) from public.ae_promo_events_v1 where action='reserved';"),'2');
+  // Verify a restored public RPC can replay an existing reward without creating a third one.
+  const recovered=JSON.parse(restoredQuery("set role anon; select public.artessencia_catalog_launch_claim_v1('"+v(223)+"','"+p(221)+"');"));
+  assert.equal(recovered.code,a);
+  assert.equal(recovered.already_claimed,true);
+  assert.equal(restoredQuery('select count(*) from public.ae_promo_codes_v1;'),'2');
+  assert.deepEqual(JSON.parse(query(snapshotSql)),before,'Source database mutated during restore');
+  console.log('PASS: actual pg_dump/pg_restore, 13 tables, functions, grants, constraints, triggers, event sequence, 2 reservations / EUR 6 and idempotent restored claim; source unchanged.');
+
  }finally{
   if(started)cp.execFileSync(path.join(bin,'pg_ctl'),['-D',data,'-m','immediate','-w','stop'],{env,timeout:20000});
   fs.rmSync(tmp,{recursive:true,force:true});
