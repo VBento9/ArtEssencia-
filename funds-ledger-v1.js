@@ -66,7 +66,7 @@ function manualHistoricalLineCost(line,order,index){
  if(unknown){
   if(rec.recoveredUnknown!==true||rec.originalCostCents!==null||typeof rec.lastCorrectionReason!=='string'||rec.lastCorrectionReason.trim().length<8)return null;
  }else if(rec.recoveredUnknown===true||line.cost==null||line.cost===''||!Number.isFinite(cost)||cost<0||sum!==cents(qty*cost)||rec.originalCostCents!==cents(qty*cost))return null;
- return {materials:rec.materials/100,labor:rec.labor/100,fixed:rec.fixed/100,expenses:rec.other/100,total:sum/100,adjusted:0,manual:true};
+ return {materials:rec.materials/100,labor:rec.labor/100,fixed:rec.fixed/100,expenses:rec.other/100,total:unknown?sum/100:qty*cost,adjusted:0,manual:true};
 }
 
 /* Histórico contabilístico: nunca recalcular uma venda com custos atuais do produto. */
