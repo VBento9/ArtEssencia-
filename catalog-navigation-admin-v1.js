@@ -13,7 +13,7 @@ function field(parent,label,value,type,change){
  if(type==='checkbox')input.checked=value;else input.value=value;
  if(type==='number'){input.min='0';input.max='1000';input.step='1'}
  if(type==='text')input.maxLength=40;
- const update=()=>{if(loading||batchBusy)return;change(type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value);dirty=true;refreshRevertButton();status('Alterações por guardar')};
+ const update=()=>{if(loading||batchBusy)return;change(type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value);dirty=true;invalidateCoverage();refreshRevertButton();status('Alterações por guardar')};
  input.addEventListener('input',update);
  input.addEventListener('change',update);
  wrapper.append(input);parent.append(wrapper);return input;
@@ -28,7 +28,7 @@ function render(){
   const card=node('div');card.className='card';card.append(node('strong','Categoria principal'));
   field(card,'Nome',c.label,'text',v=>c.label=v);field(card,'Ordem',c.sort_order,'number',v=>c.sort_order=v);field(card,'Visível',c.enabled,'checkbox',v=>c.enabled=v);
   for(const s of c.subcategories){const row=node('div');row.className='form-grid';field(row,'Subcategoria',s.label,'text',v=>s.label=v);field(row,'Ordem',s.sort_order,'number',v=>s.sort_order=v);field(row,'Visível',s.enabled,'checkbox',v=>s.enabled=v);card.append(row)}
-  button(card,'+ Subcategoria',()=>{if(loading||batchBusy)return;if(c.subcategories.length>=30)return status('Limite de 30 subcategorias');c.subcategories.push(newNode('Nova subcategoria'));dirty=true;render();status('Alterações por guardar')});
+  button(card,'+ Subcategoria',()=>{if(loading||batchBusy)return;if(c.subcategories.length>=30)return status('Limite de 30 subcategorias');c.subcategories.push(newNode('Nova subcategoria'));dirty=true;invalidateCoverage();render();status('Alterações por guardar')});
   host.append(card);
  }
 }
@@ -162,7 +162,7 @@ async function checkCoverage(){
  if(batchBusy||loading)return;
  const config=batchConfig();
  if(!config){coverageStatus('Carrega a estrutura e guarda ou descarta alterações pendentes antes de verificar.');return}
- batchBusy=true;coverageStatus('A verificar os produtos públicos na Cloud…');
+ batchBusy=true;coverageDisplayed=false;coverageStatus('A verificar os produtos públicos na Cloud…');
  try{const c=await client();const uid=cloudUser?.id;if(!uid)throw Error('Sessão Cloud indisponível.');
   const result=await readCoverage(c,config);if(cloudUser?.id!==uid)throw Error('A sessão mudou; volta a verificar.');
   showCoverage(result);
@@ -185,24 +185,27 @@ function renderBatchRows(){
  host.replaceChildren();
  const query=String(E('catalogClassifySearchV1')?.value||'').trim().toLocaleLowerCase('pt-PT');
  const config=batchConfig(),onlyMissing=!!E('catalogClassifyOnlyMissingV1')?.checked;
- let visible=0,visibleSelected=0;
+ const visibleIds=[];
  for(const r of batchRows){
   const p=r.data||{},label=String(p.code||r.id)+' · '+String(p.name||'Sem nome');
   if(query&&!label.toLocaleLowerCase('pt-PT').includes(query))continue;
   const assignment=config?api().publicAssignment(config.taxonomy,{catalog_navigation:p.catalogNavigationV1,catalog_group:p.catalogGroupV191,catalog_subgroup:p.catalogSubgroupV191},config.legacy_rules):null;
   if(onlyMissing&&config&&assignment?.category_id)continue;
-  visible++;if(batchSelected.has(r.id))visibleSelected++;
+  visibleIds.push(r.id);
   const wrapper=node('label');wrapper.className='soft-note';wrapper.setAttribute('style','display:flex;align-items:flex-start;gap:10px;overflow-wrap:anywhere;min-width:0;');
   const check=node('input');check.type='checkbox';check.checked=batchSelected.has(r.id);check.disabled=batchBusy;
-  check.onchange=()=>{if(check.checked){if(batchSelected.size>=25){check.checked=false;batchStatus('Limite de 25 referências por lote.');return}batchSelected.add(r.id)}else batchSelected.delete(r.id);batchStatus(batchSelected.size+' selecionado(s)');renderBatchRows()};
+  check.onchange=()=>{if(check.checked){if(batchSelected.size>=25){check.checked=false;batchStatus('Limite de 25 referências por lote.');return}batchSelected.add(r.id)}else batchSelected.delete(r.id);batchStatus(batchSelected.size+' selecionado(s)');updateSelectionCount()};
   const category=config?.taxonomy.categories.find(x=>x.id===assignment?.category_id);
   const subgroup=category?.subcategories.find(x=>x.id===assignment?.subcategory_id);
   wrapper.append(check,node('span',label+' — '+[category?.label,subgroup?.label].filter(Boolean).join(' / ')+(category?'':'Por classificar')));
   host.append(wrapper);
  }
- const count=E('catalogClassifySelectionV1');
- if(count)count.textContent=visible+' referência(s) visíveis · '+batchSelected.size+' selecionada(s)'+(batchSelected.size>visibleSelected?' ('+(batchSelected.size-visibleSelected)+' fora do filtro)':'');
- if(!visible&&batchRows.length)host.append(node('p','Nenhuma referência corresponde aos filtros.'));
+ function updateSelectionCount(){
+  const count=E('catalogClassifySelectionV1'),visibleSelected=visibleIds.filter(id=>batchSelected.has(id)).length;
+  if(count)count.textContent=visibleIds.length+' referência(s) visíveis · '+batchSelected.size+' selecionada(s)'+(batchSelected.size>visibleSelected?' ('+(batchSelected.size-visibleSelected)+' fora do filtro)':'');
+ }
+ updateSelectionCount();
+ if(!visibleIds.length&&batchRows.length)host.append(node('p','Nenhuma referência corresponde aos filtros.'));
  batchTargetOptions();refreshRecoveryButton();
 }
 async function loadBatch(){
@@ -314,7 +317,7 @@ function initBatch(){
 
 function init(){
  const add=E('catalogNavigationAddV1'),saveButton=E('catalogNavigationSaveV1'),reload=E('catalogNavigationLoadV1'),cat=E('prodNavigationCategoryV1'),sub=E('prodNavigationSubcategoryV1');
- if(add)add.onclick=()=>{if(loading||batchBusy||!draft||draft.taxonomy.categories.length>=30)return;draft.taxonomy.categories.push({...newNode('Nova categoria'),subcategories:[]});dirty=true;render();status('Alterações por guardar')};
+ if(add)add.onclick=()=>{if(loading||batchBusy||!draft||draft.taxonomy.categories.length>=30)return;draft.taxonomy.categories.push({...newNode('Nova categoria'),subcategories:[]});dirty=true;invalidateCoverage();render();status('Alterações por guardar')};
  if(saveButton)saveButton.onclick=save;if(reload)reload.onclick=()=>{if(loading||batchBusy)return;if(dirty&&!confirm('Descartar alterações por guardar?'))return;dirty=false;load()};
  if(cat)cat.onchange=()=>{if(editorProduct||cat.disabled)return;editorDirty=true;sub.value='';refreshEditor()};if(sub)sub.onchange=()=>{if(editorProduct||sub.disabled)return;editorDirty=true};
  refreshEditor();initBatch();
