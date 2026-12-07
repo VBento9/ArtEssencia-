@@ -18,7 +18,14 @@ function validateBatch(batch){
  const rows=batch.selected.map(x=>({...x,active:true}));
  const checked=plan(rows,{projectHost:batch.projectHost,maxCount:batch.maxCount,maxReadBytes:batch.maxReadBytes});
  if(checked.selected.length!==rows.length||checked.readBytes!==batch.readBytes||checked.readBytes>MAX_READ||checked.deferred.length||new Set(rows.map(r=>r.source_url)).size!==rows.length)throw Error('Batch metadata mismatch');
- return checked.selected;
+ // Replanning a deduplicated batch validates bytes and URLs, not reference counts.
+ // Keep the original, validated reference count for registration of shared covers.
+ const referenceCounts=new Map();
+ for(const row of rows){
+  if(!Number.isSafeInteger(row.public_references)||row.public_references<1)throw Error('Invalid public reference count');
+  referenceCounts.set(row.source_url,row.public_references);
+ }
+ return checked.selected.map(row=>({...row,public_references:referenceCounts.get(row.source_url)}));
 }
 function mimeFor(ext){return ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg'}
 async function executeOffline(batch,{read,encode,write}){
