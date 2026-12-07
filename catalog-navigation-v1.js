@@ -42,5 +42,16 @@
   if(!categoryId)return subcategoryId?[]:rows.map(r=>r.product);
   return rows.filter(r=>r.assignment?.category_id===categoryId&&(!subcategoryId||r.assignment.subcategory_id===subcategoryId)).map(r=>r.product);
  }
- return Object.freeze({normalize,resolve,tree,filter});
+ function publicAssignment(config,product,rules=[]){
+  if(product?.catalog_navigation!==undefined&&product.catalog_navigation!==null)
+   return resolve(config,product.catalog_navigation);
+  const group=String(product?.catalog_group||''),sub=String(product?.catalog_subgroup||'');
+  if(!group||!Array.isArray(rules))return null;
+  const matching=rules.filter(r=>r&&r.group===group&&(r.subgroup===sub||r.subgroup===null));
+  const exact=matching.filter(r=>r.subgroup===sub);
+  const selected=exact.length?exact:matching;
+  if(selected.length!==1)return null;
+  return resolve(config,selected[0]);
+ }
+ return Object.freeze({normalize,resolve,tree,filter,publicAssignment});
 });
