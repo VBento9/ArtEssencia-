@@ -10,6 +10,7 @@ on:
       - 'direct-sale-pos.js'
       - 'sql/*fifo*REVIEW_ONLY.sql'
       - 'tests/*20261202.test.cjs'
+      - 'tests/material-unit-cost-independent.test.cjs'
       - '.github/workflows/cost-margin-integrity.yml'
   workflow_dispatch:
 permissions:
@@ -23,4 +24,4 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/check_pwa_release_versions.cjs
-      - run: node --test tests/cost-margin-integrity-20261202.test.cjs tests/ready-stock-valuation-20261202.test.cjs tests/material-margin-impact-20261202.test.cjs tests/sale-rpc-transition-20261202.test.cjs
+      - run: node --test tests/cost-margin-integrity-20261202.test.cjs tests/ready-stock-valuation-20261202.test.cjs tests/material-margin-impact-20261202.test.cjs tests/sale-rpc-transition-20261202.test.cjs tests/material-unit-cost-independent.test.cjs
