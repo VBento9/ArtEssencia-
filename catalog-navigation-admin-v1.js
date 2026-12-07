@@ -13,7 +13,7 @@ function field(parent,label,value,type,change){
  if(type==='checkbox')input.checked=value;else input.value=value;
  if(type==='number'){input.min='0';input.max='1000';input.step='1'}
  if(type==='text')input.maxLength=40;
- const update=()=>{change(type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value);dirty=true;status('Alterações por guardar')};
+ const update=()=>{if(loading||batchBusy)return;change(type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value);dirty=true;status('Alterações por guardar')};
  input.addEventListener('input',update);
  input.addEventListener('change',update);
  wrapper.append(input);parent.append(wrapper);return input;
@@ -28,7 +28,7 @@ function render(){
   const card=node('div');card.className='card';card.append(node('strong','Categoria principal'));
   field(card,'Nome',c.label,'text',v=>c.label=v);field(card,'Ordem',c.sort_order,'number',v=>c.sort_order=v);field(card,'Visível',c.enabled,'checkbox',v=>c.enabled=v);
   for(const s of c.subcategories){const row=node('div');row.className='form-grid';field(row,'Subcategoria',s.label,'text',v=>s.label=v);field(row,'Ordem',s.sort_order,'number',v=>s.sort_order=v);field(row,'Visível',s.enabled,'checkbox',v=>s.enabled=v);card.append(row)}
-  button(card,'+ Subcategoria',()=>{if(c.subcategories.length>=30)return status('Limite de 30 subcategorias');c.subcategories.push(newNode('Nova subcategoria'));dirty=true;render();status('Alterações por guardar')});
+  button(card,'+ Subcategoria',()=>{if(loading||batchBusy)return;if(c.subcategories.length>=30)return status('Limite de 30 subcategorias');c.subcategories.push(newNode('Nova subcategoria'));dirty=true;render();status('Alterações por guardar')});
   host.append(card);
  }
 }
@@ -40,16 +40,17 @@ async function load(){
  saved=data?validated(data):null;draft=saved?clone(saved):{taxonomy:seed().initialTaxonomy(),legacy_rules:seed().initialRules()};
  render();refreshEditor();renderBatchRows();status(saved?'Estrutura sincronizada':'Proposta inicial — ainda não publicada');
  }catch(e){status('Não foi possível carregar a estrutura. '+String(e.message||e));}
- finally{loading=false}
+ finally{loading=false;renderBatchRows()}
 }
 async function save(){
  if(loading||!draft||batchBusy)return;loading=true;
  try{cleanCloud();const payload=validated(draft),c=await client();cleanCloud();
- if(!saved){await verifyInitialCoverage(c,payload);cleanCloud();}
+ if(!saved){if(recoveryRead(cloudUser?.id)?.state==='pending')throw Error('Existe um lote com receção incerta.');await verifyInitialCoverage(c,payload);cleanCloud();}
+ if(!saved&&!confirm('Publicar a estrutura comercial preparada? Os produtos e as edições mantêm-se.'))return;
  const {data,error}=await c.rpc('artessencia_save_catalog_navigation_admin_v1',{p_navigation:payload,p_expected:saved});if(error)throw error;
  saved=validated(data);draft=clone(saved);dirty=false;render();refreshEditor();renderBatchRows();status('Estrutura guardada na Cloud');
  }catch(e){status('Não guardado: '+String(e.message||e));}
- finally{loading=false}
+ finally{loading=false;renderBatchRows()}
 }
 function options(el,rows,value,placeholder){if(!el)return;el.replaceChildren();const blank=node('option',placeholder);blank.value='';el.append(blank);for(const r of rows){const o=node('option',r.label);o.value=r.id;el.append(o)}el.value=rows.some(r=>r.id===value)?value:''}
 function refreshEditor(){
@@ -73,7 +74,13 @@ function read(){
    syncProductEditionAvailabilityV12618 or any catalogue publication routine. */
 let batchRows=[],batchSelected=new Set(),batchBusy=false,batchRecovery=null,batchOwner=null;
 const recoveryKey=uid=>'ae_catalog_classification_recovery_v1_'+uid;
-function recoveryRead(uid){try{return JSON.parse(localStorage.getItem(recoveryKey(uid))||'null')}catch(_){return null}}
+function recoveryRead(uid){
+ const raw=localStorage.getItem(recoveryKey(uid));if(raw===null)return null;
+ let entry;try{entry=JSON.parse(raw)}catch(_){throw Error('Registo de recuperação ilegível; não guardar até verificar.')}
+ if(!entry||!['pending','confirmed'].includes(entry.state)||!(Array.isArray(entry.changes)||(entry.state==='confirmed'&&entry.changes===null)))
+  throw Error('Registo de recuperação inválido; não guardar até verificar.');
+ return entry;
+}
 function recoveryWrite(uid,entry){localStorage.setItem(recoveryKey(uid),JSON.stringify(entry))}
 const same=(a,b)=>stableStringify(a)===stableStringify(b);
 const batchStatus=s=>{const el=E('catalogClassifyStatusV1');if(el)el.textContent=s};
@@ -198,14 +205,14 @@ function initBatch(){
  const subLabel=node('label','Subcategoria comercial'),sub=node('select');sub.id='catalogClassifySubcategoryV1';subLabel.append(sub);panel.append(subLabel);
  button(panel,'Guardar só classificação',submitBatch);
  button(panel,'Repor último lote confirmado',()=>{if(batchRecovery)void applyBatch(batchRecovery,true);else batchStatus('Não há lote confirmado. Carrega os produtos para recuperar o último lote.')});
- button(panel,'Exportar registo de recuperação',()=>{const uid=cloudUser?.id,entry=uid&&recoveryRead(uid);if(!entry){batchStatus('Não há registo de recuperação.');return}const url=URL.createObjectURL(new Blob([JSON.stringify(entry,null,2)],{type:'application/json'}));const link=node('a');link.href=url;link.download='ArtEssencia-classificacao-recuperacao.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+ button(panel,'Exportar registo de recuperação',()=>{const uid=cloudUser?.id,entry=uid&&localStorage.getItem(recoveryKey(uid));if(!entry){batchStatus('Não há registo de recuperação.');return}const url=URL.createObjectURL(new Blob([entry],{type:'application/json'}));const link=node('a');link.href=url;link.download='ArtEssencia-classificacao-recuperacao.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  host.append(panel);batchTargetOptions();
 }
 
 function init(){
  const add=E('catalogNavigationAddV1'),saveButton=E('catalogNavigationSaveV1'),reload=E('catalogNavigationLoadV1'),cat=E('prodNavigationCategoryV1'),sub=E('prodNavigationSubcategoryV1');
- if(add)add.onclick=()=>{if(!draft||draft.taxonomy.categories.length>=30)return;draft.taxonomy.categories.push({...newNode('Nova categoria'),subcategories:[]});dirty=true;render();status('Alterações por guardar')};
- if(saveButton)saveButton.onclick=save;if(reload)reload.onclick=()=>{if(dirty&&!confirm('Descartar alterações por guardar?'))return;dirty=false;load()};
+ if(add)add.onclick=()=>{if(loading||batchBusy||!draft||draft.taxonomy.categories.length>=30)return;draft.taxonomy.categories.push({...newNode('Nova categoria'),subcategories:[]});dirty=true;render();status('Alterações por guardar')};
+ if(saveButton)saveButton.onclick=save;if(reload)reload.onclick=()=>{if(loading||batchBusy)return;if(dirty&&!confirm('Descartar alterações por guardar?'))return;dirty=false;load()};
  if(cat)cat.onchange=()=>{editorDirty=true;sub.value='';refreshEditor()};if(sub)sub.onchange=()=>{editorDirty=true};
  refreshEditor();initBatch();
 }
