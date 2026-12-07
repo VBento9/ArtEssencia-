@@ -1,0 +1,15 @@
+name: Commercial classification safety
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/catalog-commercial-safe-writes-20261207
+permissions:
+  contents: read
+jobs:
+  synthetic-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --check catalog-navigation-admin-v1.js
+      - run: node --test tests/catalog-commercial-safe-writes.test.cjs
