@@ -23,7 +23,7 @@ function harness(){
   if(name==='artessencia_read_reverted_catalog_navigation_admin_v1')return {data:clone(reverted)};
   if(name==='artessencia_revert_catalog_navigation_admin_v1'){
    if(revertFailure)return {error:new Error('network')};
-   if(JSON.stringify(saved)!==JSON.stringify(args.p_expected))return {error:new Error('conflict')};
+   if(!require('node:util').isDeepStrictEqual(clone(saved),clone(args.p_expected)))return {error:new Error('conflict')};
    reverted=clone(saved);saved=null;return {data:{reverted:true,draft:clone(reverted)}};
   }
   if(name==='store_public_catalog_v1')return {data:{products:clone(feed)}};
