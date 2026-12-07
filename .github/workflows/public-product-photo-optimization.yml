@@ -1,0 +1,15 @@
+name: Public product photo optimization
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/backoffice-image-egress-20261207
+permissions:
+  contents: read
+jobs:
+  synthetic-compression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --version
+      - run: node --test tests/public-product-photo-optimization.test.cjs
