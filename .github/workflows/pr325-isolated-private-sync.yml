@@ -1,0 +1,28 @@
+name: PR325 isolated private sync
+on:
+  push:
+    branches:
+      - fix/pr325-private-sync
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  private-sync:
+    if: github.ref == 'refs/heads/fix/pr325-private-sync'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Validate private product sync with synthetic fixtures
+        run: node --test tests/product-sync-19107.test.cjs
+      - name: Validate isolated preview configuration with synthetic keys
+        run: node --test tests/promotional-preview-build.test.cjs
+      - name: Validate independent material unit cost with synthetic fixtures
+        run: node --test tests/material-unit-cost-independent.test.cjs
+      - name: Validate version parity
+        run: node scripts/check_pwa_release_versions.cjs
