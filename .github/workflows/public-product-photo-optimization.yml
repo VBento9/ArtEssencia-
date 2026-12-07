@@ -13,4 +13,5 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: node --version
       - run: node --test tests/public-product-photo-optimization.test.cjs
+      - run: node --test tests/public-product-thumbnail-generation.test.cjs
       - run: node tests/public-product-photo-browser.cjs
