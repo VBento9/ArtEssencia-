@@ -14,9 +14,9 @@ const empty={present:false,value:null};
 const wax={present:true,value:{category_id:'aromas',subcategory_id:'aromas-wax-melts'}};
 const candle={present:true,value:{category_id:'velas',subcategory_id:'velas-decorativas'}};
 function harness(){
- const calls=[],storage=new Map(),elements=new Map();let rows=[],saved=null,feed=[],fail=false,conflict=false,dirty=false,hydrations=0,confirm=true,reverted=null,revertFailure=false;
+ const calls=[],storage=new Map(),elements=new Map();let rows=[],saved=null,feed=[],fail=false,conflict=false,dirty=false,hydrations=0,confirm=true,reverted=null,revertFailure=false,coverageFailure=false;
  function element(tag){return {tag,value:'',checked:false,children:[],textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(){}}}
- for(const id of ['catalogNavigationListV1','catalogNavigationStatusV1','catalogClassifyStatusV1','catalogClassifyRowsV1','catalogClassifyCategoryV1','catalogClassifySubcategoryV1','catalogClassifySearchV1','catalogClassifyRecoveryV1','catalogClassifyCoverageV1'])elements.set(id,element('div'));
+ for(const id of ['catalogNavigationListV1','catalogNavigationStatusV1','catalogClassifyStatusV1','catalogClassifyRowsV1','catalogClassifyCategoryV1','catalogClassifySubcategoryV1','catalogClassifySearchV1','catalogClassifyRecoveryV1','catalogClassifyCoverageV1','catalogClassifyOnlyMissingV1','catalogClassifySelectionV1'])elements.set(id,element('div'));
  const c={rpc:async(name,args)=>{
   calls.push({name,args:clone(args??{})});
   if(name==='artessencia_catalog_navigation_admin_v1')return {data:clone(saved)};
@@ -26,7 +26,7 @@ function harness(){
    if(!require('node:util').isDeepStrictEqual(clone(saved),clone(args.p_expected)))return {error:new Error('conflict')};
    reverted=clone(saved);saved=null;return {data:{reverted:true,draft:clone(reverted)}};
   }
-  if(name==='store_public_catalog_v1')return {data:{products:clone(feed)}};
+  if(name==='store_public_catalog_v1')return coverageFailure?{error:new Error('coverage network')}:{data:{products:clone(feed)}};
   if(name==='artessencia_save_catalog_navigation_admin_v1'){saved=clone(args.p_navigation);return {data:saved}}
   if(name==='artessencia_save_catalog_classifications_v1'){
    if(fail)return {error:new Error('network')};
@@ -48,8 +48,8 @@ function harness(){
  ctx.window=ctx;
  const marker='root.ArtEssenciaNavigationAdminV1={';
  assert.ok(source.includes(marker));
- vm.runInNewContext(source.replace(marker,'root.testHooks={load,save,loadBatch,applyBatch,fieldState,batchConfig,verifyInitialCoverage,checkCoverage,recoveryRead,recoveryWrite,revertNavigation};'+marker),ctx);
- return {hooks:ctx.testHooks,calls,storage,elements,setRows:v=>rows=v,setFeed:v=>feed=v,setSaved:v=>saved=v,setFail:v=>fail=v,setConflict:v=>conflict=v,setDirty:v=>dirty=v,setConfirm:v=>confirm=v,setReverted:v=>reverted=v,setRevertFailure:v=>revertFailure=v,getSaved:()=>clone(saved),hydrations:()=>hydrations,status:()=>elements.get('catalogClassifyStatusV1').textContent};
+ vm.runInNewContext(source.replace(marker,'root.testHooks={load,save,loadBatch,applyBatch,fieldState,batchConfig,verifyInitialCoverage,checkCoverage,renderBatchRows,recoveryRead,recoveryWrite,revertNavigation};'+marker),ctx);
+ return {hooks:ctx.testHooks,calls,storage,elements,setRows:v=>rows=v,setFeed:v=>feed=v,setCoverageFailure:v=>coverageFailure=v,setSaved:v=>saved=v,setFail:v=>fail=v,setConflict:v=>conflict=v,setDirty:v=>dirty=v,setConfirm:v=>confirm=v,setReverted:v=>reverted=v,setRevertFailure:v=>revertFailure=v,getSaved:()=>clone(saved),hydrations:()=>hydrations,status:()=>elements.get('catalogClassifyStatusV1').textContent};
 }
 const row={id:'fixture-a',data:{code:'TEST-A',name:'Fictício',price:12,stock:7,editionIds:['edition-a','edition-b']},updated_at:'2026-12-07T16:00:00Z'};
 const change={id:row.id,expected_updated_at:row.updated_at,before:empty,after:wax};
@@ -79,3 +79,41 @@ test('unknown network failure retains pending recovery and disables reversal',as
 
 test('coverage check identifies missing public references without a write',async()=>{const h=harness();h.setSaved(config);await h.hooks.load();h.setFeed([{code:'ENS-OK',catalog_navigation:wax.value},{code:'ENS-MISSING',name:'Produto fictício'}]);await h.hooks.checkCoverage();assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/1\/2/);assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/ENS-MISSING/);assert.equal(h.calls.at(-1).name,'store_public_catalog_v1');assert.equal(h.calls.length,2);assert.equal(h.storage.size,0)});
 test('coverage check reports complete coverage without a write',async()=>{const h=harness();h.setSaved(config);await h.hooks.load();h.setFeed([{catalog_navigation:wax.value}]);await h.hooks.checkCoverage();assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/1\/1/);assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/Nenhum produto sem categoria/);assert.equal(h.calls.length,2)});
+
+test('unclassified filter keeps hidden selections explicit and retains checkbox focus',async()=>{
+ const h=harness();h.setSaved(config);await h.hooks.load();
+ h.setRows([row,{...row,id:'fixture-b',data:{...row.data,code:'TEST-B',catalogNavigationV1:wax.value}}]);await h.hooks.loadBatch();
+ const host=h.elements.get('catalogClassifyRowsV1'),counter=h.elements.get('catalogClassifySelectionV1');
+ assert.equal(host.children.length,2);
+ const second=host.children[1].children[0];second.checked=true;second.onchange();
+ assert.equal(host.children[1].children[0],second);assert.match(counter.textContent,/2 referência.*1 selecionada/);
+ h.elements.get('catalogClassifyOnlyMissingV1').checked=true;h.hooks.renderBatchRows();
+ assert.equal(host.children.length,1);assert.match(host.children[0].children[1].textContent,/TEST-A/);
+ assert.match(counter.textContent,/1 referência.*1 selecionada.*1 fora do filtro/);
+ h.elements.get('catalogClassifySearchV1').value='inexistente';h.hooks.renderBatchRows();
+ assert.match(host.children[0].textContent,/Nenhuma referência/);assert.match(counter.textContent,/0 referência/);
+});
+test('confirmed classification refreshes an existing coverage result',async()=>{
+ const h=harness();h.setSaved(config);await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();
+ h.setFeed([{code:'TEST-A'}]);await h.hooks.checkCoverage();
+ assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/0\/1/);
+ h.setFeed([{code:'TEST-A',catalog_navigation:wax.value}]);await h.hooks.applyBatch([change]);
+ assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/1\/1/);
+ assert.equal(h.calls.filter(x=>x.name==='store_public_catalog_v1').length,2);
+ assert.equal(h.calls.filter(x=>x.name==='artessencia_save_catalog_classifications_v1').length,1);
+ assert.equal(JSON.parse(h.storage.get(key)).state,'confirmed');
+});
+test('coverage refresh failure does not invalidate a confirmed classification',async()=>{
+ const h=harness();h.setSaved(config);await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();
+ h.setFeed([{code:'TEST-A'}]);await h.hooks.checkCoverage();
+ h.setCoverageFailure(true);await h.hooks.applyBatch([change]);
+ assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/Classificação guardada. Cobertura por confirmar/);
+ assert.match(h.status(),/Classificação confirmada na Cloud/);
+ assert.equal(JSON.parse(h.storage.get(key)).state,'confirmed');assert.equal(h.hydrations(),1);
+});
+test('known classification conflict invalidates the displayed coverage',async()=>{
+ const h=harness();h.setSaved(config);await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();await h.hooks.checkCoverage();
+ h.setConflict(true);await h.hooks.applyBatch([change]);
+ assert.match(h.elements.get('catalogClassifyCoverageV1').textContent,/Cobertura desatualizada/);
+ assert.equal(JSON.parse(h.storage.get(key)).state,'confirmed');
+});
