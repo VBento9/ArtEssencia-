@@ -19,7 +19,7 @@ declare c jsonb;s jsonb;n jsonb;r jsonb;ids text[]:=array[]::text[];rulekeys tex
 begin
  if p is null or jsonb_typeof(p) is distinct from 'object' or octet_length(p::text)>150000 then return false; end if;
  if (p - 'taxonomy' - 'legacy_rules') <> '{}'::jsonb then return false; end if;
- if jsonb_typeof(p->'taxonomy') is distinct from 'object' or p->'taxonomy'->'version' is distinct from '1'::jsonb or (p->'taxonomy' - 'version' - 'categories') <> '{}'::jsonb then return false; end if;
+ if jsonb_typeof(p->'taxonomy') is distinct from 'object' or p->'taxonomy'->'version' is distinct from '1'::jsonb or ((p->'taxonomy') - 'version' - 'categories') <> '{}'::jsonb then return false; end if;
  if jsonb_typeof(p->'taxonomy'->'categories') is distinct from 'array' or jsonb_typeof(p->'legacy_rules') is distinct from 'array' then return false; end if;
  if jsonb_array_length(p->'taxonomy'->'categories') not between 1 and 30 or jsonb_array_length(p->'legacy_rules')>200 then return false; end if;
  for c in select value from jsonb_array_elements(p->'taxonomy'->'categories') loop
