@@ -13,7 +13,9 @@ function field(parent,label,value,type,change){
  if(type==='checkbox')input.checked=value;else input.value=value;
  if(type==='number'){input.min='0';input.max='1000';input.step='1'}
  if(type==='text')input.maxLength=40;
- input.addEventListener('change',()=>{change(type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value);dirty=true;status('Alterações por guardar');});
+ const update=()=>{change(type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value);dirty=true;status('Alterações por guardar')};
+ input.addEventListener('input',update);
+ input.addEventListener('change',update);
  wrapper.append(input);parent.append(wrapper);return input;
 }
 function button(parent,label,fn){const b=node('button',label);b.type='button';b.className='btn';b.onclick=fn;parent.append(b);return b}
