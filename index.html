@@ -17238,6 +17238,15 @@ function productVersionMatchesV19104(a,b){
  delete x._rid;delete y._rid;
  return stableStringify(x)===stableStringify(y);
 }
+// Only the isolated preview can omit public writes. Unknown visibility,
+// withdrawals and archived products must still follow the catalog path.
+function isolatedPrivateEdit325(snapshot,previous,base){
+ if(typeof isolatedPreviewConfig==='undefined'||
+    isolatedPreviewConfig?.url!=='https://thqhyetvxledlgjdtmzp.supabase.co')return false;
+ const privateOnly=p=>p?.shopVisible===false&&!p.mixVisible&&!p.publicReleasePendingV1803&&
+   !p.archivePreviousPublicV1803&&!productArchivedV1803(p);
+ return privateOnly(snapshot)&&(!previous||privateOnly(previous))&&(!base||privateOnly(base));
+}
 async function syncPendingProductsIndependentV19104(showToast=false){
  if(productSyncBusyV19104||cloudBusy||cloudPushRunning||productionBlockedV1926()||
     hasRestorePendingV12645()||navigator.onLine===false)return false;
@@ -17346,6 +17355,11 @@ async function syncPendingProductsIndependentV19104(showToast=false){
        }
        productSyncStateV19107(code,{status:pendingProductEditsV19102()[code]?'pending':'confirmed',revision:written.updated_at});
        confirmed++;
+       // Do not discard a prior pending withdrawal or a concurrent local edit.
+       if(isolatedPrivateEdit325(snapshot,old?.data,base)){
+         cloudLogMsg('Produto privado '+code+' confirmado no ensaio sem envio ao catálogo');
+         continue;
+       }
        try{
          await syncStoreCatalogV1421(u,new Set([code]),[snapshot]);
          if(!await syncProductPublicCharacteristicsV1820(snapshot)){

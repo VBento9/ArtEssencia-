@@ -36,3 +36,9 @@ test('production URL is rejected in promotional preview',()=>build({PROMO_ISOLAT
 test('missing or secret key is rejected',()=>{build({PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY:''},{url:'',key:''});build({PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY:'sb_secret_FAKE'},{url:'',key:''});});
 test('retired intelligence preview always fails closed',()=>{const env={VERCEL_GIT_COMMIT_REF:intelligence,INTELLIGENCE_EXECUTION_MODE:'simulation',INTELLIGENCE_SUPABASE_URL:isolated,INTELLIGENCE_ISOLATED_PROJECT_URL:isolated,INTELLIGENCE_SUPABASE_PUBLISHABLE_KEY:key};build(env,{url:'',key:''});build({...env,INTELLIGENCE_EXECUTION_MODE:'disabled'},{url:'',key:''});});
 test('production ships promotional assets without injecting test configuration',()=>assert.equal(build({VERCEL_ENV:'production'},null),html));
+test('PR325 isolated branch accepts only the isolated UIUX project',()=>{
+ const env={VERCEL_GIT_COMMIT_REF:'fix/pr325-private-sync',UIUX_ISOLATED_SUPABASE_URL:isolated,UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY:key};
+ build(env,{url:isolated,key});
+ build({...env,UIUX_ISOLATED_SUPABASE_URL:'https://other.supabase.co'},{url:'',key:''});
+ build({...env,UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY:''},{url:'',key:''});
+});

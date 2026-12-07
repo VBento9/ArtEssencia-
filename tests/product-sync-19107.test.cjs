@@ -104,3 +104,27 @@ test('pending edits during send schedule one continuation; unresolved conflict s
 test('receive new independent product while another record is pending',async()=>{
  const s=setup([p('A',{name:'Local'})],[row(p()),row(p('NEW'))]);s.queue('A',p());await s.c.receiveProductsV19107();assert.ok(s.c.db.products.find(p=>p.code==='NEW'));assert.equal(s.c.db.products[0].name,'Local');
 });
+
+for(const [scenario,previous,current,preview,expected] of [
+ ['new private',null,{shopVisible:false},true,0],
+ ['existing private',{shopVisible:false},{shopVisible:false},true,0],
+ ['withdrawal',{shopVisible:true},{shopVisible:false},true,1],
+ ['publish',{shopVisible:false},{shopVisible:true},true,1],
+ ['bundle',null,{shopVisible:false,mixVisible:true},true,1],
+ ['unknown visibility',null,{},true,1],
+ ['production',null,{shopVisible:false},false,1]
+])test('PR325 '+scenario,async()=>{
+ const base=previous?p('A',previous):null;
+ const s=setup([p('A',{...current,name:'Edited'})],base?[row(base)]:[]);
+ s.c.isolatedPreviewConfig=preview?{url:'https://thqhyetvxledlgjdtmzp.supabase.co'}:null;
+ let catalogs=0,profiles=0;
+ s.c.syncStoreCatalogV1421=async()=>{catalogs++;return true};
+ s.c.syncProductPublicCharacteristicsV1820=async()=>{profiles++;return true};
+ const key='artessencia_public_profiles_pending_v19100_u';
+ s.store.set(key,'["B"]');
+ s.queue('A',base);await s.sync();
+ assert.equal(s.server.get('A').data.name,'Edited');
+ assert.deepEqual(s.pending(),{});
+ assert.equal(catalogs,expected);assert.equal(profiles,expected);
+ assert.equal(s.store.get(key),'["B"]');
+});
