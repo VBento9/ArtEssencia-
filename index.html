@@ -4245,12 +4245,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           </div>
 
           <div class="field">
-            <label for="stockPurchaseQtyV1736">Quantidade comprada</label>
+            <label id="stockQuantityLabelV20261207" for="stockPurchaseQtyV1736">Quantidade comprada</label>
             <input id="stockPurchaseQtyV1736" type="number" min="0" step="0.001" placeholder="Ex.: 2" oninput="syncSimpleStockCreateV1736()">
           </div>
 
           <div class="field">
-            <label for="stockPurchaseUnitV1736">Unidade da compra</label>
+            <label id="stockQuantityUnitLabelV20261207" for="stockPurchaseUnitV1736">Unidade da compra</label>
             <select id="stockPurchaseUnitV1736" onchange="syncSimpleStockCreateV1736()">
               <option value="kg">kg — quilograma</option>
               <option value="g">g — grama</option>
@@ -4269,7 +4269,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
           <div id="stockDirectCostFieldV20261207" class="field hidden">
             <label for="stockDirectCostV20261207">Custo por unidade base (€)</label>
-            <input id="stockDirectCostV20261207" type="number" min="0" step="any" inputmode="decimal" oninput="syncSimpleStockCreateV1736()" aria-describedby="stockDirectCostHelpV20261207">
+            <input id="stockDirectCostV20261207" disabled type="number" min="0" step="any" inputmode="decimal" oninput="syncSimpleStockCreateV1736()" aria-describedby="stockDirectCostHelpV20261207">
             <small id="stockDirectCostHelpV20261207">Independente da quantidade em stock. Não regista uma compra.</small>
           </div>
           <div class="field">
@@ -9620,7 +9620,7 @@ function syncSimpleStockCreateV1736(){
  if(document.getElementById('stockMin'))stockMin.value=minPurchase*info.factor||'';
  if(document.getElementById('stockTarget'))stockTarget.value=targetPurchase==null?'':targetPurchase*info.factor;
  const qtyPreview=document.getElementById('stockConvertedQtyV1736'),basePreview=document.getElementById('stockBaseUnitPreviewV1736'),costPreview=document.getElementById('stockUnitCostPreviewV1736');
- if(qtyPreview)qtyPreview.textContent=baseQty>0?baseQty.toLocaleString('pt-PT',{maximumFractionDigits:3})+' '+info.label:'—';
+ if(qtyPreview)qtyPreview.textContent=(editing||baseQty>0)?baseQty.toLocaleString('pt-PT',{maximumFractionDigits:3})+' '+info.label:'—';
  if(basePreview)basePreview.textContent=info.label;
  if(costPreview)costPreview.textContent=(editing?Number.isFinite(unitCost)&&unitCost>=0:baseQty>0&&total>=0)?formatUnitCostV145(unitCost,info.label):'—';
 }
@@ -9760,6 +9760,8 @@ function setStockDirectCostModeV20261207(editing){
  if(field)field.classList.toggle('hidden',!editing);if(purchase)purchase.classList.toggle('hidden',editing);if(unit)unit.disabled=editing;
  if(input){input.disabled=!editing;if(!editing)input.value=''}
  if(label)label.textContent=editing?'Custo por unidade base':'Custo automático por unidade';
+ const quantityLabel=document.getElementById('stockQuantityLabelV20261207'),unitLabel=document.getElementById('stockQuantityUnitLabelV20261207');
+ if(quantityLabel)quantityLabel.textContent=editing?'Quantidade atual em stock':'Quantidade comprada';if(unitLabel)unitLabel.textContent=editing?'Unidade base (protegida)':'Unidade da compra';
 }
 function resetStockFormV145(message=true){
  stockImageGenerationV1925++;
@@ -9917,7 +9919,7 @@ function loadStock(i){
  setStockImagePreviewV1771(x.imageUrl||'');const stockImgFileV1771=document.getElementById('stockImageFileV1771');if(stockImgFileV1771)stockImgFileV1771.value='';
  for(const id of ['stockUnit']){const el=document.getElementById(id);if(el)el.disabled=true}
  const title=document.querySelector('#stock .stock-form-card .section-title'),hint=document.getElementById('stockFormHintV145'),saveBtn=document.getElementById('stockSaveBtnV143'),cancelBtn=document.getElementById('stockCancelBtnV145'),reasonField=document.getElementById('stockEditReasonFieldV145');
- if(title)title.textContent='Editar matéria-prima';if(hint)hint.textContent='Podes corrigir o nome. A unidade interna fica protegida para não quebrar cálculos; alterações de quantidade/custo exigem justificação.';if(saveBtn)saveBtn.textContent='Guardar alterações';if(cancelBtn)cancelBtn.classList.remove('hidden');if(reasonField)reasonField.classList.remove('hidden');
+ if(title)title.textContent='Editar matéria-prima';if(hint)hint.textContent='Podes corrigir o custo unitário sem alterar a quantidade em stock. A unidade interna fica protegida; alterações de quantidade ou custo exigem justificação.';if(saveBtn)saveBtn.textContent='Guardar alterações';if(cancelBtn)cancelBtn.classList.remove('hidden');if(reasonField)reasonField.classList.remove('hidden');
  setStockSaveStateV143('dirty','Edição em curso',x.name+' · correções de quantidade/custo ficarão no histórico.');document.getElementById('stock')?.scrollIntoView({behavior:'smooth',block:'start'})
 }
 function addCash(){
