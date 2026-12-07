@@ -3,10 +3,11 @@ const fs=require('node:fs');
 const os=require('node:os');
 const path=require('node:path');
 const assert=require('node:assert/strict');
-const {spawnSync}=require('node:child_process');
+const {spawnSync,spawn}=require('node:child_process');
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const fn=source.match(/async function optimizePublicProductImageV1\(file\)\{[\s\S]*?\n\}\n/)?.[0];
-assert.ok(fn);
+const legacy=source.match(/async function optimizeProductImageV1806\(file\)\{[\s\S]*?\n\}\n/)?.[0];
+assert.ok(fn&&legacy);
 const chrome=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(cmd=>spawnSync(cmd,['--version'],{encoding:'utf8'}).status===0);
 assert.ok(chrome,'A preinstalled Chromium browser is required; do not install dependencies or use the real catalogue.');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ae-photo-'));
@@ -43,17 +44,54 @@ const browserScript=async()=>{
  const mae=error/(ref.width*ref.height*3);
  check(mae<15,'Synthetic image pixel difference too high: '+mae);
  original.close();result.close();
- const png=await encode(canvas,'image/png');
  const transparent=document.createElement('canvas');transparent.width=32;transparent.height=32;
  transparent.getContext('2d').fillRect(0,0,16,16);
  const alpha=new File([await encode(transparent,'image/png')],'alpha.png',{type:'image/png'});
  check(await optimizePublicProductImageV1(alpha)===alpha,'PNG transparency path must remain unchanged');
  document.body.textContent='PASS_AE_PHOTO '+JSON.stringify({inputBytes:input.size,outputBytes:output.size,mime:output.type,mae:Math.round(mae*100)/100,width:1600,height:1200});
 };
-try{
- // Stub legacy optimizer only for the unchanged PNG delegation path.
- fs.writeFileSync(path.join(dir,'test.html'),'<!doctype html><meta charset="utf-8"><body>RUNNING<script>async function optimizeProductImageV1806(f){return f;}'+fn+'('+browserScript.toString()+')().catch(e=>{document.body.textContent="FAIL_AE_PHOTO "+e.message});</script>');
- const run=spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--disable-default-apps','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+path.join(dir,'profile'),'--virtual-time-budget=30000','--dump-dom','file://'+path.join(dir,'test.html')],{encoding:'utf8',timeout:90000,maxBuffer:4*1024*1024});
- assert.equal(run.status,0,run.stderr?.slice(-1500));const body=run.stdout.match(/<body>(PASS_AE_PHOTO [^<]+)<\/body>/);
- assert.ok(body,run.stdout?.slice(0,1000));console.log(body[1]);
-}finally{fs.rmSync(dir,{recursive:true,force:true})}
+async function main(){
+ const child=spawn(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--disable-default-apps','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+path.join(dir,'profile'),'--remote-debugging-pipe','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
+ let seq=0,buffer='',closed=false;
+ const pending=new Map();
+ function failAll(error){closed=true;for(const p of pending.values()){clearTimeout(p.timer);p.reject(error)}pending.clear()}
+ child.once('error',failAll);child.once('exit',(code)=>failAll(Error('Chromium exited: '+code)));
+ child.stdio[3].on('error',failAll);child.stdio[4].on('error',failAll);
+ child.stdio[4].setEncoding('utf8');
+ child.stdio[4].on('data',chunk=>{
+  buffer+=chunk;let end;
+  while((end=buffer.indexOf('\0'))>=0){
+   const raw=buffer.slice(0,end);buffer=buffer.slice(end+1);
+   if(!raw)continue;
+   let m;try{m=JSON.parse(raw)}catch(e){failAll(e);return}
+   const p=pending.get(m.id);if(!p)continue;
+   pending.delete(m.id);clearTimeout(p.timer);
+   if(m.error)p.reject(Error(JSON.stringify(m.error)));else p.resolve(m.result);
+  }
+ });
+ function send(method,params={},sessionId){
+  return new Promise((resolve,reject)=>{
+   if(closed)return reject(Error('Chromium pipe closed'));
+   const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error('Timeout: '+method))},60000);
+   pending.set(id,{resolve,reject,timer});
+   child.stdio[3].write(JSON.stringify({id,method,params,...(sessionId?{sessionId}:{})})+'\0');
+  });
+ }
+ try{
+  const {targetId}=await send('Target.createTarget',{url:'about:blank'});
+  const {sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+  // Runtime.awaitPromise waits for actual image decoding and canvas encoding.
+  const expression='(async()=>{'+legacy+fn+';document.body.textContent="RUNNING";await ('+browserScript.toString()+')();return document.body.textContent})()';
+  const reply=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId);
+  assert.ok(!reply.exceptionDetails,JSON.stringify(reply.exceptionDetails));
+  const result=reply.result?.value;
+  assert.match(result||'',/^PASS_AE_PHOTO /);
+  console.log(result);
+ }finally{
+  failAll(Error('Browser test finished'));
+  child.kill();
+  await new Promise(resolve=>{if(child.exitCode!==null||child.signalCode!==null)return resolve();const timer=setTimeout(()=>{child.kill('SIGKILL');resolve()},3000);child.once('exit',()=>{clearTimeout(timer);resolve()})});
+  fs.rmSync(dir,{recursive:true,force:true,maxRetries:3,retryDelay:100});
+ }
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
