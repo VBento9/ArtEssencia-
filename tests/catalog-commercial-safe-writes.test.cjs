@@ -14,9 +14,9 @@ const empty={present:false,value:null};
 const wax={present:true,value:{category_id:'aromas',subcategory_id:'aromas-wax-melts'}};
 const candle={present:true,value:{category_id:'velas',subcategory_id:'velas-decorativas'}};
 function harness(){
- const calls=[],storage=new Map(),elements=new Map();let rows=[],saved=null,feed=[],fail=false,dirty=false,hydrations=0,confirm=true,reverted=null,revertFailure=false;
+ const calls=[],storage=new Map(),elements=new Map();let rows=[],saved=null,feed=[],fail=false,conflict=false,dirty=false,hydrations=0,confirm=true,reverted=null,revertFailure=false;
  function element(tag){return {tag,value:'',checked:false,children:[],textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(){}}}
- for(const id of ['catalogNavigationListV1','catalogNavigationStatusV1','catalogClassifyStatusV1','catalogClassifyRowsV1','catalogClassifyCategoryV1','catalogClassifySubcategoryV1','catalogClassifySearchV1'])elements.set(id,element('div'));
+ for(const id of ['catalogNavigationListV1','catalogNavigationStatusV1','catalogClassifyStatusV1','catalogClassifyRowsV1','catalogClassifyCategoryV1','catalogClassifySubcategoryV1','catalogClassifySearchV1','catalogClassifyRecoveryV1'])elements.set(id,element('div'));
  const c={rpc:async(name,args)=>{
   calls.push({name,args:clone(args??{})});
   if(name==='artessencia_catalog_navigation_admin_v1')return {data:clone(saved)};
@@ -30,6 +30,7 @@ function harness(){
   if(name==='artessencia_save_catalog_navigation_admin_v1'){saved=clone(args.p_navigation);return {data:saved}}
   if(name==='artessencia_save_catalog_classifications_v1'){
    if(fail)return {error:new Error('network')};
+   if(conflict)return {error:{code:'40001',message:'Produto alterado noutra sessão.'}};
    return {data:args.p_changes.map((x,i)=>({id:x.id,before:x.before,after:x.after,updated_at:'2026-12-07T16:30:0'+i+'Z'}))};
   }
   throw Error('Unexpected RPC '+name);
@@ -48,7 +49,7 @@ function harness(){
  const marker='root.ArtEssenciaNavigationAdminV1={';
  assert.ok(source.includes(marker));
  vm.runInNewContext(source.replace(marker,'root.testHooks={load,save,loadBatch,applyBatch,fieldState,batchConfig,verifyInitialCoverage,recoveryRead,recoveryWrite,revertNavigation};'+marker),ctx);
- return {hooks:ctx.testHooks,calls,storage,elements,setRows:v=>rows=v,setFeed:v=>feed=v,setSaved:v=>saved=v,setFail:v=>fail=v,setDirty:v=>dirty=v,setConfirm:v=>confirm=v,setReverted:v=>reverted=v,setRevertFailure:v=>revertFailure=v,getSaved:()=>clone(saved),hydrations:()=>hydrations,status:()=>elements.get('catalogClassifyStatusV1').textContent};
+ return {hooks:ctx.testHooks,calls,storage,elements,setRows:v=>rows=v,setFeed:v=>feed=v,setSaved:v=>saved=v,setFail:v=>fail=v,setConflict:v=>conflict=v,setDirty:v=>dirty=v,setConfirm:v=>confirm=v,setReverted:v=>reverted=v,setRevertFailure:v=>revertFailure=v,getSaved:()=>clone(saved),hydrations:()=>hydrations,status:()=>elements.get('catalogClassifyStatusV1').textContent};
 }
 const row={id:'fixture-a',data:{code:'TEST-A',name:'Fictício',price:12,stock:7,editionIds:['edition-a','edition-b']},updated_at:'2026-12-07T16:00:00Z'};
 const change={id:row.id,expected_updated_at:row.updated_at,before:empty,after:wax};
@@ -71,3 +72,7 @@ test('revert blocked with pending classification',async()=>{const h=harness();h.
 test('revert failure requires authoritative reload before retry',async()=>{const h=harness();h.setSaved(config);await h.hooks.load();h.setRevertFailure(true);await h.hooks.revertNavigation();assert.equal(h.hooks.batchConfig(),null);await h.hooks.revertNavigation();await h.hooks.save();assert.equal(h.calls.length,2);await h.hooks.load();assert.deepEqual(clone(h.hooks.batchConfig()),config)});
 test('reverted custom taxonomy recovered from Cloud on new session',async()=>{const h=harness();const custom=clone(config);custom.taxonomy.categories[0].label='Velas fictícias';h.setReverted(custom);await h.hooks.load();assert.deepEqual(clone(h.hooks.batchConfig()),custom);assert.equal(h.getSaved(),null)});
 test('republishing recovered hierarchy repeats coverage check',async()=>{const h=harness();h.setReverted(config);await h.hooks.load();h.setFeed([{}]);await h.hooks.save();assert.equal(h.getSaved(),null);h.setFeed([{catalog_navigation:wax.value}]);await h.hooks.save();assert.deepEqual(h.getSaved(),config)});
+
+test('undo and redo have distinct labels, persisted across reloads',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();await h.hooks.applyBatch([change]);const button=h.elements.get('catalogClassifyRecoveryV1');assert.equal(button.textContent,'Desfazer último lote');assert.equal(JSON.parse(h.storage.get(key)).action,'undo');await h.hooks.applyBatch(JSON.parse(h.storage.get(key)).changes,true);assert.equal(button.textContent,'Refazer último lote');assert.equal(JSON.parse(h.storage.get(key)).action,'redo');await h.hooks.loadBatch();assert.equal(button.textContent,'Refazer último lote');await h.hooks.applyBatch(JSON.parse(h.storage.get(key)).changes,true);assert.equal(button.textContent,'Desfazer último lote')});
+test('confirmed SQLSTATE 40001 does not leave uncertain receipt or allow stale retry',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();h.setConflict(true);await h.hooks.applyBatch([change]);assert.equal(JSON.parse(h.storage.get(key)).state,'confirmed');assert.equal(JSON.parse(h.storage.get(key)).changes,null);assert.match(h.status(),/Conflito/);const count=h.calls.length;await h.hooks.applyBatch([change]);assert.equal(h.calls.length,count);h.setConflict(false);h.setRows([{...row,updated_at:'2026-12-07T18:24:00Z'}]);await h.hooks.loadBatch();await h.hooks.applyBatch([{...change,expected_updated_at:'2026-12-07T18:24:00Z'}]);assert.equal(h.calls.length,count+1);assert.equal(JSON.parse(h.storage.get(key)).action,'undo')});
+test('unknown network failure retains pending recovery and disables reversal',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();await h.hooks.applyBatch([change]);h.setFail(true);await h.hooks.applyBatch(JSON.parse(h.storage.get(key)).changes,true);assert.equal(JSON.parse(h.storage.get(key)).state,'pending');assert.equal(JSON.parse(h.storage.get(key)).previousAction,'undo');assert.equal(h.elements.get('catalogClassifyRecoveryV1').disabled,true)});
