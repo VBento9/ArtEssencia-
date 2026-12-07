@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.228">
+<meta name="artessencia-version" content="1.9.229">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -41,6 +41,9 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
 <script src="material-margin-impact.js"></script>
+<script src="catalog-navigation-v1.js"></script>
+<script src="catalog-navigation-seed-v1.js"></script>
+<script src="catalog-navigation-admin-v1.js"></script>
 <script src="catalog-capacity.js"></script>
 <script src="catalog-capacity-admin.js"></script>
 <link rel="icon" href="icon-192.png">
@@ -4823,6 +4826,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div id="technicalCategoriesListV1863" style="margin-top:10px"></div>
       <div class="soft-note" style="margin-top:10px"><b>Proteção:</b> renomear atualiza produtos, Famílias do Catálogo e destaques da Homepage. Apagar categorias não está disponível para evitar produtos órfãos.</div>
     </section>
+    <section class="card" id="catalogNavigationCardV1" style="margin:12px 0">
+      <div class="catalog-center-section-head-v1733"><div><div class="section-title" style="margin:0">Categorias e subcategorias do Catálogo Digital</div><p class="muted">Organiza a navegação comercial sem alterar a categoria técnica, preços ou aprovação de publicação. As categorias vazias ficam ocultas ao cliente.</p></div></div>
+      <p id="catalogNavigationStatusV1" role="status" aria-live="polite">Carrega a estrutura da Cloud para começar.</p>
+      <div id="catalogNavigationListV1"></div>
+      <div class="btnrow"><button id="catalogNavigationLoadV1" type="button" class="btn">Carregar / atualizar</button><button id="catalogNavigationAddV1" type="button" class="btn">+ Categoria</button><button id="catalogNavigationSaveV1" type="button" class="btn primary">Guardar estrutura</button></div>
+    </section>
     <section class="card" id="catalogFamiliesCardV1823" style="margin:12px 0">
       <div class="catalog-center-section-head-v1733">
         <div>
@@ -5957,7 +5966,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <option value="Personalizados">Personalizados</option>
             <option value="Outros produtos artesanais">Outros produtos artesanais</option>
           </select></label>
-                    <label class="products-filter-field-v1101"><span>Família comercial</span><select id="productCatalogGroupFilterV191" onchange="updateCatalogSubFilterV191();renderProducts()" aria-label="Filtrar por família comercial"><option value="all">Todas as famílias comerciais</option></select></label>
+                    <label class="products-filter-field-v1101"><span>Categoria comercial</span><select id="productCatalogGroupFilterV191" onchange="updateCatalogSubFilterV191();renderProducts()" aria-label="Filtrar por família comercial"><option value="all">Todas as famílias comerciais</option></select></label>
           <label class="products-filter-field-v1101"><span>Subcategoria</span><select id="productCatalogSubFilterV191" onchange="renderProducts()" aria-label="Filtrar por subcategoria comercial" disabled><option value="all">Todas as subcategorias</option></select></label>
           <small id="catalogClassificationProgressV191" class="catalog-classification-info-v191" aria-live="polite"></small>
           <label class="products-filter-field-v1101"><span>Grupo / utilização</span><select id="productTagFilterV1753" onchange="renderProducts()" aria-label="Filtrar por grupo ou utilização"><option value="all">Todos os grupos / utilizações</option></select></label>
@@ -6052,9 +6061,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field span2 product-name-v1726"><label for="prodName">Nome</label><input id="prodName" placeholder="Nome do produto"></div>
         <div class="field product-code-field-v147"><label for="prodCode">Código</label><input id="prodCode" maxlength="40" placeholder="Automático se ficar vazio" aria-describedby="prodCodeAjuda"><small id="prodCodeAjuda">Identidade interna; fica protegida depois da criação.</small></div>
         <div class="field" id="prodCategoryField"><label for="prodCat">Tipo / família do produto</label><select id="prodCat" onchange="syncProductionTypeFromCategoryV130()"><option value="Velas em molde">Velas decorativas / em molde</option><option value="Velas em recipiente">Velas em recipiente</option><option value="Wax melts">Wax melts</option><option value="Sabonetes">Sabonetes</option><option value="Resina e Jesmonite">Resina e Jesmonite</option><option value="Personalizados">Personalizados</option><option value="Outros produtos artesanais">Outros produtos artesanais</option></select><small class="mix-help">Define o tipo físico do produto. Ex.: uma vela decorativa pode depois pertencer simultaneamente a Natal, Páscoa ou outra coleção.</small></div>
-                <div class="field product-browse-field-v191"><label for="prodCatalogGroupV191">Família comercial no Catálogo Geral</label><select id="prodCatalogGroupV191" onchange="updateCatalogSubgroupsV191()"><option value="">Por classificar — escolher família</option></select><small>Organização da montra; não altera produção, preços nem categoria técnica.</small></div>
-        <div class="field product-browse-field-v191"><label for="prodCatalogSubgroupV191">Subcategoria comercial</label><select id="prodCatalogSubgroupV191" disabled><option value="">Seleciona primeiro a família</option></select><small>Ex.: Velas decorativas → Religiosas / Figuras humanas.</small></div>
+                <div class="field product-browse-field-v191"><label for="prodCatalogGroupV191">Família comercial anterior (compatibilidade)</label><select id="prodCatalogGroupV191" onchange="updateCatalogSubgroupsV191()"><option value="">Por classificar — escolher família</option></select><small>Organização da montra; não altera produção, preços nem categoria técnica.</small></div>
+        <div class="field product-browse-field-v191"><label for="prodCatalogSubgroupV191">Subcategoria anterior (compatibilidade)</label><select id="prodCatalogSubgroupV191" disabled><option value="">Seleciona primeiro a família</option></select><small>Ex.: Velas decorativas → Religiosas / Figuras humanas.</small></div>
         <div class="field span2 product-browse-actions-v191"><button type="button" class="btn" onclick="suggestCatalogFamilyV191()">Sugerir pela categoria técnica</button><small id="catalogClassificationHintV191">A associação a temas e Edições Especiais é independente.</small></div>
+        <div class="field"><label for="prodNavigationCategoryV1">Categoria principal no Catálogo Digital</label><select id="prodNavigationCategoryV1" disabled><option value="">Carregar estrutura da Cloud</option></select></div>
+        <div class="field"><label for="prodNavigationSubcategoryV1">Subcategoria no Catálogo Digital</label><select id="prodNavigationSubcategoryV1" disabled><option value="">Sem subcategoria</option></select></div>
+        <div class="field span2"><small id="prodNavigationHintV1">A classificação anterior é preservada. A nova classificação só pode ser alterada após carregar uma estrutura confirmada.</small><button type="button" class="btn ghost" onclick="window.ArtEssenciaNavigationAdminV1?.load()">Atualizar categorias da Cloud</button></div>
         <div class="field span2" id="prodTagsFieldV1753"><label for="prodTagsV1753">Grupos / etiquetas para pesquisa</label><input id="prodTagsV1753" placeholder="Ex.: Lembrancinhas, Decoração, Molde / decorativa" aria-describedby="prodTagsV1753Ajuda"><small id="prodTagsV1753Ajuda" class="mix-help">Podes usar várias etiquetas separadas por vírgulas. Servem apenas para organização e filtros; não alteram a Ficha Técnica nem a precificação.</small></div>
         <div class="field span2" id="prodSeasonFieldV1761"><label for="prodSeasonTagsV1761">Sazonalidade / família temática</label><input id="prodSeasonTagsV1761" placeholder="Ex.: Natal, Outono, Páscoa, Halloween" aria-describedby="prodSeasonTagsV1761Ajuda"><small id="prodSeasonTagsV1761Ajuda" class="mix-help">Usa uma ou mais famílias temáticas separadas por vírgulas. É apenas classificação interna para pesquisa e filtros; não publica nem associa automaticamente o produto a uma Edição Especial.</small></div>
                 <div class="field span2"><small><strong>Adicionar tema rapidamente</strong> — sem criar Edições Especiais:</small><div class="product-theme-tags-v191"><button type="button" onclick="addCatalogThemeV191('Natal')">Natal</button><button type="button" onclick="addCatalogThemeV191('Halloween')">Halloween</button><button type="button" onclick="addCatalogThemeV191('Páscoa')">Páscoa</button><button type="button" onclick="addCatalogThemeV191('Religioso')">Religioso</button><button type="button" onclick="addCatalogThemeV191('Primavera / Floral')">Floral</button><button type="button" onclick="addCatalogThemeV191('Dia dos Namorados')">São Valentim</button><button type="button" onclick="addCatalogThemeV191('Outono')">Outono</button></div></div>
@@ -6523,7 +6535,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.228';
+const APP_VERSION='1.9.229';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7955,6 +7967,7 @@ function go(id){
  if(id==='delivery'){renderShopDeliverySettings();loadDeliveryZonesV197();}
  if(id==='quantityPricing')setTimeout(()=>renderQuantityPricingV1750(),20);if(id==='visualCatalogs')setTimeout(()=>renderVisualCatalogsV192(),20);
  if(id==='commercialCalendar'){renderCommercialCalendarV1850();loadSpecialEditionsAdmin(false).then(()=>renderCommercialCalendarV1850());} if(id==='publication'){renderPublicationCenterV1812();loadPublicationRemoteV1812(false);} if(id==='catalogDigital'){renderShopCapacityAgenda();loadCatalogDigitalCenterV160(false);} if(id==='specialEditions'){renderSpecialEditionProductPicker([]);loadSpecialEditionsAdmin(false);} if(id==='homepage')loadHomepageAdminV12637(false);if(id==='legal')loadLegalAdminV1286(false);
+ if(id==='products')window.ArtEssenciaNavigationAdminV1?.load().then(()=>{if(document.getElementById('products')?.classList.contains('active'))renderProducts()});
  const active=document.querySelector(`.nav button[data-page="${id}"]`);active?.scrollIntoView({block:'nearest',behavior:'smooth'});
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -12584,7 +12597,7 @@ function descriptionContextV1888(){
 
 
  if(packaging)facts.push('Embalagem incluída');
- const browse=catalogBreadcrumbV191(catalogFromEditorV191());if(browse)facts.push('Família comercial: '+browse);
+ const browse=catalogBreadcrumbV191({...catalogFromEditorV191(),...(window.ArtEssenciaNavigationAdminV1?.read()||{})});if(browse)facts.push('Família comercial: '+browse);
  return {name,category,process,type:descriptionProductTypeV1888(process,category),theme,motifs,distinctive,facts,fragrances,scentFromName,
   sources:[name?'nome':'',category?'tipo':'',theme?'tema '+theme.label:'',distinctive?'pormenor próprio':'',
    wax||material||weight||container?'características':'',fragrances.length?'fragrâncias':'',palette.length?'cores':''].filter(Boolean)};
@@ -12897,7 +12910,7 @@ function saveProduct(){
  const publicCharacteristics=productPublicCharacteristicsFromFormV1820();
  const archivedNow=existing?.archivedV1803===true;
  const publicReleasePendingV1803=archivedNow?true:(existing?.publicReleasePendingV1803===true&&!prodShopVisible.checked);
- const obj={code,name,category:prodCat.value,...catalogFromEditorV191(),publicPriceMode,tagsV1753:productTagsV1753,seasonalTagsV1761,seasonalTagsManualV1761:true,archivedV1803:archivedNow,archivedAtV1803:existing?.archivedAtV1803||null,publicReleasePendingV1803,cost:0,price:directPrice,onlinePrice,shopVisible:archivedNow?false:!!prodShopVisible.checked,shopDescription:prodShopDescription.value.trim(),shopImageUrl:String(document.getElementById('prodShopImageUrl')?.value||'').trim(),shopImageUrl2:String(document.getElementById('prodShopImageUrl2')?.value||'').trim(),shopImageUrl3:String(document.getElementById('prodShopImageUrl3')?.value||'').trim(),personalizationV1773,publicCharacteristics,customizable:(Number(personalizationV1773.colors?.max)||0)>0||!!personalizationV1773.fragrance?.enabled,mixVisible:archivedNow?false:mixVisible,mixMaxQty,mixBoxCapacities,availabilityType,editionExclusive:availabilityType==='edition',editionId,editionIds,editionExtraLaborMinutes,editionExtraWastePct,laborMinutes,profitPct,marginPct,wastePct,moldAverageCost,operatingAverageCost,moldCost,moldUses,moldCavities,moldUnitOverride,packagingCost,equipmentPowerW,equipmentMinutes,indirectCost,otherCost,targetMarginPct,onlineTargetMarginPct,productionType,manufactured,cureHours,prepTemp,mixTemp,pourTemp,productionNotes,qualityNotes,materialsText:additionalIngredientsText,careInstructions:storageInstructions,safetyInstructions:consumptionGuidance,additionalIngredientsText,additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions,consumptionGuidance,technicalInfoVerified:false,technicalInfoReviewedAt:''};
+ const obj={code,name,category:prodCat.value,...catalogFromEditorV191(),...(window.ArtEssenciaNavigationAdminV1?.read()||{}),publicPriceMode,tagsV1753:productTagsV1753,seasonalTagsV1761,seasonalTagsManualV1761:true,archivedV1803:archivedNow,archivedAtV1803:existing?.archivedAtV1803||null,publicReleasePendingV1803,cost:0,price:directPrice,onlinePrice,shopVisible:archivedNow?false:!!prodShopVisible.checked,shopDescription:prodShopDescription.value.trim(),shopImageUrl:String(document.getElementById('prodShopImageUrl')?.value||'').trim(),shopImageUrl2:String(document.getElementById('prodShopImageUrl2')?.value||'').trim(),shopImageUrl3:String(document.getElementById('prodShopImageUrl3')?.value||'').trim(),personalizationV1773,publicCharacteristics,customizable:(Number(personalizationV1773.colors?.max)||0)>0||!!personalizationV1773.fragrance?.enabled,mixVisible:archivedNow?false:mixVisible,mixMaxQty,mixBoxCapacities,availabilityType,editionExclusive:availabilityType==='edition',editionId,editionIds,editionExtraLaborMinutes,editionExtraWastePct,laborMinutes,profitPct,marginPct,wastePct,moldAverageCost,operatingAverageCost,moldCost,moldUses,moldCavities,moldUnitOverride,packagingCost,equipmentPowerW,equipmentMinutes,indirectCost,otherCost,targetMarginPct,onlineTargetMarginPct,productionType,manufactured,cureHours,prepTemp,mixTemp,pourTemp,productionNotes,qualityNotes,materialsText:additionalIngredientsText,careInstructions:storageInstructions,safetyInstructions:consumptionGuidance,additionalIngredientsText,additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions,consumptionGuidance,technicalInfoVerified:false,technicalInfoReviewedAt:''};
  obj.ingredientsText=productFinalIngredientsV12811(obj);obj.safetysContains=productFinalContainsV12811(obj);obj.safetysMayContain=productFinalMayContainV12811(obj);
  existing?Object.assign(existing,obj):db.products.push(obj);
  const savedProduct=existing||db.products[db.products.length-1];
@@ -12977,7 +12990,22 @@ const CATALOG_FAMILIES_V191=[
 const CATALOG_THEMES_V191=['Natal','Halloween','Páscoa','Religioso','Primavera / Floral','Dia dos Namorados','Outono'];
 function catalogFamilyV191(id){return CATALOG_FAMILIES_V191.find(f=>f.id===String(id||''))||null}
 function catalogSubnameV191(id,sub){return catalogFamilyV191(id)?.subs.find(s=>s[0]===String(sub||''))?.[1]||''}
-function catalogBreadcrumbV191(p){const f=catalogFamilyV191(p?.catalogGroupV191);return f?[f.name,catalogSubnameV191(f.id,p?.catalogSubgroupV191)].filter(Boolean).join(' · '):''}
+function catalogBrowseFamiliesV1(){return window.ArtEssenciaNavigationAdminV1?.browseFamilies?.()??CATALOG_FAMILIES_V191}
+function catalogBrowseAssignmentV1(p){
+ const admin=window.ArtEssenciaNavigationAdminV1;
+ if(admin?.browseFamilies?.()!==null&&admin?.browseFamilies?.()!==undefined)return admin.browseAssignment(p);
+ if(p?.catalogNavigationV1!=null)return null;
+ const f=catalogFamilyV191(p?.catalogGroupV191);
+ return f?{category_id:f.id,subcategory_id:f.subs.some(s=>s[0]===p?.catalogSubgroupV191)?p.catalogSubgroupV191:null}:null;
+}
+function catalogBreadcrumbV191(p){
+ const a=catalogBrowseAssignmentV1(p),f=catalogBrowseFamiliesV1().find(x=>x.id===a?.category_id);
+ return f?[f.name,f.subs.find(s=>s[0]===a.subcategory_id)?.[1]].filter(Boolean).join(' · '):'';
+}
+function catalogBrowseCardLabelV1(p){
+ if(p?.catalogNavigationV1?.category_id&&!window.ArtEssenciaNavigationAdminV1?.browseFamilies?.())return 'Classificação comercial por sincronizar';
+ return catalogBreadcrumbV191(p)||'Categoria comercial por definir';
+}
 function updateCatalogSubgroupsV191(preferred){
  const selected=document.getElementById('prodCatalogGroupV191')?.value||'',sub=document.getElementById('prodCatalogSubgroupV191');
  if(!sub)return;const f=catalogFamilyV191(selected),value=typeof preferred==='string'?preferred:sub.value;
@@ -12991,9 +13019,10 @@ function updateCatalogEditorV191(selected){
  field.value=catalogFamilyV191(value)?value:'';updateCatalogSubgroupsV191();
 }
 function fillCatalogEditorV191(p){
+ window.ArtEssenciaNavigationAdminV1?.fill(p);
  updateCatalogEditorV191(p?.catalogGroupV191||'');updateCatalogSubgroupsV191(p?.catalogSubgroupV191||'');
  const hint=document.getElementById('catalogClassificationHintV191');
- if(hint)hint.textContent=p?.catalogGroupV191?'Classificação comercial deste produto.':'Sem classificação comercial. Escolhe a família sem alterar a categoria técnica.';
+ if(hint)hint.textContent=p?.catalogGroupV191?'Classificação anterior mantida para compatibilidade.':'Sem classificação anterior. Utiliza os novos campos do Catálogo Digital.';
 }
 function catalogFromEditorV191(){
  const id=document.getElementById('prodCatalogGroupV191')?.value||'',sub=document.getElementById('prodCatalogSubgroupV191')?.value||'',family=catalogFamilyV191(id);
@@ -13021,15 +13050,15 @@ function addCatalogThemeV191(theme){
 }
 function updateCatalogSubFilterV191(){
  const group=document.getElementById('productCatalogGroupFilterV191')?.value||'all',field=document.getElementById('productCatalogSubFilterV191');if(!field)return;
- const f=catalogFamilyV191(group),selected=field.value||'all';
+ const f=catalogBrowseFamiliesV1().find(x=>x.id===group),selected=field.value||'all';
  field.innerHTML='<option value="all">Todas as subcategorias</option>'+(f?'<option value="none">Sem subcategoria</option>'+f.subs.map(x=>'<option value="'+escapeAttr(x[0])+'">'+escapeHtml(x[1])+'</option>').join(''):'');
  field.disabled=!f;field.value=[...field.options].some(x=>x.value===selected)?selected:'all';
 }
 function updateCatalogFiltersV191(products){
  const field=document.getElementById('productCatalogGroupFilterV191');if(!field)return;
  const selected=field.value||'all',counts=new Map();
- (products||[]).forEach(p=>{const id=catalogFamilyV191(p?.catalogGroupV191)?.id||'none';counts.set(id,(counts.get(id)||0)+1)});
- field.innerHTML='<option value="all">Todas as famílias comerciais</option><option value="none">Por classificar ('+(counts.get('none')||0)+')</option>'+CATALOG_FAMILIES_V191.map(f=>'<option value="'+escapeAttr(f.id)+'">'+escapeHtml(f.name)+' ('+(counts.get(f.id)||0)+')</option>').join('');
+ (products||[]).forEach(p=>{const id=catalogBrowseAssignmentV1(p)?.category_id||'none';counts.set(id,(counts.get(id)||0)+1)});
+ field.innerHTML='<option value="all">Todas as categorias comerciais</option><option value="none">Por classificar ('+(counts.get('none')||0)+')</option>'+catalogBrowseFamiliesV1().map(f=>'<option value="'+escapeAttr(f.id)+'">'+escapeHtml(f.name)+' ('+(counts.get(f.id)||0)+')</option>').join('');
  field.value=[...field.options].some(o=>o.value===selected)?selected:'all';updateCatalogSubFilterV191();
  const info=document.getElementById('catalogClassificationProgressV191');
  if(info)info.textContent=((products||[]).length-(counts.get('none')||0))+'/'+(products||[]).length+' produtos classificados comercialmente';
@@ -13139,7 +13168,7 @@ function applyBulkPersonalizationV1821(){
  toast(targets.length+' produto(s) atualizados')
 }
 function resetProductFiltersV1853(){
- const values={productCategoryFilter:'all',productTagFilterV1753:'all',productSeasonFilterV1761:'all',productCollectionFilterV1752:'all',productArchiveFilterV1803:'active',productShopFilter:'all',productMixFilter:'all',productCompletenessFilterV1762:'all'};
+ const values={productCategoryFilter:'all',productCatalogGroupFilterV191:'all',productCatalogSubFilterV191:'all',productTagFilterV1753:'all',productSeasonFilterV1761:'all',productCollectionFilterV1752:'all',productArchiveFilterV1803:'active',productShopFilter:'all',productMixFilter:'all',productCompletenessFilterV1762:'all'};
  for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.value=value}
  const q=document.getElementById('productSearch');if(q)q.value='';
  renderProducts();
@@ -13190,9 +13219,9 @@ function renderProducts(){
    const ma=archive==='all'||(archive==='active'&&!productArchivedV1803(p))||(archive==='archived'&&productArchivedV1803(p))||(archive==='archived-public'&&productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
    const mq=!q||productSearchTextV1752(p).includes(q);
    const mc=cat==='all'||p.category===cat;
-   const fam=catalogFamilyV191(p?.catalogGroupV191);
-   const mbrowse=browseGroup==='all'||(browseGroup==='none'&&!fam)||fam?.id===browseGroup;
-   const mbrowseSub=browseSub==='all'||(fam?.id===browseGroup&&(browseSub==='none'?!p.catalogSubgroupV191:p.catalogSubgroupV191===browseSub));
+   const assignment=catalogBrowseAssignmentV1(p);
+   const mbrowse=browseGroup==='all'||(browseGroup==='none'&&!assignment)||assignment?.category_id===browseGroup;
+   const mbrowseSub=browseSub==='all'||(assignment?.category_id===browseGroup&&(browseSub==='none'?!assignment.subcategory_id:assignment.subcategory_id===browseSub));
    const mt=tag==='all'||(Array.isArray(p.tagsV1753)&&p.tagsV1753.includes(tag));
    const seasons=Array.isArray(p.seasonalTagsV1761)?p.seasonalTagsV1761:[];const mse=season==='all'||(season==='none'&&!seasons.length)||seasons.includes(season);
    const editionIds=productEditionMembershipIdsV138(p);
@@ -13223,7 +13252,7 @@ function renderProducts(){
            <small class="product-card-code">${escapeHtml(p.code||'—')}</small>
            <span class="badge product-card-category">${normalizeProductAvailabilityV1244(p)==='edition'?'✨ Edição Especial':escapeHtml(p.category==='Velas em molde'?'Velas decorativas / em molde':(p.category||'—'))}</span>
          </div>
-         <small class="product-catalog-label-v191">${escapeHtml(catalogBreadcrumbV191(p)||'Família comercial por definir')}</small>
+         <small class="product-catalog-label-v191">${escapeHtml(catalogBrowseCardLabelV1(p))}</small>
        </div>
          <div class="product-card-flags" aria-label="Estado do produto">
            ${productArchivedV1803(p)?`<span class="badge warn">Arquivado${productArchivedDateLabelV1803(p)?' · '+escapeHtml(productArchivedDateLabelV1803(p)):''}</span>`:`<span class="badge ${p.shopVisible?'ok':'warn'}">${p.shopVisible?'Publicado':'Oculto'}</span>`}
@@ -14837,7 +14866,7 @@ async function saveCatalogFamiliesV1823(){
   catalogFamiliesAdminV1823=Array.isArray(data)?data:payload;renderCatalogFamiliesV1823();toast('Famílias do Catálogo atualizadas');cloudLogMsg('Famílias públicas do catálogo atualizadas')
  }catch(e){console.error(e);cloudLogMsg('Falha ao guardar famílias do catálogo: '+cloudErrText(e));operationWarning('Não foi possível guardar as famílias')}
 }
-async function loadCatalogDigitalCenterV160(showToast=false){try{await Promise.all([loadSpecialEditionsAdmin(false),loadPublicChannelStatusV1785('catalog'),loadCatalogFamiliesV1823(),loadPromoCodesV1786(false),loadCatalogAppearanceV1864()]);renderCatalogDigitalCenterV160();if(showToast)toast('Catálogo Digital atualizado')}catch(e){renderCatalogDigitalCenterV160();if(showToast)operationWarning('Não foi possível atualizar o Catálogo Digital')}}
+async function loadCatalogDigitalCenterV160(showToast=false){try{await Promise.all([loadSpecialEditionsAdmin(false),loadPublicChannelStatusV1785('catalog'),loadCatalogFamiliesV1823(),window.ArtEssenciaNavigationAdminV1?.load(),loadPromoCodesV1786(false),loadCatalogAppearanceV1864()]);renderCatalogDigitalCenterV160();if(showToast)toast('Catálogo Digital atualizado')}catch(e){renderCatalogDigitalCenterV160();if(showToast)operationWarning('Não foi possível atualizar o Catálogo Digital')}}
 
 function renderSpecialEditionsAdmin(){
  const grid=document.getElementById('specialEditionsGrid');if(!grid)return;
