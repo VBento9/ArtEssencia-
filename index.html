@@ -11873,6 +11873,52 @@ function productStoragePathFromPublicUrlV1807(url,userId,code){
  const path=storagePathFromPublicUrlV1806(url,userId),prefix=String(userId||'')+'/products/'+encodeURIComponent(String(code||'').trim())+'/';
  return path&&path.startsWith(prefix)?path:''
 }
+// Optional cover derivative: no additional reads, no paid transformation service.
+async function makePublicProductThumbnailV1(file){
+ if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<=80*1024)return null;
+ let bitmap=null;
+ try{
+  bitmap=await createImageBitmap(file);
+  const canvas=document.createElement('canvas'),scale=Math.min(1,480/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)return null;
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for(const quality of [0.82,0.74]){
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+   if(blob?.type==='image/webp'&&blob.size>0&&blob.size<=80*1024&&blob.size<file.size*0.75)return blob;
+  }
+  return null;
+ }catch{return null}
+ finally{bitmap?.close?.()}
+}
+function productThumbnailForSourceV1(item,source){
+ if(!source||item?.source_url!==source||typeof item.url!=='string')return null;
+ try{
+  const a=new URL(source),b=new URL(item.url),prefix='/storage/v1/object/public/artessencia-shop/';
+  if(a.protocol!=='https:'||b.protocol!=='https:'||!['ihtsonqnnlrxvorfrarl.supabase.co','thqhyetvxledlgjdtmzp.supabase.co'].includes(a.host)||b.host!==a.host||a.username||a.password||b.username||b.password||a.search||a.hash||b.search||b.hash)return null;
+  if(!a.pathname.startsWith(prefix)||!b.pathname.startsWith(prefix)||a.pathname===b.pathname)return null;
+  const dir=u=>u.pathname.slice(0,u.pathname.lastIndexOf('/')+1);
+  if(dir(a)!==dir(b)||!/^thumb-v1-[a-zA-Z0-9_-]+\.webp$/.test(b.pathname.split('/').pop()))return null;
+  return {source_url:source,url:b.href};
+ }catch{return null}
+}
+async function uploadProductThumbnailV1(c,file,path,url){
+ const blob=await makePublicProductThumbnailV1(file);if(!blob)return null;
+ const match=path.match(/\/cover-([0-9]+)\.(?:jpg|png|webp)$/);if(!match)return null;
+ const thumbPath=path.slice(0,match.index+1)+'thumb-v1-'+match[1]+'.webp';
+ const bucket=c.storage.from('artessencia-shop');
+ let uploaded=false;
+ try{
+  const {error}=await bucket.upload(thumbPath,blob,{cacheControl:'3600',upsert:false,contentType:'image/webp'});if(error)throw error;
+  uploaded=true;
+  const {data}=bucket.getPublicUrl(thumbPath),item=productThumbnailForSourceV1({source_url:url,url:data?.publicUrl},url);
+  if(!item)throw Error('Referência da miniatura inválida');
+  return {path:thumbPath,item};
+ }catch(e){
+  if(uploaded){try{await bucket.remove([thumbPath])}catch(_){}}
+  cloudLogMsg('Aviso miniatura opcional: '+cloudErrText(e));return null;
+ }
+}
 let pendingProductImageV1806=null;
 async function finalizePendingProductImageV1806(commit){
  const pending=pendingProductImageV1806;pendingProductImageV1806=null;if(!pending)return;
@@ -11882,7 +11928,8 @@ async function finalizePendingProductImageV1806(commit){
    // Cancelar/trocar de produto: conservar a antiga e remover apenas a nova temporária.
    const path=commit?pending.oldPath:pending.newPath;
    const keep=commit?pending.newPath:pending.oldPath;
-   if(path&&path!==keep)await c.storage.from('artessencia-shop').remove([path]);
+   const paths=[path&&path!==keep?path:'',!commit?pending.thumbnail?.path:''].filter(Boolean);
+   if(paths.length)await c.storage.from('artessencia-shop').remove(paths);
  }catch(e){cloudLogMsg('Aviso limpeza fotografia pendente: '+cloudErrText(e))}
 }
 async function uploadProductShopImage(){
@@ -11893,20 +11940,21 @@ async function uploadProductShopImage(){
  const requestedCode=String(document.getElementById('prodCode')?.value||editingProductCodeV147||'').trim();
  const code=requestedCode||nextProductCodeV147(),oldUrl=String(document.getElementById('prodShopImageUrl')?.value||'');
  if(!requestedCode&&!editingProductCodeV147){const codeEl=document.getElementById('prodCode');if(codeEl)codeEl.value=code;newProductRecipeDraftV1805.code=code;refreshProductTechSheetBridgeV1250()}
- let uploadedPath='';
+ let uploadedPath='',uploadedThumbnail=null;
  try{
    toast('A preparar fotografia…');
    const optimized=await optimizePublicProductImageV1(file),ext=(optimized.type==='image/webp'?'webp':optimized.type==='image/png'?'png':'jpg'),path=`${user.id}/products/${encodeURIComponent(code)}/cover-${Date.now()}.${ext}`;uploadedPath=path;
    const {error}=await c.storage.from('artessencia-shop').upload(path,optimized,{cacheControl:'3600',upsert:false,contentType:optimized.type});if(error)throw error;
    const {data}=c.storage.from('artessencia-shop').getPublicUrl(path),url=data?.publicUrl||'';if(!url)throw new Error('URL pública indisponível');
+   uploadedThumbnail=await uploadProductThumbnailV1(c,optimized,path,url);
    setProductShopImagePreview(url);
    const oldPath=productStoragePathFromPublicUrlV1807(oldUrl,user.id,code);
-   if(pendingProductImageV1806?.newPath&&pendingProductImageV1806.newPath!==path){try{await c.storage.from('artessencia-shop').remove([pendingProductImageV1806.newPath])}catch(e){cloudLogMsg('Aviso ao limpar fotografia temporária anterior: '+cloudErrText(e))}}
-   pendingProductImageV1806={oldPath:pendingProductImageV1806?.oldPath||oldPath,newPath:path};
+   if(pendingProductImageV1806?.newPath&&pendingProductImageV1806.newPath!==path){try{await c.storage.from('artessencia-shop').remove([pendingProductImageV1806.newPath,pendingProductImageV1806.thumbnail?.path].filter(Boolean))}catch(e){cloudLogMsg('Aviso ao limpar fotografia temporária anterior: '+cloudErrText(e))}}
+   pendingProductImageV1806={oldPath:pendingProductImageV1806?.oldPath||oldPath,newPath:path,thumbnail:uploadedThumbnail};
    const beforeBytes=file.size,afterBytes=optimized.size,before=(beforeBytes/1024/1024).toFixed(1),after=(afterBytes/1024/1024).toFixed(1),savedPct=beforeBytes>0?Math.max(0,Math.round((1-afterBytes/beforeBytes)*100)):0;
    toast(optimized===file?'Fotografia carregada sem compressão — guarda o produto':`Fotografia otimizada com qualidade alta · ${before} MB → ${after} MB · menos ${savedPct}%`)
  }catch(e){
-   if(uploadedPath){try{await c.storage.from('artessencia-shop').remove([uploadedPath])}catch(cleanErr){cloudLogMsg('Aviso ao limpar upload falhado: '+cloudErrText(cleanErr))}}
+   if(uploadedPath){try{await c.storage.from('artessencia-shop').remove([uploadedPath,uploadedThumbnail?.path].filter(Boolean))}catch(cleanErr){cloudLogMsg('Aviso ao limpar upload falhado: '+cloudErrText(cleanErr))}}
    cloudLogMsg('Erro fotografia produto: '+cloudErrText(e));operationWarning('Não foi possível carregar a fotografia')
  }
 }
@@ -11916,7 +11964,7 @@ async function removeProductShopImage(){
    const c=initCloudClient(),user=cloudUser||await ensureCloudSession();if(!c||!user)return toast('Liga a Cloud para remover a fotografia');
    const code=String(document.getElementById('prodCode')?.value||editingProductCodeV147||'').trim(),oldPath=productStoragePathFromPublicUrlV1807(url,user.id,code);
    const currentPending=pendingProductImageV1806;
-   if(currentPending?.newPath){try{await c.storage.from('artessencia-shop').remove([currentPending.newPath])}catch(e){cloudLogMsg('Aviso ao limpar fotografia temporária: '+cloudErrText(e))}}
+   if(currentPending?.newPath){try{await c.storage.from('artessencia-shop').remove([currentPending.newPath,currentPending.thumbnail?.path].filter(Boolean))}catch(e){cloudLogMsg('Aviso ao limpar fotografia temporária: '+cloudErrText(e))}}
    pendingProductImageV1806={oldPath:currentPending?.oldPath||oldPath,newPath:''};
    setProductShopImagePreview('');const f=document.getElementById('prodShopImageFile');if(f)f.value='';
    toast('Fotografia marcada para remoção — só será apagada ao guardar o produto')
@@ -12941,6 +12989,7 @@ function saveProduct(){
  const archivedNow=existing?.archivedV1803===true;
  const publicReleasePendingV1803=archivedNow?true:(existing?.publicReleasePendingV1803===true&&!prodShopVisible.checked);
  const obj={code,name,category:prodCat.value,...catalogFromEditorV191(),...(window.ArtEssenciaNavigationAdminV1?.read()||{}),publicPriceMode,tagsV1753:productTagsV1753,seasonalTagsV1761,seasonalTagsManualV1761:true,archivedV1803:archivedNow,archivedAtV1803:existing?.archivedAtV1803||null,publicReleasePendingV1803,cost:0,price:directPrice,onlinePrice,shopVisible:archivedNow?false:!!prodShopVisible.checked,shopDescription:prodShopDescription.value.trim(),shopImageUrl:String(document.getElementById('prodShopImageUrl')?.value||'').trim(),shopImageUrl2:String(document.getElementById('prodShopImageUrl2')?.value||'').trim(),shopImageUrl3:String(document.getElementById('prodShopImageUrl3')?.value||'').trim(),personalizationV1773,publicCharacteristics,customizable:(Number(personalizationV1773.colors?.max)||0)>0||!!personalizationV1773.fragrance?.enabled,mixVisible:archivedNow?false:mixVisible,mixMaxQty,mixBoxCapacities,availabilityType,editionExclusive:availabilityType==='edition',editionId,editionIds,editionExtraLaborMinutes,editionExtraWastePct,laborMinutes,profitPct,marginPct,wastePct,moldAverageCost,operatingAverageCost,moldCost,moldUses,moldCavities,moldUnitOverride,packagingCost,equipmentPowerW,equipmentMinutes,indirectCost,otherCost,targetMarginPct,onlineTargetMarginPct,productionType,manufactured,cureHours,prepTemp,mixTemp,pourTemp,productionNotes,qualityNotes,materialsText:additionalIngredientsText,careInstructions:storageInstructions,safetyInstructions:consumptionGuidance,additionalIngredientsText,additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions,consumptionGuidance,technicalInfoVerified:false,technicalInfoReviewedAt:''};
+ obj.shopThumbnailV1=productThumbnailForSourceV1(pendingProductImageV1806?pendingProductImageV1806.thumbnail?.item:existing?.shopThumbnailV1,obj.shopImageUrl);
  obj.ingredientsText=productFinalIngredientsV12811(obj);obj.safetysContains=productFinalContainsV12811(obj);obj.safetysMayContain=productFinalMayContainV12811(obj);
  existing?Object.assign(existing,obj):db.products.push(obj);
  const savedProduct=existing||db.products[db.products.length-1];
@@ -18137,6 +18186,8 @@ async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedP
    const hasLegacyPersonalizationV1820=!hasCurrentPersonalizationV1820&&Object.keys(legacyPersonalizationV1820).some(k=>k!=='public_info');
    const localPersonalizationV1820=hasCurrentPersonalizationV1820?(p.personalizationV1773||{}):(hasLegacyPersonalizationV1820?legacyPersonalizationV1820:{});
    const remotePersonalizationV1820=remotePersonalizationByCodeV1820.get(code.toLowerCase())||{};
+   const thumbnailV1=productThumbnailForSourceV1(p.shopThumbnailV1,p.shopImageUrl)||productThumbnailForSourceV1(remotePersonalizationV1820.public_info?.thumbnail_v1,p.shopImageUrl);
+   if(thumbnailV1)publicInfoV1809.thumbnail_v1=thumbnailV1;
    const personalizationV1809={...remotePersonalizationV1820,...localPersonalizationV1820,public_info:publicInfoV1809,pricing:{...(remotePersonalizationV1820.pricing||{}),mode:['from','quote'].includes(p.publicPriceMode)?p.publicPriceMode:'fixed'}};
    const effectiveColorsV1820=personalizationV1809.colors||{},effectiveFragranceV1820=personalizationV1809.fragrance||{};
    const effectiveCustomizableV1820=Number(effectiveColorsV1820.max)>0||!!effectiveFragranceV1820.enabled||productIsCustomizableV1773(p);
