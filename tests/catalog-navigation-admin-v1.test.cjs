@@ -38,3 +38,24 @@ test('new product does not inherit classification',async()=>{const f=await ready
 test('explicit clearing distinct from legacy unclassified',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='';f.cat.onchange();assert.equal(f.api.read().catalogNavigationV1.category_id,null)});
 test('failed save preserves server configuration and reports error',async()=>{const f=await ready();const before=f.saved();f.fail(true);f.rename('Alteração fictícia');await f.save();assert.deepEqual(f.saved(),before);assert.match(f.elements.catalogNavigationStatusV1.textContent,/^Não guardado/)});
 test('retry saves edited draft',async()=>{const f=await ready();f.fail(true);f.rename('Alteração fictícia');await f.save();f.fail(false);await f.save();assert.equal(f.saved().taxonomy.categories[0].label,'Alteração fictícia')});
+test('draft survives adding subcategories before change fires', async () => {
+ const {elements}=await fixture();
+ const last=()=>elements.catalogNavigationListV1.children.at(-1);
+ const edit=(field,value)=>{
+  const input=field.children[0];
+  if(typeof value==='boolean') input.checked=value;
+  else input.value=value;
+  input.input?.();
+ };
+ elements.catalogNavigationAddV1.onclick();
+ edit(last().children[1],'Validação 326');
+ edit(last().children[2],'81');
+ edit(last().children[3],false);
+ last().children.at(-1).onclick();
+ assert.equal(last().children[1].children[0].value,'Validação 326');
+ assert.equal(Number(last().children[2].children[0].value),81);
+ assert.equal(last().children[3].children[0].checked,false);
+ edit(last().children[4].children[0],'Primeira');
+ last().children.at(-1).onclick();
+ assert.equal(last().children[4].children[0].children[0].value,'Primeira');
+});
