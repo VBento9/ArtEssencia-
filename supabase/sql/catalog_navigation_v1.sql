@@ -15,9 +15,9 @@ create schema if not exists ae_catalog_navigation_private;
 revoke all on schema ae_catalog_navigation_private from public,anon,authenticated;
 grant usage on schema ae_catalog_navigation_private to authenticated;
 create function public.artessencia_catalog_navigation_is_owner_v1() returns boolean
-language sql stable security invoker set search_path='' as $
+language sql stable security invoker set search_path='' as $$
  select coalesce(public.artessencia_is_owner_v1(),false)
-$;
+$$;
 revoke all on function public.artessencia_catalog_navigation_is_owner_v1() from public,anon,authenticated;
 grant execute on function public.artessencia_catalog_navigation_is_owner_v1() to authenticated;
 
@@ -91,9 +91,9 @@ end $$;
 revoke all on function ae_catalog_navigation_private.save_v1(jsonb,jsonb) from public,anon,authenticated;
 grant execute on function ae_catalog_navigation_private.save_v1(jsonb,jsonb) to authenticated;
 create function public.artessencia_save_catalog_navigation_admin_v1(p_navigation jsonb,p_expected jsonb) returns jsonb
-language sql security invoker set search_path='' as $
+language sql security invoker set search_path='' as $$
  select ae_catalog_navigation_private.save_v1(p_navigation,p_expected)
-$;
+$$;
 create function public.store_public_navigation_v1() returns jsonb
 language sql stable security invoker set search_path='' as $$
  select navigation from public.artessencia_catalog_navigation_v1 where singleton
