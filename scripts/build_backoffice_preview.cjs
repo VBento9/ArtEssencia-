@@ -13,13 +13,19 @@ if (process.env.VERCEL_ENV === 'preview') {
   const orderPromoPermitted = env.VERCEL_GIT_COMMIT_REF === 'fix/order-promo-controls-20261206'
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const permitted = promoPermitted || orderPromoPermitted;
+  const hierarchyPermitted = env.VERCEL_GIT_COMMIT_REF === 'test/catalog-navigation-isolated-20261207';
+  const permitted = promoPermitted || orderPromoPermitted || hierarchyPermitted;
   const config = permitted
-    ? {url: isolatedProjectUrl, key: orderPromoPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
+    ? {url: isolatedProjectUrl, key: hierarchyPermitted ? "sb_publishable_y6GoRuhb7WcvPpzyvy_9Sw_MZMK5U2F" : orderPromoPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
     : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
   html = html.replace(marker, 'const isolatedPreviewConfig=' + JSON.stringify(config) + ';');
+  if (hierarchyPermitted) {
+    const headMarker = '<meta charset="UTF-8">';
+    if (html.split(headMarker).length !== 2) throw Error('Missing isolated CSP marker');
+    html = html.replace(headMarker, headMarker + '<meta name="robots" content="noindex,nofollow"><meta name="artessencia-environment" content="isolated"><meta http-equiv="Content-Security-Policy" content="connect-src https://thqhyetvxledlgjdtmzp.supabase.co wss://thqhyetvxledlgjdtmzp.supabase.co; form-action \'none\'; worker-src \'none\'; img-src \'self\' https://thqhyetvxledlgjdtmzp.supabase.co data: blob:">');
+  }
   // Change only the preview artefact. Do not change the production login flow.
   const replaceOnce = (source, replacement) => {
     if (html.split(source).length !== 2) throw Error('Missing unique preview login marker');
