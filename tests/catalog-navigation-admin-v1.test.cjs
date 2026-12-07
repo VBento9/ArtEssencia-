@@ -11,8 +11,10 @@ async function fixture(){
  for(const id of ['catalogNavigationStatusV1','catalogNavigationListV1','catalogNavigationAddV1','catalogNavigationSaveV1','catalogNavigationLoadV1','prodNavigationCategoryV1','prodNavigationSubcategoryV1'])elements[id]=el('div');
  const copy=x=>JSON.parse(JSON.stringify(x));
  let saved=null,fail=false;
- const ctx={document:{getElementById:id=>elements[id],createElement:el,readyState:'complete'},crypto:{randomUUID:()=> 'f57e3d6c-0011-4fe5-a171-9132dd12f222'},cloudUser:{id:'synthetic'},ensureCloudSession:async()=>true,confirm:()=>true,initCloudClient:()=>({rpc:async(name,args)=>{
+ const storage=new Map();
+ const ctx={navigator:{onLine:true},cloudBusy:false,cloudPushRunning:false,productSyncBusyV19104:false,productionBlockedV1926:()=>false,hasRestorePendingV12645:()=>false,cloudMeta:()=>({dirty:false,conflict:false}),REL_DIRTY:'dirty',hasPendingProductEditsV19102:()=>false,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},document:{getElementById:id=>elements[id],createElement:el,readyState:'complete'},crypto:{randomUUID:()=> 'f57e3d6c-0011-4fe5-a171-9132dd12f222'},cloudUser:{id:'synthetic'},ensureCloudSession:async()=>true,confirm:()=>true,initCloudClient:()=>({rpc:async(name,args)=>{
   if(fail)return {error:{message:'simulated outage'}};
+  if(name==='store_public_catalog_v1')return {data:{products:[]}};
   if(name==='artessencia_catalog_navigation_admin_v1')return {data:saved?copy(saved):null};
   if(name==='artessencia_save_catalog_navigation_admin_v1'){
    if(JSON.stringify(args.p_expected)!==JSON.stringify(saved))return {error:{message:'conflict'}};
