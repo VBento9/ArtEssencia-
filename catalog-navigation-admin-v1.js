@@ -47,7 +47,7 @@ async function load(){
  navigationConfirmed=true;
  render();refreshEditor();renderBatchRows();status(saved?'Estrutura sincronizada':revertedDraft?'Estrutura revertida — proposta recuperada, ainda não publicada':'Proposta inicial — ainda não publicada');
  }catch(e){status('Não foi possível carregar a estrutura. '+String(e.message||e));}
- finally{loading=false;renderBatchRows();refreshRevertButton()}
+ finally{loading=false;refreshEditor();renderBatchRows();refreshRevertButton()}
 }
 async function save(){
  if(loading||!draft||batchBusy||!navigationConfirmed)return;loading=true;
@@ -83,22 +83,25 @@ async function revertNavigation(){
  }catch(e){
   if(attempted){navigationConfirmed=false;status('Reversão por confirmar. Recarrega a estrutura antes de guardar ou repetir. '+String(e.message||e))}
   else status('Reversão não executada: '+String(e.message||e));
- }finally{loading=false;renderBatchRows();refreshRevertButton()}
+ }finally{loading=false;refreshEditor();renderBatchRows();refreshRevertButton()}
 }
 function options(el,rows,value,placeholder){if(!el)return;el.replaceChildren();const blank=node('option',placeholder);blank.value='';el.append(blank);for(const r of rows){const o=node('option',r.label);o.value=r.id;el.append(o)}el.value=rows.some(r=>r.id===value)?value:''}
 function refreshEditor(){
  const cat=E('prodNavigationCategoryV1'),sub=E('prodNavigationSubcategoryV1');if(!cat||!sub)return;
  const prior=editorDirty?{category_id:cat.value,subcategory_id:sub.value}:originalAssignment;
- const config=saved?.taxonomy;
+ const config=navigationConfirmed?saved?.taxonomy:null;
  const cats=config?.categories||[];
  options(cat,cats.filter(x=>x.enabled||x.id===prior?.category_id),prior?.category_id,'Por classificar');
  const selected=cats.find(x=>x.id===cat.value);
  options(sub,(selected?.subcategories||[]).filter(x=>x.enabled||x.id===prior?.subcategory_id),prior?.subcategory_id,'Sem subcategoria');
- cat.disabled=!config;sub.disabled=!config||!selected;
+ cat.disabled=!config||!!editorProduct;sub.disabled=!config||!selected||!!editorProduct;
+ const hint=E('prodNavigationHintV1');
+ if(hint)hint.textContent=editorProduct?'Para alterar a classificação de uma referência existente, utiliza o painel Classificação comercial independente. A gravação da ficha não substitui a classificação.':'A nova classificação pode ser escolhida após carregar uma estrutura confirmada.';
 }
 function fill(p){editorProduct=p||null;originalAssignment=p?.catalogNavigationV1;editorDirty=false;refreshEditor()}
 function read(){
- if(!editorDirty||!saved)return originalAssignment===undefined?{}:{catalogNavigationV1:originalAssignment};
+ if(editorProduct)return {};
+ if(!editorDirty||!saved||!navigationConfirmed)return originalAssignment===undefined?{}:{catalogNavigationV1:originalAssignment};
  const cat=E('prodNavigationCategoryV1')?.value||'',sub=E('prodNavigationSubcategoryV1')?.value||'';
  return {catalogNavigationV1:cat?{category_id:cat,subcategory_id:sub||null}:{category_id:null,subcategory_id:null}};
 }
@@ -248,7 +251,7 @@ function init(){
  const add=E('catalogNavigationAddV1'),saveButton=E('catalogNavigationSaveV1'),reload=E('catalogNavigationLoadV1'),cat=E('prodNavigationCategoryV1'),sub=E('prodNavigationSubcategoryV1');
  if(add)add.onclick=()=>{if(loading||batchBusy||!draft||draft.taxonomy.categories.length>=30)return;draft.taxonomy.categories.push({...newNode('Nova categoria'),subcategories:[]});dirty=true;render();status('Alterações por guardar')};
  if(saveButton)saveButton.onclick=save;if(reload)reload.onclick=()=>{if(loading||batchBusy)return;if(dirty&&!confirm('Descartar alterações por guardar?'))return;dirty=false;load()};
- if(cat)cat.onchange=()=>{editorDirty=true;sub.value='';refreshEditor()};if(sub)sub.onchange=()=>{editorDirty=true};
+ if(cat)cat.onchange=()=>{if(editorProduct||cat.disabled)return;editorDirty=true;sub.value='';refreshEditor()};if(sub)sub.onchange=()=>{if(editorProduct||sub.disabled)return;editorDirty=true};
  refreshEditor();initBatch();
 }
 // Read-only view for product cards, search and commercial filters. Uses the same
