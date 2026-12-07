@@ -8,10 +8,18 @@ create table public.artessencia_catalog_navigation_v1 (
 alter table public.artessencia_catalog_navigation_v1 enable row level security;
 revoke all on public.artessencia_catalog_navigation_v1 from public,anon,authenticated;
 grant select on public.artessencia_catalog_navigation_v1 to anon,authenticated;
-grant insert,update on public.artessencia_catalog_navigation_v1 to authenticated;
 create policy nav_public_read_v1 on public.artessencia_catalog_navigation_v1 for select to anon,authenticated using (singleton);
-create policy nav_owner_insert_v1 on public.artessencia_catalog_navigation_v1 for insert to authenticated with check(singleton and public.artessencia_is_owner_v1());
-create policy nav_owner_update_v1 on public.artessencia_catalog_navigation_v1 for update to authenticated using(singleton and public.artessencia_is_owner_v1()) with check(singleton and public.artessencia_is_owner_v1());
+
+-- Private write implementation; public RPC remains a security-invoker wrapper.
+create schema if not exists ae_catalog_navigation_private;
+revoke all on schema ae_catalog_navigation_private from public,anon,authenticated;
+grant usage on schema ae_catalog_navigation_private to authenticated;
+create function public.artessencia_catalog_navigation_is_owner_v1() returns boolean
+language sql stable security invoker set search_path='' as $
+ select coalesce(public.artessencia_is_owner_v1(),false)
+$;
+revoke all on function public.artessencia_catalog_navigation_is_owner_v1() from public,anon,authenticated;
+grant execute on function public.artessencia_catalog_navigation_is_owner_v1() to authenticated;
 
 create function public.artessencia_catalog_navigation_valid_v1(p jsonb) returns boolean
 language plpgsql immutable security invoker set search_path='' as $$
@@ -57,14 +65,14 @@ alter table public.artessencia_catalog_navigation_v1 add constraint nav_valid_v1
 create function public.artessencia_catalog_navigation_admin_v1() returns jsonb
 language plpgsql stable security invoker set search_path='' as $$
 begin
- if not coalesce(public.artessencia_is_owner_v1(),false) then raise exception 'not authorized' using errcode='42501';end if;
+ if not public.artessencia_catalog_navigation_is_owner_v1() then raise exception 'not authorized' using errcode='42501';end if;
  return (select navigation from public.artessencia_catalog_navigation_v1 where singleton);
 end $$;
-create function public.artessencia_save_catalog_navigation_admin_v1(p_navigation jsonb,p_expected jsonb) returns jsonb
-language plpgsql security invoker set search_path='' as $$
+create function ae_catalog_navigation_private.save_v1(p_navigation jsonb,p_expected jsonb) returns jsonb
+language plpgsql security definer set search_path='' as $$
 declare current_value jsonb; result jsonb;
 begin
- if not coalesce(public.artessencia_is_owner_v1(),false) then raise exception 'not authorized' using errcode='42501';end if;
+ if not public.artessencia_catalog_navigation_is_owner_v1() then raise exception 'not authorized' using errcode='42501';end if;
  if not public.artessencia_catalog_navigation_valid_v1(p_navigation) then raise exception 'invalid navigation' using errcode='22023';end if;
  perform pg_catalog.pg_advisory_xact_lock(281207,1);
  select navigation into current_value from public.artessencia_catalog_navigation_v1 where singleton for update;
@@ -80,6 +88,12 @@ begin
  on conflict(singleton) do update set navigation=excluded.navigation,updated_at=now() returning navigation into result;
  return result;
 end $$;
+revoke all on function ae_catalog_navigation_private.save_v1(jsonb,jsonb) from public,anon,authenticated;
+grant execute on function ae_catalog_navigation_private.save_v1(jsonb,jsonb) to authenticated;
+create function public.artessencia_save_catalog_navigation_admin_v1(p_navigation jsonb,p_expected jsonb) returns jsonb
+language sql security invoker set search_path='' as $
+ select ae_catalog_navigation_private.save_v1(p_navigation,p_expected)
+$;
 create function public.store_public_navigation_v1() returns jsonb
 language sql stable security invoker set search_path='' as $$
  select navigation from public.artessencia_catalog_navigation_v1 where singleton
