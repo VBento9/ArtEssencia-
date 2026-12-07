@@ -1,0 +1,18 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),nav=require('../catalog-navigation-v1.js');
+const node=(id,label,enabled=true)=>({id,label,enabled,sort_order:10});
+const cfg=()=>nav.normalize({version:1,categories:[{...node('alpha','Categoria A'),subcategories:[node('alpha-one','Sub A'),node('alpha-two','Sub B')]},{...node('beta','Categoria B'),subcategories:[node('beta-one','Sub C')]},{...node('future','Futura'),subcategories:[]}]});
+const p=(code,cat,sub,active=true)=>({code,active,assignment:{category_id:cat,subcategory_id:sub},price:5});
+const products=[p('A','alpha','alpha-one'),p('B','alpha','alpha-two',false),p('C','beta','beta-one'),p('D','alpha',null),p('E','invalid','wrong')];
+const visible=x=>x.active===true,assignment=x=>x.assignment;
+test('only visible products and populated subcategories count',()=>{const t=nav.tree(cfg(),products,visible,assignment);a.deepEqual(t.map(x=>[x.id,x.count]),[['alpha',2],['beta',1]]);a.deepEqual(t[0].subcategories.map(x=>x.id),['alpha-one']);});
+test('category contains all its approved products including unassigned subgroup',()=>a.deepEqual(nav.filter(cfg(),products,visible,assignment,'alpha').map(x=>x.code),['A','D']));
+test('subgroup filters and rejects mismatched parents',()=>{a.deepEqual(nav.filter(cfg(),products,visible,assignment,'alpha','alpha-one').map(x=>x.code),['A']);a.deepEqual(nav.filter(cfg(),products,visible,assignment,'alpha','beta-one'),[]);});
+test('all preserves visible unclassified products without inventing placement',()=>a.deepEqual(nav.filter(cfg(),products,visible,assignment).map(x=>x.code),['A','C','D','E']));
+test('rename preserves assignments by stable ID',()=>{const c=cfg();c.categories[0].label='Novo nome';a.deepEqual(nav.filter(nav.normalize(c),products,visible,assignment,'alpha').map(x=>x.code),['A','D']);});
+test('disable hides a category from tree but does not unpublish the product',()=>{const c=cfg();c.categories[0].enabled=false;a.equal(nav.tree(c,products,visible,assignment).some(x=>x.id==='alpha'),false);a.equal(nav.filter(c,products,visible,assignment).length,4);});
+test('duplicate IDs rejected across levels',()=>{const c=cfg();c.categories[0].subcategories[0].id='beta';a.throws(()=>nav.normalize(c),/Duplicate/);});
+test('invalid input fails closed',()=>{a.throws(()=>nav.normalize({version:2,categories:[]}));a.throws(()=>nav.tree(cfg(),products,undefined,assignment));});
+test('first approved item reveals previously empty subgroup',()=>{const t=nav.tree(cfg(),[...products,p('F','alpha','alpha-two')],visible,assignment);a.equal(t[0].subcategories.length,2);});
+test('temporary availability is separate from publication',()=>{const item={...p('G','alpha','alpha-one'),available:false};a.equal(nav.filter(cfg(),[item],visible,assignment,'alpha').length,1);});
+test('no product or price mutations',()=>{const before=JSON.stringify(products);nav.tree(cfg(),products,visible,assignment);nav.filter(cfg(),products,visible,assignment,'alpha');a.equal(JSON.stringify(products),before);});
