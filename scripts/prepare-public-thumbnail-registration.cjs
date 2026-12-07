@@ -44,7 +44,7 @@ async function prepare(batch,converted,before,after,existingPaths,readDerivative
   if(!Buffer.isBuffer(data)||data.length!==r.bytes||hash(data)!==r.sha256||data.toString('ascii',0,4)!=='RIFF'||data.toString('ascii',8,12)!=='WEBP')throw Error('Derivative checksum or format mismatch');
   const u=new URL(source),filename=u.pathname.split('/').pop(),stamp=filename.match(/^cover-([0-9]+)\./i)?.[1];
   if(!stamp)throw Error('Unsupported source path');
-  const target=new URL(u.href);target.pathname=u.pathname.slice(0,u.pathname.lastIndexOf('/')+1)+'thumb-v1-'+stamp+'-'+r.sha256.slice(0,16)+'.webp';
+  const target=new URL(u.href);target.pathname=u.pathname.slice(0,u.pathname.lastIndexOf('/')+1)+'thumb-v1-'+stamp+'.webp';
   const objectPath=decodeURIComponent(target.pathname.slice('/storage/v1/object/public/artessencia-shop/'.length));
   if(existing.has(objectPath)||seen.has(objectPath)||target.href===source)throw Error('Target object collision');
   seen.add(objectPath);
@@ -70,7 +70,7 @@ async function selfTest(){
  const rows=[row,{...row,product_id:'fixture-b'}],batch=plan(rows,{projectHost:host});
  const bytes=Buffer.from('RIFF0000WEBPtest'),manifest={mode:'local-only',projectHost:host,published:false,readBytes:100000,results:[{source_url:source,status:'converted',source_sha256:hash('source'),local_file:hash(source)+'.webp',sha256:hash(bytes),bytes:bytes.length,width:480,height:360}]};
  const run=(after=rows,inventory=[],read=async()=>bytes,m=manifest)=>prepare(batch,m,rows,after,inventory,read);
- const p=await run();assert.equal(p.actions.length,1);assert.equal(p.actions[0].upsert,false);assert.equal(p.published,false);assert.equal(p.executionAuthorized,false);assert.deepEqual(p.actions[0].expected_products,['fixture-a','fixture-b']);assert.equal(p.actions[0].thumbnail_v1.source_url,source);assert.notEqual(p.actions[0].thumbnail_v1.url,source);
+ const p=await run();assert.equal(p.actions.length,1);assert.equal(p.actions[0].upsert,false);assert.equal(p.published,false);assert.equal(p.executionAuthorized,false);assert.deepEqual(p.actions[0].expected_products,['fixture-a','fixture-b']);assert.equal(p.actions[0].thumbnail_v1.source_url,source);assert.notEqual(p.actions[0].thumbnail_v1.url,source);assert.match(p.actions[0].object_path,/\/thumb-v1-[0-9]+\.webp$/);
  await assert.rejects(run([{...row,source_version:'changed'},rows[1]]));
  await assert.rejects(run([row]));
  await assert.rejects(run([{...row,thumbnail_v1:{}},rows[1]]));
