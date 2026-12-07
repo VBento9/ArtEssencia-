@@ -1,0 +1,60 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const path=require('node:path');
+const root=path.resolve(__dirname,'..');
+const source=fs.readFileSync(path.join(root,'catalog-navigation-admin-v1.js'),'utf8');
+const api=require(path.join(root,'catalog-navigation-v1.js'));
+const seed=require(path.join(root,'catalog-navigation-seed-v1.js'));
+const clone=x=>JSON.parse(JSON.stringify(x));
+const config={taxonomy:seed.initialTaxonomy(),legacy_rules:seed.initialRules()};
+const empty={present:false,value:null};
+const wax={present:true,value:{category_id:'aromas',subcategory_id:'aromas-wax-melts'}};
+const candle={present:true,value:{category_id:'velas',subcategory_id:'velas-decorativas'}};
+function harness(){
+ const calls=[],storage=new Map(),elements=new Map();let rows=[],saved=null,feed=[],fail=false,dirty=false,hydrations=0,confirm=true;
+ function element(tag){return {tag,value:'',checked:false,children:[],textContent:'',append(...x){this.children.push(...x)},replaceChildren(){this.children=[]},setAttribute(){},addEventListener(){}}}
+ for(const id of ['catalogNavigationListV1','catalogNavigationStatusV1','catalogClassifyStatusV1','catalogClassifyRowsV1','catalogClassifyCategoryV1','catalogClassifySubcategoryV1','catalogClassifySearchV1'])elements.set(id,element('div'));
+ const c={rpc:async(name,args)=>{
+  calls.push({name,args:clone(args??{})});
+  if(name==='artessencia_catalog_navigation_admin_v1')return {data:clone(saved)};
+  if(name==='store_public_catalog_v1')return {data:{products:clone(feed)}};
+  if(name==='artessencia_save_catalog_navigation_admin_v1'){saved=clone(args.p_navigation);return {data:saved}}
+  if(name==='artessencia_save_catalog_classifications_v1'){
+   if(fail)return {error:new Error('network')};
+   return {data:args.p_changes.map((x,i)=>({id:x.id,before:x.before,after:x.after,updated_at:'2026-12-07T16:30:0'+i+'Z'}))};
+  }
+  throw Error('Unexpected RPC '+name);
+ },from(){return {select(){return this},eq(){return this},order(){return this},range:async()=>({data:clone(rows)})}}};
+ const ctx={window:null,ArtEssenciaCatalogNavigationV1:api,ArtEssenciaCatalogNavigationSeedV1:seed,
+ document:{readyState:'loading',getElementById:id=>elements.get(id)||null,createElement:element,addEventListener(){}},
+ navigator:{onLine:true},cloudUser:{id:'fixture-owner'},initCloudClient:()=>c,ensureCloudSession:async()=>true,
+ cloudBusy:false,cloudPushRunning:false,productSyncBusyV19104:false,productionBlockedV1926:()=>false,hasRestorePendingV12645:()=>false,
+ cloudMeta:()=>({dirty,conflict:false}),REL_DIRTY:'dirty',REL_TABLES:{products:'products'},
+ hasPendingProductEditsV19102:()=>false,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},
+ stableStringify:function stable(x){return x===null||typeof x!=='object'?JSON.stringify(x):Array.isArray(x)?'['+x.map(stable).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+stable(x[k])).join(',')+'}'},
+ confirm:()=>confirm,relationalHydrateCore:async(...a)=>{assert.deepEqual(a,[false,false]);hydrations++;return true},
+ renderCloudUI(){},cloudPushPending:false,cloudStartupDone:false,cloudHydrating:false,scheduleCloudPushV1860(){},
+ setTimeout,console};
+ ctx.window=ctx;
+ const marker='root.ArtEssenciaNavigationAdminV1={';
+ assert.ok(source.includes(marker));
+ vm.runInNewContext(source.replace(marker,'root.testHooks={load,save,loadBatch,applyBatch,fieldState,batchConfig,verifyInitialCoverage,recoveryRead,recoveryWrite};'+marker),ctx);
+ return {hooks:ctx.testHooks,calls,storage,elements,setRows:v=>rows=v,setFeed:v=>feed=v,setSaved:v=>saved=v,setFail:v=>fail=v,setDirty:v=>dirty=v,setConfirm:v=>confirm=v,hydrations:()=>hydrations,status:()=>elements.get('catalogClassifyStatusV1').textContent};
+}
+const row={id:'fixture-a',data:{code:'TEST-A',name:'Fictício',price:12,stock:7,editionIds:['edition-a','edition-b']},updated_at:'2026-12-07T16:00:00Z'};
+const change={id:row.id,expected_updated_at:row.updated_at,before:empty,after:wax};
+const key='ae_catalog_classification_recovery_v1_fixture-owner';
+test('loading initial proposal exposes category options without publishing',async()=>{const h=harness();await h.hooks.load();assert.equal(h.hooks.batchConfig().taxonomy.categories.length,4);assert.equal(h.elements.get('catalogClassifyCategoryV1').children.length,5);assert.equal(h.calls.length,1)});
+test('initial publication blocked when a public product has no mapping',async()=>{const h=harness();await h.hooks.load();h.setFeed([{code:'TEST-A'}]);await h.hooks.save();assert.equal(h.calls.filter(x=>x.name==='artessencia_save_catalog_navigation_admin_v1').length,0)});
+test('initial publication requires confirmation',async()=>{const h=harness();await h.hooks.load();h.setFeed([{catalog_navigation:wax.value}]);h.setConfirm(false);await h.hooks.save();assert.equal(h.calls.filter(x=>x.name==='artessencia_save_catalog_navigation_admin_v1').length,0)});
+test('classification before publication only sends dedicated RPC, records exact absent value and uses safe hydration',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();await h.hooks.applyBatch([change]);const call=h.calls.find(x=>x.name==='artessencia_save_catalog_classifications_v1');assert.ok(call);assert.equal(call.args.p_expected_navigation,null);assert.deepEqual(call.args.p_changes,[change]);assert.equal(h.hydrations(),1);assert.deepEqual(JSON.parse(h.storage.get(key)).changes[0].after,empty);assert.equal(h.calls.length,2)});
+test('confirmed reversal sends absent field not empty explicit override',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();await h.hooks.applyBatch([change]);const undo=JSON.parse(h.storage.get(key)).changes;await h.hooks.applyBatch(undo,true);assert.deepEqual(h.calls.at(-1).args.p_changes[0].after,empty)});
+test('dirty cloud refuses classification without write',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();h.setDirty(true);await h.hooks.applyBatch([change]);assert.equal(h.calls.length,1);assert.equal(h.storage.has(key),false)});
+test('uncertain receipt persists and blocks retry',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();h.setFail(true);await h.hooks.applyBatch([change]);assert.equal(JSON.parse(h.storage.get(key)).state,'pending');await h.hooks.applyBatch([change]);assert.equal(h.calls.length,2)});
+test('readback of unchanged revision reconciles failed write',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();h.setFail(true);await h.hooks.applyBatch([change]);await h.hooks.loadBatch();assert.equal(JSON.parse(h.storage.get(key)).state,'confirmed');assert.equal(JSON.parse(h.storage.get(key)).changes,null)});
+test('corrupt recovery record blocks writes',async()=>{const h=harness();await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();h.storage.set(key,'{broken');await h.hooks.applyBatch([change]);assert.equal(h.calls.length,1);assert.equal(h.storage.get(key),'{broken')});
+test('published hierarchy uses saved config and no draft',async()=>{const h=harness();h.setSaved(config);await h.hooks.load();h.setRows([row]);await h.hooks.loadBatch();await h.hooks.applyBatch([change]);assert.equal(h.calls.at(-1).args.p_draft_navigation,null);assert.deepEqual(h.calls.at(-1).args.p_expected_navigation,config)});
+test('distinct missing, null and explicit blank states',()=>{const h=harness();assert.deepEqual(clone(h.hooks.fieldState({})),empty);assert.deepEqual(clone(h.hooks.fieldState({catalogNavigationV1:null})),{present:true,value:null});assert.deepEqual(clone(h.hooks.fieldState({catalogNavigationV1:{category_id:null,subcategory_id:null}})),{present:true,value:{category_id:null,subcategory_id:null}})});
