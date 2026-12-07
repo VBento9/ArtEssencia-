@@ -131,11 +131,32 @@ function cleanCloud(){
     localStorage.getItem(REL_DIRTY)==='1'||hasPendingProductEditsV19102())
    throw Error('Sincroniza as alterações pendentes antes de classificar. Nenhum dado foi substituído.');
 }
-async function verifyInitialCoverage(c,payload){
+const coverageStatus=s=>{const el=E('catalogClassifyCoverageV1');if(el)el.textContent=s};
+async function readCoverage(c,payload){
  const {data,error}=await c.rpc('store_public_catalog_v1');if(error)throw error;
  if(!Array.isArray(data?.products))throw Error('Não foi possível verificar a cobertura pública.');
  const missing=data.products.filter(p=>!api().publicAssignment(payload.taxonomy,p,payload.legacy_rules)?.category_id);
- if(missing.length)throw Error(missing.length+' produto(s) sem categoria na nova estrutura. Prepara as classificações no painel abaixo antes de publicar.');
+ return {total:data.products.length,missing};
+}
+function showCoverage({total,missing}){
+ const labels=missing.slice(0,25).map(p=>[p.code,p.name||p.title].filter(Boolean).join(' · ')||String(p.id||'Referência não identificada'));
+ coverageStatus('Última consulta à Cloud: '+(total-missing.length)+'/'+total+' produto(s) públicos com categoria válida.'+
+  (missing.length?' Por classificar: '+labels.join('; ')+(missing.length>25?' (+ '+(missing.length-25)+' adicionais)':'')+'.':' Nenhum produto sem categoria.'));
+}
+async function checkCoverage(){
+ if(batchBusy||loading)return;
+ const config=batchConfig();
+ if(!config){coverageStatus('Carrega a estrutura e guarda ou descarta alterações pendentes antes de verificar.');return}
+ batchBusy=true;coverageStatus('A verificar os produtos públicos na Cloud…');
+ try{const c=await client();const uid=cloudUser?.id;if(!uid)throw Error('Sessão Cloud indisponível.');
+  const result=await readCoverage(c,config);if(cloudUser?.id!==uid)throw Error('A sessão mudou; volta a verificar.');
+  showCoverage(result);
+ }catch(e){coverageStatus('Cobertura não confirmada: '+String(e.message||e))}
+ finally{batchBusy=false;renderBatchRows();refreshRevertButton()}
+}
+async function verifyInitialCoverage(c,payload){
+ const result=await readCoverage(c,payload);showCoverage(result);
+ if(result.missing.length)throw Error(result.missing.length+' produto(s) sem categoria na nova estrutura. Prepara as classificações no painel abaixo antes de publicar.');
 }
 function batchTargetOptions(){
  const config=batchConfig(),cat=E('catalogClassifyCategoryV1'),sub=E('catalogClassifySubcategoryV1');
@@ -248,6 +269,8 @@ function initBatch(){
  const panel=node('section');panel.id='catalogClassifyPanelV1';panel.className='card';
  panel.append(node('h3','Classificação comercial independente'),node('p','Prepara a classificação antes de publicar a estrutura. Seleciona uma referência ou um lote até 25. Não altera fichas técnicas nem edições.'));
  const statusEl=node('p','Carrega os produtos confirmados na Cloud.');statusEl.id='catalogClassifyStatusV1';statusEl.setAttribute('role','status');statusEl.setAttribute('aria-live','polite');panel.append(statusEl);
+ button(panel,'Verificar cobertura comercial',checkCoverage);
+ const coverageEl=node('p','Consulta de leitura: identifica produtos públicos sem categoria.');coverageEl.id='catalogClassifyCoverageV1';coverageEl.setAttribute('role','status');coverageEl.setAttribute('aria-live','polite');panel.append(coverageEl);
  button(panel,'Carregar produtos',loadBatch);
  const searchLabel=node('label','Pesquisar por referência ou nome'),search=node('input');search.id='catalogClassifySearchV1';search.type='search';search.oninput=renderBatchRows;searchLabel.append(search);panel.append(searchLabel);
  const rows=node('div');rows.id='catalogClassifyRowsV1';panel.append(rows);
