@@ -7,7 +7,8 @@ const {spawnSync,spawn}=require('node:child_process');
 const source=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
 const fn=source.match(/async function optimizePublicProductImageV1\(file\)\{[\s\S]*?\n\}\n/)?.[0];
 const legacy=source.match(/async function optimizeProductImageV1806\(file\)\{[\s\S]*?\n\}\n/)?.[0];
-assert.ok(fn&&legacy);
+const thumbnail=source.match(/async function makePublicProductThumbnailV1\(file\)\{[\s\S]*?\n\}\n/)?.[0];
+assert.ok(fn&&legacy&&thumbnail);
 const chrome=['google-chrome','google-chrome-stable','chromium','chromium-browser'].find(cmd=>spawnSync(cmd,['--version'],{encoding:'utf8'}).status===0);
 assert.ok(chrome,'A preinstalled Chromium browser is required; do not install dependencies or use the real catalogue.');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ae-photo-'));
@@ -44,11 +45,30 @@ const browserScript=async()=>{
  const mae=error/(ref.width*ref.height*3);
  check(mae<15,'Synthetic image pixel difference too high: '+mae);
  original.close();result.close();
+ const thumb=await makePublicProductThumbnailV1(output);
+ check(thumb?.type==='image/webp','Thumbnail must be WebP');
+ check(thumb.size<=80*1024&&thumb.size<output.size*.75,'Thumbnail must meet size and gain limits');
+ const t=await createImageBitmap(thumb);
+ check(t.width===480&&t.height===360,'Thumbnail dimensions incorrect');
+ t.close();
  const transparent=document.createElement('canvas');transparent.width=32;transparent.height=32;
  transparent.getContext('2d').fillRect(0,0,16,16);
  const alpha=new File([await encode(transparent,'image/png')],'alpha.png',{type:'image/png'});
  check(await optimizePublicProductImageV1(alpha)===alpha,'PNG transparency path must remain unchanged');
- document.body.textContent='PASS_AE_PHOTO '+JSON.stringify({inputBytes:input.size,outputBytes:output.size,mime:output.type,mae:Math.round(mae*100)/100,width:1600,height:1200});
+ // Large PNG with transparent half: check actual WebP alpha preservation.
+ const pngCanvas=document.createElement('canvas');pngCanvas.width=960;pngCanvas.height=720;
+ const pngCtx=pngCanvas.getContext('2d');pngCtx.drawImage(canvas,0,0,960,720);pngCtx.clearRect(0,0,480,720);
+ const pngFile=new File([await encode(pngCanvas,'image/png')],'transparent.png',{type:'image/png'});
+ check(pngFile.size>80*1024,'PNG fixture too small');
+ const pngThumb=await makePublicProductThumbnailV1(pngFile);
+ check(pngThumb?.type==='image/webp','Transparent WebP unavailable');
+ const pt=await createImageBitmap(pngThumb),checkCanvas=document.createElement('canvas');
+ checkCanvas.width=pt.width;checkCanvas.height=pt.height;
+ const pc=checkCanvas.getContext('2d');pc.drawImage(pt,0,0);
+ check(pc.getImageData(20,20,1,1).data[3]===0,'Transparent pixels lost');
+ check(pc.getImageData(pt.width-20,20,1,1).data[3]===255,'Opaque pixels lost');
+ pt.close();
+ document.body.textContent='PASS_AE_PHOTO '+JSON.stringify({inputBytes:input.size,outputBytes:output.size,mime:output.type,mae:Math.round(mae*100)/100,width:1600,height:1200,thumbnailBytes:thumb.size,thumbnailMime:thumb.type,thumbnailWidth:480,thumbnailHeight:360,transparentThumbnailBytes:pngThumb.size});
 };
 async function main(){
  const child=spawn(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-extensions','--no-first-run','--disable-default-apps','--host-resolver-rules=MAP * ~NOTFOUND','--user-data-dir='+path.join(dir,'profile'),'--remote-debugging-pipe','about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe']});
@@ -81,7 +101,7 @@ async function main(){
   const {targetId}=await send('Target.createTarget',{url:'about:blank'});
   const {sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
   // Runtime.awaitPromise waits for actual image decoding and canvas encoding.
-  const expression='(async()=>{'+legacy+fn+';document.body.textContent="RUNNING";await ('+browserScript.toString()+')();return document.body.textContent})()';
+  const expression='(async()=>{'+legacy+fn+thumbnail+';document.body.textContent="RUNNING";await ('+browserScript.toString()+')();return document.body.textContent})()';
   const reply=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true},sessionId);
   assert.ok(!reply.exceptionDetails,JSON.stringify(reply.exceptionDetails));
   const result=reply.result?.value;
