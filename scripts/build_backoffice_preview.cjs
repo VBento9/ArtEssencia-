@@ -13,9 +13,12 @@ if (process.env.VERCEL_ENV === 'preview') {
   const orderPromoPermitted = env.VERCEL_GIT_COMMIT_REF === 'fix/order-promo-controls-20261206'
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const permitted = promoPermitted || orderPromoPermitted;
+  const commercialPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/catalog-commercial-safe-writes-20261207'
+    && env.COMMERCIAL_ISOLATED_SUPABASE_URL === isolatedProjectUrl
+    && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.COMMERCIAL_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
+  const permitted = promoPermitted || orderPromoPermitted || commercialPermitted;
   const config = permitted
-    ? {url: isolatedProjectUrl, key: orderPromoPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
+    ? {url: isolatedProjectUrl, key: commercialPermitted ? env.COMMERCIAL_ISOLATED_SUPABASE_PUBLISHABLE_KEY : orderPromoPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
     : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
