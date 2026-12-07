@@ -35,7 +35,7 @@ function render(){
 function validated(value){return {taxonomy:api().normalize(value.taxonomy),legacy_rules:Array.isArray(value.legacy_rules)?clone(value.legacy_rules):[]}}
 async function client(){const c=initCloudClient();if(!c||!(cloudUser||await ensureCloudSession()))throw Error('Inicia sessão na Cloud');return c}
 async function load(){
- if(loading||dirty||batchBusy)return;loading=true;navigationConfirmed=false;
+ if(loading||dirty||batchBusy)return;loading=true;navigationConfirmed=false;invalidateCoverage();
  try{const c=await client();const {data,error}=await c.rpc('artessencia_catalog_navigation_admin_v1');if(error)throw error;
  saved=data?validated(data):null;revertedDraft=null;
  if(!saved){
@@ -55,7 +55,7 @@ async function save(){
  if(!saved){if(recoveryRead(cloudUser?.id)?.state==='pending')throw Error('Existe um lote com receção incerta.');await verifyInitialCoverage(c,payload);cleanCloud();}
  if(!saved&&!confirm('Publicar a estrutura comercial preparada? Os produtos e as edições mantêm-se.'))return;
  const {data,error}=await c.rpc('artessencia_save_catalog_navigation_admin_v1',{p_navigation:payload,p_expected:saved});if(error)throw error;
- saved=validated(data);draft=clone(saved);dirty=false;revertedDraft=null;navigationConfirmed=true;render();refreshEditor();renderBatchRows();status('Estrutura guardada na Cloud');
+ saved=validated(data);draft=clone(saved);dirty=false;revertedDraft=null;navigationConfirmed=true;invalidateCoverage();render();refreshEditor();renderBatchRows();status('Estrutura guardada na Cloud');
  }catch(e){status('Não guardado: '+String(e.message||e));}
  finally{loading=false;renderBatchRows();refreshRevertButton()}
 }
@@ -77,7 +77,7 @@ async function revertNavigation(){
   if(error)throw error;
   if(data?.reverted!==true||!data.draft||!same(validated(data.draft),expected))throw Error('Resposta de reversão não confirmada.');
   if(cloudUser?.id!==uid)throw Error('A sessão mudou; recarrega a estrutura.');
-  saved=null;revertedDraft=validated(data.draft);draft=clone(revertedDraft);dirty=false;navigationConfirmed=true;
+  saved=null;revertedDraft=validated(data.draft);draft=clone(revertedDraft);dirty=false;navigationConfirmed=true;invalidateCoverage();
   batchRows=[];batchSelected.clear();batchOwner=null;
   render();refreshEditor();status('Navegação anterior reposta. Estrutura recuperável guardada na Cloud; classificações preservadas.');
  }catch(e){
@@ -131,7 +131,21 @@ function cleanCloud(){
     localStorage.getItem(REL_DIRTY)==='1'||hasPendingProductEditsV19102())
    throw Error('Sincroniza as alterações pendentes antes de classificar. Nenhum dado foi substituído.');
 }
+let coverageDisplayed=false;
 const coverageStatus=s=>{const el=E('catalogClassifyCoverageV1');if(el)el.textContent=s};
+function invalidateCoverage(){
+ if(coverageDisplayed){coverageDisplayed=false;coverageStatus('Cobertura desatualizada. Verifica novamente a Cloud.')}
+}
+async function refreshCoverageAfterWrite(c,config,uid){
+ if(!coverageDisplayed)return;
+ coverageDisplayed=false;
+ coverageStatus('A atualizar a cobertura após a gravação…');
+ try{
+  const result=await readCoverage(c,config);
+  if(cloudUser?.id!==uid)throw Error('A sessão mudou.');
+  showCoverage(result);
+ }catch(e){coverageStatus('Classificação guardada. Cobertura por confirmar: '+String(e.message||e))}
+}
 async function readCoverage(c,payload){
  const {data,error}=await c.rpc('store_public_catalog_v1');if(error)throw error;
  if(!Array.isArray(data?.products))throw Error('Não foi possível verificar a cobertura pública.');
@@ -139,6 +153,7 @@ async function readCoverage(c,payload){
  return {total:data.products.length,missing};
 }
 function showCoverage({total,missing}){
+ coverageDisplayed=true;
  const labels=missing.slice(0,25).map(p=>[p.code,p.name||p.title].filter(Boolean).join(' · ')||String(p.id||'Referência não identificada'));
  coverageStatus('Última consulta à Cloud: '+(total-missing.length)+'/'+total+' produto(s) públicos com categoria válida.'+
   (missing.length?' Por classificar: '+labels.join('; ')+(missing.length>25?' (+ '+(missing.length-25)+' adicionais)':'')+'.':' Nenhum produto sem categoria.'));
@@ -169,19 +184,25 @@ function renderBatchRows(){
  const host=E('catalogClassifyRowsV1');if(!host)return;
  host.replaceChildren();
  const query=String(E('catalogClassifySearchV1')?.value||'').trim().toLocaleLowerCase('pt-PT');
- const config=batchConfig();
+ const config=batchConfig(),onlyMissing=!!E('catalogClassifyOnlyMissingV1')?.checked;
+ let visible=0,visibleSelected=0;
  for(const r of batchRows){
   const p=r.data||{},label=String(p.code||r.id)+' · '+String(p.name||'Sem nome');
   if(query&&!label.toLocaleLowerCase('pt-PT').includes(query))continue;
-  const wrapper=node('label');wrapper.className='soft-note';
-  const check=node('input');check.type='checkbox';check.checked=batchSelected.has(r.id);check.disabled=batchBusy;
-  check.onchange=()=>{if(check.checked){if(batchSelected.size>=25){check.checked=false;batchStatus('Limite de 25 referências por lote.');return}batchSelected.add(r.id)}else batchSelected.delete(r.id);batchStatus(batchSelected.size+' selecionado(s)')};
   const assignment=config?api().publicAssignment(config.taxonomy,{catalog_navigation:p.catalogNavigationV1,catalog_group:p.catalogGroupV191,catalog_subgroup:p.catalogSubgroupV191},config.legacy_rules):null;
+  if(onlyMissing&&config&&assignment?.category_id)continue;
+  visible++;if(batchSelected.has(r.id))visibleSelected++;
+  const wrapper=node('label');wrapper.className='soft-note';wrapper.setAttribute('style','display:flex;align-items:flex-start;gap:10px;overflow-wrap:anywhere;min-width:0;');
+  const check=node('input');check.type='checkbox';check.checked=batchSelected.has(r.id);check.disabled=batchBusy;
+  check.onchange=()=>{if(check.checked){if(batchSelected.size>=25){check.checked=false;batchStatus('Limite de 25 referências por lote.');return}batchSelected.add(r.id)}else batchSelected.delete(r.id);batchStatus(batchSelected.size+' selecionado(s)');renderBatchRows()};
   const category=config?.taxonomy.categories.find(x=>x.id===assignment?.category_id);
   const subgroup=category?.subcategories.find(x=>x.id===assignment?.subcategory_id);
   wrapper.append(check,node('span',label+' — '+[category?.label,subgroup?.label].filter(Boolean).join(' / ')+(category?'':'Por classificar')));
   host.append(wrapper);
  }
+ const count=E('catalogClassifySelectionV1');
+ if(count)count.textContent=visible+' referência(s) visíveis · '+batchSelected.size+' selecionada(s)'+(batchSelected.size>visibleSelected?' ('+(batchSelected.size-visibleSelected)+' fora do filtro)':'');
+ if(!visible&&batchRows.length)host.append(node('p','Nenhuma referência corresponde aos filtros.'));
  batchTargetOptions();refreshRecoveryButton();
 }
 async function loadBatch(){
@@ -234,7 +255,7 @@ async function applyBatch(changes,undo=false){
    if(error.code==='40001'){
     recoveryWrite(uid,{state:'confirmed',changes:priorRecovery,action:priorAction});
     batchRows=[];batchSelected.clear();batchOwner=null;batchRecovery=null;batchRecoveryAction='restore';
-    batchStatus('Conflito: estrutura ou produto alterado noutra sessão. Nenhuma classificação deste lote foi guardada. Recarrega a estrutura e os produtos antes de tentar novamente.');return;
+    invalidateCoverage();batchStatus('Conflito: estrutura ou produto alterado noutra sessão. Nenhuma classificação deste lote foi guardada. Recarrega a estrutura e os produtos antes de tentar novamente.');return;
    }
    throw error;
   }
@@ -247,10 +268,11 @@ async function applyBatch(changes,undo=false){
   batchRecoveryAction=action==='save'||action==='redo'?'undo':action==='undo'?'redo':'restore';
   recoveryWrite(uid,{state:'confirmed',changes:batchRecovery,action:batchRecoveryAction,at:new Date().toISOString()});
   // Acknowledge only through a non-forced read. It refuses to overwrite edits made while the RPC was in flight.
+  await refreshCoverageAfterWrite(c,config,uid);
   const refreshed=await relationalHydrateCore(false,false);
   batchRows=[];batchSelected.clear();
   batchStatus(refreshed?'Classificação confirmada na Cloud. Carrega os produtos para o próximo lote.':'Classificação confirmada na Cloud; receção local pendente. Sincroniza antes de continuar.');
- }catch(e){if(attempted){batchRows=[];batchSelected.clear();batchRecovery=null;batchRecoveryAction='restore';batchOwner=null}batchStatus((committed?'Cloud guardada; ':attempted?'Receção por confirmar; carrega os produtos antes de repetir. ':'Não confirmado; ')+String(e.message||e))}
+ }catch(e){if(attempted){invalidateCoverage();batchRows=[];batchSelected.clear();batchRecovery=null;batchRecoveryAction='restore';batchOwner=null}batchStatus((committed?'Cloud guardada; ':attempted?'Receção por confirmar; carrega os produtos antes de repetir. ':'Não confirmado; ')+String(e.message||e))}
  finally{
   if(lock){cloudBusy=false;renderCloudUI();if(cloudPushPending&&!cloudPushRunning&&cloudStartupDone&&!cloudHydrating&&!cloudMeta().conflict&&!hasRestorePendingV12645()&&navigator.onLine!==false)scheduleCloudPushV1860(250)}
   batchBusy=false;renderBatchRows();refreshRevertButton()
@@ -271,11 +293,17 @@ function initBatch(){
  const statusEl=node('p','Carrega os produtos confirmados na Cloud.');statusEl.id='catalogClassifyStatusV1';statusEl.setAttribute('role','status');statusEl.setAttribute('aria-live','polite');panel.append(statusEl);
  button(panel,'Verificar cobertura comercial',checkCoverage);
  const coverageEl=node('p','Consulta de leitura: identifica produtos públicos sem categoria.');coverageEl.id='catalogClassifyCoverageV1';coverageEl.setAttribute('role','status');coverageEl.setAttribute('aria-live','polite');panel.append(coverageEl);
- button(panel,'Carregar produtos',loadBatch);
- const searchLabel=node('label','Pesquisar por referência ou nome'),search=node('input');search.id='catalogClassifySearchV1';search.type='search';search.oninput=renderBatchRows;searchLabel.append(search);panel.append(searchLabel);
+ const filters=node('div');filters.setAttribute('style','display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;align-items:end;');
+ button(filters,'Carregar produtos',loadBatch).setAttribute('style','width:100%;min-height:44px;');
+ const searchLabel=node('label','Pesquisar por referência ou nome'),search=node('input');searchLabel.className='field';search.id='catalogClassifySearchV1';search.type='search';search.oninput=renderBatchRows;searchLabel.append(search);filters.append(searchLabel);
+ panel.append(filters);
+ const missingLabel=node('label','Mostrar apenas por classificar'),missing=node('input');missing.id='catalogClassifyOnlyMissingV1';missing.type='checkbox';missing.onchange=renderBatchRows;missingLabel.setAttribute('style','display:flex;align-items:center;gap:10px;min-height:44px;');missingLabel.append(missing);panel.append(missingLabel);
+ const selection=node('p','0 referências selecionadas');selection.id='catalogClassifySelectionV1';selection.setAttribute('role','status');panel.append(selection);
+ button(panel,'Limpar seleção',()=>{if(batchBusy)return;batchSelected.clear();renderBatchRows()});
  const rows=node('div');rows.id='catalogClassifyRowsV1';panel.append(rows);
- const catLabel=node('label','Categoria comercial'),cat=node('select');cat.id='catalogClassifyCategoryV1';cat.onchange=batchTargetOptions;catLabel.append(cat);panel.append(catLabel);
- const subLabel=node('label','Subcategoria comercial'),sub=node('select');sub.id='catalogClassifySubcategoryV1';subLabel.append(sub);panel.append(subLabel);
+ const targets=node('div');targets.setAttribute('style','display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;');
+ const catLabel=node('label','Categoria comercial'),cat=node('select');catLabel.className='field';cat.id='catalogClassifyCategoryV1';cat.onchange=batchTargetOptions;catLabel.append(cat);targets.append(catLabel);
+ const subLabel=node('label','Subcategoria comercial'),sub=node('select');subLabel.className='field';sub.id='catalogClassifySubcategoryV1';subLabel.append(sub);targets.append(subLabel);panel.append(targets);
  button(panel,'Guardar só classificação',submitBatch);
  const recoveryButton=button(panel,'Repor estado anterior do lote',()=>{if(batchRecovery)void applyBatch(batchRecovery,true);else batchStatus('Não há lote confirmado. Carrega os produtos para recuperar o último lote.')});recoveryButton.id='catalogClassifyRecoveryV1';recoveryButton.disabled=true;
  button(panel,'Exportar registo de recuperação',()=>{const uid=cloudUser?.id,entry=uid&&localStorage.getItem(recoveryKey(uid));if(!entry){batchStatus('Não há registo de recuperação.');return}const url=URL.createObjectURL(new Blob([entry],{type:'application/json'}));const link=node('a');link.href=url;link.download='ArtEssencia-classificacao-recuperacao.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
