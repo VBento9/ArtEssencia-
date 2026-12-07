@@ -25,7 +25,7 @@ async function fixture(){
  for(const source of sources)vm.runInContext(source,ctx);
  const api=ctx.ArtEssenciaNavigationAdminV1,cat=elements.prodNavigationCategoryV1,sub=elements.prodNavigationSubcategoryV1;
  await api.load();
- return {api,cat,sub,elements,save:()=>elements.catalogNavigationSaveV1.onclick(),saved:()=>copy(saved),fail:v=>fail=v,rename:label=>{const input=elements.catalogNavigationListV1.children[0].children[1].children[0];input.value=label;input.change()}};
+ return {ctx,api,cat,sub,elements,save:()=>elements.catalogNavigationSaveV1.onclick(),saved:()=>copy(saved),fail:v=>fail=v,rename:label=>{const input=elements.catalogNavigationListV1.children[0].children[1].children[0];input.value=label;input.change()}};
 }
 const existing={catalogNavigationV1:{category_id:'velas',subcategory_id:'velas-decorativas'}};
 async function ready(){const f=await fixture();await f.save();return f}
@@ -58,4 +58,56 @@ test('draft survives adding subcategories before change fires', async () => {
  edit(last().children[4].children[0],'Primeira');
  last().children.at(-1).onclick();
  assert.equal(last().children[4].children[0].children[0].value,'Primeira');
+});
+
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+function installBrowse(f){
+ const start=html.indexOf('const CATALOG_FAMILIES_V191='),end=html.indexOf('function updateCatalogSubgroupsV191(',start);
+ assert.ok(start>=0&&end>start);
+ vm.runInContext(html.slice(start,end),f.ctx);
+ return {label:p=>f.ctx.catalogBrowseCardLabelV1(p),assignment:p=>f.ctx.catalogBrowseAssignmentV1(p),families:()=>f.ctx.catalogBrowseFamiliesV1()};
+}
+test('confirmed hierarchy drives product cards and overrides legacy grouping',async()=>{
+ const b=installBrowse(await ready());
+ assert.equal(b.label({...existing,catalogGroupV191:'wax-melts',catalogSubgroupV191:'tabletes'}),'Velas · Decorativas');
+ assert.equal(b.label({catalogNavigationV1:{category_id:'aromas',subcategory_id:'aromas-wax-melts'}}),'Aromas e queimadores · Wax melts');
+});
+test('legacy mapping matches public catalogue without changing product',async()=>{
+ const b=installBrowse(await ready()),p={catalogGroupV191:'wax-melts',catalogSubgroupV191:'tabletes',price:6.5};
+ const before=JSON.stringify(p);
+ assert.equal(b.label(p),'Aromas e queimadores · Wax melts');
+ assert.equal(JSON.stringify(p),before);
+});
+test('explicit clearing and invalid assignments never revert to legacy',async()=>{
+ const b=installBrowse(await ready());
+ for(const category_id of [null,'nonexistent']){
+  const p={catalogGroupV191:'wax-melts',catalogNavigationV1:{category_id,subcategory_id:null}};
+  assert.equal(b.assignment(p),null);
+  assert.equal(b.label(p),'Categoria comercial por definir');
+ }
+});
+test('unconfirmed explicit assignment is shown as pending synchronization',async()=>{
+ const b=installBrowse(await fixture());
+ assert.equal(b.label(existing),'Classificação comercial por sincronizar');
+ assert.equal(b.label({catalogGroupV191:'wax-melts'}),'Wax melts');
+});
+test('renamed and disabled categories update browse view only after save',async()=>{
+ const f=await ready(),b=installBrowse(f),row=f.elements.catalogNavigationListV1.children[0];
+ f.rename('Velas de teste');
+ assert.equal(b.label(existing),'Velas · Decorativas');
+ await f.save();
+ assert.equal(b.label(existing),'Velas de teste · Decorativas');
+ const checkbox=f.elements.catalogNavigationListV1.children[0].children[3].children[0];
+ checkbox.checked=false;checkbox.change();
+ await f.save();
+ assert.equal(b.assignment(existing),null);
+ assert.ok(!b.families().some(x=>x.id==='velas'));
+});
+test('search, commercial counts and row filters consume the unified assignment',()=>{
+ assert.ok(html.includes('p?.category,catalogBreadcrumbV191(p)'));
+ assert.ok(html.includes("catalogBrowseAssignmentV1(p)?.category_id||'none'"));
+ assert.ok(html.includes('const assignment=catalogBrowseAssignmentV1(p);'));
+ assert.ok(html.includes('assignment?.category_id===browseGroup'));
+ assert.ok(html.includes('assignment.subcategory_id===browseSub'));
+ assert.ok(html.includes('escapeHtml(catalogBrowseCardLabelV1(p))'));
 });
