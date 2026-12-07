@@ -74,6 +74,16 @@ function init(){
  if(cat)cat.onchange=()=>{editorDirty=true;sub.value='';refreshEditor()};if(sub)sub.onchange=()=>{editorDirty=true};
  refreshEditor();
 }
-root.ArtEssenciaNavigationAdminV1={load,fill,read,init};
+// Read-only view for product cards, search and commercial filters. Uses the same
+// explicit assignment / legacy fallback contract as the public Catalogue.
+function browseFamilies(){
+ if(!saved)return null;
+ return saved.taxonomy.categories.filter(c=>c.enabled).map(c=>({id:c.id,name:c.label,subs:c.subcategories.filter(s=>s.enabled).map(s=>[s.id,s.label])}));
+}
+function browseAssignment(p){
+ if(!saved)return null;
+ return api().publicAssignment(saved.taxonomy,{catalog_navigation:p?.catalogNavigationV1,catalog_group:p?.catalogGroupV191,catalog_subgroup:p?.catalogSubgroupV191},saved.legacy_rules);
+}
+root.ArtEssenciaNavigationAdminV1={load,fill,read,init,browseFamilies,browseAssignment};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(window);
