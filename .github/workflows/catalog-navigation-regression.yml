@@ -13,4 +13,4 @@ jobs:
         with:
           persist-credentials: false
       - run: node --version
-      - run: node --test tests/catalog-navigation-v1.test.cjs
+      - run: node --test tests/catalog-navigation-v1.test.cjs tests/catalog-navigation-admin-v1.test.cjs
