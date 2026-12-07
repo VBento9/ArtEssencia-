@@ -1,0 +1,40 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const sources=['catalog-navigation-v1.js','catalog-navigation-seed-v1.js','catalog-navigation-admin-v1.js'].map(name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8'));
+async function fixture(){
+ const elements={};
+ function el(tag){return {tag,value:'',checked:false,disabled:false,children:[],textContent:'',append(...a){this.children.push(...a)},replaceChildren(...a){this.children=a},addEventListener(e,fn){this[e]=fn}}}
+ for(const id of ['catalogNavigationStatusV1','catalogNavigationListV1','catalogNavigationAddV1','catalogNavigationSaveV1','catalogNavigationLoadV1','prodNavigationCategoryV1','prodNavigationSubcategoryV1'])elements[id]=el('div');
+ const copy=x=>JSON.parse(JSON.stringify(x));
+ let saved=null,fail=false;
+ const ctx={document:{getElementById:id=>elements[id],createElement:el,readyState:'complete'},crypto:{randomUUID:()=> 'f57e3d6c-0011-4fe5-a171-9132dd12f222'},cloudUser:{id:'synthetic'},ensureCloudSession:async()=>true,confirm:()=>true,initCloudClient:()=>({rpc:async(name,args)=>{
+  if(fail)return {error:{message:'simulated outage'}};
+  if(name==='artessencia_catalog_navigation_admin_v1')return {data:saved?copy(saved):null};
+  if(name==='artessencia_save_catalog_navigation_admin_v1'){
+   if(JSON.stringify(args.p_expected)!==JSON.stringify(saved))return {error:{message:'conflict'}};
+   saved=copy(args.p_navigation);return {data:copy(saved)};
+  }
+  throw Error('unexpected RPC');
+ }})};
+ ctx.window=ctx;
+ vm.createContext(ctx);
+ for(const source of sources)vm.runInContext(source,ctx);
+ const api=ctx.ArtEssenciaNavigationAdminV1,cat=elements.prodNavigationCategoryV1,sub=elements.prodNavigationSubcategoryV1;
+ await api.load();
+ return {api,cat,sub,elements,save:()=>elements.catalogNavigationSaveV1.onclick(),saved:()=>copy(saved),fail:v=>fail=v,rename:label=>{const input=elements.catalogNavigationListV1.children[0].children[1].children[0];input.value=label;input.change()}};
+}
+const existing={catalogNavigationV1:{category_id:'velas',subcategory_id:'velas-decorativas'}};
+async function ready(){const f=await fixture();await f.save();return f}
+test('initial proposal does not enable unconfirmed selectors',async()=>{const f=await fixture();assert.equal(f.cat.disabled,true);assert.equal(f.saved(),null)});
+test('initial save enables selectors and stores four groups',async()=>{const f=await ready();assert.equal(f.cat.disabled,false);assert.equal(f.saved().taxonomy.categories.length,4)});
+test('existing assignment restored',async()=>{const f=await ready();f.api.fill(existing);assert.equal(f.cat.value,'velas');assert.equal(f.sub.value,'velas-decorativas')});
+test('category change resets subgroup and offers compatible subgroups',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='aromas';f.cat.onchange();assert.equal(f.sub.value,'');assert.ok(f.sub.children.some(x=>x.value==='aromas-wax-melts'))});
+test('selected subgroup included in save payload',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='aromas';f.cat.onchange();f.sub.value='aromas-wax-melts';f.sub.onchange();assert.equal(f.api.read().catalogNavigationV1.subcategory_id,'aromas-wax-melts')});
+test('new product does not inherit classification',async()=>{const f=await ready();f.api.fill(existing);f.api.fill(null);assert.equal(f.cat.value,'');assert.equal(Object.keys(f.api.read()).length,0)});
+test('explicit clearing distinct from legacy unclassified',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='';f.cat.onchange();assert.equal(f.api.read().catalogNavigationV1.category_id,null)});
+test('failed save preserves server configuration and reports error',async()=>{const f=await ready();const before=f.saved();f.fail(true);f.rename('Alteração fictícia');await f.save();assert.deepEqual(f.saved(),before);assert.match(f.elements.catalogNavigationStatusV1.textContent,/^Não guardado/)});
+test('retry saves edited draft',async()=>{const f=await ready();f.fail(true);f.rename('Alteração fictícia');await f.save();f.fail(false);await f.save();assert.equal(f.saved().taxonomy.categories[0].label,'Alteração fictícia')});
