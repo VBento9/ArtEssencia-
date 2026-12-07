@@ -35,7 +35,7 @@ function render(){
 function validated(value){return {taxonomy:api().normalize(value.taxonomy),legacy_rules:Array.isArray(value.legacy_rules)?clone(value.legacy_rules):[]}}
 async function client(){const c=initCloudClient();if(!c||!(cloudUser||await ensureCloudSession()))throw Error('Inicia sessão na Cloud');return c}
 async function load(){
- if(loading||dirty)return;loading=true;
+ if(loading||dirty||batchBusy)return;loading=true;
  try{const c=await client();const {data,error}=await c.rpc('artessencia_catalog_navigation_admin_v1');if(error)throw error;
  saved=data?validated(data):null;draft=saved?clone(saved):{taxonomy:seed().initialTaxonomy(),legacy_rules:seed().initialRules()};
  render();refreshEditor();renderBatchRows();status(saved?'Estrutura sincronizada':'Proposta inicial — ainda não publicada');
@@ -43,9 +43,9 @@ async function load(){
  finally{loading=false}
 }
 async function save(){
- if(loading||!draft)return;loading=true;
- try{const payload=validated(draft),c=await client();
- if(!saved)await verifyInitialCoverage(c,payload);
+ if(loading||!draft||batchBusy)return;loading=true;
+ try{cleanCloud();const payload=validated(draft),c=await client();cleanCloud();
+ if(!saved){await verifyInitialCoverage(c,payload);cleanCloud();}
  const {data,error}=await c.rpc('artessencia_save_catalog_navigation_admin_v1',{p_navigation:payload,p_expected:saved});if(error)throw error;
  saved=validated(data);draft=clone(saved);dirty=false;render();refreshEditor();renderBatchRows();status('Estrutura guardada na Cloud');
  }catch(e){status('Não guardado: '+String(e.message||e));}
@@ -71,9 +71,13 @@ function read(){
 
 /* Independent commercial editor: never calls saveProduct(), save('products'),
    syncProductEditionAvailabilityV12618 or any catalogue publication routine. */
-let batchRows=[],batchSelected=new Set(),batchBusy=false,batchRecovery=null;
+let batchRows=[],batchSelected=new Set(),batchBusy=false,batchRecovery=null,batchOwner=null;
+const recoveryKey=uid=>'ae_catalog_classification_recovery_v1_'+uid;
+function recoveryRead(uid){try{return JSON.parse(localStorage.getItem(recoveryKey(uid))||'null')}catch(_){return null}}
+function recoveryWrite(uid,entry){localStorage.setItem(recoveryKey(uid),JSON.stringify(entry))}
+const same=(a,b)=>stableStringify(a)===stableStringify(b);
 const batchStatus=s=>{const el=E('catalogClassifyStatusV1');if(el)el.textContent=s};
-function batchConfig(){return saved||(draft&&!dirty?validated(draft):null)}
+function batchConfig(){return dirty||loading?null:(saved||(draft?validated(draft):null))}
 function fieldState(data){return {present:Object.prototype.hasOwnProperty.call(data||{},'catalogNavigationV1'),value:data?.catalogNavigationV1??null}}
 function cleanCloud(){
  if(navigator.onLine===false||cloudBusy||cloudPushRunning||productSyncBusyV19104||
@@ -114,8 +118,8 @@ function renderBatchRows(){
  batchTargetOptions();
 }
 async function loadBatch(){
- if(batchBusy)return;
- batchBusy=true;batchStatus('A ler produtos confirmados na Cloud…');
+ if(batchBusy||loading)return;
+ batchBusy=true;batchRows=[];batchSelected.clear();batchOwner=null;batchStatus('A ler produtos confirmados na Cloud…');
  try{
   cleanCloud();const c=await client(),u=cloudUser;
   if(!u?.id)throw Error('Sessão Cloud indisponível.');
@@ -127,30 +131,48 @@ async function loadBatch(){
    if(offset>=19800)throw Error('Limite de leitura atingido; nenhuma classificação alterada.');
   }
   if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Identidades duplicadas; volta a carregar.');
-  batchRows=rows;batchSelected.clear();batchStatus(rows.length+' referências carregadas. Seleciona até 25.');
+  cleanCloud();if(cloudUser?.id!==u.id)throw Error('A sessão mudou; volta a carregar.');
+  batchRows=rows;batchSelected.clear();batchOwner=u.id;
+  const recovery=recoveryRead(u.id);
+  if(recovery?.state==='confirmed')batchRecovery=recovery.changes;
+  else if(recovery?.state==='pending'){
+   const byId=new Map(rows.map(r=>[r.id,r]));
+   const unchanged=recovery.changes.every(x=>{const r=byId.get(x.id);return r&&r.updated_at===x.expected_updated_at&&same(fieldState(r.data),x.before)});
+   const applied=recovery.changes.every(x=>{const r=byId.get(x.id);return r&&same(fieldState(r.data),x.after)});
+   if(unchanged){batchRecovery=recovery.previous||null;recoveryWrite(u.id,{state:'confirmed',changes:batchRecovery});}
+   else if(applied){batchRecovery=null;batchStatus('Receção anterior incerta: os valores pretendidos existem na Cloud, mas não há confirmação da revisão do lote. Verifica o registo de recuperação antes de avançar.');return;}
+   else{batchRecovery=null;batchStatus('Receção anterior incerta: houve alterações concorrentes. Não guardar novos lotes até reconciliar.');return;}
+  }else batchRecovery=null;
+  batchStatus(rows.length+' referências carregadas. Seleciona até 25.');
  }catch(e){batchStatus(String(e.message||e))}
  finally{batchBusy=false;renderBatchRows()}
 }
 async function applyBatch(changes,undo=false){
- if(batchBusy||!changes.length)return;
- let committed=false,lock=false;
+ if(batchBusy||loading||!changes.length)return;
+ let committed=false,lock=false,attempted=false,uid=null;
+ batchBusy=true;
  try{
   cleanCloud();const config=batchConfig();if(!config)throw Error('Carrega a estrutura; guarda ou descarta alterações aos nomes antes de classificar.');
-  const c=await client();cleanCloud();
+  const c=await client();cleanCloud();uid=cloudUser?.id;
+  if(!uid||uid!==batchOwner)throw Error('Carrega os produtos desta sessão antes de guardar ou repor.');
+  if(recoveryRead(uid)?.state==='pending')throw Error('Existe um lote com receção incerta. Carrega os produtos e reconcilia antes de continuar.');
   if(!confirm((undo?'Repor':'Guardar apenas a classificação comercial de')+' '+changes.length+' produto(s)? Nenhum preço, ficha ou edição será gravado.'))return;
-  batchBusy=true;cloudBusy=true;lock=true;batchStatus('A guardar apenas a classificação comercial…');
+  recoveryWrite(uid,{state:'pending',changes,previous:batchRecovery,at:new Date().toISOString()});
+  cloudBusy=true;lock=true;attempted=true;batchStatus('A guardar apenas a classificação comercial…');
   const {data,error}=await c.rpc('artessencia_save_catalog_classifications_v1',{p_expected_navigation:saved,p_draft_navigation:saved?null:config,p_changes:changes});
   if(error)throw error;
   if(!Array.isArray(data)||data.length!==changes.length)throw Error('Resposta inesperada: volta a carregar a Cloud antes de repetir.');
   committed=true;
   const original=new Map(changes.map(x=>[x.id,x]));
-  for(const x of data){if(!original.has(x.id)||!x.updated_at)throw Error('Confirmação incompleta; não repetir sem recarregar.')}
+  if(new Set(data.map(x=>x.id)).size!==data.length)throw Error('Confirmação duplicada; não repetir sem recarregar.');
+  for(const x of data){const p=original.get(x.id);if(!p||!x.updated_at||!same(p.before,x.before)||!same(p.after,x.after))throw Error('Confirmação incompleta; não repetir sem recarregar.')}
   batchRecovery=data.map(x=>({id:x.id,expected_updated_at:x.updated_at,before:x.after,after:x.before}));
+  recoveryWrite(uid,{state:'confirmed',changes:batchRecovery,at:new Date().toISOString()});
   // Acknowledge only through a non-forced read. It refuses to overwrite edits made while the RPC was in flight.
   const refreshed=await relationalHydrateCore(false,false);
   batchRows=[];batchSelected.clear();
   batchStatus(refreshed?'Classificação confirmada na Cloud. Carrega os produtos para o próximo lote.':'Classificação confirmada na Cloud; receção local pendente. Sincroniza antes de continuar.');
- }catch(e){batchStatus((committed?'Cloud guardada; ':'Não confirmado; ')+String(e.message||e))}
+ }catch(e){if(attempted){batchRows=[];batchSelected.clear()}batchStatus((committed?'Cloud guardada; ':attempted?'Receção por confirmar; carrega os produtos antes de repetir. ':'Não confirmado; ')+String(e.message||e))}
  finally{
   if(lock){cloudBusy=false;renderCloudUI();if(cloudPushPending&&!cloudPushRunning&&cloudStartupDone&&!cloudHydrating&&!cloudMeta().conflict&&!hasRestorePendingV12645()&&navigator.onLine!==false)scheduleCloudPushV1860(250)}
   batchBusy=false;renderBatchRows()
@@ -175,7 +197,8 @@ function initBatch(){
  const catLabel=node('label','Categoria comercial'),cat=node('select');cat.id='catalogClassifyCategoryV1';cat.onchange=batchTargetOptions;catLabel.append(cat);panel.append(catLabel);
  const subLabel=node('label','Subcategoria comercial'),sub=node('select');sub.id='catalogClassifySubcategoryV1';subLabel.append(sub);panel.append(subLabel);
  button(panel,'Guardar só classificação',submitBatch);
- button(panel,'Repor último lote desta sessão',()=>{if(batchRecovery)void applyBatch(batchRecovery,true);else batchStatus('Não há lote confirmado nesta sessão.')});
+ button(panel,'Repor último lote confirmado',()=>{if(batchRecovery)void applyBatch(batchRecovery,true);else batchStatus('Não há lote confirmado. Carrega os produtos para recuperar o último lote.')});
+ button(panel,'Exportar registo de recuperação',()=>{const uid=cloudUser?.id,entry=uid&&recoveryRead(uid);if(!entry){batchStatus('Não há registo de recuperação.');return}const url=URL.createObjectURL(new Blob([JSON.stringify(entry,null,2)],{type:'application/json'}));const link=node('a');link.href=url;link.download='ArtEssencia-classificacao-recuperacao.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)});
  host.append(panel);batchTargetOptions();
 }
 
