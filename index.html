@@ -11793,7 +11793,7 @@ async function uploadProductGalleryImageV1860(slot){
  let uploadedPath='';
  try{
    toast('A preparar fotografia '+slot+'…');
-   const optimized=await optimizeProductImageV1806(file),ext=(optimized.type==='image/webp'?'webp':optimized.type==='image/png'?'png':'jpg'),path=`${user.id}/products/${encodeURIComponent(code)}/gallery-${slot}-${Date.now()}.${ext}`;uploadedPath=path;
+   const optimized=await optimizePublicProductImageV1(file),ext=(optimized.type==='image/webp'?'webp':optimized.type==='image/png'?'png':'jpg'),path=`${user.id}/products/${encodeURIComponent(code)}/gallery-${slot}-${Date.now()}.${ext}`;uploadedPath=path;
    const {error}=await c.storage.from('artessencia-shop').upload(path,optimized,{cacheControl:'3600',upsert:false,contentType:optimized.type});if(error)throw error;
    const {data}=c.storage.from('artessencia-shop').getPublicUrl(path),url=data?.publicUrl||'';if(!url)throw new Error('URL pública indisponível');
    setProductGalleryImagePreviewV1860(slot,url);
@@ -11835,6 +11835,36 @@ async function optimizeProductImageV1806(file){
    return file
  }
 }
+// Public product photographs: prefer smaller display-ready JPEG derivatives.
+// Original local files and existing stored photographs are never rewritten.
+async function optimizePublicProductImageV1(file){
+ if(!file||file.type!=='image/jpeg')return optimizeProductImageV1806(file);
+ if(file.size<=300*1024)return file;
+ let bitmap=null;
+ try{
+  bitmap=await createImageBitmap(file);
+  const maxSide=1600,scale=Math.min(1,maxSide/Math.max(bitmap.width,bitmap.height));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+  const ctx=canvas.getContext('2d');if(!ctx)return file;
+  ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  const encode=(mime,quality)=>new Promise(resolve=>canvas.toBlob(resolve,mime,quality));
+  let candidate=null;
+  for(const mime of ['image/webp','image/jpeg']){
+   for(const quality of [0.86,0.80]){
+    const blob=await encode(mime,quality);
+    if(!blob||blob.type!==mime||!blob.size)continue;
+    if(!candidate||blob.size<candidate.size)candidate=blob;
+    if(blob.size<=250*1024)break;
+   }
+   if(candidate&&candidate.size<=250*1024)break;
+  }
+  if(!candidate||candidate.size>=file.size*0.85)return file;
+  const ext=candidate.type==='image/webp'?'webp':'jpg',base=(file.name||'foto').replace(/\.[^.]+$/,'');
+  return new File([candidate],base+'.'+ext,{type:candidate.type,lastModified:Date.now()});
+ }catch{return file}
+ finally{bitmap?.close?.()}
+}
 function storagePathFromPublicUrlV1806(url,userId){
  const marker='/storage/v1/object/public/artessencia-shop/',i=String(url||'').indexOf(marker);if(i<0)return '';
  const path=decodeURIComponent(String(url).slice(i+marker.length));return path.startsWith(String(userId||'')+'/')?path:''
@@ -11866,7 +11896,7 @@ async function uploadProductShopImage(){
  let uploadedPath='';
  try{
    toast('A preparar fotografia…');
-   const optimized=await optimizeProductImageV1806(file),ext=(optimized.type==='image/webp'?'webp':optimized.type==='image/png'?'png':'jpg'),path=`${user.id}/products/${encodeURIComponent(code)}/cover-${Date.now()}.${ext}`;uploadedPath=path;
+   const optimized=await optimizePublicProductImageV1(file),ext=(optimized.type==='image/webp'?'webp':optimized.type==='image/png'?'png':'jpg'),path=`${user.id}/products/${encodeURIComponent(code)}/cover-${Date.now()}.${ext}`;uploadedPath=path;
    const {error}=await c.storage.from('artessencia-shop').upload(path,optimized,{cacheControl:'3600',upsert:false,contentType:optimized.type});if(error)throw error;
    const {data}=c.storage.from('artessencia-shop').getPublicUrl(path),url=data?.publicUrl||'';if(!url)throw new Error('URL pública indisponível');
    setProductShopImagePreview(url);
