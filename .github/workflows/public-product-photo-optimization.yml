@@ -17,4 +17,5 @@ jobs:
       - run: node tests/public-product-photo-browser.cjs
       - run: node scripts/plan-public-photo-thumbnails.cjs --self-test
       - run: node scripts/convert-public-photo-thumbnails.cjs --self-test
+      - run: node scripts/prepare-public-thumbnail-registration.cjs --self-test
       - run: node tests/public-product-photo-offline-e2e.cjs
