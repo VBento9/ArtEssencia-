@@ -4262,11 +4262,16 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             </select>
           </div>
 
-          <div class="field">
+          <div id="stockPurchaseTotalFieldV1736" class="field">
             <label for="stockPurchaseTotalV1736">Valor total pago €</label>
             <input id="stockPurchaseTotalV1736" type="number" min="0" step="0.01" placeholder="Ex.: 18,50" oninput="syncSimpleStockCreateV1736()">
           </div>
 
+          <div id="stockDirectCostFieldV20261207" class="field hidden">
+            <label for="stockDirectCostV20261207">Custo por unidade base (€)</label>
+            <input id="stockDirectCostV20261207" type="number" min="0" step="any" inputmode="decimal" oninput="syncSimpleStockCreateV1736()" aria-describedby="stockDirectCostHelpV20261207">
+            <small id="stockDirectCostHelpV20261207">Independente da quantidade em stock. Não regista uma compra.</small>
+          </div>
           <div class="field">
             <label for="stockPreferredSupplier">Fornecedor</label>
             <input id="stockPreferredSupplier" placeholder="Opcional">
@@ -4301,7 +4306,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <strong id="stockBaseUnitPreviewV1736">g</strong>
           </div>
           <div class="stock-auto-item-v1736">
-            <span>Custo automático por unidade</span>
+            <span id="stockCostPreviewLabelV20261207">Custo automático por unidade</span>
             <strong id="stockUnitCostPreviewV1736">—</strong>
           </div>
         </div>
@@ -9604,19 +9609,20 @@ function stockPurchaseUnitInfoV1736(unit){
 function syncSimpleStockCreateV1736(){
  const qEl=document.getElementById('stockPurchaseQtyV1736'),uEl=document.getElementById('stockPurchaseUnitV1736'),tEl=document.getElementById('stockPurchaseTotalV1736');
  if(!qEl||!uEl||!tEl)return;
- const q=Math.max(0,Number(qEl.value)||0),info=stockPurchaseUnitInfoV1736(uEl.value),baseQty=q*info.factor,total=Math.max(0,Number(tEl.value)||0),unitCost=baseQty>0?total/baseQty:0;
+ const editing=editingStockIndex!=null,direct=document.getElementById('stockDirectCostV20261207');
+ const q=Math.max(0,Number(qEl.value)||0),info=stockPurchaseUnitInfoV1736(uEl.value),baseQty=q*info.factor,total=Math.max(0,Number(tEl.value)||0),directRaw=String(direct?.value??'').trim(),unitCost=editing?(directRaw===''?NaN:Number(directRaw)):(baseQty>0?total/baseQty:0);
  const minPurchase=Math.max(0,Number(document.getElementById('stockMinPurchaseV1736')?.value)||0);
  const targetPurchaseRaw=String(document.getElementById('stockTargetPurchaseV1736')?.value||'').trim();
  const targetPurchase=targetPurchaseRaw===''?null:Math.max(0,Number(targetPurchaseRaw)||0);
  if(document.getElementById('stockQty'))stockQty.value=baseQty||'';
  if(document.getElementById('stockUnit'))stockUnit.value=info.base;
- if(document.getElementById('stockUnitCost'))stockUnitCost.value=unitCost||'';
+ if(document.getElementById('stockUnitCost'))stockUnitCost.value=Number.isFinite(unitCost)?unitCost:'';
  if(document.getElementById('stockMin'))stockMin.value=minPurchase*info.factor||'';
  if(document.getElementById('stockTarget'))stockTarget.value=targetPurchase==null?'':targetPurchase*info.factor;
  const qtyPreview=document.getElementById('stockConvertedQtyV1736'),basePreview=document.getElementById('stockBaseUnitPreviewV1736'),costPreview=document.getElementById('stockUnitCostPreviewV1736');
  if(qtyPreview)qtyPreview.textContent=baseQty>0?baseQty.toLocaleString('pt-PT',{maximumFractionDigits:3})+' '+info.label:'—';
  if(basePreview)basePreview.textContent=info.label;
- if(costPreview)costPreview.textContent=baseQty>0&&total>=0?formatUnitCostV145(unitCost,info.label):'—';
+ if(costPreview)costPreview.textContent=(editing?Number.isFinite(unitCost)&&unitCost>=0:baseQty>0&&total>=0)?formatUnitCostV145(unitCost,info.label):'—';
 }
 function purchaseUnitFromBaseV1736(base){return base==='ml'?'ml':base==='cm'?'cm':base==='un'?'un':'g'}
 function hydrateSimpleStockFormV1736(x){
@@ -9628,6 +9634,7 @@ function hydrateSimpleStockFormV1736(x){
  const target=(x?.target==null||x?.target==='')?'':(Number(x.target)||0)/info.factor;
  const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v};
  set('stockPurchaseUnitV1736',u);set('stockPurchaseQtyV1736',q||'');set('stockPurchaseTotalV1736',total||'');set('stockMinPurchaseV1736',min||'');set('stockTargetPurchaseV1736',target);
+ set('stockDirectCostV20261207',x?.unitCost==null?'':x.unitCost);
  syncSimpleStockCreateV1736();
 }
 
@@ -9748,9 +9755,16 @@ function removeStockImageV1771(){
  setStockImagePreviewV1771('');const f=document.getElementById('stockImageFileV1771');if(f)f.value='';
  toast('Fotografia removida do formulário — guarda a matéria-prima');
 }
+function setStockDirectCostModeV20261207(editing){
+ const field=document.getElementById('stockDirectCostFieldV20261207'),purchase=document.getElementById('stockPurchaseTotalFieldV1736'),unit=document.getElementById('stockPurchaseUnitV1736'),input=document.getElementById('stockDirectCostV20261207'),label=document.getElementById('stockCostPreviewLabelV20261207');
+ if(field)field.classList.toggle('hidden',!editing);if(purchase)purchase.classList.toggle('hidden',editing);if(unit)unit.disabled=editing;
+ if(input){input.disabled=!editing;if(!editing)input.value=''}
+ if(label)label.textContent=editing?'Custo por unidade base':'Custo automático por unidade';
+}
 function resetStockFormV145(message=true){
  stockImageGenerationV1925++;
  editingStockIndex=null;
+ setStockDirectCostModeV20261207(false);
  stockName.value='';stockQty.value='';stockMin.value='';stockUnitCost.value='';stockUnit.value='g';
  for(const id of ['stockPurchaseQtyV1736','stockPurchaseTotalV1736','stockMinPurchaseV1736','stockTargetPurchaseV1736']){const el=document.getElementById(id);if(el)el.value=''}
  if(document.getElementById('stockPurchaseUnitV1736'))stockPurchaseUnitV1736.value='kg';
@@ -9768,6 +9782,7 @@ function cancelStockEditV145(){resetStockFormV145(true);toast('Edição cancelad
 function addStock(){
  if(stockImageBusyV1925)return toast('Aguarda o carregamento da fotografia antes de guardar');
  if(document.getElementById('stockImageFileV1771')?.files?.length)return toast('Carrega a fotografia selecionada antes de guardar a matéria-prima');
+ if(editingStockIndex!=null){const raw=String(document.getElementById('stockDirectCostV20261207')?.value??'').trim();if(!raw||!Number.isFinite(Number(raw))||Number(raw)<0){setStockSaveStateV143('error','Custo inválido','Indique um custo por unidade base igual ou superior a zero.');return operationWarning('Indique um custo unitário válido')}}
  syncSimpleStockCreateV1736();
  const n=stockName.value.trim();if(!n){setStockSaveStateV143('error','Falta o nome','Indique a matéria-prima antes de guardar.');return operationWarning('Indique a matéria-prima')}
  const targetRaw=String(document.getElementById('stockTarget')?.value||'').trim();
@@ -9793,8 +9808,8 @@ function addStock(){
    if(changedQty)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'adjust',qty,note:'Correção manual: '+reason,beforeQty,afterQty:qty,delta:qty-beforeQty});
    const previousRawCost=current.unitCost;
    current.name=n;current.qty=qty;current.unitCost=unitCost;current.min=min;current.target=target;current.preferredSupplier=supplier;current.imageUrl=imageUrl;
-   if(changedCost)db.stockMoves.push({date:new Date().toISOString(),item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost:beforeCost,newUnitCost:unitCost,beforeQty:qty,afterQty:qty,delta:0,marginImpactV20261202:materialMarginImpactCaptureV20261202(n,previousRawCost,unitCost)});
-   save();resetStockFormV145(false);
+   if(changedCost){const now=new Date().toISOString();db.costMeta=db.costMeta||{};db.costMeta[n]={updated:now,source:'Correção manual unitária',reason,unitCost};db.stockMoves.push({date:now,item:n,type:'cost_adjustment',qty:0,note:'Correção de custo: '+reason,previousUnitCost:beforeCost,newUnitCost:unitCost,beforeQty:qty,afterQty:qty,delta:0,source:'stock_manual_unit_cost',marginImpactV20261202:materialMarginImpactCaptureV20261202(n,previousRawCost,unitCost)})}
+   if(!save()){setStockSaveStateV143('error','Gravação por confirmar','A gravação local falhou. Utilize a recuperação de gravação antes de repetir a alteração.');return}resetStockFormV145(false);
    const detail=nameChanged?`Nome atualizado: ${oldName} → ${n}. As referências foram atualizadas.`:(changedQty||changedCost?n+' · correções de quantidade/custo registadas no histórico.':n+' · dados atualizados.');
    setStockSaveStateV143('saved','Alterações guardadas',detail);return toast('Alterações guardadas')
  }
@@ -9897,7 +9912,7 @@ function showStockHistory(i){const x=db.stock[i];if(!x)return;const moves=[];(db
 function loadStock(i){
  stockImageGenerationV1925++;
  const x=db.stock[i];if(!x)return toast('Matéria-prima não encontrada');
- editingStockIndex=i;stockName.value=x.name;stockQty.value=x.qty;stockUnit.value=x.unit;stockMin.value=x.min;stockUnitCost.value=x.unitCost||0;hydrateSimpleStockFormV1736(x);
+ editingStockIndex=i;setStockDirectCostModeV20261207(true);stockName.value=x.name;stockQty.value=x.qty;stockUnit.value=x.unit;stockMin.value=x.min;stockUnitCost.value=x.unitCost||0;hydrateSimpleStockFormV1736(x);
  if(document.getElementById('stockTarget'))stockTarget.value=x.target??'';if(document.getElementById('stockPreferredSupplier'))stockPreferredSupplier.value=x.preferredSupplier||'';
  setStockImagePreviewV1771(x.imageUrl||'');const stockImgFileV1771=document.getElementById('stockImageFileV1771');if(stockImgFileV1771)stockImgFileV1771.value='';
  for(const id of ['stockUnit']){const el=document.getElementById(id);if(el)el.disabled=true}
