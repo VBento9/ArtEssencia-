@@ -17720,8 +17720,41 @@ async function cloudResolveConflict(choice){
 function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id='DEV-'+Math.random().toString(36).slice(2,8)+'-'+Date.now().toString(36);localStorage.setItem(DEVICE_KEY,id)}return id}
 window.addEventListener('online',()=>{void receiveProductsV19107();renderCloudUI();if(!hasRestorePendingV12645()&&cloudStartupDone&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending))scheduleCloudPushV1860(700)});window.addEventListener('offline',renderCloudUI);
 function flushCloudIfDirty(){try{clearTimeout(cloudPushTimer);/* pagehide não espera fetch; a alteração já está segura no localStorage e dirty=true */}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudStartupDone){void receiveProductsV19107();const pending=cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending;if(pending&&!cloudMeta().conflict&&!hasRestorePendingV12645())scheduleCloudPushV1860(250);else if(!cloudBusy&&!cloudPushRunning)setTimeout(()=>cloudPullNow(false),150);refreshVisualCatalogsFromCloudV1944(true);setTimeout(()=>window.ArtEssenciaCatalogCapacityInbox?.refresh(),900)}});
-window.addEventListener('pageshow',()=>{if(cloudStartupDone){if((cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending)&&!cloudMeta().conflict&&!hasRestorePendingV12645())scheduleCloudPushV1860(300);refreshVisualCatalogsFromCloudV1944(true)}});
+// Coordinate foreground reads: a successful full hydration already receives products.
+let cloudForegroundTimerV19231=null,cloudForegroundRunningV19231=false,cloudForegroundAgainV19231=false;
+function scheduleCloudForegroundV19231(){
+ if(!cloudStartupDone||document.visibilityState!=='visible')return;
+ if(cloudForegroundRunningV19231){cloudForegroundAgainV19231=true;return}
+ clearTimeout(cloudForegroundTimerV19231);
+ cloudForegroundTimerV19231=setTimeout(()=>{void receiveCloudForegroundV19231()},150);
+}
+async function receiveCloudForegroundV19231(){
+ if(cloudForegroundRunningV19231||!cloudStartupDone||document.visibilityState!=='visible'||navigator.onLine===false||productionBlockedV1926()||hasRestorePendingV12645())return;
+ cloudForegroundRunningV19231=true;
+ const userId=cloudUser?.id;
+ const current=()=>!!userId&&cloudUser?.id===userId&&cloudStartupDone&&document.visibilityState==='visible'&&navigator.onLine!==false&&!productionBlockedV1926()&&!hasRestorePendingV12645();
+ try{
+  if(!current())return;
+  const pending=()=>cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending||hasPendingProductEditsV19102()||cloudMeta().conflict||!!cloudConflict;
+  const safeToPull=!pending()&&!cloudBusy&&!cloudPushRunning&&!cloudHydrating;
+  let received=false;
+  if(safeToPull){try{received=await cloudPullNow(false)}catch(e){cloudLogMsg('Receção automática adiada: '+cloudErrText(e))}}
+  if(!current())return;
+  // Preserve independent product reconciliation for dirty/conflicted sessions,
+  // or when a complete read could not finish (including a concurrent edit).
+  if(!received)await receiveProductsV19107();
+  if(!current())return;
+  if((cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending)&&!cloudMeta().conflict&&!cloudConflict)scheduleCloudPushV1860(250);
+  await refreshVisualCatalogsFromCloudV1944(true);
+  if(current())setTimeout(()=>{if(current())window.ArtEssenciaCatalogCapacityInbox?.refresh()},900);
+ }catch(e){cloudLogMsg('Receção ao regressar adiada: '+cloudErrText(e))}
+ finally{
+  cloudForegroundRunningV19231=false;
+  if(cloudForegroundAgainV19231){cloudForegroundAgainV19231=false;scheduleCloudForegroundV19231()}
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCloudForegroundV19231()});
+window.addEventListener('pageshow',()=>{scheduleCloudForegroundV19231()});
 async function cloudHydrateStartup(){
  return relationalHydrateCore(true)
 }
