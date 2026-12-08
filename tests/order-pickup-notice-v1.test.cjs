@@ -77,3 +77,18 @@ test('não altera encomendas concluídas e rejeita dados impossíveis',()=>{
  assert.throws(()=>api.record({...order,status:'Entregue'},'reset',{},at));
  assert.throws(()=>api.record(order,'notice_confirmed',{channel:'Inválido'},at));
 });
+
+test('agenda separa datas, estados e não duplica encomendas nem inclui entregas',()=>{
+ const make=(id,date,time)=>({...order,id,pickupNoticeV1:api.record(order,'appointment_confirmed',{place:'Fundão',date,time},at)});
+ const late=make('L','2026-12-07','12:00'),today=make('T','2026-12-08','15:00'),early=make('E','2026-12-08','09:00'),future=make('F','2026-12-09','11:00');
+ const waiting={...order,id:'W',pickupNoticeV1:api.record(order,'notice_confirmed',{channel:'Email'},at)};
+ const rows=Object.freeze([late,today,early,future,waiting,{...order,id:'U'},today,{...today,id:'D',status:'Entregue'},{...today,id:'C',status:'Cancelado'},{...today,id:'X',deliveryMethod:'local_delivery'},{...today,id:'S',source:'direct_sale'}]);
+ const before=JSON.stringify(rows);
+ const g=api.agenda(rows,'2026-12-08');
+ assert.deepEqual(g.overdue.map(x=>x.id),['L']);
+ assert.deepEqual(g.today.map(x=>x.id),['E','T']);
+ assert.deepEqual(g.upcoming.map(x=>x.id),['F']);
+ assert.deepEqual(g.awaiting.map(x=>x.id),['W']);
+ assert.deepEqual(g.unplanned.map(x=>x.id),['U']);
+ assert.equal(JSON.stringify(rows),before);
+});
