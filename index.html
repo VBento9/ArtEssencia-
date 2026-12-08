@@ -3777,6 +3777,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="dashboard-today-list" id="dashboardTodayList"></div>
     </div>
 
+    <section class="card" id="pickupAgendaDashboardV1"></section>
     <div class="dashboard-section-head"><div><span>INDICADORES</span><h3>Resumo do negócio</h3></div></div>
     <div class="grid4 dashboard-kpis" id="kpis"></div>
 
@@ -3876,6 +3877,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   </section>
 
   <section id="orders" class="screen">
+    <section class="card" id="pickupAgendaOrdersV1"></section>
     <div class="orders-toolbar card orders-toolbar-v1728">
       <div class="orders-toolbar-title">
         <span>GESTÃO DE ENCOMENDAS</span>
@@ -8471,7 +8473,12 @@ function dashboardGoProduction(id){
    }catch(e){}
  },120);
 }
+function renderPickupAgendaV1(){
+ const api=window.ArtEssenciaOrderPickupNoticeUI;if(!api)return;
+ for(const [id,compact] of [["pickupAgendaDashboardV1",true],["pickupAgendaOrdersV1",false]])api.renderAgenda(document.getElementById(id),db.orders,todayISO(),id=>showOrder(id),{compact});
+}
 function renderDashboardDaily(){
+ renderPickupAgendaV1();
  const cards=document.getElementById('dashboardDaily'),list=document.getElementById('dashboardTodayList'),label=document.getElementById('dashboardTodayLabel'),strip=document.getElementById('dashboardOpsStrip');
  if(!cards||!list)return;
  const today=todayISO();
@@ -10947,7 +10954,7 @@ function showOrder(id){
     const current=getOrder();
     if(!window.ArtEssenciaOrderPickupNotice.eligible(current))throw new Error('Encomenda indisponível');
     current.pickupNoticeV1=next;
-    return save('none');
+    const ok=save('none');renderPickupAgendaV1();return ok;
    },
    sendEmail:async payload=>{
     const result=await sendEmailReplyPayloadV179(payload);
