@@ -44,5 +44,35 @@
     const params='phone='+digits+'&text='+encodeURIComponent(String(message??''));
     return android?'intent://send?'+params+'#Intent;scheme=whatsapp;package=com.whatsapp.w4b;end':'https://web.whatsapp.com/send?'+params;
   }
-  return Object.freeze({eligible,prepare,whatsappBusinessLink});
+  function tracking(order){
+    const t=order?.pickupNoticeV1;
+    const valid=['por_combinar','aguardar_resposta','agendado'];
+    return {state:order?.status==='Entregue'?'concluido':(valid.includes(t?.state)?t.state:'por_combinar'),place:String(t?.place||''),date:String(t?.date||''),time:String(t?.time||''),history:Array.isArray(t?.history)?t.history.slice():[]};
+  }
+  function record(order,event,options={},at){
+    if(!eligible(order))throw new Error('Encomenda indisponível para alteração do levantamento');
+    const before=tracking(order);
+    const timestamp=String(at||'');
+    if(!Number.isFinite(Date.parse(timestamp)))throw new Error('Data de registo inválida');
+    const next={state:before.state,place:before.place,date:before.date,time:before.time,history:before.history.slice()};
+    let entry={event,at:timestamp};
+    if(event==='notice_confirmed'){
+      const channel=field(options.channel,40,'Canal');
+      if(!['WhatsApp Business','Email','Outro'].includes(channel))throw new Error('Canal inválido');
+      if(before.state==='agendado')throw new Error('O levantamento já está agendado; desmarca primeiro se necessário');
+      next.state='aguardar_resposta';entry.channel=channel;
+    }else if(event==='appointment_confirmed'){
+      const place=field(options.place,200,'Local'),date=field(options.date,10,'Data'),time=field(options.time,5,'Hora');
+      const d=new Date(date+'T00:00:00Z');
+      if(!place||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw new Error('Indica local, data e hora confirmados');
+      if(before.state==='agendado'&&before.place===place&&before.date===date&&before.time===time)return next;
+      Object.assign(next,{state:'agendado',place,date,time});Object.assign(entry,{place,date,time});
+    }else if(event==='reset'){
+      if(before.state==='por_combinar')return next;
+      Object.assign(next,{state:'por_combinar',place:'',date:'',time:''});
+    }else throw new Error('Ação inválida');
+    next.history.push(entry);
+    return next;
+  }
+  return Object.freeze({eligible,prepare,whatsappBusinessLink,tracking,record});
 });
