@@ -32,9 +32,12 @@ function transformHtml(source,config,app,name){
  s=redact(s,config);
  // This first package is offline inspection only; no API, CDN, forms, or workers.
  const csp="default-src 'self'; connect-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'; frame-src 'none'";
- const head=s.match(/<head\b[^>]*>/i);
- if(!head)throw Error('Missing HTML head: '+name);
- s=once(s,head[0],head[0]+'<meta http-equiv="Content-Security-Policy" content="'+csp+'"><meta name="artessencia-environment" content="portable-offline-inspection">','HTML head');
+ // Only the document head, never HTML templates embedded in JavaScript.
+ const head=s.match(/^\s*(?:<!doctype\s+html\s*>\s*)?<html\b[^>]*>\s*<head\b[^>]*>/i);
+ if(!head)throw Error('Missing document HTML head: '+name);
+ s=s.slice(0,head[0].length)+'<meta http-equiv="Content-Security-Policy" content="'+csp+'"><meta name="artessencia-environment" content="portable-offline-inspection">'+s.slice(head[0].length);
+ // Vercel Analytics is not supplied in a portable offline package.
+ if(app==='catalog')s=s.replace(/<script\b[^>]*\bsrc=["']\/_vercel\/insights\/script\.js["'][^>]*>\s*<\/script>/gi,'');
  return s.replace(/<title>/i,'<title>[Ensaio offline] ');
 }
 function collect(root,app,config){
