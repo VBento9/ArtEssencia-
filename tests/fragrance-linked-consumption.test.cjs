@@ -41,3 +41,20 @@ test('line captures actual fragrance names, quantity and unit without draft fiel
  assert.equal(selected.price,8);assert.equal(selected.fragranceGroupsV1,undefined);
  assert.deepEqual(selected.fragranceSelectionV1.map(x=>[x.name,x.qty,x.quantityPerUnit,x.unit]),[['Baunilha',2,15,'ml'],['Bergamota',1,15,'ml']]);
 });
+
+test('production accepts JSONB key order while preserving strict fragrance fields',()=>{
+ const original=rows(),selected=L.captureSelection(original,groups,3,recipe);
+ const stored=selected.map(x=>({id:x.id,qty:x.qty,name:x.name,unit:x.unit,quantityPerUnit:x.quantityPerUnit}));
+ assert.notEqual(JSON.stringify(selected),JSON.stringify(stored));
+ assert.equal(L.sameFragranceSelection(selected,stored),true);
+ for(const [key,value] of Object.entries({id:'wrong',name:'Wrong',qty:99,quantityPerUnit:12,unit:'g'})){
+  assert.equal(L.sameFragranceSelection(selected,[{...stored[0],[key]:value},stored[1]]),false);
+ }
+ assert.equal(L.sameFragranceSelection(selected,[{...stored[0],qty:'2'},stored[1]]),false);
+ assert.equal(L.sameFragranceSelection(selected,[null,stored[1]]),false);
+ assert.equal(L.sameFragranceSelection(selected,[]),false);
+ assert.equal(L.sameFragranceSelection(selected,undefined),false);
+ const next=L.planLinkedConsumption(original,selected,event,L.apply);
+ assert.deepEqual(next.map(L.balance),[70000,85000]);
+ assert.deepEqual(L.planLinkedConsumption(next,selected,event,L.apply),next);
+});
