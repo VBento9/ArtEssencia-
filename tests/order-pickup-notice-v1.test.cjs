@@ -41,3 +41,39 @@ test('WhatsApp Android exclusivamente Business; desktop explicitamente web',()=>
  assert.match(api.whatsappBusinessLink('+351912345678','teste',false),/^https:\/\/web.whatsapp.com\/send\?/);
  assert.throws(()=>api.whatsappBusinessLink('abc','teste',true));
 });
+
+const at='2026-12-08T22:00:00.000Z';
+test('registo explícito de aviso e agendamento preserva encomenda e histórico',()=>{
+ const first=api.record(order,'notice_confirmed',{channel:'WhatsApp Business'},at);
+ assert.equal(first.state,'aguardar_resposta');
+ const next=api.record({...order,pickupNoticeV1:first},'appointment_confirmed',{place:'Fundão',date:'2026-12-10',time:'15:30'},at);
+ assert.equal(next.state,'agendado');
+ assert.equal(first.history.length,1);
+ assert.equal(next.history.length,2);
+ assert.equal(next.place,'Fundão');
+ assert.equal(order.status,'Pronta');
+ assert.equal(order.paid,0);
+ assert.equal(order.pickupNoticeV1,undefined);
+ const restored=JSON.parse(JSON.stringify({...order,pickupNoticeV1:next}));
+ assert.deepEqual(api.tracking(restored),next);
+ assert.equal(api.tracking({...restored,status:'Entregue'}).state,'concluido');
+});
+test('reagendamento, desmarcação e confirmação idempotente',()=>{
+ const opts={place:'Castelejo',date:'2026-12-11',time:'16:00'};
+ const first=api.record(order,'appointment_confirmed',opts,at);
+ const current={...order,pickupNoticeV1:first};
+ assert.deepEqual(api.record(current,'appointment_confirmed',opts,at),first);
+ const changed=api.record(current,'appointment_confirmed',{...opts,time:'17:00'},at);
+ assert.equal(changed.history.length,2);
+ const reset=api.record({...order,pickupNoticeV1:changed},'reset',{},at);
+ assert.equal(reset.state,'por_combinar');
+ assert.equal(reset.place,'');
+ assert.equal(reset.date,'');
+ assert.equal(reset.time,'');
+ assert.equal(reset.history.length,3);
+});
+test('não altera encomendas concluídas e rejeita dados impossíveis',()=>{
+ for(const bad of [{place:'',date:'2026-12-11',time:'12:00'},{place:'Fundão',date:'2026-02-30',time:'12:00'},{place:'Fundão',date:'2026-12-11',time:'25:00'}])assert.throws(()=>api.record(order,'appointment_confirmed',bad,at));
+ assert.throws(()=>api.record({...order,status:'Entregue'},'reset',{},at));
+ assert.throws(()=>api.record(order,'notice_confirmed',{channel:'Inválido'},at));
+});
