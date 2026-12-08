@@ -1,0 +1,24 @@
+# Isolated smoke test only. No external network or published ports.
+services:
+  portable-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      AE_ENV: isolated
+      AE_PORT: "8787"
+      AE_BACKOFFICE_ORIGIN: https://admin.example.test
+      AE_CATALOG_ORIGIN: https://catalog.example.test
+      AE_SUPABASE_URL: https://api.example.test
+      AE_APPROVED_ISOLATED_API_ORIGIN: https://api.example.test
+      AE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_fake_test
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+    init: true
+    restart: "no"
