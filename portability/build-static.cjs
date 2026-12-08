@@ -20,10 +20,24 @@ function redact(s,config){
   .replaceAll(PROD_REF,host.split('.')[0])
   .replace(/sb_publishable_[A-Za-z0-9_-]{20,}/g,config.publishableKey);
 }
+function insertOfflineDiagnostics(html){
+ const marker='<section id="backup" class="screen">';
+ if(!html.includes(marker))throw Error('Missing backup screen in Backoffice');
+ const panel='<section id="portableSystemStatus" class="card" aria-labelledby="portableSystemStatusTitle" style="margin-top:10px">'+
+ '<div class="backup-card-head"><div><h2 id="portableSystemStatusTitle" class="section-title" style="margin:0">Estado do sistema — ensaio</h2>'+
+ '<small>Pré-visualização offline. Nenhuma ligação aos serviços reais.</small></div></div>'+
+ '<p class="muted">Os resultados dos testes de infraestrutura não representam o estado atual do servidor.</p>'+
+ '<dl style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:12px 0">'+
+ ['Base de dados','Autenticação','Armazenamento','Sincronização','REST API','Comunicações','Espaço disponível','Atualizações'].map(label=>'<div class="cloud-info-item"><dt>'+label+'</dt><dd style="margin:4px 0 0">Por verificar</dd></div>').join('')+
+ '<div class="cloud-info-item"><dt>Backup do servidor</dt><dd style="margin:4px 0 0">Por configurar</dd></div></dl>'+
+ '<p class="backup-safety-note">O backup deste dispositivo continua disponível nas opções existentes. O backup automático do servidor não está ativo neste ensaio.</p></section>';
+ return once(html,marker,marker+'\n'+panel,'backup screen');
+}
 function transformHtml(source,config,app,name){
  let s=source;
  if(!s.includes(PROD_URL))throw Error('Missing legacy database marker: '+app+'/'+name);
  if(app==='backoffice'){
+  s=insertOfflineDiagnostics(s);
   s=once(s,'const isolatedPreviewConfig=null;','const isolatedPreviewConfig='+JSON.stringify({url:config.api,key:config.publishableKey})+';','backoffice configuration');
  }else{
   const keys=s.match(/sb_publishable_[A-Za-z0-9_-]{20,}/g)||[];
