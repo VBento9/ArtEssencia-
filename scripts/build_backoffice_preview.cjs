@@ -10,7 +10,7 @@ if (process.env.VERCEL_ENV === 'preview') {
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const orderPromoPermitted = env.VERCEL_GIT_COMMIT_REF === 'fix/order-promo-controls-20261206'
+  const orderPromoPermitted = ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207'].includes(env.VERCEL_GIT_COMMIT_REF)
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
   const permitted = promoPermitted || orderPromoPermitted;
