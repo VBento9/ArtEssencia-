@@ -17177,16 +17177,53 @@ function finalizeCloudCleanV1739(syncStartedMs,showToast=false){
 /* V1.9.107: product reconciliation. Arrays are atomic (recipes must not be merged by index). */
 // Read authoritative product rows on reconnect/focus, even when another product
 // is conflicted. Never apply a response to a record edited since the read began.
+// Session-scoped confirmed row cache. Never use local edited data as a remote snapshot.
+let productReadCacheV19231=null;
+async function readProductRowsV19231(userId,{force=false}={}){
+ const client=cloudClient;
+ if(!client||cloudUser?.id!==userId)throw new Error('Sessão Cloud indisponível');
+ const valid=()=>cloudClient===client&&cloudUser?.id===userId&&!productionBlockedV1926()&&!hasRestorePendingV12645();
+ async function readPages(columns){
+  const rows=[];
+  for(let offset=0;;offset+=500){
+   if(!valid())throw new Error('Sessão Cloud alterada');
+   const {data,error}=await client.from(REL_TABLES.products).select(columns).eq('user_id',userId).order('id').range(offset,offset+499);
+   if(error)throw error;
+   if(!valid())throw new Error('Sessão Cloud alterada');
+   rows.push(...(data||[]));
+   if(!data||data.length<500)return rows;
+  }
+ }
+ function cacheRows(rows){
+  if(valid()&&rows.every(row=>row.id&&row.updated_at))productReadCacheV19231={client,userId,rows:new Map(rows.map(row=>[String(row.id),relClone(row)]))};
+  return rows;
+ }
+ const previous=productReadCacheV19231;
+ if(force||!previous||previous.userId!==userId||previous.client!==client)return cacheRows(await readPages('*'));
+ const index=await readPages('id,updated_at');
+ if(index.some(row=>!row.id||!row.updated_at)||new Set(index.map(row=>String(row.id))).size!==index.length)return cacheRows(await readPages('*'));
+ const changed=index.filter(row=>previous.rows.get(String(row.id))?.updated_at!==row.updated_at);
+ const fetched=new Map();
+ for(let offset=0;offset<changed.length;offset+=50){
+  if(!valid())throw new Error('Sessão Cloud alterada');
+  const ids=changed.slice(offset,offset+50).map(row=>row.id);
+  const {data,error}=await client.from(REL_TABLES.products).select('*').eq('user_id',userId).in('id',ids);
+  if(error)throw error;
+  if(!valid())throw new Error('Sessão Cloud alterada');
+  for(const row of data||[])fetched.set(String(row.id),row);
+ }
+ // If the server changed during the two-stage read, use the existing complete-read path.
+ if(changed.some(row=>fetched.get(String(row.id))?.updated_at!==row.updated_at))return cacheRows(await readPages('*'));
+ const rows=index.map(row=>relClone(fetched.get(String(row.id))||previous.rows.get(String(row.id))));
+ if(!valid())throw new Error('Sessão Cloud alterada');
+ return cacheRows(rows);
+}
 async function receiveProductsV19107(){
  if(!cloudUser||!cloudClient||navigator.onLine===false||productionBlockedV1926()||hasRestorePendingV12645())return false;
  const before=new Map((db.products||[]).map(p=>[String(p.code),stableStringify(p)]));
  const userId=cloudUser.id;
  try{
-  const rows=[];
-  for(let offset=0;;offset+=500){
-   const {data,error}=await cloudClient.from(REL_TABLES.products).select('*').eq('user_id',userId).order('id').range(offset,offset+499);
-   if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)break;
-  }
+  const rows=await readProductRowsV19231(userId);
   if(cloudUser?.id!==userId||productionBlockedV1926()||hasRestorePendingV12645())return false;
   const duplicates=new Set(),seen=new Set();
   rows.forEach(r=>{const code=String(r.data?.code||'');if(seen.has(code))duplicates.add(code);seen.add(code)});
@@ -18413,7 +18450,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
  if(ownBusy){cloudBusy=true;renderCloudUI()}
  try{
    const [clients,products,orders,quotes,deletedQuoteIds]=await Promise.all([
-     relFetchAll(REL_TABLES.clients),relFetchAll(REL_TABLES.products),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
+     relFetchAll(REL_TABLES.clients),readProductRowsV19231(u.id,{force:initial||allowLocalOverwriteV19102}),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
    ]);
 
    if(productionBlockedV1926())return false;
