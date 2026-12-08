@@ -41,6 +41,8 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
 <script src="material-margin-impact.js"></script>
+<script src="order-pickup-notice-v1.js"></script>
+<script src="order-pickup-notice-ui-v1.js"></script>
 <script src="catalog-navigation-v1.js"></script>
 <script src="catalog-navigation-seed-v1.js"></script>
 <script src="catalog-navigation-admin-v1.js"></script>
@@ -10929,6 +10931,25 @@ function showOrder(id){
  <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Novo pagamento (€)</label><input id="detailNewPaid" type="number" min="0" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Registar pagamento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
  <div class="section-title">Anulação / eliminação</div><div class="soft-note">${o.status==='Cancelado'?'Esta encomenda está anulada e não entra nos resultados. ':''}${produced?'Produção já concluída: se anular, o stock consumido é mantido.':'Ainda não existe produção concluída.'}${canDeleteTestOrder(o)?'<br><strong>Modo Testes:</strong> podes limpar esta encomenda WEB mesmo concluída/paga. A app remove o Caixa associado e, se a produção for exclusiva desta encomenda, repõe o stock consumido.':''}</div><div class="btnrow">${o.status!=='Cancelado'?`<button class="btn danger" onclick="voidOrder('${o.id}')">Anular encomenda</button>`:''}${canDeleteTestOrder(o)?`<button class="btn danger test-clean-btn" onclick="deleteTestOrder('${o.id}')">🧪 Eliminar encomenda de teste</button>`:`<button class="btn danger" onclick="deleteOrder('${o.id}')">${canDeleteOrder(o)?'Eliminar':'Eliminar definitivamente'}</button>`}</div>`;
+ const pickupUI=window.ArtEssenciaOrderPickupNoticeUI;
+ if(pickupUI){
+  const getOrder=()=>db.orders.find(x=>x.id===id);
+  pickupUI.mount(orderDetail,{
+   getOrder,
+   getRecipients:()=>{
+    const current=getOrder();
+    if(!current)return {phone:'',email:'',clientId:null};
+    const c=current.clientId?(db.clients||[]).find(x=>x.id===current.clientId):null;
+    return {phone:String(current.contact||c?.phone||'').trim(),email:String(current.email||c?.email||'').trim(),clientId:c?.id||null};
+   },
+   validEmail:validCustomerEmail,
+   sendEmail:async payload=>{
+    const result=await sendEmailReplyPayloadV179(payload);
+    if(result?.ok!==true)throw new Error('Envio não confirmado');
+    return result;
+   }
+  });
+ }
  orderDialog.showModal();
 }
 
