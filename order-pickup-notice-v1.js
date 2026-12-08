@@ -74,5 +74,19 @@
     next.history.push(entry);
     return next;
   }
-  return Object.freeze({eligible,prepare,whatsappBusinessLink,tracking,record});
+  function agenda(orders,today){
+    const groups={overdue:[],today:[],upcoming:[],awaiting:[],unplanned:[]};
+    for(const order of Array.isArray(orders)?orders:[]){
+      if(!eligible(order))continue;
+      const t=tracking(order);
+      const item={id:String(order.id),client:String(order.client||''),place:t.place,date:t.date,time:t.time};
+      const day=new Date(t.date+'T00:00:00Z');
+      const valid=Number.isFinite(day.getTime())&&day.toISOString().slice(0,10)===t.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)&&!!t.place;
+      if(t.state==='agendado'&&valid)groups[t.date<today?'overdue':t.date===today?'today':'upcoming'].push(item);
+      else groups[t.state==='aguardar_resposta'?'awaiting':'unplanned'].push(item);
+    }
+    for(const key of ['overdue','today','upcoming'])groups[key].sort((a,b)=>(a.date+'T'+a.time).localeCompare(b.date+'T'+b.time)||a.id.localeCompare(b.id));
+    return groups;
+  }
+  return Object.freeze({eligible,prepare,whatsappBusinessLink,tracking,record,agenda});
 });
