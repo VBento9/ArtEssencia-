@@ -4,12 +4,69 @@
  function mount(container,ctx){
   const api=root.ArtEssenciaOrderPickupNotice;
   const order=ctx.getOrder();
-  if(!api||!api.eligible(order))return;
+  if(!api||(!api.eligible(order)&&!(order?.status==='Entregue'&&order.pickupNoticeV1)))return;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   const section=el('section');section.dataset.pickupNotice='v1';
   const trigger=el('button','Avisar cliente / combinar levantamento','btn primary');trigger.type='button';
   const title=el('div','Aviso de levantamento','section-title');
-  section.append(title,trigger);
+  section.append(title);
+  const tracking=el('div',null,'soft-note');section.append(tracking);
+  const labels={por_combinar:'Por combinar',aguardar_resposta:'A aguardar resposta',agendado:'Agendado',concluido:'Concluído'};
+  const trackingStatus=el('div');trackingStatus.setAttribute('role','status');
+  function renderTracking(){
+   tracking.replaceChildren();
+   const current=ctx.getOrder(),t=api.tracking(current);
+   tracking.append(el('strong','Levantamento: '+labels[t.state]));
+   if(t.place&&t.date&&t.time)tracking.append(el('div',t.place+' · '+t.date+' · '+t.time));
+   if(api.eligible(current)){
+    const controls=el('div',null,'form-grid');tracking.append(controls);
+    function control(label,type,value){
+     const wrap=el('label',null,'field');wrap.append(el('span',label));
+     const n=el('input');n.type=type;n.value=value||'';if(type==='text')n.maxLength=200;wrap.append(n);controls.append(wrap);return n;
+    }
+    const p=control('Local confirmado','text',t.place);
+    const d=control('Data confirmada','date',t.date);
+    const h=control('Hora confirmada','time',t.time);
+    const chLabel=el('label',null,'field');chLabel.append(el('span','Canal do aviso'));
+    const channel=el('select');for(const name of ['WhatsApp Business','Email','Outro']){const opt=el('option',name);opt.value=name;channel.append(opt)}
+    chLabel.append(channel);controls.append(chLabel);
+    const row=el('div',null,'btnrow');tracking.append(row);
+    function action(text,event,options,confirmText){
+     const btn=el('button',text,'btn');btn.type='button';row.append(btn);
+     btn.addEventListener('click',()=>{
+      if(!root.confirm(confirmText))return;
+      try{
+       const latest=ctx.getOrder();
+       if(!latest||latest.id!==order.id)throw Error('Encomenda indisponível.');
+       const next=api.record(latest,event,options(),new Date().toISOString());
+       const ok=ctx.saveTracking(next);
+       renderTracking();
+       trackingStatus.textContent=ok?'Registado localmente; verifica a sincronização Cloud.':'Gravação não confirmada; verifica a recuperação local e a Cloud.';
+      }catch(e){trackingStatus.textContent=e.message||'Não foi possível registar.'}
+     });
+     return btn;
+    }
+    const sent=action('Registar aviso enviado','notice_confirmed',()=>({channel:channel.value}),'Confirmas que já avisaste o cliente por este canal?');
+    sent.disabled=t.state==='agendado';
+    action('Confirmar agendamento','appointment_confirmed',()=>({place:p.value,date:d.value,time:h.value}),'Confirmas que o cliente acordou este local, data e hora?');
+    const reset=action('Voltar a combinar','reset',()=>({}),'Desmarcar o levantamento e voltar a combinar?');
+    reset.disabled=t.state==='por_combinar';
+   }
+   if(t.history.length){
+    const details=el('details');details.append(el('summary','Histórico de levantamento ('+t.history.length+')'));
+    const list=el('ul');
+    for(const entry of t.history.slice().reverse()){
+     const name={notice_confirmed:'Aviso confirmado',appointment_confirmed:'Agendamento confirmado',reset:'Voltar a combinar'}[entry.event]||'Registo';
+     const at=new Date(entry.at);
+     list.append(el('li',(Number.isFinite(at.getTime())?at.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}):'Data indisponível')+' · '+name+[entry.channel,entry.place,entry.date,entry.time].filter(Boolean).map(x=>' · '+x).join('')));
+    }
+    details.append(list);tracking.append(details);
+   }
+   tracking.append(trackingStatus);
+  }
+  renderTracking();
+  if(!api.eligible(order)){container.append(section);return}
+  section.append(trigger);
   const panel=el('div',null,'soft-note');panel.hidden=true;panel.style.marginTop='8px';section.append(panel);
   const fields=el('div',null,'form-grid');panel.append(fields);
   function input(label,placeholder,max,span){
