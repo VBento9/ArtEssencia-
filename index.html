@@ -10943,6 +10943,12 @@ function showOrder(id){
     return {phone:String(current.contact||c?.phone||'').trim(),email:String(current.email||c?.email||'').trim(),clientId:c?.id||null};
    },
    validEmail:validCustomerEmail,
+   saveTracking:next=>{
+    const current=getOrder();
+    if(!window.ArtEssenciaOrderPickupNotice.eligible(current))throw new Error('Encomenda indisponível');
+    current.pickupNoticeV1=next;
+    return save('none');
+   },
    sendEmail:async payload=>{
     const result=await sendEmailReplyPayloadV179(payload);
     if(result?.ok!==true)throw new Error('Envio não confirmado');
