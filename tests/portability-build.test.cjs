@@ -42,3 +42,17 @@ test('missing source page fails before creating output',()=>fixture((root,a,b)=>
  fs.unlinkSync(path.join(b,'boxes.html'));const out=path.join(root,'output');
  assert.throws(()=>build(env,a,b,out),/Missing catalog\/boxes.html/);assert.equal(fs.existsSync(out),false);
 }));
+
+test('only the document head changes when print templates contain additional heads',()=>fixture((root,a,b)=>{
+ const p=path.join(a,'index.html');
+ const original=fs.readFileSync(p,'utf8');
+ const print="<html><head><title>Documento de impressão</title></head><body>Ficha</body></html>";
+ fs.writeFileSync(p,original.replace('</script>',()=> 'const print='+JSON.stringify(print)+';</script>'));
+ const cp=path.join(b,'index.html');
+ fs.writeFileSync(cp,fs.readFileSync(cp,'utf8').replace('</head>','<script defer src="/_vercel/insights/script.js"></script></head>'));
+ const out=path.join(root,'output');build(env,a,b,out);
+ const html=fs.readFileSync(path.join(out,'backoffice/index.html'),'utf8');
+ assert.equal((html.match(/http-equiv="Content-Security-Policy"/g)||[]).length,1);
+ assert.ok(html.includes(print));
+ assert.doesNotMatch(fs.readFileSync(path.join(out,'catalog/index.html'),'utf8'),/\/_vercel\/insights\/script\.js/);
+}));
