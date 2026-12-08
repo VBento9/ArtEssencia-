@@ -52,6 +52,15 @@ function captureSelection(rows,groups,qty,recipe){
  if(sum!==qty)throw Error('A soma das unidades por fragrância tem de coincidir com a quantidade vendida.');
  return result;
 }
+function sameFragranceSelection(expected,stored){
+ if(!Array.isArray(expected)||!Array.isArray(stored)||expected.length!==stored.length)return false;
+ const fields=['id','name','qty','quantityPerUnit','unit'];
+ return expected.every((item,i)=>{
+  const saved=stored[i];
+  return saved!==null&&typeof saved==='object'&&!Array.isArray(saved)&&
+   fields.every(key=>Object.prototype.hasOwnProperty.call(saved,key)&&item[key]===saved[key]);
+ });
+}
 function planLinkedConsumption(rows,allocations,event,applyMovement){
  if(!event||!event.id||!event.date||!['production','unrecorded_sale'].includes(event.kind))throw Error('A origem do consumo não é válida.');
  if(event.alreadyAccounted===true)return JSON.parse(JSON.stringify(rows));
@@ -165,7 +174,7 @@ function fragranceConsumptionWarning(before,after,library,commitments){
  return shortfall>0?{unknown:false,shortfall}:null;
 }
 
-const api={DEFAULT_CATALOG_MINIMUM_UNITS,fragranceCommitments,fragranceAvailability,fragranceConsumptionWarning,units,balance,tank,apply,recipeFragrance,captureSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;
+const api={DEFAULT_CATALOG_MINIMUM_UNITS,fragranceCommitments,fragranceAvailability,fragranceConsumptionWarning,units,balance,tank,apply,recipeFragrance,captureSelection,sameFragranceSelection,planLinkedConsumption,lineSelection,mountSelection};if(typeof module!=='undefined')module.exports=api;
 else {
  root.FragranceLedger=api;
  // Route new ready-stock requests to the atomic fragrance-aware transaction.
@@ -195,7 +204,7 @@ else {
      let selection;
      try{selection=captureSelection(rows,groups,Number(line.qty),recipe);}
      catch(error){throw Error('Encomenda '+order.id+' · '+(line.name||product.name)+': '+error.message);}
-     if(JSON.stringify(selection)!==JSON.stringify(line.fragranceSelectionV1))throw Error('Encomenda '+order.id+' · revê a seleção de fragrâncias face à ficha técnica registada.');
+     if(!sameFragranceSelection(selection,line.fragranceSelectionV1))throw Error('Encomenda '+order.id+' · revê a seleção de fragrâncias face à ficha técnica registada.');
      allocations.push(...selection);
     }
     if(allocations.length)planLinkedConsumption(rows,allocations,{id:run.id,kind:'production',date:run.date},apply);
