@@ -76,8 +76,10 @@
   }
   function agenda(orders,today){
     const groups={overdue:[],today:[],upcoming:[],awaiting:[],unplanned:[]};
+    const seen=new Set();
     for(const order of Array.isArray(orders)?orders:[]){
-      if(!eligible(order))continue;
+      if(!eligible(order)||!order.id||seen.has(String(order.id)))continue;
+      seen.add(String(order.id));
       const t=tracking(order);
       const item={id:String(order.id),client:String(order.client||''),place:t.place,date:t.date,time:t.time};
       const day=new Date(t.date+'T00:00:00Z');
