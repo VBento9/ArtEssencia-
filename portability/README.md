@@ -22,7 +22,7 @@ O inventário não inicia as aplicações, não contacta serviços externos e n�
 
 ## Bloqueios antes de alojamento alternativo
 1. Auditar os oito handlers API e adaptar contratos HTTP, autenticação e variáveis de ambiente.
-2. Eliminar a dependência OIDC/Vercel do proxy de entregas sem reativar a loja.
+2. Simulador de estimativas por localidade retirado por decisão do proprietário; endpoint legado responde 410 sem contactar a antiga loja. Validar regressões das entregas e não confundir com portes operacionais. Um futuro simulador terá contrato independente.
 3. Substituir referências rígidas ao projeto Supabase por configuração validada e fail-closed.
 4. Inventariar esquema, migrações, funções, triggers, permissões, storage, utilizadores e tarefas agendadas. Não presumir que o ensaio contém tudo.
 5. Validar restauração de base de dados e objetos em ambiente isolado.
