@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.229">
+<meta name="artessencia-version" content="1.9.233">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -41,6 +41,8 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <link rel="stylesheet" href="catalog-classification-bulk-v192.css">
 <script src="catalog-classification-bulk-v192.js" defer></script>
 <script src="material-margin-impact.js"></script>
+<script src="order-pickup-notice-v1.js"></script>
+<script src="order-pickup-notice-ui-v1.js"></script>
 <script src="catalog-navigation-v1.js"></script>
 <script src="catalog-navigation-seed-v1.js"></script>
 <script src="catalog-navigation-admin-v1.js"></script>
@@ -3775,6 +3777,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="dashboard-today-list" id="dashboardTodayList"></div>
     </div>
 
+    <section class="card" id="pickupAgendaDashboardV1"></section>
     <div class="dashboard-section-head"><div><span>INDICADORES</span><h3>Resumo do negócio</h3></div></div>
     <div class="grid4 dashboard-kpis" id="kpis"></div>
 
@@ -3874,6 +3877,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   </section>
 
   <section id="orders" class="screen">
+    <section class="card" id="pickupAgendaOrdersV1"></section>
     <div class="orders-toolbar card orders-toolbar-v1728">
       <div class="orders-toolbar-title">
         <span>GESTÃO DE ENCOMENDAS</span>
@@ -6535,7 +6539,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.229';
+const APP_VERSION='1.9.233';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -8469,7 +8473,12 @@ function dashboardGoProduction(id){
    }catch(e){}
  },120);
 }
+function renderPickupAgendaV1(){
+ const api=window.ArtEssenciaOrderPickupNoticeUI;if(!api)return;
+ for(const [id,compact] of [["pickupAgendaDashboardV1",true],["pickupAgendaOrdersV1",false]])api.renderAgenda(document.getElementById(id),db.orders,todayISO(),id=>showOrder(id),{compact});
+}
 function renderDashboardDaily(){
+ renderPickupAgendaV1();
  const cards=document.getElementById('dashboardDaily'),list=document.getElementById('dashboardTodayList'),label=document.getElementById('dashboardTodayLabel'),strip=document.getElementById('dashboardOpsStrip');
  if(!cards||!list)return;
  const today=todayISO();
@@ -10929,6 +10938,31 @@ function showOrder(id){
  <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Novo pagamento (€)</label><input id="detailNewPaid" type="number" min="0" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Registar pagamento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
  <div class="section-title">Anulação / eliminação</div><div class="soft-note">${o.status==='Cancelado'?'Esta encomenda está anulada e não entra nos resultados. ':''}${produced?'Produção já concluída: se anular, o stock consumido é mantido.':'Ainda não existe produção concluída.'}${canDeleteTestOrder(o)?'<br><strong>Modo Testes:</strong> podes limpar esta encomenda WEB mesmo concluída/paga. A app remove o Caixa associado e, se a produção for exclusiva desta encomenda, repõe o stock consumido.':''}</div><div class="btnrow">${o.status!=='Cancelado'?`<button class="btn danger" onclick="voidOrder('${o.id}')">Anular encomenda</button>`:''}${canDeleteTestOrder(o)?`<button class="btn danger test-clean-btn" onclick="deleteTestOrder('${o.id}')">🧪 Eliminar encomenda de teste</button>`:`<button class="btn danger" onclick="deleteOrder('${o.id}')">${canDeleteOrder(o)?'Eliminar':'Eliminar definitivamente'}</button>`}</div>`;
+ const pickupUI=window.ArtEssenciaOrderPickupNoticeUI;
+ if(pickupUI){
+  const getOrder=()=>db.orders.find(x=>x.id===id);
+  pickupUI.mount(orderDetail,{
+   getOrder,
+   getRecipients:()=>{
+    const current=getOrder();
+    if(!current)return {phone:'',email:'',clientId:null};
+    const c=current.clientId?(db.clients||[]).find(x=>x.id===current.clientId):null;
+    return {phone:String(current.contact||c?.phone||'').trim(),email:String(current.email||c?.email||'').trim(),clientId:c?.id||null};
+   },
+   validEmail:validCustomerEmail,
+   saveTracking:next=>{
+    const current=getOrder();
+    if(!window.ArtEssenciaOrderPickupNotice.eligible(current))throw new Error('Encomenda indisponível');
+    current.pickupNoticeV1=next;
+    const ok=save('none');renderPickupAgendaV1();return ok;
+   },
+   sendEmail:async payload=>{
+    const result=await sendEmailReplyPayloadV179(payload);
+    if(result?.ok!==true)throw new Error('Envio não confirmado');
+    return result;
+   }
+  });
+ }
  orderDialog.showModal();
 }
 
@@ -13252,7 +13286,45 @@ function resetProductFiltersV1853(){
  const q=document.getElementById('productSearch');if(q)q.value='';
  renderProducts();
 }
+// AE stability: card thumbnails; no persistent writes.
+let aeCardThumbRows=new Map(),aeCardThumbLoadedAt=0,aeCardThumbPending=null;
+const AE_CARD_THUMB_TTL=5*60*1000;
+function aeCardThumbActive(){return !!document.getElementById('products')?.classList.contains('active')}
+function aeCardThumbKey(p){return String(p?.code||'').trim().toUpperCase()}
+function aeCardThumbSource(p){
+ const original=String(p?.shopImageUrl||'');
+ const remote=aeCardThumbRows.get(aeCardThumbKey(p));
+ return productThumbnailForSourceV1(p?.shopThumbnailV1,original)?.url||
+  (remote?.image_url===original?productThumbnailForSourceV1(remote.thumbnail,original)?.url:null)||original;
+}
+function aeCardThumbRefresh(){
+ if(!aeCardThumbActive()||aeCardThumbPending||(aeCardThumbLoadedAt&&Date.now()-aeCardThumbLoadedAt<AE_CARD_THUMB_TTL))return;
+ aeCardThumbPending=Promise.resolve().then(async()=>{
+  const cl=initCloudClient();if(!cl)throw Error('Cloud indisponível');
+  const {data,error}=await cl.from('store_products').select('code,image_url,thumbnail:personalization->public_info->thumbnail_v1');
+  if(error)throw error;
+  if(!Array.isArray(data))throw Error('Resposta inválida');
+  aeCardThumbRows=new Map(data.map(r=>[aeCardThumbKey(r),r]));
+ }).catch(()=>{/* Keep previous verified mapping; original remains the fallback. */}).finally(()=>{
+  aeCardThumbLoadedAt=Date.now();aeCardThumbPending=null;
+  if(aeCardThumbActive())renderProducts();
+ });
+}
+function aeCardThumbFallback(img){
+ const original=img.dataset.aeOriginal;
+ img.removeAttribute('onerror');delete img.dataset.aeOriginal;
+ if(original&&img.getAttribute('src')!==original)img.src=original;
+}
+function aeCardThumbHtml(p){
+ const original=String(p?.shopImageUrl||''),placeholder='<div class="product-card-img product-card-placeholder">'+escapeHtml((p.name||'?').charAt(0).toUpperCase())+'</div>';
+ if(!original||!aeCardThumbActive())return placeholder;
+ const source=aeCardThumbSource(p);
+ if(source===original&&!aeCardThumbLoadedAt&&aeCardThumbPending)return placeholder;
+ const fallback=source!==original?' data-ae-original="'+escapeAttr(original)+'" onerror="aeCardThumbFallback(this)"':'';
+ return '<img src="'+escapeAttr(source)+'" alt="'+escapeAttr(p.name||'')+'" class="product-card-img" loading="lazy" decoding="async"'+fallback+'>';
+}
 function renderProducts(){
+ aeCardThumbRefresh();
  refreshTechnicalCategorySelectsV1863();renderTechnicalCategoriesV1863();ensureProductSafetyEditorV1287();if(!document.getElementById('prodCode')?.value){renderProductBaseSummaryV12811(false);setProductEditorModeV145(null);}updateProductTechnicalStatusV1287();
  loadProductEditionsV1245(false).then(()=>{fillProductEditionOptionsV1244(selectedProductEditionIdsV138());updateProductCollectionFilterV1752();});updateProductAvailabilityUI();
  updateProductCollectionFilterV1752();
@@ -13321,7 +13393,7 @@ function renderProducts(){
    const c=calculatedProductCost(p),m=p.price?(p.price-c)/p.price:0;
    const marginOk=m+1e-9>=pricingProductMarginPctV1745(p)/100;
    const pc=productCompletenessV1762(p),prepared=publicationExpectedPublicV1812(p),visibleToday=publicationRemoteLoadedAtV1812&&(publicationCatalogVisibleV1813.has(String(p?._rid||'').trim().toUpperCase())||publicationCatalogVisibleV1813.has(String(p?.code||'').trim().toUpperCase())),seasonal=normalizeProductAvailabilityV1244(p)==='edition';
-   const img=p.shopImageUrl?`<img src="${p.shopImageUrl}" alt="${escapeHtml(p.name||'')}" class="product-card-img">`:`<div class="product-card-img product-card-placeholder">${escapeHtml((p.name||'?').charAt(0).toUpperCase())}</div>`;
+   const img=aeCardThumbHtml(p);
    return `<div class="product-card">
      ${img}
      <div class="product-card-body">

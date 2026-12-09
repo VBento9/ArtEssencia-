@@ -49,3 +49,29 @@ test('customer PDF generator writes catalogue selections on canvas and returns P
  assert.ok(!drawn.some(x=>/por definir|a definir/i.test(x)));
  assert.ok(drawn.includes('Valor final'));
 });
+
+test('pickup panel stays visible before payment and outside cancellation after compact decoration',()=>{
+ class Node{
+  constructor(tag,text='',cls=''){this.tagName=tag;this.textContent=text;this.className=cls;this.dataset={};this.children=[];this.classList={contains:name=>this.className.split(' ').includes(name)}}
+  append(...nodes){this.children.push(...nodes)}
+  replaceChildren(...nodes){this.children=nodes}
+  querySelector(){return null}
+  addEventListener(){}
+ }
+ const root=new Node('div');root.dataset.orderId='SYNTH-01';
+ const payment=new Node('div','Entrega e pagamento','section-title'),payButton=new Node('button','Receber e entregar');
+ const cancellation=new Node('div','Anulação / eliminação','section-title'),cancelButton=new Node('button','Anular');
+ const pickup=new Node('section');pickup.dataset.pickupNotice='v1';
+ const action=new Node('button','Avisar cliente / combinar levantamento');pickup.append(action);
+ root.append(payment,payButton,cancellation,cancelButton,pickup);
+ const document={readyState:'complete',getElementById:id=>id==='orderDetail'?root:null,createElement:tag=>new Node(tag)};
+ class MutationObserver{observe(){} disconnect(){}}
+ new Function('document','MutationObserver','db',js)(document,MutationObserver,{orders:[{id:'SYNTH-01',status:'Pronta'}]});
+ const layout=root.children[0],sections=layout.children.filter(n=>n.dataset.section);
+ const lookup=name=>sections.find(n=>n.dataset.section===name);
+ const visible=lookup('Aviso de levantamento'),pay=lookup('Entrega e pagamento'),cancel=lookup('Anulação / eliminação');
+ assert.ok(visible);assert.equal(visible.tagName,'section');
+ assert.equal(visible.children[0],pickup);assert.equal(pickup.children[0],action);
+ assert.ok(sections.indexOf(visible)<sections.indexOf(pay));
+ assert.ok(!cancel.children.includes(pickup));assert.ok(cancel.children.includes(cancelButton));assert.ok(pay.children.includes(payButton));
+});

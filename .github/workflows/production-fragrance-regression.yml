@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'index.html'
+      - 'fragrance-ledger.js'
+      - 'tests/fragrance-linked-consumption.test.cjs'
       - 'scripts/test_production_fragrance_reservations.cjs'
       - '.github/workflows/production-fragrance-regression.yml'
   workflow_dispatch:
@@ -15,4 +17,6 @@ jobs:
         with:
           node-version: '22'
       - name: Verify fragrance reservations without Cloud writes
-        run: node scripts/test_production_fragrance_reservations.cjs
+        run: |
+          node scripts/test_production_fragrance_reservations.cjs
+          node --test tests/fragrance-linked-consumption.test.cjs tests/fragrance-ledger.test.cjs

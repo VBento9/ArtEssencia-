@@ -134,6 +134,7 @@ function init(){
   if(title)title.textContent=id?'Encomenda '+id:'Detalhe da encomenda';
   const groups=[],intro=[];let group=null;
   for(const node of [...root.children]){
+   if(node.dataset.pickupNotice==='v1'){groups.push({label:'Aviso de levantamento',heading:null,nodes:[node]});group=null;continue;}
    if(node.classList.contains('section-title')){group={label:node.textContent.trim(),heading:node,nodes:[]};groups.push(group)}
    else if(group)group.nodes.push(node);else intro.push(node);
   }
@@ -188,11 +189,11 @@ function init(){
    }
    layout.append(toolbar,hint);
   }
-  const priority=['Fluxo da encomenda','Produtos','Conjuntos Temáticos','Entrega e pagamento','Saldo após entrega','Conclusão'];
+  const priority=['Fluxo da encomenda','Produtos','Conjuntos Temáticos','Aviso de levantamento','Entrega e pagamento','Saldo após entrega','Conclusão'];
   const ordered=[...priority.map(label=>groups.find(g=>g.label===label)).filter(Boolean),...groups.filter(g=>!priority.includes(g.label))];
   for(const g of ordered){
    if(priority.includes(g.label)){
-    const section=document.createElement('section');section.className='ae-order-detail-primary';section.dataset.section=g.label;section.append(g.heading,...g.nodes);layout.append(section);
+    const section=document.createElement('section');section.className='ae-order-detail-primary';section.dataset.section=g.label;section.append(...(g.heading?[g.heading]:[]),...g.nodes);layout.append(section);
    }else{
     const details=document.createElement('details'),summary=document.createElement('summary');details.className='ae-order-detail-section';details.dataset.section=g.label;
     const label=g.label==='Dados da encomenda'?'Editar dados e notas':g.label;
