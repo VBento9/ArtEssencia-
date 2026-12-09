@@ -11,8 +11,11 @@ async function fixture(){
  for(const id of ['catalogNavigationStatusV1','catalogNavigationListV1','catalogNavigationAddV1','catalogNavigationSaveV1','catalogNavigationLoadV1','prodNavigationCategoryV1','prodNavigationSubcategoryV1'])elements[id]=el('div');
  const copy=x=>JSON.parse(JSON.stringify(x));
  let saved=null,fail=false;
- const ctx={document:{getElementById:id=>elements[id],createElement:el,readyState:'complete'},crypto:{randomUUID:()=> 'f57e3d6c-0011-4fe5-a171-9132dd12f222'},cloudUser:{id:'synthetic'},ensureCloudSession:async()=>true,confirm:()=>true,initCloudClient:()=>({rpc:async(name,args)=>{
+ const storage=new Map();
+ const ctx={navigator:{onLine:true},cloudBusy:false,cloudPushRunning:false,productSyncBusyV19104:false,productionBlockedV1926:()=>false,hasRestorePendingV12645:()=>false,cloudMeta:()=>({dirty:false,conflict:false}),REL_DIRTY:'dirty',hasPendingProductEditsV19102:()=>false,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v))},document:{getElementById:id=>elements[id],createElement:el,readyState:'complete'},crypto:{randomUUID:()=> 'f57e3d6c-0011-4fe5-a171-9132dd12f222'},cloudUser:{id:'synthetic'},ensureCloudSession:async()=>true,confirm:()=>true,initCloudClient:()=>({rpc:async(name,args)=>{
   if(fail)return {error:{message:'simulated outage'}};
+  if(name==='store_public_catalog_v1')return {data:{products:[]}};
+  if(name==='artessencia_read_reverted_catalog_navigation_admin_v1')return {data:null};
   if(name==='artessencia_catalog_navigation_admin_v1')return {data:saved?copy(saved):null};
   if(name==='artessencia_save_catalog_navigation_admin_v1'){
    if(JSON.stringify(args.p_expected)!==JSON.stringify(saved))return {error:{message:'conflict'}};
@@ -31,11 +34,11 @@ const existing={catalogNavigationV1:{category_id:'velas',subcategory_id:'velas-d
 async function ready(){const f=await fixture();await f.save();return f}
 test('initial proposal does not enable unconfirmed selectors',async()=>{const f=await fixture();assert.equal(f.cat.disabled,true);assert.equal(f.saved(),null)});
 test('initial save enables selectors and stores four groups',async()=>{const f=await ready();assert.equal(f.cat.disabled,false);assert.equal(f.saved().taxonomy.categories.length,4)});
-test('existing assignment restored',async()=>{const f=await ready();f.api.fill(existing);assert.equal(f.cat.value,'velas');assert.equal(f.sub.value,'velas-decorativas')});
-test('category change resets subgroup and offers compatible subgroups',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='aromas';f.cat.onchange();assert.equal(f.sub.value,'');assert.ok(f.sub.children.some(x=>x.value==='aromas-wax-melts'))});
-test('selected subgroup included in save payload',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='aromas';f.cat.onchange();f.sub.value='aromas-wax-melts';f.sub.onchange();assert.equal(f.api.read().catalogNavigationV1.subcategory_id,'aromas-wax-melts')});
+test('existing assignment is displayed read-only and omitted from technical save',async()=>{const f=await ready();f.api.fill(existing);assert.equal(f.cat.value,'velas');assert.equal(f.sub.value,'velas-decorativas');assert.equal(f.cat.disabled,true);assert.equal(f.sub.disabled,true);assert.equal(Object.keys(f.api.read()).length,0)});
+test('new product category change resets subgroup and offers compatible subgroups',async()=>{const f=await ready();f.api.fill(null);f.cat.value='velas';f.cat.onchange();f.sub.value='velas-decorativas';f.sub.onchange();f.cat.value='aromas';f.cat.onchange();assert.equal(f.sub.value,'');assert.ok(f.sub.children.some(x=>x.value==='aromas-wax-melts'))});
+test('selected subgroup for a new product included in save payload',async()=>{const f=await ready();f.api.fill(null);f.cat.value='aromas';f.cat.onchange();f.sub.value='aromas-wax-melts';f.sub.onchange();assert.equal(f.api.read().catalogNavigationV1.subcategory_id,'aromas-wax-melts')});
 test('new product does not inherit classification',async()=>{const f=await ready();f.api.fill(existing);f.api.fill(null);assert.equal(f.cat.value,'');assert.equal(Object.keys(f.api.read()).length,0)});
-test('explicit clearing distinct from legacy unclassified',async()=>{const f=await ready();f.api.fill(existing);f.cat.value='';f.cat.onchange();assert.equal(f.api.read().catalogNavigationV1.category_id,null)});
+test('explicit clearing for a new product remains distinct from untouched classification',async()=>{const f=await ready();f.api.fill(null);f.cat.value='velas';f.cat.onchange();f.cat.value='';f.cat.onchange();assert.equal(f.api.read().catalogNavigationV1.category_id,null)});
 test('failed save preserves server configuration and reports error',async()=>{const f=await ready();const before=f.saved();f.fail(true);f.rename('Alteração fictícia');await f.save();assert.deepEqual(f.saved(),before);assert.match(f.elements.catalogNavigationStatusV1.textContent,/^Não guardado/)});
 test('retry saves edited draft',async()=>{const f=await ready();f.fail(true);f.rename('Alteração fictícia');await f.save();f.fail(false);await f.save();assert.equal(f.saved().taxonomy.categories[0].label,'Alteração fictícia')});
 test('draft survives adding subcategories before change fires', async () => {
@@ -111,3 +114,5 @@ test('search, commercial counts and row filters consume the unified assignment',
  assert.ok(html.includes('assignment.subcategory_id===browseSub'));
  assert.ok(html.includes('escapeHtml(catalogBrowseCardLabelV1(p))'));
 });
+
+test('stale technical editor cannot overwrite independently updated classification',async()=>{const f=await ready();const product={...existing,name:'Fictício',price:12,editionIds:['a','b']};f.api.fill(product);product.catalogNavigationV1={category_id:'aromas',subcategory_id:'aromas-wax-melts'};f.cat.value='velas';f.cat.onchange();f.sub.value='velas-recipiente';f.sub.onchange();const payload=f.api.read();assert.equal(Object.keys(payload).length,0);Object.assign(product,{name:'Fictício atualizado',...payload});assert.equal(product.catalogNavigationV1.category_id,'aromas');assert.equal(product.catalogNavigationV1.subcategory_id,'aromas-wax-melts');assert.equal(product.price,12);assert.deepEqual(product.editionIds,['a','b'])});

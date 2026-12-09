@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.233">
+<meta name="artessencia-version" content="1.9.234">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6539,7 +6539,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.233';
+const APP_VERSION='1.9.234';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -16523,7 +16523,9 @@ function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
  let target=arr.find(x=>x?._rid===row.id);
  if(!target&&cfg.table==='product'&&base.code)target=arr.find(x=>String(x?.code)===String(base.code));
  if(!target&&base.id)target=arr.find(x=>String(x?.id)===String(base.id));
- if(target&&Object.keys(base).every(k=>stableStringify(target[k])===stableStringify(base[k])))return false;
+ const removedCommercialAssignment=cfg.table==='product'&&target&&Object.prototype.hasOwnProperty.call(target,'catalogNavigationV1')&&!Object.prototype.hasOwnProperty.call(base,'catalogNavigationV1');
+ if(target&&!removedCommercialAssignment&&Object.keys(base).every(k=>stableStringify(target[k])===stableStringify(base[k])))return false;
+ if(target&&removedCommercialAssignment)delete target.catalogNavigationV1;
   if(target)Object.assign(target,base);
   else arr.push(base);
 
@@ -18500,6 +18502,8 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
                : {...d,_rid:r.id,id:d.id||('ORC-'+r.id.slice(0,8)),status:d.status||r.status||'Rascunho',created:d.created||(r.quote_date||todayISO())};
 
          if(target){
+           // A confirmed removal of the explicit commercial override must not survive as stale local data.
+           if(kind==='product'&&!Object.prototype.hasOwnProperty.call(base,'catalogNavigationV1'))delete target.catalogNavigationV1;
            Object.assign(target,base)
          }else{
            merged.push(base);
