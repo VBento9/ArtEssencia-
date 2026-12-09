@@ -1,0 +1,11 @@
+name: Production packaging alternatives
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  synthetic-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/production-packaging-alternatives-v1.test.cjs
