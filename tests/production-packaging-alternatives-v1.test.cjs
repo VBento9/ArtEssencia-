@@ -11,3 +11,5 @@ test('ambiguous and non-unit stock are excluded',()=>{const f=fixture();f.stock.
 test('thematic boxes require manual review',()=>{const f=fixture();f.orders[0].thematicBoxes=[{id:'ENS-BOX'}];assert.equal(plan(f).status,'manual-review')});
 test('missing stock record permits explicit registered alternative only',()=>{const f=fixture();f.stock.shift();assert.equal(plan(f).status,'alternatives');f.packaging.shift();assert.equal(plan(f).status,'manual-review')});
 test('reject incompatible other-order allocation',()=>{const f=fixture();f.orders.push({id:'ENS-B',box:'Original',boxes:2});f.choices['ENS-B']='Pequena';assert.equal(plan(f).status,'invalid-allocation')});
+
+test('missing or null unit cost never implies a free package',()=>{const f=fixture();f.stock[1].unitCost=null;delete f.stock[2].unitCost;assert.equal(plan(f).status,'unavailable')});

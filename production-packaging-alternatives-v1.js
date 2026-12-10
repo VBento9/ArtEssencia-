@@ -2,7 +2,7 @@
 // Candidate planning helper. Pure calculation; never writes orders, stock, costs or the cloud.
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.ArtEssenciaProductionPackagingV1=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
- const number=x=>{const n=Number(x);return Number.isFinite(n)&&n>=0?n:null;};
+ const number=x=>{const n=typeof x==='number'?x:NaN;return Number.isFinite(n)&&n>=0?n:null;};
  const quantity=x=>{const n=number(x);return Number.isInteger(n)&&n>0?n:null;};
  const name=x=>String(x??'').trim();
  function unique(rows,key){const map=new Map(),duplicates=new Set();for(const row of rows||[]){const k=name(row?.[key]);if(!k)continue;if(map.has(k))duplicates.add(k);else map.set(k,row);}for(const k of duplicates)map.delete(k);return {map,duplicates};}
