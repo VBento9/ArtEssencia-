@@ -41,3 +41,15 @@ test('packaging trial is opt-in and limited to the isolated preview',()=>{
  ctx.location.search='';assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
  ctx.location.search='?packagingTrial=1';ctx.cloudCfg=()=>({url:'https://production.example'});assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
 });
+
+test('reversal recovery accepts only matching archived session and authoritative order response',()=>{
+ const ctx={};vm.createContext(ctx);
+ vm.runInContext(block(html,'function stableStringify(','function dataFingerprint(')+block(html,'function productionPackagingReversalResponseV1(','function requestProductionPackagingReversalV1('),ctx);
+ const pending={orderIds:['ENS-A'],args:{p_run_id:'RUN',p_reason:'Erro de registo'}};
+ const response={state:{data:{productionRuns:[],settings:{productionPackagingReversalsV1:[{run:{id:'RUN',orders:['ENS-A']},reason:'Erro de registo'}]}}},orders:[{status:'Em produção',data:{id:'ENS-A',status:'Em produção'}}]};
+ assert.equal(ctx.productionPackagingReversalResponseV1(response,pending),true);
+ assert.equal(ctx.productionPackagingReversalResponseV1({...response,orders:[]},pending),false);
+ assert.equal(ctx.productionPackagingReversalResponseV1(response,{...pending,args:{...pending.args,p_reason:'Outra razão'}}),false);
+ response.state.data.productionRuns.push({id:'RUN'});
+ assert.equal(ctx.productionPackagingReversalResponseV1(response,pending),false);
+});
