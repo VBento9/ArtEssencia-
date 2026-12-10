@@ -42,14 +42,55 @@ const test=async()=>{
  assert(!document.querySelector('dialog'),'dialog cleanup');
  document.body.textContent='PACKAGING_BROWSER_DIALOGS_OK';
 };
-const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ae-packaging-browser-'));
-try{
- const file=path.join(dir,'test.html');
- fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \x27none\x27; script-src \x27unsafe-inline\x27; style-src \x27unsafe-inline\x27"><body>TEST_PENDING<script>'+scripts.join('\n;\n')+'\n('+test.toString()+')().catch(e=>{document.body.textContent="TEST_FAILED: "+e.message});</script>');
- const chrome=process.env.CHROME_BIN||'google-chrome';
- const r=cp.spawnSync(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--virtual-time-budget=5000','--dump-dom','file://'+file],{encoding:'utf8',timeout:30000,maxBuffer:2*1024*1024});
- if(r.error)throw r.error;
- assert.equal(r.status,0,r.stderr);
- assert.match(r.stdout,/<body>PACKAGING_BROWSER_DIALOGS_OK<\/body>/,r.stdout.slice(-2000));
- console.log('PACKAGING_BROWSER_DIALOGS_OK');
-}finally{fs.rmSync(dir,{recursive:true,force:true});}
+// Use a real browser clock and wait for the asynchronous native dialog close
+// events. --dump-dom with virtual time can exit before those events are delivered.
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function main(){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ae-packaging-browser-'));
+ let child,socket;
+ try{
+  const file=path.join(dir,'test.html');
+  fs.writeFileSync(file,'<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \x27none\x27; script-src \x27unsafe-inline\x27; style-src \x27unsafe-inline\x27"><body>TEST_PENDING<script>'+scripts.join('\n;\n')+'\n('+test.toString()+')().catch(e=>{document.body.textContent="TEST_FAILED: "+e.message});</script>');
+  const profile=path.join(dir,'profile'),portFile=path.join(profile,'DevToolsActivePort');
+  child=cp.spawn(process.env.CHROME_BIN||'google-chrome',['--headless','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'file://'+file],{stdio:'ignore'});
+  let childError;child.on('error',e=>{childError=e});
+  let endpoint;
+  for(let i=0;i<100&&!endpoint;i++){
+   if(childError)throw childError;
+   if(child.exitCode!==null)throw Error('Chromium terminated early: '+child.exitCode);
+   if(fs.existsSync(portFile)){
+    const port=Number(fs.readFileSync(portFile,'utf8').split('\n')[0]);
+    if(port>0){
+     try{const targets=await (await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(1000)})).json();endpoint=targets.find(t=>t.type==='page'&&t.url.startsWith('file:'))?.webSocketDebuggerUrl;}catch{}
+    }
+   }
+   if(!endpoint)await delay(100);
+  }
+  assert.ok(endpoint,'Chromium page debugging endpoint unavailable');
+  socket=new WebSocket(endpoint);
+  await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('CDP connection timeout')),5000);socket.addEventListener('open',()=>{clearTimeout(timeout);resolve()},{once:true});socket.addEventListener('error',()=>{clearTimeout(timeout);reject(Error('CDP connection failed'))},{once:true})});
+  let nextId=0;
+  function evaluate(expression){
+   const id=++nextId;
+   return new Promise((resolve,reject)=>{
+    const handler=e=>{const m=JSON.parse(e.data);if(m.id!==id)return;clearTimeout(timeout);socket.removeEventListener('message',handler);if(m.error||m.result?.exceptionDetails)reject(Error('CDP evaluation failed'));else resolve(m.result?.result?.value);};
+    const timeout=setTimeout(()=>{socket.removeEventListener('message',handler);reject(Error('CDP response timeout'))},3000);
+    socket.addEventListener('message',handler);
+    socket.send(JSON.stringify({id,method:'Runtime.evaluate',params:{expression,returnByValue:true}}));
+   });
+  }
+  let status;
+  for(let i=0;i<100;i++){
+   status=await evaluate("({text:document.body?.childElementCount===0?document.body.textContent:'TEST_PENDING',dialog:document.querySelector('dialog')?.id||null,open:document.querySelector('dialog')?.open??null})");
+   if(status?.text==='PACKAGING_BROWSER_DIALOGS_OK'){console.log(status.text);return;}
+   if(status?.text?.startsWith('TEST_FAILED:'))throw Error(status.text);
+   await delay(100);
+  }
+  throw Error('Browser test did not complete: '+JSON.stringify(status));
+ }finally{
+  if(socket)socket.close();
+  if(child&&child.exitCode===null){child.kill('SIGTERM');await Promise.race([new Promise(resolve=>child.once('exit',resolve)),delay(2000)]);}
+  fs.rmSync(dir,{recursive:true,force:true});
+ }
+}
+main().catch(e=>{console.error(e.message);process.exitCode=1;});
