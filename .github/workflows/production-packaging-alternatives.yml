@@ -16,4 +16,5 @@ jobs:
         with:
           persist-credentials: false
       - run: google-chrome --version
+      - run: python3 -m pip install --user playwright==1.57.0
       - run: node tests/production-packaging-browser-v1.cjs
