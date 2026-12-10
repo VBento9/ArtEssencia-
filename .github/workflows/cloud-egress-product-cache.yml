@@ -1,0 +1,14 @@
+name: Cloud egress product cache
+on:
+  pull_request:
+  push:
+    branches:
+      - fix/cloud-egress-foreground-20261208
+permissions:
+  contents: read
+jobs:
+  synthetic-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/cloud-egress-product-cache.test.cjs
