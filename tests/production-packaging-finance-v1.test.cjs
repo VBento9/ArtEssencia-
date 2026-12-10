@@ -17,3 +17,27 @@ test('missing audit or duplicate run is not treated as verified',()=>{const c=co
 test('cost remains frozen when current stock changes or is renamed',()=>{const c=context(),r=run();r.orderMaterials['ENS-A']={Renamed:2,Wax:20};r.materialUnitCosts={Renamed:2.55,Wax:.05};c.db.productionRuns=[r];c.db.stock=[{name:'Renamed',unitCost:99}];near(c.calcOrder(order()).boxCost,5.1);near(c.dashboardOrderCostComponentsV1769(order()).total,8.1)});
 test('removed order is no longer matched to a shared production',()=>{const c=context(),r=run();r.orders=['ENS-B'];c.db.productionRuns=[r];near(c.calcOrder(order()).boxCost,2)});
 test('other order on same run retains its own planned packaging',()=>{const c=context(),r=run();r.orders.push('ENS-B');c.db.productionRuns=[r];near(c.calcOrder({...order(),id:'ENS-B'}).boxCost,2)});
+
+test('preview adapter strips only the original packaging, preserves recipe quantities and reserves future commitments',()=>{
+ const orders=[{id:'A',box:'Original',boxes:2,status:'Em produção'},{id:'B',box:'Alternative',boxes:1,status:'Confirmada',delivery:'2027-01-01'}];
+ const planner=require('../production-packaging-alternatives-v1.js');
+ const ctx={db:{orders,packaging:[{name:'Original',capacity:6},{name:'Alternative',capacity:6}],stock:[{name:'Original',qty:0,unit:'un',unitCost:1},{name:'Alternative',qty:4,unit:'un',unitCost:2.55},{name:'Wax',qty:100,unit:'g',unitCost:.05}]},orderAlreadyProducedIds:()=>new Set(),productionUnresolvedLinesV148:()=>[],productionMissingRecipesV1757:()=>[],productionNeedsSnapshotV148:n=>({...n}),productionOrderNeedsV12632:o=>o.id==='A'?{Original:2,Wax:20}:{Alternative:1,Wax:10},orderPackagingStockNeedV1757:o=>({name:o.box,qty:o.boxes}),ArtEssenciaProductionPackagingV1:planner};
+ vm.createContext(ctx);
+ vm.runInContext(block(html,'function stableStringify(','function dataFingerprint(')+block(html,'function productionPackagingSnapshotV1(','async function consumeProduction('),ctx);
+ const snapshot=ctx.productionPackagingSnapshotV1([orders[0]]);
+ assert.equal(snapshot.orderRecipeNeeds.A.Original,undefined);assert.equal(snapshot.orderRecipeNeeds.A.Wax,20);assert.equal(snapshot.committed.Alternative,1);
+ const choices=[{orderId:'A',original:'Original',actual:'Alternative',qty:2,confirmed:true}];
+ const confirmation={choices,snapshotSignature:ctx.stableStringify(snapshot)};
+ const result=ctx.productionPackagingReviewConfirmedV1(snapshot,confirmation);
+ assert.equal(result.materials.Alternative,2);assert.equal(result.materials.Original,undefined);assert.equal(result.materials.Wax,20);
+ ctx.db.stock[1].qty=2;
+ assert.throws(()=>ctx.productionPackagingReviewConfirmedV1(ctx.productionPackagingSnapshotV1([orders[0]]),confirmation),/mudaram/);
+});
+test('packaging trial is opt-in and limited to the isolated preview',()=>{
+ const url='https://thqhyetvxledlgjdtmzp.supabase.co';
+ const ctx={isolatedPreviewConfig:{url},cloudCfg:()=>({url}),location:{hostname:'art-essencia-test.vercel.app',search:'?packagingTrial=1'},URLSearchParams,ArtEssenciaProductionPackagingV1:{},ArtEssenciaProductionPackagingReviewV1:{}};
+ vm.createContext(ctx);vm.runInContext(block(html,'function productionPackagingIsolatedV1(','function productionPendingRpcV20261202('),ctx);
+ assert.equal(ctx.productionPackagingPreviewEnabledV1(),true);
+ ctx.location.search='';assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
+ ctx.location.search='?packagingTrial=1';ctx.cloudCfg=()=>({url:'https://production.example'});assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
+});
