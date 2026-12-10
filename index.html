@@ -8270,6 +8270,23 @@ function filteredOrders(){
  return db.orders.filter(o=>{if(!completed(o))return false;const d=dashboardOrderPeriodDateV1831(o);return !!d&&d.getFullYear()===y&&(m===0||d.getMonth()+1===m)})
 }
 function knownLineCostV20261202(value){return (typeof value==='number'||(typeof value==='string'&&value.trim()!==''))&&Number.isFinite(Number(value))&&Number(value)>=0;}
+// Keep the accepted packaging and its historical price separate from the
+// actual packaging cost recorded by the confirmed production transaction.
+function orderPackagingCostActualV1(order,runs=(typeof db==='undefined'?[]:db.productionRuns)||[]){
+ const boxes=Number(order?.boxes)||0,planned=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,boxes);
+ const matching=runs.filter(r=>Array.isArray(r?.orders)&&r.orders.some(id=>String(id)===String(order?.id)));
+ const evidence=matching.filter(r=>Array.isArray(r.packagingChoicesV1)&&r.packagingChoicesV1.some(a=>String(a?.orderId)===String(order?.id))||Array.isArray(r.packagingAuditV1)&&r.packagingAuditV1.some(a=>String(a?.orderId)===String(order?.id)));
+ if(!evidence.length)return {status:'planned',cost:planned,planned};
+ const invalid=()=>({status:'invalid',cost:planned,planned});
+ if(matching.length!==1||evidence.length!==1)return invalid();
+ const r=evidence[0],choices=(r.packagingChoicesV1||[]).filter(a=>String(a?.orderId)===String(order?.id)),audit=(r.packagingAuditV1||[]).filter(a=>String(a?.orderId)===String(order?.id));
+ if(choices.length!==1||audit.length!==1)return invalid();
+ const a=audit[0],c=choices[0];
+ if(a.confirmed!==true||c.confirmed!==true||typeof a.original!=='string'||!a.original.trim()||typeof a.actual!=='string'||!a.actual.trim()||a.actual===a.original||c.original!==a.original||c.actual!==a.actual||a.original!==String(order?.box||'').trim()||!Number.isInteger(boxes)||boxes<=0||a.qty!==boxes||c.qty!==boxes||typeof a.unitCost!=='number'||!Number.isFinite(a.unitCost)||a.unitCost<0||typeof a.totalCost!=='number'||!Number.isFinite(a.totalCost)||Math.abs(a.totalCost-a.unitCost*boxes)>1e-7)return invalid();
+ // Audit is a frozen server result. Do not look up current stock cost or
+ // require its current name: stock names may be renamed after production.
+ return {status:'actual',cost:a.totalCost,planned,original:a.original,actual:a.actual,qty:a.qty,unitCost:a.unitCost,runId:r.id};
+}
 function dashboardLineCostComponentsV1769(line){
  const qty=Math.max(0,Number(line?.qty)||0),unitCost=Math.max(0,Number(line?.cost)||0);
  if(!line||['quote_discount','quote_adjustment'].includes(line.type))return {materials:0,labor:0,fixed:0,other:0,total:0,estimated:false};
@@ -8310,12 +8327,16 @@ function dashboardOrderCostComponentsV1769(order){
  const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:false,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
- const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
- const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
- const recordedMaterials=prod.found&&!prod.incomplete?prod.cost+(prod.includesPackaging?0:boxCost):null;
+ const packaging=orderPackagingCostActualV1(order),boxCost=packaging.cost;
+ const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+packaging.planned;
+ if(packaging.status==='invalid')missing=true;
+ // A substituted packaging is already inside the production consumption.
+ // Do not add the originally planned packaging a second time.
+ const includesPackaging=prod.includesPackaging||packaging.status==='actual';
+ const recordedMaterials=prod.found&&!prod.incomplete&&packaging.status!=='invalid'?prod.cost+(includesPackaging?0:boxCost):null;
  let usedProduction=false;
  if(recordedMaterials!==null&&!missing){
-   const snapshotMaterials=materials+boxCost,productionMaterials=prod.cost+(prod.includesPackaging?0:boxCost);
+   const snapshotMaterials=materials+boxCost,productionMaterials=recordedMaterials;
    const tolerance=Math.max(.05,snapshotMaterials*.05);
    if(snapshotMaterials>0&&Math.abs(productionMaterials-snapshotMaterials)<=tolerance){materials=productionMaterials;usedProduction=true;}
    else{materials=snapshotMaterials;estimated=true}
@@ -8562,10 +8583,11 @@ function calcOrder(o){
   if((Number(line?.qty)||0)>0&&(!knownLineCostV20261202(line?.cost)||(o?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0)))missingCost=true;
   return sum+(Number(line?.qty)||0)*(Number(line?.cost)||0);
  },0);
- const boxes=Math.max(0,Number(o?.boxes)||0),boxCost=Math.max(0,Number(o?.boxCostSnapshot)||0)*boxes;
+ const packagingActual=orderPackagingCostActualV1(o),boxCost=packagingActual.cost;
+ if(packagingActual.status==='invalid')missingCost=true;
  const cost=itemCost+boxCost,profit=total-cost;
  const qty=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:Math.max(0,Number(line?.qty)||0)),0);
- return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+ return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,packagingActual,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
 }
 function saleProductFilterOptionsV1754(){
  const products=(db.products||[]).filter(productUsableV1803),types=new Set(),tags=new Set(),collections=new Set();
@@ -9429,6 +9451,8 @@ function detachSharedProductionOrderV148(run,o){
  run.orders=(run.orders||[]).filter(orderId=>orderId!==o.id);
  if(run.orderMaterials)delete run.orderMaterials[o.id];
  if(run.orderProducts)delete run.orderProducts[o.id];
+ if(Array.isArray(run.packagingChoicesV1))run.packagingChoicesV1=run.packagingChoicesV1.filter(x=>String(x?.orderId)!==String(o.id));
+ if(Array.isArray(run.packagingAuditV1))run.packagingAuditV1=run.packagingAuditV1.filter(x=>String(x?.orderId)!==String(o.id));
  if(Array.isArray(run.orderInstructions))run.orderInstructions=run.orderInstructions.filter(x=>x?.orderId!==o.id);
  return !!exact;
 }
@@ -10894,6 +10918,7 @@ function showOrder(id){
  <div class="btnrow">${statusActionButtons(o)}</div>
  <div class="soft-note" style="margin-top:8px">Sequência recomendada: Pedido → Confirmada → Em produção → Pronta → Entregue.${onlineApprovalProductionMode()&&isOnline?' Em modo Produção, a confirmação exige pagamento integral.':''}</div>
  ${deliveredInfo}
+ ${c.packagingActual?.status==='actual'?`<div class="section-title">Embalagem utilizada na produção</div><div class="soft-note"><strong>Prevista:</strong> ${escapeHtml(c.packagingActual.original)}<br><strong>Utilizada:</strong> ${escapeHtml(c.packagingActual.actual)} · ${c.packagingActual.qty} un.<br><strong>Custo real:</strong> ${euro(c.packagingActual.cost)} · previsto ${euro(c.packagingActual.planned)}<br>Preço acordado preservado.</div>`:c.packagingActual?.status==='invalid'?'<div class="soft-note">Registo de embalagem por conciliar; margem não confirmada.</div>':''}
  ${onlineInfo}
  ${isOnline&&Array.isArray(o.thematicBoxes)&&o.thematicBoxes.length?`<div class="section-title">Conjuntos Temáticos</div>
  <div class="soft-note" style="line-height:1.7">${o.thematicBoxes.map((b,idx)=>{
