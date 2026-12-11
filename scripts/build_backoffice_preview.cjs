@@ -10,7 +10,7 @@ if (process.env.VERCEL_ENV === 'preview') {
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const orderPromoPermitted = ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211'].includes(env.VERCEL_GIT_COMMIT_REF)
+  const orderPromoPermitted = ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','feature/production-packaging-alternatives-20261209','fix/production-cloud-comparison-20261211'].includes(env.VERCEL_GIT_COMMIT_REF)
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
   const permitted = promoPermitted || orderPromoPermitted;
@@ -31,6 +31,17 @@ if (process.env.VERCEL_ENV === 'preview') {
     : '<p>Configuração de ensaio indisponível. Não introduzas credenciais da aplicação instalada.</p>');
   replaceOnce("cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');",
     "cloudUser=null;authGateShowV1880(error?.code==='invalid_credentials'?'Credenciais da conta de ensaio recusadas. Confirma a conta de teste.':navigator.onLine===false?'Sem ligação à internet.':error?.status===429?'Demasiadas tentativas. Tenta novamente mais tarde.':'Não foi possível validar a conta de ensaio. Confirma a ligação e a configuração.');");
+}
+
+// The repository remains disabled by default; only the explicitly authorized
+// production build on main can enable packaging substitutions. Preview flags
+// and local builds must never activate the official feature.
+if (process.env.VERCEL_ENV === 'production' &&
+    process.env.VERCEL_GIT_COMMIT_REF === 'main' &&
+    process.env.ARTESSENCIA_PACKAGING_RELEASE_1934 === '1') {
+  const marker = 'const productionPackagingReleaseV1=false;';
+  if (html.split(marker).length !== 2) throw Error('Missing unique packaging release marker');
+  html = html.replace(marker, 'const productionPackagingReleaseV1=true;');
 }
 
 // Only ship browser assets. Vercel packages the API functions separately.

@@ -17,7 +17,9 @@ test('nova encomenda não exige embalagem global',()=>{
 });
 test('custo do produto preservado e legado de embalagem não alterado',()=>{
  assert.match(html,/items:cart\.map\(x=>\(\{\.\.\.ensureLineDetailedCostSnapshotV1769/);
- assert.match(html,/const boxes=Math\.max\(0,Number\(o\?\.boxes\)\|\|0\),boxCost=Math\.max\(0,Number\(o\?\.boxCostSnapshot\)\|\|0\)\*boxes/);
+ assert.match(html,/const boxes=Number\(order\?\.boxes\)\|\|0,planned=Math\.max\(0,Number\(order\?\.boxCostSnapshot\)\|\|0\)\*Math\.max\(0,boxes\)/);
+ assert.match(html,/if\(!evidence\.length\)return \{status:'planned',cost:planned,planned\}/);
+ assert.match(html,/const packagingActual=orderPackagingCostActualV1\(o\),boxCost=packagingActual\.cost/);
  assert.match(html,/function orderPackagingStockNeedV1757\(o\)/);
  assert.match(html,/const pkg=orderPackagingStockNeedV1757\(o\);if\(pkg\)add\(pkg\.name,pkg\.qty\)/);
 });

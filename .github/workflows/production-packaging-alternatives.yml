@@ -1,0 +1,20 @@
+name: Production packaging alternatives
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  synthetic-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/production-packaging-alternatives-v1.test.cjs tests/production-packaging-review-v1.test.cjs tests/production-packaging-finance-v1.test.cjs tests/production-cloud-comparison-v1.test.cjs
+  browser-dialogs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: google-chrome --version
+      - run: python3 -m pip install --user playwright==1.57.0
+      - run: node tests/production-packaging-browser-v1.cjs

@@ -21,7 +21,7 @@ function setup(cost=null,marker='unknown',qty=1,source='direct_sale'){
  const db={orders:[order],cash:[cash],stock:[{id:'TEST',qty:5}],products:[],costMeta:{},productionRuns:[]};
  const note={};let saves=0,fail=false;
  const context=vm.createContext({db,window:{},document:{readyState:'loading',addEventListener(){},getElementById(id){return id==='fundsHistoryErrorV1'?note:null}},save(){saves++;return !fail},toast(){},normText:String,escapeHtml:String,escapeAttr:String});
- vm.runInContext(['knownLineCostV20261202','calcOrder','dashboardLineCostComponentsV1769','dashboardProductionMaterialCostV1769','dashboardOrderCostComponentsV1769','reportOrderFinanceV20261202'].map(extract).join('\n'),context);
+ vm.runInContext(['knownLineCostV20261202','orderPackagingCostActualV1','calcOrder','dashboardLineCostComponentsV1769','dashboardProductionMaterialCostV1769','dashboardOrderCostComponentsV1769','reportOrderFinanceV20261202'].map(extract).join('\n'),context);
  const anchor='window.renderFundsV1929=render;';
  assert.ok(funds.includes(anchor));
  vm.runInContext(funds.replace(anchor,'window.testFunds={saveHistoricalReview,paymentBreakdown,historicEditor,verifiedHistoricalOrders};'+anchor),context);
@@ -84,4 +84,12 @@ test('amendment preserves audit history and changes only the verified cost',()=>
 test('non-direct unknown remains blocked and changed quantity invalidates reconciliation',()=>{
  const x=setup(null,'unknown',1,'manual');x.submit();assert.equal(x.saves(),0);
  const y=setup();y.submit();y.line.qty=2;assert.equal(y.calc(y.order).missingCost,true);
+});
+
+test('legacy packaging cost is preserved during historical reconciliation',()=>{
+ const x=setup(5.07,'known');x.order.box='Original';x.order.boxes=2;x.order.boxCostSnapshot=1.25;
+ assert.equal(x.calc(x.order).boxCost,2.5);
+ assert.equal(x.calc(x.order).cost,7.57);
+ assert.equal(x.calc(x.order).packagingActual.status,'planned');
+ x.submit();assert.equal(x.note.textContent,'');assert.equal(x.calc(x.order).cost,7.57);
 });

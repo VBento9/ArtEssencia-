@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.235">
+<meta name="artessencia-version" content="1.9.236">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6539,7 +6539,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.235';
+const APP_VERSION='1.9.236';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6594,7 +6594,7 @@ function productionBlockedV1926(){return productionBusyV1926||!!productionPendin
 function productionOverlayV1926(message,retry=false){
  let box=document.getElementById('productionTransactionV1926');
  if(!box){box=document.createElement('div');box.id='productionTransactionV1926';box.setAttribute('role','alertdialog');box.setAttribute('aria-modal','true');box.style.cssText='position:fixed;inset:0;z-index:99998;background:#f5f0e9;display:grid;place-content:center;padding:24px;text-align:center;gap:16px';document.body.append(box)}
- box.replaceChildren();const title=document.createElement('h2');title.textContent=productionPendingV1926()?.kind==='ready_sale'?'Conclusão da venda direta':'Conclusão da produção';const text=document.createElement('p');text.textContent=message;box.append(title,text);
+ box.replaceChildren();const title=document.createElement('h2');title.textContent=productionPendingV1926()?.kind==='production_packaging_reverse'?'Reversão da produção':productionPendingV1926()?.kind==='ready_sale'?'Conclusão da venda direta':'Conclusão da produção';const text=document.createElement('p');text.textContent=message;box.append(title,text);
  if(retry){const btn=document.createElement('button');btn.className='btn';btn.textContent='Verificar e concluir';btn.onclick=()=>resumeProductionV1926();box.append(btn);btn.focus()}
 }
 function showLocalSaveRecoveryV1926(){
@@ -6629,14 +6629,70 @@ async function completeProductionAtomicV1926(run,orders){
   }
   const snapshots=orders.map(order=>{const row=remoteOrders.find(r=>r.id===order._rid);if(!row||productionComparableV1926(row.data)!==productionComparableV1926(order))throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');return row});
   const used=new Map();for(const order of orders)for(const line of order.items||[]){if(productionLineIgnoredV148(line))continue;const product=productionProductForLineV130(line);const row=remoteProducts.find(r=>r.id===product?._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(product,'product'))throw new Error('Um produto mudou ou ainda não está sincronizado. Recebe os dados da Cloud.');used.set(row.id,row)}
-  const pending={userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
+  const substitution=Array.isArray(run.packagingChoicesV1)&&run.packagingChoicesV1.length>0;
+  if(substitution&&!productionPackagingPreviewEnabledV1())throw new Error('Embalagens alternativas não estão ativadas neste ambiente.');
+  const pending={...(substitution?{kind:'production_packaging'}:{}),userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
   // Persist before issuing the RPC: a lost response/restart must reuse this id.
   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify(pending));
  }catch(error){document.getElementById('productionTransactionV1926')?.remove();toast(error.message||'Não foi possível preparar a produção');return false}
  finally{productionBusyV1926=false}
  return resumeProductionV1926();
 }
+function productionPackagingIsolatedV1(){
+ return typeof isolatedPreviewConfig!=='undefined'&&isolatedPreviewConfig?.url==='https://thqhyetvxledlgjdtmzp.supabase.co'&&cloudCfg().url===isolatedPreviewConfig.url&&typeof location!=='undefined'&&/^art-essencia-.+\.vercel\.app$/i.test(location.hostname);
+}
+function productionPackagingOfficialV1(){
+ return typeof isolatedPreviewConfig!=='undefined'&&isolatedPreviewConfig===null&&cloudCfg().url==='https://ihtsonqnnlrxvorfrarl.supabase.co'&&typeof location!=='undefined'&&location.protocol==='https:';
+}
+function productionPackagingPreviewEnabledV1(){
+ const allowed=(productionPackagingOfficialV1()&&typeof productionPackagingReleaseV1!=='undefined'&&productionPackagingReleaseV1===true)||(productionPackagingIsolatedV1()&&new URLSearchParams(location.search).get('packagingTrial')==='1');
+ return allowed&&!!globalThis.ArtEssenciaProductionPackagingV1&&!!globalThis.ArtEssenciaProductionPackagingReviewV1;
+}
+function productionPackagingReversalResponseV1(data,pending){
+ const st=data?.state?.data,id=pending.args.p_run_id;
+ const archive=st?.settings?.productionPackagingReversalsV1;
+ if(!Array.isArray(archive)||!Array.isArray(st?.productionRuns)||st.productionRuns.some(r=>r.id===id)||!Array.isArray(pending.orderIds))return false;
+ const matches=archive.filter(a=>a.run?.id===id&&a.reason===pending.args.p_reason);
+ if(matches.length!==1||stableStringify([...(matches[0].run.orders||[])].sort())!==stableStringify([...pending.orderIds].sort()))return false;
+ return pending.orderIds.every(id=>data.orders.filter(r=>r.data?.id===id&&r.status===r.data.status).length===1);
+}
+function requestProductionPackagingReversalV1(run){
+ if(document.getElementById('productionPackagingReverseDialogV1'))return Promise.resolve(null);
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');d.id='productionPackagingReverseDialogV1';d.setAttribute('aria-labelledby','productionPackagingReverseTitleV1');d.style.cssText='width:min(560px,calc(100vw - 28px));max-height:90dvh;overflow:auto;padding:20px;border-radius:14px;box-sizing:border-box';
+  d.innerHTML='<form><h2 id="productionPackagingReverseTitleV1">Corrigir conclusão de produção</h2><p data-orders></p><p>Esta ação reverte a sessão completa. Utiliza-a apenas se a conclusão foi registada por engano e todos os materiais continuam fisicamente disponíveis.</p><label>Justificação<textarea name="reason" required minlength="5" maxlength="500" style="width:100%;box-sizing:border-box"></textarea></label><p><label><input name="physical" type="checkbox" required> Confirmo que os materiais não foram consumidos e podem ser repostos no stock.</label></p><div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn">Confirmar reversão</button></div></form>';
+  const f=d.querySelector('form');d.querySelector('[data-orders]').textContent='Encomendas abrangidas: '+(run.orders||[]).join(' · ');
+  let result=null;f.querySelector('[type=button]').onclick=()=>d.close();
+  f.addEventListener('submit',e=>{e.preventDefault();const reason=f.elements.reason.value.trim();if(reason.length<5||!f.elements.physical.checked)return;result=reason;d.close()});
+  d.addEventListener('close',()=>{d.remove();resolve(result)},{once:true});document.body.append(d);d.showModal();
+ });
+}
+async function reverseProductionPackagingV1(runId){
+ if(!productionPackagingPreviewEnabledV1()||productionBlockedV1926())return false;
+ if(navigator.onLine===false)return toast('Liga a internet antes de reverter a produção.');
+ const run=(db.productionRuns||[]).find(r=>r.id===runId&&r.packagingChoicesV1?.length);
+ if(!run)return toast('Sessão de produção indisponível.');
+ const signature=stableStringify(run),reason=await requestProductionPackagingReversalV1(run);
+ if(!reason||productionBlockedV1926()||!productionPackagingPreviewEnabledV1())return false;
+ if(cloudBusy||cloudPushRunning||cloudHydrating||!cloudStartupDone)return toast('Aguarda a sincronização antes de reverter a produção.');
+ relDetectChangedOrders();
+ if(cloudMeta().dirty||cloudMeta().conflict||localStorage.getItem(REL_DIRTY)==='1'||relOrderPendingSet().size)return toast('Existem alterações por sincronizar. Revê a sessão após sincronizar.');
+ productionBusyV1926=true;productionOverlayV1926('A validar a sessão antes de reverter…');
+ try{
+  const user=await ensureCloudSession();if(!user)throw new Error('Inicia sessão na Cloud.');
+  const state=await fetchCloudRowAuthoritative(user);
+  if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw new Error('O stock mudou. Recebe os dados da Cloud e revê a sessão.');
+  const remote=state.data?.productionRuns?.find(r=>r.id===runId);
+  if(!remote||stableStringify(remote)!==signature)throw new Error('A sessão mudou. Revê a produção antes de confirmar.');
+  const pending={kind:'production_packaging_reverse',userId:user.id,orderIds:[...remote.orders],args:{p_revision:state.revision,p_run_id:runId,p_reason:reason,p_confirmed:true,p_device:getDeviceId()}};
+  localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify(pending));
+ }catch(error){document.getElementById('productionTransactionV1926')?.remove();toast(error.message||'Não foi possível preparar a reversão.');return false}
+ finally{productionBusyV1926=false}
+ return resumeProductionV1926();
+}
 function productionPendingRpcV20261202(pending){
+ if(pending.kind==='production_packaging_reverse')return 'artessencia_reverse_production_packaging_v1';
+ if(pending.kind==='production_packaging')return 'artessencia_complete_production_packaging_v1';
  if(pending.kind==='ready_sale'){
   if(pending.rpcVersion===3)return 'artessencia_commit_fragrance_sale_v1';
   const version=pending.rpcVersion===2?'v2':'v1';
@@ -6652,6 +6708,7 @@ async function resumeProductionV1926(){
  try{
   const user=await ensureCloudSession();if(!user||user.id!==pending.userId)throw new Error('Inicia sessão com a conta que iniciou esta operação.');
   if(navigator.onLine===false)throw new Error('Sem internet. Liga a rede e volta a verificar.');
+  if(['production_packaging','production_packaging_reverse'].includes(pending.kind)&&!(productionPackagingIsolatedV1()||productionPackagingOfficialV1()))throw new Error('Retoma esta operação no ambiente autorizado onde foi iniciada.');
   const {data,error}=await cloudClient.rpc(productionPendingRpcV20261202(pending),pending.args);
   if(error){
    if(pending.kind==='ready_sale'&&['55P03','57014'].includes(error.code)){
@@ -6659,25 +6716,29 @@ async function resumeProductionV1926(){
     productionOverlayV1926(message+' Aguarda um momento e escolhe Verificar e concluir. Será usado o mesmo identificador de venda.',true);
     return false;
    }
+   if(['production_packaging','production_packaging_reverse'].includes(pending.kind)&&error.code==='PGRST202'){
+    localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
+    toast('Função de embalagens ainda não instalada no ensaio. Nenhum stock foi alterado.');return false;
+   }
    // These are explicit PostgreSQL rejections: the transaction rolled back.
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
     localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
-    const operation=pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
+    const operation=pending.kind==='production_packaging_reverse'?'Reversão':pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
     const reasons={INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
     toast(operation+(pending.kind==='ready_stock'?' não concluído. ':' não concluída. ')+(reasons[error.message]||error.message||'Dados alterados na Cloud.')+' Recebe os dados da Cloud e revê o registo.');return false;
    }
    throw new Error(error.message||'A Cloud não confirmou o resultado.');
   }
-  if(!data?.state?.data||data.state.user_id!==user.id||!Array.isArray(data.orders)||(pending.kind==='ready_sale'?!data.orders.some(r=>r.id===pending.args.p_order._rid):!data.state.data.productionRuns?.some(r=>r.id===pending.args.p_run.id)))throw new Error('Resposta incompleta. É necessário verificar novamente.');
+  if(!data?.state?.data||data.state.user_id!==user.id||!Array.isArray(data.orders)||(pending.kind==='production_packaging_reverse'?!productionPackagingReversalResponseV1(data,pending):pending.kind==='ready_sale'?!data.orders.some(r=>r.id===pending.args.p_order._rid):!data.state.data.productionRuns?.some(r=>r.id===pending.args.p_run.id)))throw new Error('Resposta incompleta. É necessário verificar novamente.');
   committed=true;
   // Apply only the authoritative transaction response; never optimistically consume stock.
   CLOUD_OPERATIONAL_KEYS_V139.forEach(key=>{if(data.state.data[key]!==undefined)db[key]=relClone(data.state.data[key])});
-  for(const row of data.orders){const index=db.orders.findIndex(o=>o._rid===row.id||o.id===row.data.id);const value={...(index>=0?db.orders[index]:{}),...row.data,_rid:row.id,status:row.status};if(index<0)db.orders.push(value);else db.orders[index]=value;relClearOrderPending(value);relShadowRememberOrder(value)}
+  for(const row of data.orders){const index=db.orders.findIndex(o=>o._rid===row.id||o.id===row.data.id);const value={...(index>=0?db.orders[index]:{}),...row.data,_rid:row.id,status:row.status};if(pending.kind==='production_packaging_reverse'&&!Object.prototype.hasOwnProperty.call(row.data,'readyAt'))delete value.readyAt;if(index<0)db.orders.push(value);else db.orders[index]=value;relClearOrderPending(value);relShadowRememberOrder(value)}
   localStorage.setItem(KEY,JSON.stringify(db));saveConfirmedShadow(data.state);
   setCloudMeta({baseRevision:Number(data.state.revision),remoteRevision:Number(data.state.revision),lastCloudAt:data.state.updated_at,lastSync:new Date().toISOString(),dirty:false,verified:true,conflict:false});
   localStorage.removeItem(REL_DIRTY);localStorage.removeItem(PRODUCTION_PENDING_V1926);
-  document.getElementById('productionTransactionV1926')?.remove();renderAll();toast(pending.kind==='ready_sale'?'Venda/devolução confirmada na Cloud':pending.kind==='ready_stock'?'Peças prontas registadas na Cloud':'Produção confirmada na Cloud · stock descontado · encomendas Prontas');return true;
- }catch(error){productionOverlayV1926((committed?'A operação ficou confirmada na Cloud, mas a cópia local não foi guardada. ':'O resultado ainda não foi confirmado. ')+(error.message||'Tenta novamente.')+' Verificar novamente não desconta o stock duas vezes.',true);return false}
+  document.getElementById('productionTransactionV1926')?.remove();renderAll();toast(pending.kind==='production_packaging_reverse'?'Reversão confirmada na Cloud · stock reposto':pending.kind==='ready_sale'?'Venda/devolução confirmada na Cloud':pending.kind==='ready_stock'?'Peças prontas registadas na Cloud':'Produção confirmada na Cloud · stock descontado · encomendas Prontas');return true;
+ }catch(error){productionOverlayV1926((committed?'A operação ficou confirmada na Cloud, mas a cópia local não foi guardada. ':'O resultado ainda não foi confirmado. ')+(error.message||'Tenta novamente.')+' Verificar novamente não altera o stock duas vezes.',true);return false}
  finally{productionBusyV1926=false}
 }
 
@@ -8276,6 +8337,23 @@ function filteredOrders(){
  return db.orders.filter(o=>{if(!completed(o))return false;const d=dashboardOrderPeriodDateV1831(o);return !!d&&d.getFullYear()===y&&(m===0||d.getMonth()+1===m)})
 }
 function knownLineCostV20261202(value){return (typeof value==='number'||(typeof value==='string'&&value.trim()!==''))&&Number.isFinite(Number(value))&&Number(value)>=0;}
+// Keep the accepted packaging and its historical price separate from the
+// actual packaging cost recorded by the confirmed production transaction.
+function orderPackagingCostActualV1(order,runs=(typeof db==='undefined'?[]:db.productionRuns)||[]){
+ const boxes=Number(order?.boxes)||0,planned=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,boxes);
+ const matching=runs.filter(r=>Array.isArray(r?.orders)&&r.orders.some(id=>String(id)===String(order?.id)));
+ const evidence=matching.filter(r=>Array.isArray(r.packagingChoicesV1)&&r.packagingChoicesV1.some(a=>String(a?.orderId)===String(order?.id))||Array.isArray(r.packagingAuditV1)&&r.packagingAuditV1.some(a=>String(a?.orderId)===String(order?.id)));
+ if(!evidence.length)return {status:'planned',cost:planned,planned};
+ const invalid=()=>({status:'invalid',cost:planned,planned});
+ if(matching.length!==1||evidence.length!==1)return invalid();
+ const r=evidence[0],choices=(r.packagingChoicesV1||[]).filter(a=>String(a?.orderId)===String(order?.id)),audit=(r.packagingAuditV1||[]).filter(a=>String(a?.orderId)===String(order?.id));
+ if(choices.length!==1||audit.length!==1)return invalid();
+ const a=audit[0],c=choices[0];
+ if(a.confirmed!==true||c.confirmed!==true||typeof a.original!=='string'||!a.original.trim()||typeof a.actual!=='string'||!a.actual.trim()||a.actual===a.original||c.original!==a.original||c.actual!==a.actual||a.original!==String(order?.box||'').trim()||!Number.isInteger(boxes)||boxes<=0||a.qty!==boxes||c.qty!==boxes||typeof a.unitCost!=='number'||!Number.isFinite(a.unitCost)||a.unitCost<0||typeof a.totalCost!=='number'||!Number.isFinite(a.totalCost)||Math.abs(a.totalCost-a.unitCost*boxes)>1e-7)return invalid();
+ // Audit is a frozen server result. Do not look up current stock cost or
+ // require its current name: stock names may be renamed after production.
+ return {status:'actual',cost:a.totalCost,planned,original:a.original,actual:a.actual,qty:a.qty,unitCost:a.unitCost,runId:r.id};
+}
 function dashboardLineCostComponentsV1769(line){
  const qty=Math.max(0,Number(line?.qty)||0),unitCost=Math.max(0,Number(line?.cost)||0);
  if(!line||['quote_discount','quote_adjustment'].includes(line.type))return {materials:0,labor:0,fixed:0,other:0,total:0,estimated:false};
@@ -8316,12 +8394,16 @@ function dashboardOrderCostComponentsV1769(order){
  const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:false,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
- const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
- const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
- const recordedMaterials=prod.found&&!prod.incomplete?prod.cost+(prod.includesPackaging?0:boxCost):null;
+ const packaging=orderPackagingCostActualV1(order),boxCost=packaging.cost;
+ const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+packaging.planned;
+ if(packaging.status==='invalid')missing=true;
+ // A substituted packaging is already inside the production consumption.
+ // Do not add the originally planned packaging a second time.
+ const includesPackaging=prod.includesPackaging||packaging.status==='actual';
+ const recordedMaterials=prod.found&&!prod.incomplete&&packaging.status!=='invalid'?prod.cost+(includesPackaging?0:boxCost):null;
  let usedProduction=false;
  if(recordedMaterials!==null&&!missing){
-   const snapshotMaterials=materials+boxCost,productionMaterials=prod.cost+(prod.includesPackaging?0:boxCost);
+   const snapshotMaterials=materials+boxCost,productionMaterials=recordedMaterials;
    const tolerance=Math.max(.05,snapshotMaterials*.05);
    if(snapshotMaterials>0&&Math.abs(productionMaterials-snapshotMaterials)<=tolerance){materials=productionMaterials;usedProduction=true;}
    else{materials=snapshotMaterials;estimated=true}
@@ -8568,10 +8650,11 @@ function calcOrder(o){
   if((Number(line?.qty)||0)>0&&(!knownLineCostV20261202(line?.cost)||(o?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0)))missingCost=true;
   return sum+(Number(line?.qty)||0)*(Number(line?.cost)||0);
  },0);
- const boxes=Math.max(0,Number(o?.boxes)||0),boxCost=Math.max(0,Number(o?.boxCostSnapshot)||0)*boxes;
+ const packagingActual=orderPackagingCostActualV1(o),boxCost=packagingActual.cost;
+ if(packagingActual.status==='invalid')missingCost=true;
  const cost=itemCost+boxCost,profit=total-cost;
  const qty=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:Math.max(0,Number(line?.qty)||0)),0);
- return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+ return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,packagingActual,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
 }
 function saleProductFilterOptionsV1754(){
  const products=(db.products||[]).filter(productUsableV1803),types=new Set(),tags=new Set(),collections=new Set();
@@ -8817,6 +8900,7 @@ async function deleteTestOrder(id){
  if(!o)return;
  if(!canDeleteTestOrder(o))return toast('A limpeza de testes só está disponível para encomendas WEB- em modo Testes');
  const runs=testOrderProductionRuns(id);
+ if(runs.some(r=>r.packagingChoicesV1?.length))return toast('A reversão de produções com embalagens alternativas ainda está em validação.');
  const exclusiveRuns=runs.filter(r=>(r.orders||[]).length===1);
  const sharedRuns=runs.filter(r=>(r.orders||[]).length>1);
  const cashCount=(db.cash||[]).filter(x=>x.orderId===id).length;
@@ -9162,6 +9246,7 @@ async function deleteOrderPermanent(id){
  if(!canPermanentlyDeleteOrder(o))return toast('Eliminação definitiva disponível apenas para encomendas manuais AS-');
 
  const runs=orderProductionRuns(id);
+ if(runs.some(r=>r.packagingChoicesV1?.length))return toast('A reversão de produções com embalagens alternativas ainda está em validação.');
  const exclusiveRuns=runs.filter(r=>(r.orders||[]).length===1);
  const sharedRuns=runs.filter(r=>(r.orders||[]).length>1);
  const cashMoves=(db.cash||[]).filter(x=>x.orderId===id);
@@ -9435,6 +9520,8 @@ function detachSharedProductionOrderV148(run,o){
  run.orders=(run.orders||[]).filter(orderId=>orderId!==o.id);
  if(run.orderMaterials)delete run.orderMaterials[o.id];
  if(run.orderProducts)delete run.orderProducts[o.id];
+ if(Array.isArray(run.packagingChoicesV1))run.packagingChoicesV1=run.packagingChoicesV1.filter(x=>String(x?.orderId)!==String(o.id));
+ if(Array.isArray(run.packagingAuditV1))run.packagingAuditV1=run.packagingAuditV1.filter(x=>String(x?.orderId)!==String(o.id));
  if(Array.isArray(run.orderInstructions))run.orderInstructions=run.orderInstructions.filter(x=>x?.orderId!==o.id);
  return !!exact;
 }
@@ -9611,6 +9698,11 @@ function renderProduction(){
  const stockBox=document.getElementById('productionStockCheck');if(stockBox){stockBox.innerHTML=blocked?'<div class="empty prod-warning">Verificação bloqueada enquanto existirem produtos por localizar ou fichas técnicas em falta.</div>':needEntries.length?needEntries.map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',committedToDate=Number(committed[name])||0,prior=Math.max(0,committedToDate-(Number(need)||0)),availableAfterPrior=Math.max(0,have-prior),ok=!!x&&availableAfterPrior+1e-9>=need;return `<div class="prod-stock-line ${ok?'':'prod-stock-missing'}"><div><strong>${escapeHtml(name)}</strong><small>Hoje precisa ${productionFmtQtyV12632(need)} ${escapeHtml(unit)} · já comprometido antes/até à data ${productionFmtQtyV12632(prior)} ${escapeHtml(unit)}</small></div><div class="prod-stock-right"><strong>${productionFmtQtyV12632(availableAfterPrior)} ${escapeHtml(unit)} disponíveis</strong><span class="badge ${ok?'ok':'bad'}">${ok?'OK':'FALTA'}</span></div></div>`}).join(''):(ords.length?'<div class="empty">Esta produção não tem materiais para descontar.</div>':'<div class="empty">Sem necessidades de stock para esta data.</div>');}
  const pk=document.getElementById('productionPackaging');if(pk)pk.innerHTML=Object.keys(packs).length?`<div class="prod-recipe-head"><span>Total de embalagens</span><strong>${packTotal}</strong></div>${Object.entries(packs).map(([n,q])=>`<div class="prod-line"><span>${escapeHtml(n)}</span><strong>${q} un.</strong></div>`).join('')}`:'<div class="empty">Sem embalagens previstas.</div>';
  const runs=(db.productionRuns||[]).filter(r=>(r.deliveryDateV1||r.date)===d&&r.kind!=='ready_stock'),hist=document.getElementById('productionHistory');if(hist)hist.innerHTML=runs.length?runs.map((r,i)=>`<div class="prod-history"><div><strong>Sessão ${i+1}</strong><small>${(r.orders||[]).map(escapeHtml).join(', ')}</small><small>Data real de produção: ${escapeHtml(r.actualProductionDateV1===r.date&&r.actualProductionDateV1?r.date:'Não registada (sessão antiga)')}</small><small>Prazo de entrega: ${escapeHtml(r.deliveryDateV1||'Não confirmado · filtro antigo '+(r.date||'—'))}</small><small>Registo guardado: ${escapeHtml(r.createdAt?new Date(r.createdAt).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}):'Não registado')}</small></div><div><strong>${r.total||0} un.</strong></div></div>`).join(''):'<div class="empty">Sem sessões associadas a este prazo de entrega.</div>';
+ if(hist&&typeof productionPackagingPreviewEnabledV1==='function'&&productionPackagingPreviewEnabledV1()){
+  const cards=hist.querySelectorAll('.prod-history');
+  runs.forEach((r,i)=>{if(!r.packagingChoicesV1?.length||!cards[i])return;const btn=document.createElement('button');btn.className='btn';btn.textContent='Corrigir conclusão';btn.onclick=()=>reverseProductionPackagingV1(r.id);cards[i].append(btn)});
+  for(const a of db.settings?.productionPackagingReversalsV1||[]){const r=a.run;if(!r||(r.deliveryDateV1||r.date)!==d)continue;const item=document.createElement('p');item.className='soft-note';item.textContent='Sessão revertida · '+(r.orders||[]).join(' · ')+' · '+String(a.reason||'');hist.append(item);}
+ }
  renderProductionDailyCenterV12653(d)
 }
 function setStockSaveStateV143(type,title,detail){
@@ -10900,6 +10992,7 @@ function showOrder(id){
  <div class="btnrow">${statusActionButtons(o)}</div>
  <div class="soft-note" style="margin-top:8px">Sequência recomendada: Pedido → Confirmada → Em produção → Pronta → Entregue.${onlineApprovalProductionMode()&&isOnline?' Em modo Produção, a confirmação exige pagamento integral.':''}</div>
  ${deliveredInfo}
+ ${c.packagingActual?.status==='actual'?`<div class="section-title">Embalagem utilizada na produção</div><div class="soft-note"><strong>Prevista:</strong> ${escapeHtml(c.packagingActual.original)}<br><strong>Utilizada:</strong> ${escapeHtml(c.packagingActual.actual)} · ${c.packagingActual.qty} un.<br><strong>Custo real:</strong> ${euro(c.packagingActual.cost)} · previsto ${euro(c.packagingActual.planned)}<br>Preço acordado preservado.</div>`:c.packagingActual?.status==='invalid'?'<div class="soft-note">Registo de embalagem por conciliar; margem não confirmada.</div>':''}
  ${onlineInfo}
  ${isOnline&&Array.isArray(o.thematicBoxes)&&o.thematicBoxes.length?`<div class="section-title">Conjuntos Temáticos</div>
  <div class="soft-note" style="line-height:1.7">${o.thematicBoxes.map((b,idx)=>{
@@ -13747,24 +13840,65 @@ function requestProductionActualDateV1(orders,delivery){
   d.addEventListener('close',()=>{d.remove();resolve(result)},{once:true});document.body.append(d);d.showModal();input.focus();
  });
 }
+// Preview-only adapter: derive recipe demand without counting the original box twice.
+function productionPackagingSnapshotV1(orders){
+ const selected=new Set(orders.map(o=>String(o.id))),done=orderAlreadyProducedIds();
+ const other=(db.orders||[]).filter(o=>!selected.has(String(o.id))&&!done.has(o.id)&&['Confirmada','Confirmado','Em produção','Produção'].includes(o.status));
+ if(productionUnresolvedLinesV148(other).length||productionMissingRecipesV1757(other).length)throw new Error('Existem compromissos de materiais por validar noutras encomendas.');
+ const orderRecipeNeeds=Object.create(null),committed=Object.create(null);
+ for(const o of orders){
+  const n=productionNeedsSnapshotV148(productionOrderNeedsV12632(o)),pkg=orderPackagingStockNeedV1757(o);
+  if(pkg){const left=(n[pkg.name]||0)-pkg.qty;if(left < -1e-8)throw new Error('Consumo de embalagem incoerente.');if(left>1e-8)n[pkg.name]=left;else delete n[pkg.name];}
+  orderRecipeNeeds[o.id]=n;
+ }
+ for(const o of other)for(const [name,qty] of Object.entries(productionOrderNeedsV12632(o)))committed[name]=(committed[name]||0)+qty;
+ return {orders:orders.map(o=>({id:o.id,box:o.box,boxes:o.boxes,thematicBoxes:o.thematicBoxes||[]})),packaging:db.packaging||[],stock:db.stock||[],orderRecipeNeeds,committed};
+}
+function productionPackagingReviewConfirmedV1(snapshot,confirmation){
+ if(!confirmation||confirmation.snapshotSignature!==stableStringify(snapshot)||!Array.isArray(confirmation.choices)||!confirmation.choices.length)throw new Error('O stock ou os compromissos mudaram. Revê a seleção.');
+ const choices=Object.create(null);
+ for(const c of confirmation.choices){if(c.confirmed!==true||Object.prototype.hasOwnProperty.call(choices,c.orderId))throw new Error('Seleção de embalagem inválida.');choices[c.orderId]=c.actual;}
+ const review=globalThis.ArtEssenciaProductionPackagingV1.reviewBatch({...snapshot,choices});
+ const canonical=review.audit.map(a=>({orderId:a.orderId,original:a.original,actual:a.actual,qty:a.qty,confirmed:true}));
+ if(!review.ready||stableStringify(canonical)!==stableStringify(confirmation.choices))throw new Error('Seleção de embalagem por confirmar.');
+ return review;
+}
 async function consumeProduction(confirmation=null){
  if(productionPendingV1926())return resumeProductionV1926();
  if(productionBusyV1926)return;
  const d=prodDate.value||todayISO(),done=orderAlreadyProducedIds(),ords=db.orders.filter(o=>o.delivery===d&&['Em produção','Produção'].includes(o.status)&&!done.has(o.id));if(!ords.length)return toast('Sem encomendas em produção para concluir');
  const unresolved=productionUnresolvedLinesV148(ords);if(unresolved.length)return toast('Produção bloqueada — produto não encontrado no catálogo: '+unresolved.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const products=new Map();ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name,cur=products.get(key)||{p,name:p?.name||line.name||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);products.set(key,cur)}));const manufactured=[...products.values()].filter(x=>x.p&&productManufacturedV130(x.p)),missing=productionMissingRecipesV1757(ords);if(missing.length)return toast('Produção bloqueada — falta a ficha técnica de: '+missing.map(x=>x.name+' ('+x.orderId+')').join(' · '));
- const needs={},addNeed=(n,q)=>needs[n]=(needs[n]||0)+(Number(q)||0);ords.forEach(o=>Object.entries(productionOrderNeedsV12632(o)).forEach(([name,qty])=>addNeed(name,qty)));const committed=productionOtherCommitmentsV20261021(d,ords);const shortages=Object.entries(needs).filter(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,prior=Math.max(0,Number(committed[name])||0);return !x||have-prior+1e-9<need});if(shortages.length){const msg=shortages.slice(0,5).map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',prior=Math.max(0,Number(committed[name])||0),available=Math.max(0,have-prior);return name+': precisa '+Number(need).toLocaleString('pt-PT')+' '+unit+', disponível após compromissos '+available.toLocaleString('pt-PT')+' '+unit}).join(' · ');return toast('Produção bloqueada — stock comprometido/insuficiente. '+msg)}
+ const needs={},addNeed=(n,q)=>needs[n]=(needs[n]||0)+(Number(q)||0);ords.forEach(o=>Object.entries(productionOrderNeedsV12632(o)).forEach(([name,qty])=>addNeed(name,qty)));const committed=productionOtherCommitmentsV20261021(d,ords);const shortages=Object.entries(needs).filter(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,prior=Math.max(0,Number(committed[name])||0);return !x||have-prior+1e-9<need});
+ let packagingReview=null;
+ const packagingEnabled=typeof productionPackagingPreviewEnabledV1==='function'&&productionPackagingPreviewEnabledV1();
+ if(confirmation?.packaging&&!packagingEnabled)return toast('Ensaio de embalagens indisponível.');
+ if(packagingEnabled&&(confirmation?.packaging||ords.some(o=>{const name=String(o.box||'').trim();return name&&Number(o.boxes)>0&&(shortages.some(([n])=>n===name)||(!stockByName(name)&&(db.packaging||[]).some(p=>p.name===name)));}))){
+  try{
+   const snapshot=productionPackagingSnapshotV1(ords),snapshotSignature=stableStringify(snapshot);
+   if(!confirmation?.packaging){
+    const proposal=await globalThis.ArtEssenciaProductionPackagingReviewV1.request(snapshot);
+    if(!proposal||!proposal.choices.length)return false;
+    return consumeProduction({packaging:{choices:proposal.choices,snapshotSignature}});
+   }
+   packagingReview=productionPackagingReviewConfirmedV1(snapshot,confirmation.packaging);
+   for(const name of Object.keys(needs))delete needs[name];
+   Object.assign(needs,packagingReview.materials);
+  }catch(error){return toast(error.message||'Não foi possível validar embalagens.');}
+ }
+ if(!packagingReview&&shortages.length){const msg=shortages.slice(0,5).map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',prior=Math.max(0,Number(committed[name])||0),available=Math.max(0,have-prior);return name+': precisa '+Number(need).toLocaleString('pt-PT')+' '+unit+', disponível após compromissos '+available.toLocaleString('pt-PT')+' '+unit}).join(' · ');return toast('Produção bloqueada — stock comprometido/insuficiente. '+msg)}
  const signature=stableStringify({delivery:d,orders:ords.map(o=>productionComparableV1926(o)),needs});
- if(!confirmation){
+ if(!confirmation?.actualDate){
   const actualDate=await requestProductionActualDateV1(ords,d);
   if(!actualDate)return false;
-  return consumeProduction({actualDate,signature});
+  return consumeProduction({...(confirmation||{}),actualDate,signature});
  }
  if(confirmation.signature!==signature)return toast('As encomendas ou os materiais mudaram. Revê e confirma novamente.');
  if(!validProductionActualDateV1(confirmation.actualDate))return toast('A data real de produção não pode ser futura.');
- const orderMaterials={},orderProducts={};ords.forEach(o=>{orderMaterials[o.id]=productionNeedsSnapshotV148(productionOrderNeedsV12632(o));orderProducts[o.id]=(o.items||[]).filter(line=>!productionLineIgnoredV148(line)).map(line=>({code:line.code||'',name:line.name||'',qty:Number(line.qty)||0}))});
+ const orderMaterials={},orderProducts={};ords.forEach(o=>{orderMaterials[o.id]=productionNeedsSnapshotV148(packagingReview?packagingReview.orderMaterials[o.id]:productionOrderNeedsV12632(o));orderProducts[o.id]=(o.items||[]).filter(line=>!productionLineIgnoredV148(line)).map(line=>({code:line.code||'',name:line.name||'',qty:Number(line.qty)||0}))});
  const runId=uid('PROD');const total=ords.reduce((sum,o)=>sum+calcOrder(o).qty,0);const materialUnitCosts={};let materialCostTotal=0;Object.entries(needs).forEach(([name,need])=>{const uc=materialUnitCost(name);materialUnitCosts[name]=uc;materialCostTotal+=(Number(need)||0)*uc});
  const run={id:runId,date:confirmation.actualDate,actualProductionDateV1:confirmation.actualDate,deliveryDateV1:d,createdAt:new Date().toISOString(),total,batches:0,orders:ords.map(o=>o.id),materials:{...needs},orderMaterials,orderProducts,materialUnitCosts,materialCostTotal,materialCostSnapshotAt:new Date().toISOString(),products:[...products.values()].map(x=>({code:x.p?.code||'',name:x.name,qty:x.qty,productionType:productProductionTypeV130(x.p)})),orderInstructions:ords.map(o=>({orderId:o.id,instructions:productionOrderInstructionsV136(o)})),missing:[]};
+ if(packagingReview)run.packagingChoicesV1=confirmation.packaging.choices;
  return completeProductionAtomicV1926(run,ords);
 
 }
@@ -16191,6 +16325,7 @@ function ensureQuotePaymentModel(){(db.quotes||[]).forEach(q=>{if(!q.paymentTerm
 
 const ARTESSENCIA_SUPABASE_V1421={url:'https://ihtsonqnnlrxvorfrarl.supabase.co',key:'sb_publishable_bBAzr698eotgn-QCq0kKWQ_szVceK5x',projectRef:'ihtsonqnnlrxvorfrarl'};
 const isolatedPreviewConfig=null; // Replaced only by the Vercel preview build.
+const productionPackagingReleaseV1=false; // Activated only by an expressly authorized production build.
 function cloudCfg(){try{const saved=JSON.parse(localStorage.getItem(CLOUD_CFG));if(isolatedPreviewConfig)return {...isolatedPreviewConfig,email:saved?.url===isolatedPreviewConfig.url?saved.email||'':''};return saved||{url:ARTESSENCIA_SUPABASE_V1421.url,key:ARTESSENCIA_SUPABASE_V1421.key,email:''}}catch(e){return isolatedPreviewConfig||{url:ARTESSENCIA_SUPABASE_V1421.url,key:ARTESSENCIA_SUPABASE_V1421.key,email:''}}}
 function cloudMeta(){
  try{
@@ -19016,6 +19151,8 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./purchases-compact-ui.js"></script>
 <script defer src="./cash-compact-ui.js"></script>
 <script defer src="./funds-ledger-v1.js"></script>
+<script defer src="./production-packaging-alternatives-v1.js"></script>
+<script defer src="./production-packaging-review-v1.js"></script>
 <script defer src="./stock-compact-ui.js" id="ae-stock-compact-script"></script>
 <script defer src="./dashboard-compact-ui.js" id="ae-dashboard-compact-script"></script>
 <script defer src="./products-compact-ui.js" id="ae-products-compact-script"></script>
