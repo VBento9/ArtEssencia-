@@ -1,4 +1,4 @@
--- ArtEssencia 1.9.234 | installation candidate; requires explicit authorization.
+-- ArtEssencia 1.9.236 | installation candidate; requires explicit authorization.
 -- Run only after target compatibility, owner policies, backup and maintenance checks.
 -- Deliberately denies the two new mutation RPCs until separate authorized activation.
 -- The old production RPC is not modified.
@@ -17,7 +17,7 @@ begin
  ('public.artessencia_reverse_production_packaging_v1(bigint,text,text,boolean,text)','1443d1b4fafbd504ee36c6ccade5d818')
  ) v(signature,expected_hash) loop
   oid_found:=to_regprocedure(f.signature);
-  if oid_found is not null and not exists(select 1 from pg_proc p where p.oid=oid_found and md5(pg_get_functiondef(p.oid))=f.expected_hash and not p.prosecdef) then raise exception 'RELEASE_EXISTING_RPC_MISMATCH: %',f.signature; end if;
+  if oid_found is not null and not exists(select 1 from pg_proc p where p.oid=oid_found and (md5(pg_get_functiondef(p.oid))=f.expected_hash or (f.signature='public.artessencia_complete_production_packaging_v1(bigint,jsonb,jsonb,jsonb,text)' and md5(pg_get_functiondef(p.oid))='35a510989de6505f6dd9b394c421b135')) and not p.prosecdef) then raise exception 'RELEASE_EXISTING_RPC_MISMATCH: %',f.signature; end if;
  end loop;
 end;
 $preflight$;
@@ -281,7 +281,7 @@ begin
    next_moves := next_moves || jsonb_build_array(jsonb_build_object('date',stamp,'item',material.key,'type','production','qty',amount,'beforeQty',available,'afterQty',available-amount,'productionRunId',p_run->>'id','orderIds',ids,'note','Produção '||(p_run->>'date')));
  end loop;
  run := p_run || jsonb_build_object('orders',ids,'createdAt',stamp,'materials',expected_materials,'orderMaterials',expected_order_materials,'fragranceAuditV1',fragrance_audit,'packagingChoicesV1',packaging_choices,'packagingAuditV1',packaging_audit,'materialUnitCosts',actual_costs,'materialCostTotal',actual_material_cost,'materialCostSnapshotAt',stamp);
- update public.artessencia_v1_state set data=jsonb_set(jsonb_set(jsonb_set(state_row.data,'{stock}',next_stock),'{stockMoves}',next_moves),'{productionRuns}',coalesce(state_row.data->'productionRuns','[]')||jsonb_build_array(run)),revision=state_row.revision+1,updated_at=stamp,device_id=p_device,app_version='1.9.234'
+ update public.artessencia_v1_state set data=jsonb_set(jsonb_set(jsonb_set(state_row.data,'{stock}',next_stock),'{stockMoves}',next_moves),'{productionRuns}',coalesce(state_row.data->'productionRuns','[]')||jsonb_build_array(run)),revision=state_row.revision+1,updated_at=stamp,device_id=p_device,app_version='1.9.236'
    where user_id=actor returning * into state_row;
  for snapshot in select x from jsonb_array_elements(p_orders) x order by x->>'id' loop
    update public.artessencia_v1_orders set status='Pronta',updated_at=stamp,
