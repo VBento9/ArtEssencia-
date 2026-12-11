@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.233">
+<meta name="artessencia-version" content="1.9.235">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6539,7 +6539,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.233';
+const APP_VERSION='1.9.235';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6620,7 +6620,13 @@ async function completeProductionAtomicV1926(run,orders){
  try{
   const user=await ensureCloudSession();if(!user)throw new Error('Inicia sessão na Cloud para concluir a produção');
   const [state,remoteOrders,remoteProducts]=await Promise.all([fetchCloudRowAuthoritative(user),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.products)]);
-  if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw new Error('O stock ou as fichas técnicas mudaram. Recebe os dados da Cloud antes de concluir.');
+  if(!state)throw new Error('Não foi possível ler o estado operacional da Cloud. Nenhuma produção foi concluída.');
+  const localOperational=operationalCloudSnapshotV139(),remoteOperational=operationalCloudRowSnapshotV1858(state);
+  if(stableStringify(localOperational)!==stableStringify(remoteOperational)){
+   const fields=[...new Set([...Object.keys(localOperational),...Object.keys(remoteOperational)])].filter(k=>stableStringify(localOperational[k])!==stableStringify(remoteOperational[k]));
+   cloudLogMsg('Conclusão de produção bloqueada antes da transação · divergência operacional: '+fields.join(', '));
+   throw new Error('O stock ou as fichas técnicas mudaram. Recebe os dados da Cloud antes de concluir. Campos: '+fields.join(', ')+'.');
+  }
   const snapshots=orders.map(order=>{const row=remoteOrders.find(r=>r.id===order._rid);if(!row||productionComparableV1926(row.data)!==productionComparableV1926(order))throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');return row});
   const used=new Map();for(const order of orders)for(const line of order.items||[]){if(productionLineIgnoredV148(line))continue;const product=productionProductForLineV130(line);const row=remoteProducts.find(r=>r.id===product?._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(product,'product'))throw new Error('Um produto mudou ou ainda não está sincronizado. Recebe os dados da Cloud.');used.set(row.id,row)}
   const pending={userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
@@ -14845,15 +14851,15 @@ const TECHNICAL_CATEGORY_BASE_V1863=[
 ];
 function technicalCategoryKeyV1863(v){return String(v||'').trim().toLocaleLowerCase('pt-PT')}
 function technicalCategoriesV1863(){
- db.settings=db.settings||{};
- let arr=Array.isArray(db.settings.technicalCategoriesV1863)?db.settings.technicalCategoriesV1863:[];
+ // This is a read/derivation, not a settings edit. Only explicit add/rename actions persist categories.
+ const arr=Array.isArray(db.settings?.technicalCategoriesV1863)?db.settings.technicalCategoriesV1863:[];
  const map=new Map();
  const add=x=>{const name=String(x?.name||'').trim();if(!name)return;const key=technicalCategoryKeyV1863(name),old=map.get(key),aliases=[...new Set([...(old?.aliases||[]),...(Array.isArray(x?.aliases)?x.aliases:[]),name].map(v=>String(v||'').trim()).filter(Boolean))];map.set(key,{name,type:String(x?.type||old?.type||'other'),aliases})};
  TECHNICAL_CATEGORY_BASE_V1863.forEach(add);arr.forEach(add);
  (db.products||[]).forEach(p=>add({name:p?.category,type:p?.productionType||inferredProductionTypeV130LegacyV1863(p)}));
  (catalogFamiliesAdminV1823||[]).forEach(f=>(f.categories||[]).forEach(name=>add({name,type:'other'})));
  const out=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt'));
- db.settings.technicalCategoriesV1863=out;return out
+ return out
 }
 function inferredProductionTypeV130LegacyV1863(p){const c=String(p?.category||'').toLowerCase();if(c.includes('recipiente'))return 'wax_container';if(c.includes('wax'))return 'wax_melt';if(c.includes('sabon'))return 'soap';if(c.includes('resina')||c.includes('jesmonite'))return 'resin';if(c.includes('molde'))return 'wax_mold';if(c.includes('personal'))return 'assembly';return 'other'}
 function technicalProductionTypeV1863(name){
