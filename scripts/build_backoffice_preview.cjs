@@ -33,6 +33,17 @@ if (process.env.VERCEL_ENV === 'preview') {
     "cloudUser=null;authGateShowV1880(error?.code==='invalid_credentials'?'Credenciais da conta de ensaio recusadas. Confirma a conta de teste.':navigator.onLine===false?'Sem ligação à internet.':error?.status===429?'Demasiadas tentativas. Tenta novamente mais tarde.':'Não foi possível validar a conta de ensaio. Confirma a ligação e a configuração.');");
 }
 
+// The repository remains disabled by default; only the explicitly authorized
+// production build on main can enable packaging substitutions. Preview flags
+// and local builds must never activate the official feature.
+if (process.env.VERCEL_ENV === 'production' &&
+    process.env.VERCEL_GIT_COMMIT_REF === 'main' &&
+    process.env.ARTESSENCIA_PACKAGING_RELEASE_1934 === '1') {
+  const marker = 'const productionPackagingReleaseV1=false;';
+  if (html.split(marker).length !== 2) throw Error('Missing unique packaging release marker');
+  html = html.replace(marker, 'const productionPackagingReleaseV1=true;');
+}
+
 // Only ship browser assets. Vercel packages the API functions separately.
 const path = require('node:path');
 for (const directory of ['.', 'security', 'promotions']) {
