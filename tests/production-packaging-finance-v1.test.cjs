@@ -42,6 +42,15 @@ test('packaging trial is opt-in and limited to the isolated preview',()=>{
  ctx.location.search='?packagingTrial=1';ctx.cloudCfg=()=>({url:'https://production.example'});assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
 });
 
+test('official packaging activation requires explicit release flag and canonical project',()=>{
+ const url='https://ihtsonqnnlrxvorfrarl.supabase.co';
+ const ctx={isolatedPreviewConfig:null,productionPackagingReleaseV1:false,cloudCfg:()=>({url}),location:{hostname:'art-essencia.vercel.app',protocol:'https:',search:'?packagingTrial=1'},URLSearchParams,ArtEssenciaProductionPackagingV1:{},ArtEssenciaProductionPackagingReviewV1:{}};
+ vm.createContext(ctx);vm.runInContext(block(html,'function productionPackagingIsolatedV1(','function productionPendingRpcV20261202('),ctx);
+ assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
+ ctx.productionPackagingReleaseV1=true;assert.equal(ctx.productionPackagingPreviewEnabledV1(),true);
+ ctx.cloudCfg=()=>({url:'https://other.example'});assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
+ ctx.cloudCfg=()=>({url});ctx.location.protocol='http:';assert.equal(ctx.productionPackagingPreviewEnabledV1(),false);
+});
 test('reversal recovery accepts only matching archived session and authoritative order response',()=>{
  const ctx={};vm.createContext(ctx);
  vm.runInContext(block(html,'function stableStringify(','function dataFingerprint(')+block(html,'function productionPackagingReversalResponseV1(','function requestProductionPackagingReversalV1('),ctx);
