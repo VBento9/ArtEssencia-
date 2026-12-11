@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.233">
+<meta name="artessencia-version" content="1.9.234">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6539,7 +6539,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.233';
+const APP_VERSION='1.9.234';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6624,7 +6624,7 @@ async function completeProductionAtomicV1926(run,orders){
   const snapshots=orders.map(order=>{const row=remoteOrders.find(r=>r.id===order._rid);if(!row||productionComparableV1926(row.data)!==productionComparableV1926(order))throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');return row});
   const used=new Map();for(const order of orders)for(const line of order.items||[]){if(productionLineIgnoredV148(line))continue;const product=productionProductForLineV130(line);const row=remoteProducts.find(r=>r.id===product?._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(product,'product'))throw new Error('Um produto mudou ou ainda não está sincronizado. Recebe os dados da Cloud.');used.set(row.id,row)}
   const substitution=Array.isArray(run.packagingChoicesV1)&&run.packagingChoicesV1.length>0;
-  if(substitution&&(!productionPackagingIsolatedV1()||!productionPackagingPreviewEnabledV1()))throw new Error('Embalagens alternativas disponíveis apenas no ensaio autorizado.');
+  if(substitution&&!productionPackagingPreviewEnabledV1())throw new Error('Embalagens alternativas não estão ativadas neste ambiente.');
   const pending={...(substitution?{kind:'production_packaging'}:{}),userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
   // Persist before issuing the RPC: a lost response/restart must reuse this id.
   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify(pending));
@@ -6635,8 +6635,12 @@ async function completeProductionAtomicV1926(run,orders){
 function productionPackagingIsolatedV1(){
  return typeof isolatedPreviewConfig!=='undefined'&&isolatedPreviewConfig?.url==='https://thqhyetvxledlgjdtmzp.supabase.co'&&cloudCfg().url===isolatedPreviewConfig.url&&typeof location!=='undefined'&&/^art-essencia-.+\.vercel\.app$/i.test(location.hostname);
 }
+function productionPackagingOfficialV1(){
+ return typeof isolatedPreviewConfig!=='undefined'&&isolatedPreviewConfig===null&&cloudCfg().url==='https://ihtsonqnnlrxvorfrarl.supabase.co'&&typeof location!=='undefined'&&location.protocol==='https:';
+}
 function productionPackagingPreviewEnabledV1(){
- return productionPackagingIsolatedV1()&&new URLSearchParams(location.search).get('packagingTrial')==='1'&&!!globalThis.ArtEssenciaProductionPackagingV1&&!!globalThis.ArtEssenciaProductionPackagingReviewV1;
+ const allowed=(productionPackagingOfficialV1()&&typeof productionPackagingReleaseV1!=='undefined'&&productionPackagingReleaseV1===true)||(productionPackagingIsolatedV1()&&new URLSearchParams(location.search).get('packagingTrial')==='1');
+ return allowed&&!!globalThis.ArtEssenciaProductionPackagingV1&&!!globalThis.ArtEssenciaProductionPackagingReviewV1;
 }
 function productionPackagingReversalResponseV1(data,pending){
  const st=data?.state?.data,id=pending.args.p_run_id;
@@ -6698,7 +6702,7 @@ async function resumeProductionV1926(){
  try{
   const user=await ensureCloudSession();if(!user||user.id!==pending.userId)throw new Error('Inicia sessão com a conta que iniciou esta operação.');
   if(navigator.onLine===false)throw new Error('Sem internet. Liga a rede e volta a verificar.');
-  if(['production_packaging','production_packaging_reverse'].includes(pending.kind)&&!productionPackagingIsolatedV1())throw new Error('Retoma esta operação no ambiente isolado de ensaio.');
+  if(['production_packaging','production_packaging_reverse'].includes(pending.kind)&&!(productionPackagingIsolatedV1()||productionPackagingOfficialV1()))throw new Error('Retoma esta operação no ambiente autorizado onde foi iniciada.');
   const {data,error}=await cloudClient.rpc(productionPendingRpcV20261202(pending),pending.args);
   if(error){
    if(pending.kind==='ready_sale'&&['55P03','57014'].includes(error.code)){
@@ -16315,6 +16319,7 @@ function ensureQuotePaymentModel(){(db.quotes||[]).forEach(q=>{if(!q.paymentTerm
 
 const ARTESSENCIA_SUPABASE_V1421={url:'https://ihtsonqnnlrxvorfrarl.supabase.co',key:'sb_publishable_bBAzr698eotgn-QCq0kKWQ_szVceK5x',projectRef:'ihtsonqnnlrxvorfrarl'};
 const isolatedPreviewConfig=null; // Replaced only by the Vercel preview build.
+const productionPackagingReleaseV1=false; // Activated only by an expressly authorized production build.
 function cloudCfg(){try{const saved=JSON.parse(localStorage.getItem(CLOUD_CFG));if(isolatedPreviewConfig)return {...isolatedPreviewConfig,email:saved?.url===isolatedPreviewConfig.url?saved.email||'':''};return saved||{url:ARTESSENCIA_SUPABASE_V1421.url,key:ARTESSENCIA_SUPABASE_V1421.key,email:''}}catch(e){return isolatedPreviewConfig||{url:ARTESSENCIA_SUPABASE_V1421.url,key:ARTESSENCIA_SUPABASE_V1421.key,email:''}}}
 function cloudMeta(){
  try{
