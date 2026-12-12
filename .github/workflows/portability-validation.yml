@@ -1,0 +1,45 @@
+name: ArtEssencia portability validation
+on:
+  pull_request:
+    paths:
+      - 'portability/**'
+      - 'tests/portability-*.test.cjs'
+      - 'api/delivery-estimates.js'
+      - 'index.html'
+      - '.github/workflows/portability-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run portability regression tests
+        run: node --test tests/portability-*.test.cjs
+  container-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate isolated Compose configuration
+        run: docker compose -f portability/compose.yaml config --quiet
+      - name: Build and verify isolated container
+        run: |
+          set -eu
+          compose() { docker compose -f portability/compose.yaml "$@"; }
+          trap 'compose down --remove-orphans' EXIT
+          compose up --build --detach --wait --wait-timeout 90
+          cid="$(compose ps -q portable-api)"
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$cid")" = none
+          test "$(docker inspect -f '{{.HostConfig.ReadonlyRootfs}}' "$cid")" = true
+          test "$(docker exec "$cid" id -u)" != 0
+          docker exec "$cid" node -e "Promise.all([['/healthz',200],['/api/delivery-estimates',410],['/api/email-sync',503],['/api/social-meta-publish',503],['/unknown',404]].map(async ([p,s])=>{const r=await fetch('http://127.0.0.1:8787'+p);if(r.status!==s)throw Error(p+' unexpected status');const j=await r.json();if(p==='/healthz'&&(j.ready!==false||j.externalServices!=='disabled'))throw Error('Unsafe readiness')})).catch(e=>{console.error(e.message);process.exit(1)})"
