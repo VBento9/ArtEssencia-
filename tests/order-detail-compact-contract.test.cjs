@@ -75,3 +75,37 @@ test('pickup panel stays visible before payment and outside cancellation after c
  assert.ok(sections.indexOf(visible)<sections.indexOf(pay));
  assert.ok(!cancel.children.includes(pickup));assert.ok(cancel.children.includes(cancelButton));assert.ok(pay.children.includes(payButton));
 });
+
+test('customer PDF itemises the actual discount and preserves the final total, including pagination',async()=>{
+ const source=js.slice(js.indexOf('async function customerOrderPdf('),js.indexOf('function materialPreview('));
+ const render=async(order,calculated)=>{
+  const drawn=[];let page=1;
+  const ctx={fillText:(value,x,y)=>drawn.push({value:String(value),x,y,page}),fillRect:()=>{}};
+  const canvas={width:1240,height:1754,getContext:()=>ctx,toBlob:cb=>{cb({synthetic:true});page++;}};
+  const pdf=new Function('calcOrder','onlineRequestedPaymentLabel','mbWayInstructionsForOrderV1800','db','euro','createCatalogPrintCanvas','drawArtEssenciaHeader','wrapCanvasText','directOrderLineInstructionsV19158','productionOrderPersonalizationV12653','jpegBlobsToPDF',source+';return customerOrderPdf;')(()=>calculated,()=>'',()=>'',fixtureDb,n=>Number(n).toFixed(2)+' EUR',()=>canvas,async()=>{},(_,value)=>[value],()=>[],()=>[],(pages,w,h)=>({pages,w,h}));
+  const before=JSON.stringify(order);
+  const result=await pdf(order);
+  assert.equal(JSON.stringify(order),before);
+  return {drawn,result};
+ };
+ const order={id:'SYNTH-PROMO',items:[{name:'Produto fictício',qty:1}],paid:0,campaignPromo:{code:'SYNTHETIC'}};
+ const a=await render(order,{total:14.85,discountTotal:1.65});
+ const values=a.drawn.map(x=>x.value);
+ assert.ok(values.includes('Subtotal antes do desconto'));
+ assert.ok(values.includes('16.50 EUR'));
+ assert.ok(values.includes('Desconto promocional'));
+ assert.ok(values.includes('−1.65 EUR'));
+ assert.ok(values.includes('14.85 EUR'));
+ assert.ok(!values.includes('SYNTHETIC'));
+ const b=await render({...order,campaignPromo:undefined},{total:16.5,discountTotal:0});
+ assert.ok(!b.drawn.some(x=>x.value==='Subtotal antes do desconto'||x.value==='Desconto promocional'));
+ const c=await render({...order,promoPreviousCode:'PREVIOUS'},{total:12,discountTotal:4.5});
+ assert.ok(c.drawn.some(x=>x.value==='Desconto'));
+ assert.ok(!c.drawn.some(x=>x.value==='Desconto promocional'));
+ const d=await render({...order,items:Array.from({length:22},(_,i)=>({name:'Artigo fictício '+i,qty:1}))},{total:14.85,discountTotal:1.65});
+ const summary=d.drawn.filter(x=>['Subtotal antes do desconto','Desconto promocional','Valor final'].includes(x.value));
+ assert.equal(summary.length,3);
+ assert.equal(new Set(summary.map(x=>x.page)).size,1);
+ assert.ok(summary.every(x=>x.y<1590));
+ assert.ok(d.result.pages.length>1);
+});
