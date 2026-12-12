@@ -109,3 +109,22 @@ test('customer PDF itemises the actual discount and preserves the final total, i
  assert.ok(summary.every(x=>x.y<1590));
  assert.ok(d.result.pages.length>1);
 });
+
+test('customer PDF prints historical unit prices and line totals without exposing costs',async()=>{
+ const source=js.slice(js.indexOf('async function customerOrderPdf('),js.indexOf('function materialPreview('));
+ const drawn=[];
+ const ctx={fillText:(value,x,y)=>drawn.push({value:String(value),x,y}),fillRect:()=>{}};
+ const canvas={width:1240,height:1754,getContext:()=>ctx,toBlob:cb=>cb({synthetic:true})};
+ const pdf=new Function('calcOrder','onlineRequestedPaymentLabel','mbWayInstructionsForOrderV1800','db','euro','createCatalogPrintCanvas','drawArtEssenciaHeader','wrapCanvasText','directOrderLineInstructionsV19158','productionOrderPersonalizationV12653','jpegBlobsToPDF',source+';return customerOrderPdf;')(()=>({total:14.85,discountTotal:1.65}),()=>'',()=>'',fixtureDb,n=>Number(n).toFixed(2)+' EUR',()=>canvas,async()=>{},(_,value)=>[value],()=>[],()=>[],(pages,w,h)=>({pages,w,h}));
+ const order={id:'SYNTH-PRICES',paid:0,campaignPromo:{code:'SYNTHETIC'},items:[{name:'Produto A',code:'SYNTH',qty:2,price:5.25,cost:3.71},{name:'Produto B',qty:1,price:6,cost:2.81}]};
+ const before=JSON.stringify(order);
+ await pdf(order);
+ const row=label=>{const y=drawn.find(x=>x.value===label).y;return drawn.filter(x=>x.y===y).map(x=>x.value)};
+ assert.deepEqual(row('Produto'),['Produto','Qtd.','Preço un.','Total']);
+ assert.deepEqual(row('Produto A'),['Produto A','2','5.25 EUR','10.50 EUR']);
+ assert.deepEqual(row('Produto B'),['Produto B','1','6.00 EUR','6.00 EUR']);
+ assert.ok(drawn.some(x=>x.value==='−1.65 EUR'));
+ assert.ok(drawn.some(x=>x.value==='14.85 EUR'));
+ assert.ok(!drawn.some(x=>/3.71|2.81/.test(x.value)));
+ assert.equal(JSON.stringify(order),before);
+});
