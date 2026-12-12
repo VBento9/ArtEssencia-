@@ -4,7 +4,10 @@
 async function customerOrderPdf(order){
  const items=(order.items||[]).filter(item=>!['quote_discount','quote_adjustment'].includes(item.type));
  if(!items.length)throw new Error('A encomenda não tem produtos.');
- const total=calcOrder(order).total,paid=Number(order.paid)||0;
+ const calculated=calcOrder(order),total=calculated.total,paid=Number(order.paid)||0;
+ const discount=Math.round(Math.max(0,Number(calculated.discountTotal)||0)*100)/100;
+ const gross=Math.round((total+discount)*100)/100;
+ const discountLabel=order.campaignPromo&&!order.promoPreviousCode?'Desconto promocional':'Desconto';
  const due=Math.max(0,total-paid);
  const method=order.paymentRequested==='pay_later'?'No levantamento ou entrega':
   order.paymentRequested?onlineRequestedPaymentLabel(order):order.payment;
@@ -72,8 +75,17 @@ async function customerOrderPdf(order){
   for(const entry of personalization)options.push(entry.slice(entry.indexOf(' — ')+3));
   await writeEntry(box.box||box.name||('Conjunto '+(index+1)),box.qty||1,options);
  }
- if(y+125>1590){await finishPage();await startPage()}
+ const discountHeight=discount>0?84:0;
+ if(y+125+discountHeight>1590){await finishPage();await startPage()}
  ctx.fillStyle='#5a240b';ctx.fillRect(70,y,1100,2);
+ if(discount>0){
+  ctx.font='26px Arial';
+  ctx.fillText('Subtotal antes do desconto',70,y+38);
+  ctx.textAlign='right';ctx.fillText(euro(gross),1170,y+38);ctx.textAlign='left';
+  ctx.fillText(discountLabel,70,y+76);
+  ctx.textAlign='right';ctx.fillText('−'+euro(discount),1170,y+76);ctx.textAlign='left';
+  y+=discountHeight;
+ }
  ctx.font='bold 32px Arial';ctx.fillText('Valor final',70,y+55);
  ctx.textAlign='right';ctx.fillText(euro(total),1170,y+55);ctx.textAlign='left';
  ctx.font='22px Arial';ctx.fillText('Confirme os artigos, as quantidades e as personalizações antes da produção.',70,y+115,1100);
