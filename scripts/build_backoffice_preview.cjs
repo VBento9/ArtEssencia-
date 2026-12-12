@@ -59,7 +59,7 @@ if (process.env.VERCEL_ENV === 'preview' && process.env.VERCEL_GIT_COMMIT_REF ==
     execFileSync('tar',['-xzf',path.join(temp,packed[0].filename),'-C',temp],{timeout:30000});
     const manifest = JSON.parse(fs.readFileSync(path.join(temp,'package','package.json'),'utf8'));
     const entry = manifest.jsdelivr || manifest.unpkg;
-    if (typeof entry !== 'string' || !/^\\.?\\/?dist\\/umd\\/[a-zA-Z0-9._-]+\\.js$/.test(entry)) throw Error('Unexpected SDK browser entry');
+    if (typeof entry !== 'string' || path.posix.dirname(entry) !== 'dist/umd' && path.posix.dirname(entry) !== './dist/umd' || !/^[a-zA-Z0-9._-]+[.]js$/.test(path.posix.basename(entry))) throw Error('Unexpected SDK browser entry');
     const sdk = fs.readFileSync(path.join(temp,'package',entry),'utf8');
     if (sdk.length < 10000 || !sdk.includes('createClient')) throw Error('Invalid browser SDK');
     fs.writeFileSync('public/supabase-preview-2.105.0.js',sdk);
