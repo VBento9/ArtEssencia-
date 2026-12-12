@@ -39,7 +39,7 @@ async function customerOrderPdf(order){
    }
    headingY+=35;
   }
-  ctx.font='bold 24px Arial';ctx.fillText('Produto',70,headingY);ctx.textAlign='right';ctx.fillText('Quantidade',1170,headingY);ctx.textAlign='left';
+  ctx.font='bold 24px Arial';ctx.fillText('Produto',70,headingY);ctx.textAlign='right';ctx.fillText('Qtd.',760,headingY);ctx.fillText('Preço un.',960,headingY);ctx.fillText('Total',1170,headingY);ctx.textAlign='left';
   ctx.font='26px Arial';y=headingY+70;
  }
  async function finishPage(){
@@ -49,24 +49,25 @@ async function customerOrderPdf(order){
   pages.push(image);
  }
  await startPage();
- async function writeEntry(name,quantity,options){
+ async function writeEntry(name,quantity,options,unitPrice=null){
   const rows=[];
   for(const [text,font,x] of [[name,'bold 26px Arial',70],...options.map(option=>[option,'23px Arial',92])]){
    ctx.font=font;
-   for(const line of wrapCanvasText(ctx,text,970-x))rows.push({line,font,x});
+   for(const line of wrapCanvasText(ctx,text,650-x))rows.push({line,font,x});
   }
   if(y+Math.min(rows.length,35)*36>1590&&y>320){await finishPage();await startPage()}
   for(const [index,row] of rows.entries()){
    if(y>1590){await finishPage();await startPage()}
-   ctx.font=row.font;ctx.fillText(row.line,row.x,y,970-row.x);
-   if(index===0){ctx.textAlign='right';ctx.fillText(String(quantity),1170,y,150);ctx.textAlign='left'}
+   ctx.font=row.font;ctx.fillText(row.line,row.x,y,650-row.x);
+   if(index===0){ctx.textAlign='right';ctx.fillText(String(quantity),760,y,100);if(unitPrice!==null){ctx.fillText(euro(unitPrice),960,y,180);ctx.fillText(euro(Math.round(unitPrice*Number(quantity)*100)/100),1170,y,200);}else{ctx.fillText('—',960,y);ctx.fillText('—',1170,y);}ctx.textAlign='left'}
    y+=36;
   }
   y+=18;
  }
  for(const item of items){
   const options=directOrderLineInstructionsV19158(item);
-  await writeEntry(item.name||'Produto',item.qty,options);
+  const price=item.price===null||item.price===undefined||String(item.price).trim()===''?null:Number(item.price);
+  await writeEntry(item.name||'Produto',item.qty,options,Number.isFinite(price)&&Number.isFinite(Number(item.qty))?price:null);
  }
  for(const [index,box] of (order.thematicBoxes||[]).entries()){
   const options=[box.occasion&&'Ocasião: '+box.occasion,box.style&&'Tema: '+box.style,box.color&&'Cor: '+box.color].filter(Boolean);
