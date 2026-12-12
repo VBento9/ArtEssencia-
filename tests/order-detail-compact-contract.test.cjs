@@ -50,7 +50,7 @@ test('customer PDF generator writes catalogue selections on canvas and returns P
  assert.ok(drawn.includes('Valor final'));
 });
 
-test('pickup panel stays visible before payment and outside cancellation after compact decoration',()=>{
+test('pickup and campaign voucher panels stay visible before payment and outside cancellation after compact decoration',()=>{
  class Node{
   constructor(tag,text='',cls=''){this.tagName=tag;this.textContent=text;this.className=cls;this.dataset={};this.children=[];this.classList={contains:name=>this.className.split(' ').includes(name)}}
   append(...nodes){this.children.push(...nodes)}
@@ -63,7 +63,9 @@ test('pickup panel stays visible before payment and outside cancellation after c
  const cancellation=new Node('div','Anulação / eliminação','section-title'),cancelButton=new Node('button','Anular');
  const pickup=new Node('section');pickup.dataset.pickupNotice='v1';
  const action=new Node('button','Avisar cliente / combinar levantamento');pickup.append(action);
- root.append(payment,payButton,cancellation,cancelButton,pickup);
+ const promo=new Node('section');promo.dataset.orderPromotions='v1';
+ const validate=new Node('button','Validar código'),apply=new Node('button','Aplicar à encomenda');promo.append(validate,apply);
+ root.append(payment,payButton,cancellation,cancelButton,pickup,promo);
  const document={readyState:'complete',getElementById:id=>id==='orderDetail'?root:null,createElement:tag=>new Node(tag)};
  class MutationObserver{observe(){} disconnect(){}}
  new Function('document','MutationObserver','db',js)(document,MutationObserver,{orders:[{id:'SYNTH-01',status:'Pronta'}]});
@@ -74,6 +76,11 @@ test('pickup panel stays visible before payment and outside cancellation after c
  assert.equal(visible.children[0],pickup);assert.equal(pickup.children[0],action);
  assert.ok(sections.indexOf(visible)<sections.indexOf(pay));
  assert.ok(!cancel.children.includes(pickup));assert.ok(cancel.children.includes(cancelButton));assert.ok(pay.children.includes(payButton));
+ const vouchers=lookup('Códigos promocionais e vouchers');
+ assert.ok(vouchers);assert.equal(vouchers.tagName,'section');assert.equal(vouchers.children[0],promo);
+ assert.deepEqual(promo.children,[validate,apply]);
+ assert.ok(sections.indexOf(vouchers)<sections.indexOf(pay));
+ assert.ok(!cancel.children.includes(promo));
 });
 
 test('customer PDF itemises the actual discount and preserves the final total, including pagination',async()=>{
