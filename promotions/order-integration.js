@@ -24,10 +24,11 @@ if(typeof originalShow==='function')window.showOrder=function(id){
  const order=(db.orders||[]).find(o=>String(o.id)===String(id));const host=document.getElementById('orderDetail');
  if(!order||order.source==='direct_sale'||!host)return;
  document.getElementById('aeOrderPromotionsV1')?.remove();
- const card=document.createElement('section');card.id='aeOrderPromotionsV1';card.className='card';
- const heading=document.createElement('h3');heading.textContent='Códigos promocionais e raspadinhas';card.append(heading);
+ const card=document.createElement('section');card.id='aeOrderPromotionsV1';card.className='card';card.dataset.orderPromotions='v1';
+ const heading=document.createElement('h3');heading.textContent='Códigos promocionais e vouchers';card.append(heading);
+ const help=document.createElement('p');help.className='muted';help.textContent='Aplica aqui os códigos e vales de compra criados em Campanhas, antes de receber o pagamento. Os vouchers antigos de lançamento têm validação própria na criação de encomendas.';card.append(help);
  const status=document.createElement('p');status.setAttribute('role','status');
- const input=document.createElement('input');input.placeholder='Código promocional';input.maxLength=24;input.setAttribute('aria-label','Código promocional da encomenda');
+ const input=document.createElement('input');input.placeholder='Código promocional / voucher';input.maxLength=24;input.setAttribute('aria-label','Código promocional ou voucher de campanha da encomenda');
  const controls=document.createElement('div');controls.className='btnrow';card.append(input,controls,status);
  let preview=null,working=false;
  async function action(fn){if(working)return;working=true;card.querySelectorAll('button,input').forEach(e=>e.disabled=true);try{await fn();}catch(e){const message=String(e?.message||e);status.textContent='Não foi possível concluir: '+(message==='ORDER_TOTAL_CONFLICT'?'O total da encomenda não coincide com o cálculo dos produtos e descontos. Confirma os valores e a sincronização antes de voltar a validar o código.':message);}finally{working=false;card.querySelectorAll('button,input').forEach(e=>e.disabled=false);}}
@@ -50,7 +51,9 @@ if(typeof originalShow==='function')window.showOrder=function(id){
  const delivery=document.createElement('input');delivery.placeholder='Códigos das raspadinhas entregues, separados por vírgulas';delivery.setAttribute('aria-label','Raspadinhas entregues nesta encomenda');card.append(delivery);
  addButton('Associar raspadinhas entregues',async()=>{const list=[...new Set(delivery.value.split(/[,;\s]+/).map(c=>c.trim().toUpperCase()).filter(Boolean))];if(!list.length)throw Error('Indica os códigos entregues.');const cl=initCloudClient();const {data,error}=await cl.from('ae_promo_codes_v1').select('code,campaign_id').in('code',list);if(error)throw error;if(data.length!==list.length)throw Error('Um ou mais códigos não foram encontrados.');if(new Set(data.map(c=>c.campaign_id)).size!==1)throw Error('Associa de cada vez os códigos de uma única campanha.');const response=await cl.rpc('artessencia_promo_manage_v1',{p_action:'transition',p_payload:{campaignId:data[0].campaign_id,codes:list,state:'delivered',originOrderId:order.id,customerId:order.clientId||null}});if(response.error)throw response.error;status.textContent=list.length+' raspadinha(s) associada(s) à encomenda de origem.';delivery.value='';});
  addButton('Ver raspadinhas associadas',async()=>{const {data,error}=await initCloudClient().from('ae_promo_codes_v1').select('code,state').eq('origin_order_id',order.id);if(error)throw error;status.textContent=data.length?data.map(c=>c.code+' · '+({generated:'Gerado',printed:'Impresso',delivered:'Entregue',reserved:'Reservado',used:'Utilizado',expired:'Expirado',void:'Anulado'}[c.state]||c.state)).join(' | '):'Ainda não há raspadinhas associadas.';});
- host.append(card);
+ const layout=host.querySelector(':scope > .ae-order-detail-layout');
+ const payment=layout&&[...layout.children].find(n=>['Entrega e pagamento','Pagamentos','Saldo após entrega','Conclusão'].includes(n.dataset.section));
+ if(payment)payment.before(card);else if(layout)layout.append(card);else host.append(card);
 };
 
 })();
