@@ -16,6 +16,9 @@ self.addEventListener('fetch',event=>{
   const cache=await caches.open(CACHE);
   try{
    const response=await fetch(event.request,{cache:fresh||event.request.mode==='navigate'?'no-store':'default'});
+   // A classic cross-origin script may return an opaque response. Let the browser
+   // validate it; do not cache an unverifiable status. Other resources stay strict.
+   if(sdk&&event.request.mode==='no-cors'&&response.type==='opaque')return response;
    if(!response.ok)throw new Error('Resource unavailable');
    try{await cache.put(event.request,response.clone())}catch(e){}
    return response;
