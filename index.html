@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.237">
+<meta name="artessencia-version" content="1.9.238">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4152,6 +4152,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="field costs-recipe-action-v1720"><label>&nbsp;</label><button id="recipeSaveBtnV143" class="btn primary" onclick="addRecipeLine()">Guardar material</button></div>
         </div>
         <div class="costs-recipe-state"><div id="recipeSaveStateV143" class="save-state-v143 neutral"><span>●</span><div><strong>Selecione um produto</strong><small>Cada material fica guardado imediatamente ao carregar em “Guardar material”.</small></div></div></div>
+        <div id="recipeMix" class="field" style="display:none"></div>
         <div id="productRecipeEditor" style="margin-top:12px"></div>
       </section></div><div id="costPanelproducts" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabproducts" data-details="false" hidden><div class="card costs-table-card"><div class="costs-card-head"><div><div class="section-title" style="margin:0">Custo real e preços recomendados por produto</div><small>O PVP permanece manual; as recomendações acompanham o custo atual.</small></div></div>
       <div class="cost-list-tools-v1927"><label>Pesquisar produtos<input id="costSearchproducts" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('products')"></label><label>Por página<select id="costSizeproducts" onchange="costListChangedV1927('products')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><label class="cost-details-toggle-v1927"><input type="checkbox" onchange="document.getElementById('costPanelproducts').dataset.details=String(this.checked)"> Ver composição do custo</label><div class="tablewrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Materiais</th><th>Mão de obra</th><th>Custos gerais</th><th>Outros</th><th>Custo total</th><th>Margem alvo</th><th>PVP definido</th><th>PVP recomendado</th><th>Margem real</th></tr></thead><tbody id="costProductsBody"></tbody></table></div>
@@ -6172,10 +6173,11 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="product-editor-panel-v1762" data-product-panel="production">
         <div class="field span4 product-techsheet-v1250" id="prodTechSheetBridge"><div class="product-techsheet-head-v1250"><div><strong>🧾 Ficha Técnica</strong><span id="prodTechSheetStatus">Ficha técnica do produto</span></div><button type="button" class="btn primary" id="prodTechSheetBtn" onclick="openProductTechSheetV1250()">Criar Ficha Técnica</button></div><div class="product-techsheet-stats-v1250"><div><span>Materiais específicos</span><strong id="prodTechSheetIngredientCount">—</strong></div><div><span>Custo calculado</span><strong id="prodTechSheetCost">—</strong></div><div><span>PVP recomendado</span><strong id="prodTechSheetRecommended">—</strong></div></div><div class="product-composition-v144"><div class="product-composition-head-v144"><div><strong>Composição do produto</strong><small>Carregada automaticamente da Ficha Técnica guardada.</small></div><span id="prodCompositionBadgeV144" class="badge">—</span></div><div id="prodCompositionPreviewV144" class="product-composition-list-v144"><div class="empty">Guarda ou seleciona um produto para ver a composição.</div></div></div></div>
 
+        <div id="prodMixInstructions" class="field span4" style="display:none"></div>
         <div class="field span4 production-profile-v130">
           <div class="product-cost-editor-head-v110"><div class="product-block-title-v1748"><span>3</span><div><strong>Parâmetros técnicos de produção</strong><small>Informação interna para preparar e controlar este produto. Todos os campos são editáveis e opcionais.</small></div></div><span>por produto</span></div>
           <div class="production-profile-grid-v130">
-            <div class="field"><label for="prodProductionTypeV130">Processo principal</label><select id="prodProductionTypeV130"><option value="wax_mold">Vela em molde</option><option value="wax_container">Vela em recipiente</option><option value="wax_melt">Wax melt</option><option value="soap">Sabonete</option><option value="resin">Resina / Jesmonite</option><option value="laser">Gravação a laser</option><option value="assembly">Montagem / personalização</option><option value="other">Outro processo</option></select></div>
+            <div class="field"><label for="prodProductionTypeV130">Processo principal</label><select id="prodProductionTypeV130" onchange="refreshProductMix()"><option value="wax_mold">Vela em molde</option><option value="wax_container">Vela em recipiente</option><option value="wax_melt">Wax melt</option><option value="soap">Sabonete</option><option value="resin">Resina / Jesmonite / Gesso</option><option value="laser">Gravação a laser</option><option value="assembly">Montagem / personalização</option><option value="other">Outro processo</option></select></div>
             <div class="field"><label>Produzido no ateliê</label><label class="product-shop-toggle"><input id="prodManufacturedV130" type="checkbox" checked> Exigir ficha técnica e descontar materiais</label></div>
             <div class="field"><label for="prodCureHoursV130">Cura / secagem</label><div class="cost-input-suffix-v110"><input id="prodCureHoursV130" type="number" min="0" step="0.5"><span>horas</span></div></div>
             <div class="field"><label for="prodPrepTempV130">Temperatura de preparação</label><div class="cost-input-suffix-v110"><input id="prodPrepTempV130" type="number" step="0.1"><span>°C</span></div></div>
@@ -6539,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.237';
+const APP_VERSION='1.9.238';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12044,13 +12046,103 @@ function normalizeBaseUnitV120(unit){const u=String(unit||'').trim().toLowerCase
 function ensureBaseUnitsV120(){let changed=false;for(const x of (db.stock||[])){const old=String(x.unit||'').trim().toLowerCase(),base=normalizeBaseUnitV120(old),factor=old==='kg'||['l','lt','litro','litros'].includes(old)?1000:old==='m'||old==='metro'||old==='metros'?100:1;if(!base)continue;if(base!==old||x.unit!==base){if(factor>1){const name=x.name;x.qty=(Number(x.qty)||0)*factor;x.min=(Number(x.min)||0)*factor;if(x.target!=null)x.target=(Number(x.target)||0)*factor;x.unitCost=(Number(x.unitCost)||0)/factor;(db.purchases||[]).filter(p=>p.item===name).forEach(p=>{if(p.purchaseQtyEntered==null)p.purchaseQtyEntered=Number(p.qty)||0;if(!p.purchaseUnit)p.purchaseUnit=old;p.qty=(Number(p.qty)||0)*factor;p.baseUnit=base;p.unitCost=p.qty?(Number(p.total)||0)/p.qty:0});(db.stockMoves||[]).filter(m=>m.item===name).forEach(m=>m.qty=(Number(m.qty)||0)*factor);for(const lines of Object.values(db.productRecipes||{}))for(const line of (lines||[]))if(line.item===name)line.qty=(Number(line.qty)||0)*factor;const meta=db.costMeta?.[name];if(meta){if(meta.purchaseQty==null)meta.purchaseQty=Number(meta.packQty)||0;if(!meta.purchaseUnit)meta.purchaseUnit=old;meta.packQty=(Number(meta.packQty)||0)*factor}}x.unit=base;changed=true}}if(changed)try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}return changed}
 function readOptionalNumberV130(id){const el=document.getElementById(id),raw=String(el?.value??'').trim();if(!raw)return null;const n=Number(raw);return Number.isFinite(n)?n:null}
 function inferredProductionTypeV130(p){const managed=technicalProductionTypeV1863(String(p?.category||''));return managed!=='other'?managed:inferredProductionTypeV130LegacyV1863(p)}
-function productionTypeLabelV130(v){return ({wax_mold:'Vela em molde',wax_container:'Vela em recipiente',wax_melt:'Wax melt',soap:'Sabonete',resin:'Resina / Jesmonite',laser:'Gravação a laser',assembly:'Montagem / personalização',other:'Outro processo'})[v]||'Outro processo'}
+function productionTypeLabelV130(v){return ({wax_mold:'Vela em molde',wax_container:'Vela em recipiente',wax_melt:'Wax melt',soap:'Sabonete',resin:'Resina / Jesmonite / Gesso',laser:'Gravação a laser',assembly:'Montagem / personalização',other:'Outro processo'})[v]||'Outro processo'}
 function productProductionTypeV130(p){return p?.productionType||inferredProductionTypeV130(p)}
 function productManufacturedV130(p){return p?.manufactured!==false}
 function productionProductForLineV130(line){return (db.products||[]).find(p=>p.code===line?.code)||(db.products||[]).find(p=>p.name===line?.name)||null}
-function fillProductProductionFieldsV130(p){const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v==null?'':v};set('prodProductionTypeV130',productProductionTypeV130(p));const m=document.getElementById('prodManufacturedV130');if(m)m.checked=productManufacturedV130(p);set('prodCureHoursV130',p?.cureHours);set('prodPrepTempV130',p?.prepTemp);set('prodMixTempV130',p?.mixTemp);set('prodPourTempV130',p?.pourTemp);set('prodProductionNotesV130',p?.productionNotes);set('prodQualityNotesV130',p?.qualityNotes)}
+function castingPiece(p,lines=[]){
+ const pattern=/\b(resinas?|resin|jesmonite|gesso|raysin|plaster|gypsum)\b/i;
+ return pattern.test(p?.productionType)||pattern.test(p?.category)||
+   ((!p?.productionType||p.productionType==='other')&&lines.some(x=>pattern.test(x.item)));
+}
+function setupMixFields(id){
+ const host=document.getElementById(id);
+ host.innerHTML=`<strong>Instruções de fabrico</strong>
+ <small>Uso interno · Mantém o pó nos materiais. A água não entra no stock nem nos custos. Indica o peso seco nas características públicas.</small>
+ <div class="production-profile-grid-v130">
+ <div class="field"><label for="${id}Uses">Usa água na mistura?</label>
+ <select id="${id}Uses" required><option value="">Por confirmar</option><option value="yes">Sim</option><option value="no">Não se aplica</option></select></div>
+ <div class="field"><label for="${id}Grams">Água por peça (g)</label><input id="${id}Grams" type="number" inputmode="decimal" min="0" step="any"></div>
+ <div class="field span2"><label for="${id}Notes">Notas de preparação</label><textarea rows="3" id="${id}Notes"></textarea></div></div>
+ ${id==='recipeMix'?'<button type="button" class="btn" onclick="saveRecipeMix()">Guardar instruções</button>':''}`;
+ host.querySelector('select').onchange=()=>toggleMixWater(host);
+ toggleMixWater(host);
+}
+function toggleMixWater(host){
+ const yes=host.querySelector('select').value==='yes',input=host.querySelector('input');
+ input.disabled=!yes;
+ input.required=yes;
+ input.parentElement.style.display=yes?'':'none';
+}
+function fillMixFields(id,p){
+ const host=document.getElementById(id),mix=p?.manufacturingInstructions;
+ if(!host.querySelector('select'))setupMixFields(id);
+ host.dataset.code=p?.code||'';
+ host.querySelector('select').value=mix?.usesWater===true?'yes':mix?.usesWater===false?'no':'';
+ host.querySelector('input').value=mix?.usesWater?mix.waterGrams??'':'';
+ host.querySelector('textarea').value=mix?.notes||'';
+ toggleMixWater(host);
+}
+function refreshProductMix(){
+ const host=document.getElementById('prodMixInstructions');
+ if(!host)return;
+ if(!host.querySelector('select'))setupMixFields(host.id);
+ const lines=editingProductCodeV147?db.productRecipes?.[editingProductCodeV147]:newProductRecipeDraftV1805.lines;
+ const applies=castingPiece({category:prodCat.value,productionType:prodProductionTypeV130.value},lines||[]);
+ host.style.display=applies?'':'none';
+ return applies;
+}
+function readMixFields(id){
+ const host=document.getElementById(id),choice=host.querySelector('select'),input=host.querySelector('input');
+ const usesWater=choice.value==='yes',waterGrams=usesWater?input.valueAsNumber:null;
+ if(!choice.value||(usesWater&&!(Number.isFinite(waterGrams)&&waterGrams>0))){
+   const message=!choice.value?'Confirma se a mistura usa água.':'Indica uma quantidade de água superior a zero, em gramas.';
+   if(id==='prodMixInstructions'){
+     showProductPanelV1762('production');
+     setProductSaveStateV145('error','Produto não guardado',message);
+   }else setRecipeSaveStateV143('error','Ficha não guardada',message);
+   toast(message);
+   const target=!choice.value?choice:input;
+   target.scrollIntoView({block:'center'});
+   target.focus();
+   return null;
+ }
+ return {usesWater,waterGrams,notes:host.querySelector('textarea').value.trim()};
+}
+function showRecipeMix(p,lines){
+ const host=document.getElementById('recipeMix');
+ const applies=p&&castingPiece(p,lines);
+ host.style.display=applies?'':'none';
+ if(!applies){host.dataset.code='';return}
+ if(host.dataset.code!==p.code){
+   fillMixFields(host.id,p);
+   if(editingProductCodeV147===p.code){
+     const draft=document.getElementById('prodMixInstructions');
+     for(const tag of ['select','input','textarea'])host.querySelector(tag).value=draft.querySelector(tag).value;
+     toggleMixWater(host);
+   }
+ }
+}
+function applyRecipeMix(code,lines=db.productRecipes[code]||[]){
+ const p=findProductByCodeV147(code);
+ if(!p)return false;
+ if(!castingPiece(p,lines))return true;
+ showRecipeMix(p,lines);
+ const mix=readMixFields('recipeMix');
+ if(!mix)return false;
+ p.manufacturingInstructions=mix;
+ // A ficha pode ter sido aberta a partir do editor do mesmo produto.
+ if(editingProductCodeV147===code)fillMixFields('prodMixInstructions',p);
+ return true;
+}
+function saveRecipeMix(){
+ const code=costProduct.value;
+ if(!applyRecipeMix(code))return;
+ if(save('products'))toast('Instruções guardadas neste dispositivo');
+}
+function fillProductProductionFieldsV130(p){const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v==null?'':v};set('prodProductionTypeV130',productProductionTypeV130(p));const m=document.getElementById('prodManufacturedV130');if(m)m.checked=productManufacturedV130(p);set('prodCureHoursV130',p?.cureHours);set('prodPrepTempV130',p?.prepTemp);set('prodMixTempV130',p?.mixTemp);set('prodPourTempV130',p?.pourTemp);set('prodProductionNotesV130',p?.productionNotes);set('prodQualityNotesV130',p?.qualityNotes);fillMixFields('prodMixInstructions',p);refreshProductMix()}
 function clearProductProductionFieldsV130(){const p={category:document.getElementById('prodCat')?.value||''};fillProductProductionFieldsV130(p);const m=document.getElementById('prodManufacturedV130');if(m)m.checked=true}
-function syncProductionTypeFromCategoryV130(){const el=document.getElementById('prodProductionTypeV130');if(el)el.value=inferredProductionTypeV130({category:document.getElementById('prodCat')?.value||''})}
+function syncProductionTypeFromCategoryV130(){const el=document.getElementById('prodProductionTypeV130');if(el)el.value=inferredProductionTypeV130({category:document.getElementById('prodCat')?.value||''});refreshProductMix()}
 function productionProfileSummaryV130(p){if(!p)return 'Produto sem perfil técnico';const parts=[productionTypeLabelV130(productProductionTypeV130(p))];if(Number(p.cureHours)>0)parts.push('cura '+Number(p.cureHours).toLocaleString('pt-PT')+' h');if(p.prepTemp!=null)parts.push('preparação '+Number(p.prepTemp).toLocaleString('pt-PT')+' °C');if(p.mixTemp!=null)parts.push('mistura '+Number(p.mixTemp).toLocaleString('pt-PT')+' °C');if(p.pourTemp!=null)parts.push('vertimento '+Number(p.pourTemp).toLocaleString('pt-PT')+' °C');return parts.join(' · ')}
 function purchaseUnitsForBaseV120(base){base=normalizeBaseUnitV120(base);if(base==='g')return [{value:'g',label:'g — gramas'},{value:'kg',label:'kg — quilogramas'}];if(base==='ml')return [{value:'ml',label:'ml — mililitros'},{value:'l',label:'L — litros'}];if(base==='cm')return [{value:'cm',label:'cm — centímetros'},{value:'m',label:'m — metros'}];return [{value:'un',label:'un — unidades'}]}
 function convertToBaseV120(qty,from,base){const q=Number(qty),f=String(from||'').toLowerCase(),b=normalizeBaseUnitV120(base);if(!Number.isFinite(q)||q<0)return null;if((f==='g'&&b==='g')||(f==='ml'&&b==='ml')||(f==='cm'&&b==='cm')||(f==='un'&&b==='un'))return q;if(f==='kg'&&b==='g')return q*1000;if(f==='l'&&b==='ml')return q*1000;if(f==='m'&&b==='cm')return q*100;return null}
@@ -12269,6 +12361,7 @@ function refreshBatchPricingV1744(){
 }
 function refreshBatchPricingV1743(){refreshBatchPricingV1744()}
 function refreshProductTechSheetBridgeV1250(){
+ refreshProductMix();
  const box=document.getElementById('prodTechSheetBridge');if(!box)return;
  const p=productTechSheetProductV1250();box.style.display='';
  const preview=document.getElementById('prodCompositionPreviewV144'),badge=document.getElementById('prodCompositionBadgeV144');
@@ -13029,8 +13122,13 @@ function saveProduct(){
  const archivedNow=existing?.archivedV1803===true;
  const publicReleasePendingV1803=archivedNow?true:(existing?.publicReleasePendingV1803===true&&!prodShopVisible.checked);
  const obj={code,name,category:prodCat.value,...catalogFromEditorV191(),...(window.ArtEssenciaNavigationAdminV1?.read()||{}),publicPriceMode,tagsV1753:productTagsV1753,seasonalTagsV1761,seasonalTagsManualV1761:true,archivedV1803:archivedNow,archivedAtV1803:existing?.archivedAtV1803||null,publicReleasePendingV1803,cost:0,price:directPrice,onlinePrice,shopVisible:archivedNow?false:!!prodShopVisible.checked,shopDescription:prodShopDescription.value.trim(),shopImageUrl:String(document.getElementById('prodShopImageUrl')?.value||'').trim(),shopImageUrl2:String(document.getElementById('prodShopImageUrl2')?.value||'').trim(),shopImageUrl3:String(document.getElementById('prodShopImageUrl3')?.value||'').trim(),personalizationV1773,publicCharacteristics,customizable:(Number(personalizationV1773.colors?.max)||0)>0||!!personalizationV1773.fragrance?.enabled,mixVisible:archivedNow?false:mixVisible,mixMaxQty,mixBoxCapacities,availabilityType,editionExclusive:availabilityType==='edition',editionId,editionIds,editionExtraLaborMinutes,editionExtraWastePct,laborMinutes,profitPct,marginPct,wastePct,moldAverageCost,operatingAverageCost,moldCost,moldUses,moldCavities,moldUnitOverride,packagingCost,equipmentPowerW,equipmentMinutes,indirectCost,otherCost,targetMarginPct,onlineTargetMarginPct,productionType,manufactured,cureHours,prepTemp,mixTemp,pourTemp,productionNotes,qualityNotes,materialsText:additionalIngredientsText,careInstructions:storageInstructions,safetyInstructions:consumptionGuidance,additionalIngredientsText,additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions,consumptionGuidance,technicalInfoVerified:false,technicalInfoReviewedAt:''};
+ if(refreshProductMix()){
+   obj.manufacturingInstructions=readMixFields('prodMixInstructions');
+   if(!obj.manufacturingInstructions)return;
+ }
  obj.shopThumbnailV1=productThumbnailForSourceV1(pendingProductImageV1806?pendingProductImageV1806.thumbnail?.item:existing?.shopThumbnailV1,obj.shopImageUrl);
  obj.ingredientsText=productFinalIngredientsV12811(obj);obj.safetysContains=productFinalContainsV12811(obj);obj.safetysMayContain=productFinalMayContainV12811(obj);
+ if(document.getElementById('recipeMix').dataset.code===code)fillMixFields('recipeMix',obj);
  existing?Object.assign(existing,obj):db.products.push(obj);
  const savedProduct=existing||db.products[db.products.length-1];
  if(!existing&&newProductRecipeDraftV1805.lines.length)db.productRecipes[code]=newProductRecipeDraftV1805.lines.map(x=>({item:x.item,qty:Number(x.qty)||0}));
@@ -13592,6 +13690,7 @@ function addRecipeQuickConsumableV180(code,item,{silent=false}={}){
    if(!silent)toast(item+' já está na ficha técnica');
    return false
  }
+ if(!silent&&!applyRecipeMix(code))return false;
  db.productRecipes[code].push({item,qty:1});
  if(!silent){
    save();restoreCostProductSelectionV12628(code);
@@ -13603,6 +13702,8 @@ function addRecipeQuickConsumableV180(code,item,{silent=false}={}){
 function addAllRecipeQuickConsumablesV180(code){
  const p=(db.products||[]).find(x=>String(x?.code||'')===String(code||''));if(!p)return;
  const names=recipeQuickConsumablesV180(p);if(!names.length)return toast('Ainda não existem consumíveis rápidos suficientes para sugerir');
+ if(names.every(name=>(db.productRecipes[code]||[]).some(x=>x.item===name)))return toast('Todos os consumíveis rápidos já estão na ficha técnica');
+ if(!applyRecipeMix(code))return;
  let added=0;names.forEach(name=>{if(addRecipeQuickConsumableV180(code,name,{silent:true}))added++});
  if(!added)return toast('Todos os consumíveis rápidos já estão na ficha técnica');
  save();restoreCostProductSelectionV12628(code);
@@ -13622,6 +13723,7 @@ function renderRecipeQuickConsumablesV180(product,lines){
 function addRecipeLine(){
  const code=costProduct.value,item=costIngredient.value,qty=Number(costIngredientQty.value)||0;
  if(!code||!item||qty<=0){setRecipeSaveStateV143('error','Ficha ainda não guardada','Selecione produto, material e uma quantidade superior a zero.');return toast('Selecione produto, material e quantidade')}
+ if(!applyRecipeMix(code,[...(db.productRecipes[code]||[]),{item}]))return;
  db.productRecipes[code]=db.productRecipes[code]||[];
  const ex=db.productRecipes[code].find(x=>x.item===item);
  ex?ex.qty=qty:db.productRecipes[code].push({item,qty});
@@ -13635,6 +13737,7 @@ function addRecipeLine(){
 }
 function removeRecipeLine(code,item){
  const p=db.products.find(x=>x.code===code);if(!confirm(`Remover ${item} da ficha técnica de ${p?.name||code}?`))return;
+ if(!applyRecipeMix(code))return;
  db.productRecipes[code]=(db.productRecipes[code]||[]).filter(x=>x.item!==item);
  save();restoreCostProductSelectionV12628(code);setRecipeSaveStateV143('saved','Material removido',`${item} deixou de fazer parte da ficha de ${p?.name||code}.`);toast('Material removido da ficha técnica')
 }
@@ -13650,6 +13753,7 @@ function updateRecipeLineQtyV181(code,item,value){
  }
  const previous=Number(line.qty)||0;
  if(Math.abs(previous-qty)<1e-12)return;
+ if(!applyRecipeMix(code))return;
  line.qty=qty;
  save();restoreCostProductSelectionV12628(code);
  const p=(db.products||[]).find(x=>String(x?.code||'')===String(code||'')),st=stockByName(item);
@@ -13659,6 +13763,7 @@ function updateRecipeLineQtyV181(code,item,value){
 function renderProductRecipeEditor(){
  if(!document.getElementById('productRecipeEditor'))return;
  const code=costProduct.value,p=db.products.find(x=>x.code===code);
+ showRecipeMix(p,db.productRecipes[code]||[]);
  if(!p){productRecipeEditor.innerHTML='<div class="empty">Selecione um produto</div>';setRecipeSaveStateV143('neutral','Selecione um produto','Cada material é guardado imediatamente no botão “Guardar material na ficha”.');return}
  const lines=db.productRecipes[code]||[],x=productCostBreakdownV110(p),top=x.materials,lab=x.labor,fixed=x.fixed,other=x.other,total=x.total,state=productTechSheetStateV146(p);
  setRecipeSaveStateV143(state.ok?'saved':'dirty',state.key==='draft'?'Ficha técnica por rever':lines.length?'Ficha técnica guardada':'Ficha técnica ainda vazia',state.key==='draft'?state.detail:lines.length?`${p.name} · ${lines.length} material(is) atualmente guardado(s).`:'Adicione o primeiro material e carregue em “Guardar material”.');
