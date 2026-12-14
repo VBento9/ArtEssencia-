@@ -71,46 +71,5 @@ if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-2026121
     html = html.replace("authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');","authGateShowV1880(!isolatedPreviewConfig?.url||!isolatedPreviewConfig?.key?'Configuração de ensaio indisponível.':!window.supabase?.createClient?'Biblioteca de autenticação não carregada.':'Não foi possível inicializar o cliente Cloud.');");
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 }
-if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='fix/cloud-egress-foreground-20261208'&&process.env.UIUX_ISOLATED_SUPABASE_URL===isolatedProjectUrl){
- function measure329(){
-  if(!location.search.includes('medir329'))return;
-  const host='thqhyetvxledlgjdtmzp.supabase.co',native=window.fetch,stats=()=>({n:0,write:0,rt:0,bytes:0,err:0,pending:0,groups:{}});let m=stats();
-  window.event329=()=>m.rt++;
-  window.fetch=async function(input,init){
-   const u=new URL(input.url||input,location.href);
-   if(u.hostname!==host||!/^\/(rest|storage)\//.test(u.pathname))return native.call(this,input,init);
-   const v=m,group=u.pathname.split('/')[1]==='storage'?'storage':u.pathname.split('/')[3].replace('artessencia_v1_','');
-   v.n++;v.pending++;if(!['GET','HEAD'].includes(init?.method||input.method||'GET'))v.write++;
-   try{const r=await native.call(this,input,init);if(!r.ok)v.err++;
-    const b=(await r.clone().arrayBuffer()).byteLength;
-    v.bytes+=b;const g=v.groups[group]??=[0,0];g[0]++;g[1]+=b;return r;
-   }catch(e){v.err++;throw e}finally{v.pending--}
-  };
-  window.addEventListener('load',()=>{
-   const pane=document.createElement('details');pane.style='position:fixed;bottom:0;left:0;z-index:2147483647;background:white;color:black;max-width:470px;padding:4px';
-   pane.innerHTML='<summary>Medição 329</summary><button>Zerar</button><button>Comparar leituras</button><button>Consultar contagem</button><div style="overflow-wrap:anywhere"></div>';
-   document.body.append(pane);const [z,a,c,out]=pane.querySelectorAll('button,div');
-   z.onclick=()=>{m=stats();out.textContent='Início '+new Date().toISOString()};
-   c.onclick=()=>out.textContent=new Date().toISOString()+' '+JSON.stringify(m);
-   a.onclick=async()=>{
-    if(!cloudUser||cloudCfg().url!=='https://'+host||cloudMeta().dirty||!cloudStartupDone)return;
-    a.disabled=true;const u=cloudUser;
-    try{
-     out.textContent='A medir';await readProductRowsV19231(u.id,{force:true});
-     const results=[];
-     for(const foreground of [false,true]){
-      m=stats();
-      const p=await readProductRowsV19231(u.id,{force:!foreground});
-      if(!foreground)await relFetchAll(REL_TABLES.products);
-      const s=await fetchCloudRowAuthoritative(u,{foreground});
-      results.push({rows:p.length,revision:s.revision,...m});
-     }
-     out.textContent=JSON.stringify(results);
-    }catch{out.textContent='Medição interrompida'}finally{a.disabled=false}
-   };
-  });
- }
- html=html.replace('<head>','<head><script>('+measure329.toString()+')()</script>').replaceAll("},payload=>{\n   if(cloudApplying","},payload=>{\n   window.event329?.();if(cloudApplying").replaceAll("},payload=>{\n     if(cloudApplying","},payload=>{\n     window.event329?.();if(cloudApplying");
-}
 fs.writeFileSync('public/index.html', html);
 

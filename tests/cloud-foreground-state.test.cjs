@@ -16,3 +16,14 @@ test('passive pull reads payload once and checks two revisions',async()=>assert.
 test('last sample changes and requires fresh payload',async()=>assert.deepEqual(await scenario([1,1,2,2],true),[[true,false,false,true],2]));
 test('manual and write paths keep all samples',async()=>assert.deepEqual(await scenario([1,2,1],false),[[true,true,true],2]));
 test('missing revision disables reuse',async()=>assert.deepEqual(await scenario([null,null,null],true),[[true,true,true],null]));
+test('event enquiries are only loaded when Quotes is visible during global renders',()=>{
+ const render=html.slice(html.indexOf('function renderQuotes(){'),html.indexOf(" const sel=document.getElementById('quoteProduct')",html.indexOf('function renderQuotes(){')))+'}';
+ let active=false,reads=0;
+ const c={document:{getElementById:id=>id==='quotes'?{classList:{contains:k=>active&&k==='active'}}:null},loadEventRequestsV1276:()=>reads++};
+ vm.runInNewContext(render,c);
+ for(let i=0;i<5;i++)c.renderQuotes();
+ assert.equal(reads,0);
+ active=true;c.renderQuotes();assert.equal(reads,1);
+ assert.ok(html.includes('onclick="loadEventRequestsV1276(true)"'));
+ assert.ok(html.includes('try{await loadEventRequestsV1276(false)}catch(err)'));
+});
