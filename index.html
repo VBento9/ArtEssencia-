@@ -18484,10 +18484,19 @@ async function relDeleteMissing(table,remoteRows,localIds){
  if(error)throw error
 }
 function storeSlugV1421(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,90)||'item'}
+// Keep the full reconciliation path for explicit bulk operations and legacy codes.
+// PostgREST ilike accepts wildcards; only simple literal codes enter the targeted path.
+function catalogScopedProductReadV1(query,products,onlyCodes){
+ if(!onlyCodes)return query;
+ const codes=[...new Set(products.map(p=>String(p?.code||'').trim()).filter(Boolean))];
+ if(!codes.length||codes.length>50||codes.some(code=>!(/^[A-Za-z0-9-]{1,80}$/).test(code)))return query;
+ return codes.length===1?query.ilike('code',codes[0]):query.or(codes.map(code=>'code.ilike.'+code).join(','));
+}
 async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedProductsV19107=null){
  if(!user||!cloudClient)return false;
  const sourceProductsV19107=confirmedProductsV19107||db.products;
  const products=Array.isArray(sourceProductsV19107)?sourceProductsV19107.filter(p=>!onlyProductCodesV19102||onlyProductCodesV19102.has(String(p?.code||''))):[];
+ if(onlyProductCodesV19102&&!products.some(p=>String(p?.code||'').trim()))return true;
  const categories=[...new Set(products.filter(p=>p&&p.shopVisible&&!productArchivedV1803(p)).map(p=>String(p.category||'Outros produtos artesanais').trim()).filter(Boolean))];
  const categoryMap=new Map();
   let catalogWritesV19100=0;
@@ -18502,7 +18511,8 @@ async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedP
     catalogWritesV19100++;
   }
   const storeKeysV19100=['backoffice_product_id','code','name','slug','description','category_id','price_online','image_url','active','available','customizable','personalization'];
-  const {data:remotePersonalizationRowsV1820,error:remotePersonalizationErrorV1820}=await cloudClient.from('store_products').select(storeKeysV19100.join(','));
+  const storeReadV1=cloudClient.from('store_products').select(storeKeysV19100.join(','));
+  const {data:remotePersonalizationRowsV1820,error:remotePersonalizationErrorV1820}=await catalogScopedProductReadV1(storeReadV1,products,onlyProductCodesV19102);
  if(remotePersonalizationErrorV1820)throw remotePersonalizationErrorV1820;
  const remoteProductsByCodeV19100=new Map((remotePersonalizationRowsV1820||[]).map(r=>[String(r.code||'').trim().toLowerCase(),r]));
   const remotePersonalizationByCodeV1820=new Map((remotePersonalizationRowsV1820||[]).map(r=>[String(r.code||'').trim().toLowerCase(),r.personalization&&typeof r.personalization==='object'?r.personalization:{}]));
@@ -18530,6 +18540,9 @@ async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedP
     if(error)throw error;
     catalogWritesV19100++;
  }
+ // A scoped no-op cannot change category membership. Keep the existing fresh
+ // global orphan check for actual writes and explicit full reconciliations.
+ if(onlyProductCodesV19102&&catalogWritesV19100===0)return true;
  // Limpar apenas categorias públicas sem qualquer produto público ativo associado.
  // Não elimina categorias nem produtos e não depende do snapshot local para decidir sobre produtos remotos.
  try{
