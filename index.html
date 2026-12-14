@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.238">
+<meta name="artessencia-version" content="1.9.239">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6541,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.238';
+const APP_VERSION='1.9.239';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6640,7 +6640,7 @@ async function completeProductionAtomicV1926(run,orders){
 }
 function productionPendingRpcV20261202(pending){
  if(pending.kind==='ready_sale'){
-  if(pending.rpcVersion===3)return 'artessencia_commit_fragrance_sale_v1';
+  if(pending.rpcVersion===3)return pending.args.p_order.saleMaterialNeedsV1?'artessencia_commit_material_sale_v1':'artessencia_commit_fragrance_sale_v1';
   const version=pending.rpcVersion===2?'v2':'v1';
   return (pending.args.p_order.promoCode&&pending.args.p_order.status!=='Cancelado'?'artessencia_commit_promo_ready_sale_':'artessencia_commit_ready_sale_')+version;
  }
@@ -6665,7 +6665,7 @@ async function resumeProductionV1926(){
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
     localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
     const operation=pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
-    const reasons={INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
+    const reasons={SALE_STOCK_UNAVAILABLE:'Material insuficiente ou reservado para encomendas.',SALE_RECIPE_CHANGED:'A ficha ou o stock mudou. Volta a selecionar os artigos.',INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
     toast(operation+(pending.kind==='ready_stock'?' não concluído. ':' não concluída. ')+(reasons[error.message]||error.message||'Dados alterados na Cloud.')+' Recebe os dados da Cloud e revê o registo.');return false;
    }
    throw new Error(error.message||'A Cloud não confirmou o resultado.');
@@ -8315,7 +8315,7 @@ function dashboardOrderCostComponentsV1769(order){
  for(const [index,line] of (order?.items||[]).entries()){
  const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,order,index);
  const unknown=order?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0;
- const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:false,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
+ const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:!!verified.estimated,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
  const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
