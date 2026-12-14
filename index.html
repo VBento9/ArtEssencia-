@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.240">
+<meta name="artessencia-version" content="1.9.241">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6541,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.240';
+const APP_VERSION='1.9.241';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7614,11 +7614,11 @@ function emailAssociationV179(x){
 
 /* implementação legada openEmailMessageV177 removida na estabilização */
 
-async function sendEmailReplyPayloadV179({to,subject,message,client_id=null,order_id=null,quote_id=null,in_reply_to=null}){
+async function sendEmailReplyPayloadV179({to,subject,message,client_id=null,order_id=null,quote_id=null,in_reply_to=null,template_kind='reply'}){
  const c=initCloudClient(),u=await ensureCloudSession();if(!c||!u)throw new Error('Liga primeiro a ArtEssencia Cloud');
  const {data:sessionData,error:sessionError}=await c.auth.getSession();const token=sessionData?.session?.access_token;if(sessionError||!token)throw new Error('Sessão Cloud expirada');
  const cfg=cloudCfg(),endpoint=String(cfg.url||'').replace(/\/$/,'')+'/functions/v1/artessencia-send-email';
- const r=await fetch(endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({to,subject,message,client_id,order_id,quote_id,template_kind:'reply',in_reply_to_provider_id:in_reply_to})});
+ const r=await fetch(endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({to,subject,message,client_id,order_id,quote_id,template_kind,in_reply_to_provider_id:in_reply_to})});
  const data=await r.json().catch(()=>({}));if(!r.ok||data?.ok===false)throw new Error(data?.error||data?.detail||`HTTP ${r.status}`);return data
 }
 async function sendEmailReplyV178(id){
@@ -9994,7 +9994,7 @@ function renderReceivablesOverviewV19223(){
  cards.innerHTML=[['Entregues por liquidar',data.delivered],['Prontas por liquidar',data.ready],['Confirmadas / em produção',data.future],['Total por receber',data.total]].map(([label,cents])=>'<div class="card"><small>'+escapeHtml(label)+'</small><div style="font-size:1.35rem;font-weight:700">'+euro(cents/100)+'</div></div>').join('');
  const rows=data.rows.filter(r=>(!g||r.group===g)&&(!q||norm([r.o.id,r.o.client].join(' ')).includes(q))).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
  note.textContent=rows.length+' de '+data.rows.length+' encomendas com saldo pendente. Saldo da seleção: '+euro(rows.reduce((sum,r)=>sum+r.due,0)/100)+'.'+(data.unconfirmed?' Pedidos não confirmados excluídos: '+data.unconfirmed+'.':'')+(data.invalid?' Atenção: '+data.invalid+' registos com estado ou valores por validar; total potencialmente incompleto.':'');
- body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(r.o.delivery||'—')+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
+ body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(r.o.delivery||'—')+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button> <button type="button" class="btn" data-statement-order="'+escapeAttr(r.o.id)+'">Enviar extrato de conta</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
  body.onclick=e=>{const btn=e.target.closest('button[data-receivable-order]');if(btn&&body.contains(btn))showOrder(btn.dataset.receivableOrder);};
 }
 
@@ -10158,6 +10158,7 @@ function renderClients(){
        <span>${last?`Última encomenda: ${escapeHtml(last.delivery||last.created||'—')}`:'Sem encomendas'}${relatedQuotes.length?` · ${relatedQuotes.length} orçamento(s) no histórico`:''}</span>
        <div class="client-actions">
          <button class="btn primary" onclick="showClientDetail('${c.id}')">Ver ficha</button>
+         <button type="button" class="btn" data-statement-client="${escapeAttr(c.id)}">Enviar extrato de conta</button>
          <button class="btn" onclick="startOrderForClient('${c.id}')">Nova encomenda</button>
          <button class="btn" onclick="editClient('${c.id}')">Editar</button>
          ${c.phone?`<button class="btn" onclick="clientCommunicationV171('${c.id}','whatsapp')">WhatsApp</button>`:''}
@@ -19166,6 +19167,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./order-detail-compact-ui.js"></script>
 <script defer src="./production-compact-ui.js"></script>
 <script defer src="./product-editor-guide.js"></script>
+<script defer src="./client-statement.js"></script>
 <script defer src="./clients-compact-ui.js"></script>
 <script defer src="./purchases-compact-ui.js"></script>
 <script defer src="./cash-compact-ui.js"></script>

@@ -1,0 +1,58 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path');
+const {JSDOM}=require('jsdom');
+const file=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
+const src=file('index.html');
+const day='2026-12-14';
+function order(id,status,price,paid,extra={}){
+ return {id,status,clientId:'A',client:'Ana',contact:'912340001',delivery:day,paid,items:[{qty:1,price,cost:7654}],notes:'INTERNO',...extra};
+}
+function fixture(){
+ const dom=new JSDOM('<div id="clientsCards"><button data-statement-client="A"></button></div><div id="receivablesRowsV19223"><button data-statement-order="V1"></button></div>',{runScripts:'outside-only'});
+ const w=dom.window,d=w.document;
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
+ const sent=[];
+ Object.assign(w,{db:{clients:[{id:'A',name:'Ana',email:'ana@example.invalid',phone:'912340001'},{id:'B',name:'Ana',phone:'912340002'}],
+ orders:[order('V1','Entregue',25,10),order('V2','Pronta',18,0),order('V3','Em produção',30,20),order('V4','Confirmada',5,5),order('V5','Pedido',11,0),order('V6','Cancelado',11,0),order('OUTRA','Entregue',999,0,{clientId:'B',contact:'912340002'})],settings:{businessPhone:'912349999',iban:'IBAN-TESTE'}},
+ todayISO:()=>day,toast:t=>w.warning=t,isQuarantinedProductClient:()=>false,confirm:()=>true,
+ openWhatsAppBusinessV1801:(...a)=>sent.push(a),sendEmailReplyPayloadV179:async a=>sent.push(a)});
+ const one=name=>src.match(new RegExp('function '+name+'\\(.*(?:\\}$|[\\s\\S]*?^\\}$)','m'))[0];
+ w.eval(['customerPhoneKey','normalizePhone','customerWhatsAppPhone','validCustomerEmail','validCustomerPhone','knownLineCostV20261202','calcOrder','receivablesPositionV19223'].map(one).join('\n')+'\n'+src.slice(src.indexOf('function euro(v)'),src.indexOf('function pct(v)')));
+ w.eval(file('client-statement.js'));
+ return {w,d,sent,open:(cash=false)=>d.querySelector(cash?'[data-statement-order]':'[data-statement-client]').click(),content:()=>d.querySelector('dialog')?.textContent,
+ button:t=>[...d.querySelectorAll('dialog button')].find(x=>x.textContent===t)};
+}
+test('Clientes e Caixa isolam o titular, excluem liquidadas, anuladas e pedidos',()=>{
+ for(const cash of [true,false]){
+ const f=fixture(),before=JSON.stringify(f.w.db);
+ f.open(cash);assert.match(f.content(),/Saldo pendente 43,00/);
+ assert.doesNotMatch(f.content(),/OUTRA|V4|V5|V6|INTERNO|7654/);
+ f.d.querySelector('input').click();assert.match(f.content(),/Saldo pendente 15,00/);
+ assert.doesNotMatch(f.content(),/V2|V3/);assert.equal(JSON.stringify(f.w.db),before);assert.equal(f.sent.length,0);
+ }
+});
+test('Envios simulados exigem ação e incluem só dados escolhidos',async()=>{
+ const f=fixture();f.open();await f.button('Abrir WhatsApp').onclick();
+ assert.equal(f.sent[0][0],'351912340001');assert.doesNotMatch(f.sent[0][1],/IBAN|912349999/);
+ f.d.querySelectorAll('input')[2].click();f.w.confirm=()=>false;
+ await f.button('Enviar email em texto').onclick();assert.equal(f.sent.length,1);
+ f.w.confirm=()=>true;await f.button('Enviar email em texto').onclick();
+ assert.equal(f.sent[1].to,'ana@example.invalid');assert.match(f.sent[1].message,/IBAN-TESTE/);
+ assert.doesNotMatch(f.sent[1].message,/OUTRA|912349999|INTERNO/);assert.ok(!f.button('Enviar email em texto'));
+});
+test('Saldo alterado durante a revisão bloqueia envio',async()=>{
+ const f=fixture();f.open();f.w.db.orders[0].paid=25;await f.button('Abrir WhatsApp').onclick();
+ assert.equal(f.sent.length,0);assert.match(f.content(),/dados mudaram/);
+});
+test('Sem associação segura não há exportação',()=>{
+ const f=fixture();f.w.db.orders[0].clientId=null;f.w.db.orders[0].contact='';f.open(true);
+ assert.ok(f.w.warning);f.open();assert.ok(!f.button('Guardar PDF'));
+ const g=fixture();g.w.db.clients[1].phone=g.w.db.clients[0].phone;g.open(true);assert.ok(g.w.warning);
+});
+test('Histórico com telefone único e cêntimos, seleção vazia e sem duplicação',()=>{
+ const f=fixture();f.w.db.orders=[order('V1','Pronta',10.15,10.05,{clientId:null,contact:'+351912340001'})];
+ f.open(true);assert.match(f.content(),/Saldo pendente 0,10/);
+ f.d.querySelector('input').click();assert.match(f.content(),/Sem saldo/);assert.ok(!f.button('Guardar PDF'));
+});

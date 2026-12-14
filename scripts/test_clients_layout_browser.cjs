@@ -17,6 +17,41 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await page.locator('.clients-list-card').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true,'Client list must fit '+width);
  await cards.first().getByRole('button',{name:'Nova encomenda',exact:true}).click();await page.waitForFunction(()=>document.getElementById('saleClient').value==='Álvaro 10');assert.equal(await page.locator('#saleContact').inputValue(),'912340010');await page.evaluate(()=>go('clients'));
  await page.getByLabel('Clientes por página',{exact:true}).selectOption('20');assert.equal(await cards.count(),20);await page.locator('#clientOrderFilter').selectOption('with');await page.waitForFunction(()=>document.querySelectorAll('#clientsCards .client-card').length===0);assert.match(await page.locator('#clientsCards').innerText(),/Sem clientes/);await page.locator('#clientOrderFilter').selectOption('without');assert.equal(await cards.count(),20);
+ // Exercise both entry points with local fixtures and all external requests blocked.
+ await page.evaluate(()=>{
+   db.clients=[{id:'TEST-A',name:'Ana Exemplo',phone:'912340001',email:'ana@example.invalid'},
+     {id:'TEST-B',name:'Ana Exemplo',phone:'912340002'}];
+   const row=(id,status,price,paid,idx=0)=>({id,status,paid,clientId:db.clients[idx].id,client:db.clients[idx].name,
+     contact:db.clients[idx].phone,delivery:'2026-12-10',items:[{name:'Peça',qty:1,price,cost:8}],notes:'Nota privada'});
+   db.orders=[row('A-01','Entregue',25,10),row('A-02','Pronta',18,0),row('A-03','Em produção',30,20),row('B-01','Entregue',777,0,1)];
+   document.getElementById('clientSearch').value='';
+   document.getElementById('clientOrderFilter').value='all';
+   go('clients');renderClients();
+ });
+ const modal=page.locator('#aeStatement');
+ await page.locator('[data-statement-client="TEST-A"]').click({timeout:5000});
+ assert.match(await modal.innerText(),/Saldo pendente 43,00/);
+ assert.doesNotMatch(await modal.innerText(),/B-01|Nota privada/);
+ assert.ok(await modal.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+ await modal.getByText('Só entregues',{exact:true}).click();
+ assert.match(await modal.innerText(),/Saldo pendente 15,00/);
+ const grab=async count=>{
+   const promise=page.waitForEvent('download',{timeout:10000});
+   await modal.getByText('Guardar PDF',{exact:true}).click();
+   const file=await promise;
+   const bytes=require('node:fs').readFileSync(await file.path());
+   assert.equal(bytes.subarray(0,5).toString(),'%PDF-');
+   assert.equal((bytes.toString('latin1').match(/\/Type \/Page\b/g)||[]).length,count);
+ };
+ await grab(1);await modal.getByText('Fechar',{exact:true}).click();
+ await page.evaluate(()=>{
+   for(let i=0;i<16;i++)db.orders.push({...db.orders[0],id:'TEST-'+i});
+   go('cash');renderReceivablesOverviewV19223();
+ });
+ await page.locator('[data-statement-order="A-01"]').click({timeout:5000});
+ assert.match(await modal.innerText(),/Saldo pendente 283,00/);
+ await grab(2);await modal.getByText('Fechar',{exact:true}).click();
+ console.log('PASS: extrato individual em Clientes e Caixa, homónimos, entregues e PDF de 1 e 2 páginas',width);
  await context.close();
  }
  console.log('PASS: bounded client pagination, accent search, touch tablet/mobile layout, original edit/save/detail/new-order actions, retained drafts/page/filter, secondary actions collapsed, no writes on navigation.');
