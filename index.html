@@ -15876,9 +15876,20 @@ function openQuoteOrder(orderId){
  if(!order)return toast('A encomenda '+orderId+' não está disponível neste dispositivo. Verifique a sincronização das encomendas.');
  showOrder(order.id);
 }
+// Several renders can occur during one navigation. Only group passive refreshes.
+// Manual requests, push notifications and post-write refreshes bypass this gate.
+let eventRenderReadV242=null;
+function refreshVisibleEventsV242(){
+ if(!document.getElementById('quotes')?.classList.contains('active'))return;
+ const client=cloudClient,user=cloudUser?.id;
+ if(!client||!user)return;
+ const now=Date.now(),last=eventRenderReadV242;
+ if(last?.client===client&&last.user===user&&now>=last.at&&now-last.at<2000)return;
+ eventRenderReadV242={client,user,at:now};
+ void loadEventRequestsV1276(false);
+}
 function renderQuotes(){
- // renderAll also runs for unrelated modules and Realtime events.
- if(document.getElementById('quotes')?.classList.contains('active'))loadEventRequestsV1276(false);
+ refreshVisibleEventsV242();
  const sel=document.getElementById('quoteProduct');if(sel){sel.innerHTML='<option value="">Selecionar...</option>'+db.products.filter(productUsableV1803).map(p=>`<option value="${escapeHtml(p.code)}">${escapeHtml(p.name)} — ${euro(p.price)}</option>`).join('')}
  const body=document.getElementById('quotesBody');if(!body)return;let expiredChanged=false;(db.quotes||[]).forEach(q=>{if(q.validUntil&&q.validUntil<todayISO()&&!['Aceite','Recusado','Expirado'].includes(q.status)&&!q.orderId){const prev=q.status||'Rascunho';q.status='Expirado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Expirado',from:prev,to:'Expirado',source:'automatic'});expiredChanged=true}});if(expiredChanged)setTimeout(()=>save(),0);const st=quoteConversion(),k=document.getElementById('quoteKpis');if(k)k.innerHTML=[['Orçamentos',st.total],['Aceites',st.accepted],['Recusados',st.refused],['Conversão',pct(st.rate)]].map(([a,b])=>`<div class="card kpi"><div class="label">${a}</div><div class="value">${b}</div></div>`).join(''); const rows=(db.quotes||[]).slice().reverse();
  body.innerHTML=rows.length?rows.map(q=>{const c=quoteCalc(q),req=quoteDepositRequired(q),paid=Math.max(0,Number(q.depositPaid)||0),statusCell=q.orderId?`<span class="badge">Convertido</span>`:`<select onchange="setQuoteStatus('${q.id}',this.value)">${quoteStatusOptions(q.status)}</select>`,convertBtn=q.orderId?`<button type="button" class="btn primary" data-order-id="${escapeAttr(q.orderId)}" onclick="openQuoteOrder(this.dataset.orderId)">Ver encomenda</button>`:q.status==='Aceite'?`<button class="btn primary" onclick="convertQuoteToOrder('${q.id}')">Converter em encomenda</button>`:'';return `<tr data-contact="${escapeAttr(q.contact||'')}" data-email="${escapeAttr(q.email||'')}"><td>${escapeHtml(q.id)}</td><td>${escapeHtml(q.client||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${escapeHtml(q.validUntil||'—')}</td><td>${euro(c.total)}</td><td>${euro(paid)} / ${euro(req)}<br><small>${quotePaymentLabel(q)}</small><br><span class="badge ${['Sinal pago','Pago'].includes(quoteFinancialState(q))?'ok':'warn'}">${quoteFinancialState(q)}</span></td><td>${statusCell}</td><td><button class="btn" onclick="previewQuotePDF('${q.id}')">Ver PDF</button> <button class="btn" onclick="quotePDF('${q.id}')">Guardar PDF</button> <button class="btn primary" onclick="shareQuotePDF('${q.id}')">Partilhar PDF</button> <button class="btn" onclick="quoteEmailV1277('${q.id}')">Email</button> <button class="btn" onclick="quoteWhatsApp('${q.id}')">WhatsApp</button> <button class="btn" onclick="showQuoteHistory('${q.id}')">Histórico</button> ${!q.orderId?`<button class="btn" onclick="registerQuotePayment('${q.id}')">Registar pagamento</button>`:''} ${convertBtn} ${!q.orderId?`<button class="btn" onclick="editQuoteV1279('${q.id}')">Editar</button>`:''} <button class="btn danger" onclick="deleteQuote('${q.id}')">Eliminar</button></td></tr>`}).join(''):'<tr><td colspan="8" class="empty">Sem orçamentos</td></tr>';

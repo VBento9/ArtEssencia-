@@ -17,13 +17,18 @@ test('last sample changes and requires fresh payload',async()=>assert.deepEqual(
 test('manual and write paths keep all samples',async()=>assert.deepEqual(await scenario([1,2,1],false),[[true,true,true],2]));
 test('missing revision disables reuse',async()=>assert.deepEqual(await scenario([null,null,null],true),[[true,true,true],null]));
 test('event enquiries are only loaded when Quotes is visible during global renders',()=>{
- const render=html.slice(html.indexOf('function renderQuotes(){'),html.indexOf(" const sel=document.getElementById('quoteProduct')",html.indexOf('function renderQuotes(){')))+'}';
- let active=false,reads=0;
- const c={document:{getElementById:id=>id==='quotes'?{classList:{contains:k=>active&&k==='active'}}:null},loadEventRequestsV1276:()=>reads++};
+ const render=html.slice(html.indexOf('let eventRenderReadV242='),html.indexOf(" const sel=document.getElementById('quoteProduct')",html.indexOf('function renderQuotes(){')))+'}';
+ let active=false,reads=0,now=100;
+ const c={cloudClient:{},cloudUser:{id:'u'},Date:{now:()=>now},document:{getElementById:id=>id==='quotes'?{classList:{contains:k=>active&&k==='active'}}:null},loadEventRequestsV1276:()=>reads++};
  vm.runInNewContext(render,c);
  for(let i=0;i<5;i++)c.renderQuotes();
  assert.equal(reads,0);
- active=true;c.renderQuotes();assert.equal(reads,1);
+ active=true;
+ for(now of [100,111,540])c.renderQuotes();
+ assert.equal(reads,1);
+ now=2201;c.renderQuotes();assert.equal(reads,2);
+ c.cloudUser={id:'other'};c.renderQuotes();assert.equal(reads,3);
+ c.cloudClient={};c.renderQuotes();assert.equal(reads,4);
  assert.ok(html.includes('onclick="loadEventRequestsV1276(true)"'));
  assert.ok(html.includes('try{await loadEventRequestsV1276(false)}catch(err)'));
 });
