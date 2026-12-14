@@ -52,6 +52,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.match(await modal.innerText(),/Saldo pendente 283,00/);
  await grab(2);await modal.getByText('Fechar',{exact:true}).click();
  console.log('PASS: extrato individual em Clientes e Caixa, homónimos, entregues e PDF de 1 e 2 páginas',width);
+ // Simulate a single receipt allocated to two orders, then reread the saved state.
+ await page.evaluate(()=>{
+   db.orders=db.orders.filter(o=>!o.id.startsWith('TEST-'));
+   renderReceivablesOverviewV19223();
+ });
+ await page.locator('[data-statement-order="A-01"]').click({timeout:5000});
+ await modal.getByText('Registar pagamento',{exact:true}).click();
+ await modal.getByText('Todas',{exact:true}).click();
+ await modal.getByText('Metade',{exact:true}).click();
+ await modal.locator('#aePaymentMethod').selectOption('MB Way');
+ assert.equal(await modal.locator('#aePaymentAmount').inputValue(),'21,50');
+ assert.ok(await modal.evaluate(e=>e.scrollWidth<=e.clientWidth+2));
+ await modal.getByText('Confirmar pagamento',{exact:true}).click();
+ await page.waitForFunction(()=>document.querySelector('#aeStatement [role=status]')?.textContent.includes('movimento(s)'),null,{timeout:5000});
+ const payment=await page.evaluate(()=>{
+   const copy=JSON.parse(localStorage.getItem(KEY));
+   const batches=()=>copy.cash.filter(c=>c.batchId);
+   ensureOrderPaymentCashLedger(copy);ensureOrderPaymentCashLedger(copy);
+   return {paid:copy.orders.map(o=>o.paid),amounts:batches().map(c=>c.value),ids:new Set(batches().map(c=>c.batchId)).size};
+ });
+ assert.deepEqual(payment,{paid:[25,6.5,20,0],amounts:[15,6.5],ids:1});
+ await modal.getByText('Fechar',{exact:true}).click();
+ await page.locator('[data-statement-order="A-02"]').click({timeout:5000});
+ assert.match(await modal.innerText(),/Saldo pendente 21,50/);
+ console.log('PASS: pagamento conjunto, metade, Caixa, reconciliação e reabertura',width);
  await context.close();
  }
  console.log('PASS: bounded client pagination, accent search, touch tablet/mobile layout, original edit/save/detail/new-order actions, retained drafts/page/filter, secondary actions collapsed, no writes on navigation.');
