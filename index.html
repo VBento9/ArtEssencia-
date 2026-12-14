@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.233">
+<meta name="artessencia-version" content="1.9.241">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4152,6 +4152,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="field costs-recipe-action-v1720"><label>&nbsp;</label><button id="recipeSaveBtnV143" class="btn primary" onclick="addRecipeLine()">Guardar material</button></div>
         </div>
         <div class="costs-recipe-state"><div id="recipeSaveStateV143" class="save-state-v143 neutral"><span>●</span><div><strong>Selecione um produto</strong><small>Cada material fica guardado imediatamente ao carregar em “Guardar material”.</small></div></div></div>
+        <div id="recipeMix" class="field" style="display:none"></div>
         <div id="productRecipeEditor" style="margin-top:12px"></div>
       </section></div><div id="costPanelproducts" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabproducts" data-details="false" hidden><div class="card costs-table-card"><div class="costs-card-head"><div><div class="section-title" style="margin:0">Custo real e preços recomendados por produto</div><small>O PVP permanece manual; as recomendações acompanham o custo atual.</small></div></div>
       <div class="cost-list-tools-v1927"><label>Pesquisar produtos<input id="costSearchproducts" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('products')"></label><label>Por página<select id="costSizeproducts" onchange="costListChangedV1927('products')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><label class="cost-details-toggle-v1927"><input type="checkbox" onchange="document.getElementById('costPanelproducts').dataset.details=String(this.checked)"> Ver composição do custo</label><div class="tablewrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Materiais</th><th>Mão de obra</th><th>Custos gerais</th><th>Outros</th><th>Custo total</th><th>Margem alvo</th><th>PVP definido</th><th>PVP recomendado</th><th>Margem real</th></tr></thead><tbody id="costProductsBody"></tbody></table></div>
@@ -5795,7 +5796,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="reports-hero card">
       <div>
         <div class="section-title" style="margin:0">Relatórios</div>
-        <small>Escolhe o período aqui. O resumo, o PDF e os CSV seguem o período aplicado.</small>
+        <small>Escolhe o período aqui. O PDF inclui vendas, encomendas, produtos, compras e todos os movimentos de Caixa do período aplicado.</small>
       </div>
       <div class="reports-actions">
         <button class="btn" onclick="applyReportPeriodV1927()">Atualizar</button>
@@ -6172,10 +6173,11 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="product-editor-panel-v1762" data-product-panel="production">
         <div class="field span4 product-techsheet-v1250" id="prodTechSheetBridge"><div class="product-techsheet-head-v1250"><div><strong>🧾 Ficha Técnica</strong><span id="prodTechSheetStatus">Ficha técnica do produto</span></div><button type="button" class="btn primary" id="prodTechSheetBtn" onclick="openProductTechSheetV1250()">Criar Ficha Técnica</button></div><div class="product-techsheet-stats-v1250"><div><span>Materiais específicos</span><strong id="prodTechSheetIngredientCount">—</strong></div><div><span>Custo calculado</span><strong id="prodTechSheetCost">—</strong></div><div><span>PVP recomendado</span><strong id="prodTechSheetRecommended">—</strong></div></div><div class="product-composition-v144"><div class="product-composition-head-v144"><div><strong>Composição do produto</strong><small>Carregada automaticamente da Ficha Técnica guardada.</small></div><span id="prodCompositionBadgeV144" class="badge">—</span></div><div id="prodCompositionPreviewV144" class="product-composition-list-v144"><div class="empty">Guarda ou seleciona um produto para ver a composição.</div></div></div></div>
 
+        <div id="prodMixInstructions" class="field span4" style="display:none"></div>
         <div class="field span4 production-profile-v130">
           <div class="product-cost-editor-head-v110"><div class="product-block-title-v1748"><span>3</span><div><strong>Parâmetros técnicos de produção</strong><small>Informação interna para preparar e controlar este produto. Todos os campos são editáveis e opcionais.</small></div></div><span>por produto</span></div>
           <div class="production-profile-grid-v130">
-            <div class="field"><label for="prodProductionTypeV130">Processo principal</label><select id="prodProductionTypeV130"><option value="wax_mold">Vela em molde</option><option value="wax_container">Vela em recipiente</option><option value="wax_melt">Wax melt</option><option value="soap">Sabonete</option><option value="resin">Resina / Jesmonite</option><option value="laser">Gravação a laser</option><option value="assembly">Montagem / personalização</option><option value="other">Outro processo</option></select></div>
+            <div class="field"><label for="prodProductionTypeV130">Processo principal</label><select id="prodProductionTypeV130" onchange="refreshProductMix()"><option value="wax_mold">Vela em molde</option><option value="wax_container">Vela em recipiente</option><option value="wax_melt">Wax melt</option><option value="soap">Sabonete</option><option value="resin">Resina / Jesmonite / Gesso</option><option value="laser">Gravação a laser</option><option value="assembly">Montagem / personalização</option><option value="other">Outro processo</option></select></div>
             <div class="field"><label>Produzido no ateliê</label><label class="product-shop-toggle"><input id="prodManufacturedV130" type="checkbox" checked> Exigir ficha técnica e descontar materiais</label></div>
             <div class="field"><label for="prodCureHoursV130">Cura / secagem</label><div class="cost-input-suffix-v110"><input id="prodCureHoursV130" type="number" min="0" step="0.5"><span>horas</span></div></div>
             <div class="field"><label for="prodPrepTempV130">Temperatura de preparação</label><div class="cost-input-suffix-v110"><input id="prodPrepTempV130" type="number" step="0.1"><span>°C</span></div></div>
@@ -6539,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.233';
+const APP_VERSION='1.9.241';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6620,7 +6622,13 @@ async function completeProductionAtomicV1926(run,orders){
  try{
   const user=await ensureCloudSession();if(!user)throw new Error('Inicia sessão na Cloud para concluir a produção');
   const [state,remoteOrders,remoteProducts]=await Promise.all([fetchCloudRowAuthoritative(user),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.products)]);
-  if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw new Error('O stock ou as fichas técnicas mudaram. Recebe os dados da Cloud antes de concluir.');
+  if(!state)throw new Error('Não foi possível ler o estado operacional da Cloud. Nenhuma produção foi concluída.');
+  const localOperational=operationalCloudSnapshotV139(),remoteOperational=operationalCloudRowSnapshotV1858(state);
+  if(stableStringify(localOperational)!==stableStringify(remoteOperational)){
+   const fields=[...new Set([...Object.keys(localOperational),...Object.keys(remoteOperational)])].filter(k=>stableStringify(localOperational[k])!==stableStringify(remoteOperational[k]));
+   cloudLogMsg('Conclusão de produção bloqueada antes da transação · divergência operacional: '+fields.join(', '));
+   throw new Error('O stock ou as fichas técnicas mudaram. Recebe os dados da Cloud antes de concluir. Campos: '+fields.join(', ')+'.');
+  }
   const snapshots=orders.map(order=>{const row=remoteOrders.find(r=>r.id===order._rid);if(!row||productionComparableV1926(row.data)!==productionComparableV1926(order))throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');return row});
   const used=new Map();for(const order of orders)for(const line of order.items||[]){if(productionLineIgnoredV148(line))continue;const product=productionProductForLineV130(line);const row=remoteProducts.find(r=>r.id===product?._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(product,'product'))throw new Error('Um produto mudou ou ainda não está sincronizado. Recebe os dados da Cloud.');used.set(row.id,row)}
   const pending={userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
@@ -6632,7 +6640,7 @@ async function completeProductionAtomicV1926(run,orders){
 }
 function productionPendingRpcV20261202(pending){
  if(pending.kind==='ready_sale'){
-  if(pending.rpcVersion===3)return 'artessencia_commit_fragrance_sale_v1';
+  if(pending.rpcVersion===3)return pending.args.p_order.saleMaterialNeedsV1?'artessencia_commit_material_sale_v1':'artessencia_commit_fragrance_sale_v1';
   const version=pending.rpcVersion===2?'v2':'v1';
   return (pending.args.p_order.promoCode&&pending.args.p_order.status!=='Cancelado'?'artessencia_commit_promo_ready_sale_':'artessencia_commit_ready_sale_')+version;
  }
@@ -6657,7 +6665,7 @@ async function resumeProductionV1926(){
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
     localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
     const operation=pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
-    const reasons={INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
+    const reasons={SALE_STOCK_UNAVAILABLE:'Material insuficiente ou reservado para encomendas.',SALE_RECIPE_CHANGED:'A ficha ou o stock mudou. Volta a selecionar os artigos.',INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
     toast(operation+(pending.kind==='ready_stock'?' não concluído. ':' não concluída. ')+(reasons[error.message]||error.message||'Dados alterados na Cloud.')+' Recebe os dados da Cloud e revê o registo.');return false;
    }
    throw new Error(error.message||'A Cloud não confirmou o resultado.');
@@ -7608,11 +7616,11 @@ function emailAssociationV179(x){
 
 /* implementação legada openEmailMessageV177 removida na estabilização */
 
-async function sendEmailReplyPayloadV179({to,subject,message,client_id=null,order_id=null,quote_id=null,in_reply_to=null}){
+async function sendEmailReplyPayloadV179({to,subject,message,client_id=null,order_id=null,quote_id=null,in_reply_to=null,template_kind='reply'}){
  const c=initCloudClient(),u=await ensureCloudSession();if(!c||!u)throw new Error('Liga primeiro a ArtEssencia Cloud');
  const {data:sessionData,error:sessionError}=await c.auth.getSession();const token=sessionData?.session?.access_token;if(sessionError||!token)throw new Error('Sessão Cloud expirada');
  const cfg=cloudCfg(),endpoint=String(cfg.url||'').replace(/\/$/,'')+'/functions/v1/artessencia-send-email';
- const r=await fetch(endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({to,subject,message,client_id,order_id,quote_id,template_kind:'reply',in_reply_to_provider_id:in_reply_to})});
+ const r=await fetch(endpoint,{method:'POST',headers:{Authorization:`Bearer ${token}`,apikey:cfg.key,'Content-Type':'application/json'},body:JSON.stringify({to,subject,message,client_id,order_id,quote_id,template_kind,in_reply_to_provider_id:in_reply_to})});
  const data=await r.json().catch(()=>({}));if(!r.ok||data?.ok===false)throw new Error(data?.error||data?.detail||`HTTP ${r.status}`);return data
 }
 async function sendEmailReplyV178(id){
@@ -8309,7 +8317,7 @@ function dashboardOrderCostComponentsV1769(order){
  for(const [index,line] of (order?.items||[]).entries()){
  const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,order,index);
  const unknown=order?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0;
- const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:false,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
+ const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:!!verified.estimated,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
  const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
@@ -9988,7 +9996,7 @@ function renderReceivablesOverviewV19223(){
  cards.innerHTML=[['Entregues por liquidar',data.delivered],['Prontas por liquidar',data.ready],['Confirmadas / em produção',data.future],['Total por receber',data.total]].map(([label,cents])=>'<div class="card"><small>'+escapeHtml(label)+'</small><div style="font-size:1.35rem;font-weight:700">'+euro(cents/100)+'</div></div>').join('');
  const rows=data.rows.filter(r=>(!g||r.group===g)&&(!q||norm([r.o.id,r.o.client].join(' ')).includes(q))).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
  note.textContent=rows.length+' de '+data.rows.length+' encomendas com saldo pendente. Saldo da seleção: '+euro(rows.reduce((sum,r)=>sum+r.due,0)/100)+'.'+(data.unconfirmed?' Pedidos não confirmados excluídos: '+data.unconfirmed+'.':'')+(data.invalid?' Atenção: '+data.invalid+' registos com estado ou valores por validar; total potencialmente incompleto.':'');
- body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(r.o.delivery||'—')+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
+ body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(r.o.delivery||'—')+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button> <button type="button" class="btn" data-statement-order="'+escapeAttr(r.o.id)+'">Enviar extrato de conta</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
  body.onclick=e=>{const btn=e.target.closest('button[data-receivable-order]');if(btn&&body.contains(btn))showOrder(btn.dataset.receivableOrder);};
 }
 
@@ -10152,6 +10160,7 @@ function renderClients(){
        <span>${last?`Última encomenda: ${escapeHtml(last.delivery||last.created||'—')}`:'Sem encomendas'}${relatedQuotes.length?` · ${relatedQuotes.length} orçamento(s) no histórico`:''}</span>
        <div class="client-actions">
          <button class="btn primary" onclick="showClientDetail('${c.id}')">Ver ficha</button>
+         <button type="button" class="btn" data-statement-client="${escapeAttr(c.id)}">Enviar extrato de conta</button>
          <button class="btn" onclick="startOrderForClient('${c.id}')">Nova encomenda</button>
          <button class="btn" onclick="editClient('${c.id}')">Editar</button>
          ${c.phone?`<button class="btn" onclick="clientCommunicationV171('${c.id}','whatsapp')">WhatsApp</button>`:''}
@@ -12047,13 +12056,103 @@ function normalizeBaseUnitV120(unit){const u=String(unit||'').trim().toLowerCase
 function ensureBaseUnitsV120(){let changed=false;for(const x of (db.stock||[])){const old=String(x.unit||'').trim().toLowerCase(),base=normalizeBaseUnitV120(old),factor=old==='kg'||['l','lt','litro','litros'].includes(old)?1000:old==='m'||old==='metro'||old==='metros'?100:1;if(!base)continue;if(base!==old||x.unit!==base){if(factor>1){const name=x.name;x.qty=(Number(x.qty)||0)*factor;x.min=(Number(x.min)||0)*factor;if(x.target!=null)x.target=(Number(x.target)||0)*factor;x.unitCost=(Number(x.unitCost)||0)/factor;(db.purchases||[]).filter(p=>p.item===name).forEach(p=>{if(p.purchaseQtyEntered==null)p.purchaseQtyEntered=Number(p.qty)||0;if(!p.purchaseUnit)p.purchaseUnit=old;p.qty=(Number(p.qty)||0)*factor;p.baseUnit=base;p.unitCost=p.qty?(Number(p.total)||0)/p.qty:0});(db.stockMoves||[]).filter(m=>m.item===name).forEach(m=>m.qty=(Number(m.qty)||0)*factor);for(const lines of Object.values(db.productRecipes||{}))for(const line of (lines||[]))if(line.item===name)line.qty=(Number(line.qty)||0)*factor;const meta=db.costMeta?.[name];if(meta){if(meta.purchaseQty==null)meta.purchaseQty=Number(meta.packQty)||0;if(!meta.purchaseUnit)meta.purchaseUnit=old;meta.packQty=(Number(meta.packQty)||0)*factor}}x.unit=base;changed=true}}if(changed)try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}return changed}
 function readOptionalNumberV130(id){const el=document.getElementById(id),raw=String(el?.value??'').trim();if(!raw)return null;const n=Number(raw);return Number.isFinite(n)?n:null}
 function inferredProductionTypeV130(p){const managed=technicalProductionTypeV1863(String(p?.category||''));return managed!=='other'?managed:inferredProductionTypeV130LegacyV1863(p)}
-function productionTypeLabelV130(v){return ({wax_mold:'Vela em molde',wax_container:'Vela em recipiente',wax_melt:'Wax melt',soap:'Sabonete',resin:'Resina / Jesmonite',laser:'Gravação a laser',assembly:'Montagem / personalização',other:'Outro processo'})[v]||'Outro processo'}
+function productionTypeLabelV130(v){return ({wax_mold:'Vela em molde',wax_container:'Vela em recipiente',wax_melt:'Wax melt',soap:'Sabonete',resin:'Resina / Jesmonite / Gesso',laser:'Gravação a laser',assembly:'Montagem / personalização',other:'Outro processo'})[v]||'Outro processo'}
 function productProductionTypeV130(p){return p?.productionType||inferredProductionTypeV130(p)}
 function productManufacturedV130(p){return p?.manufactured!==false}
 function productionProductForLineV130(line){return (db.products||[]).find(p=>p.code===line?.code)||(db.products||[]).find(p=>p.name===line?.name)||null}
-function fillProductProductionFieldsV130(p){const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v==null?'':v};set('prodProductionTypeV130',productProductionTypeV130(p));const m=document.getElementById('prodManufacturedV130');if(m)m.checked=productManufacturedV130(p);set('prodCureHoursV130',p?.cureHours);set('prodPrepTempV130',p?.prepTemp);set('prodMixTempV130',p?.mixTemp);set('prodPourTempV130',p?.pourTemp);set('prodProductionNotesV130',p?.productionNotes);set('prodQualityNotesV130',p?.qualityNotes)}
+function castingPiece(p,lines=[]){
+ const pattern=/\b(resinas?|resin|jesmonite|gesso|raysin|plaster|gypsum)\b/i;
+ return pattern.test(p?.productionType)||pattern.test(p?.category)||
+   ((!p?.productionType||p.productionType==='other')&&lines.some(x=>pattern.test(x.item)));
+}
+function setupMixFields(id){
+ const host=document.getElementById(id);
+ host.innerHTML=`<strong>Instruções de fabrico</strong>
+ <small>Uso interno · Mantém o pó nos materiais. A água não entra no stock nem nos custos. Indica o peso seco nas características públicas.</small>
+ <div class="production-profile-grid-v130">
+ <div class="field"><label for="${id}Uses">Usa água na mistura?</label>
+ <select id="${id}Uses" required><option value="">Por confirmar</option><option value="yes">Sim</option><option value="no">Não se aplica</option></select></div>
+ <div class="field"><label for="${id}Grams">Água por peça (g)</label><input id="${id}Grams" type="number" inputmode="decimal" min="0" step="any"></div>
+ <div class="field span2"><label for="${id}Notes">Notas de preparação</label><textarea rows="3" id="${id}Notes"></textarea></div></div>
+ ${id==='recipeMix'?'<button type="button" class="btn" onclick="saveRecipeMix()">Guardar instruções</button>':''}`;
+ host.querySelector('select').onchange=()=>toggleMixWater(host);
+ toggleMixWater(host);
+}
+function toggleMixWater(host){
+ const yes=host.querySelector('select').value==='yes',input=host.querySelector('input');
+ input.disabled=!yes;
+ input.required=yes;
+ input.parentElement.style.display=yes?'':'none';
+}
+function fillMixFields(id,p){
+ const host=document.getElementById(id),mix=p?.manufacturingInstructions;
+ if(!host.querySelector('select'))setupMixFields(id);
+ host.dataset.code=p?.code||'';
+ host.querySelector('select').value=mix?.usesWater===true?'yes':mix?.usesWater===false?'no':'';
+ host.querySelector('input').value=mix?.usesWater?mix.waterGrams??'':'';
+ host.querySelector('textarea').value=mix?.notes||'';
+ toggleMixWater(host);
+}
+function refreshProductMix(){
+ const host=document.getElementById('prodMixInstructions');
+ if(!host)return;
+ if(!host.querySelector('select'))setupMixFields(host.id);
+ const lines=editingProductCodeV147?db.productRecipes?.[editingProductCodeV147]:newProductRecipeDraftV1805.lines;
+ const applies=castingPiece({category:prodCat.value,productionType:prodProductionTypeV130.value},lines||[]);
+ host.style.display=applies?'':'none';
+ return applies;
+}
+function readMixFields(id){
+ const host=document.getElementById(id),choice=host.querySelector('select'),input=host.querySelector('input');
+ const usesWater=choice.value==='yes',waterGrams=usesWater?input.valueAsNumber:null;
+ if(!choice.value||(usesWater&&!(Number.isFinite(waterGrams)&&waterGrams>0))){
+   const message=!choice.value?'Confirma se a mistura usa água.':'Indica uma quantidade de água superior a zero, em gramas.';
+   if(id==='prodMixInstructions'){
+     showProductPanelV1762('production');
+     setProductSaveStateV145('error','Produto não guardado',message);
+   }else setRecipeSaveStateV143('error','Ficha não guardada',message);
+   toast(message);
+   const target=!choice.value?choice:input;
+   target.scrollIntoView({block:'center'});
+   target.focus();
+   return null;
+ }
+ return {usesWater,waterGrams,notes:host.querySelector('textarea').value.trim()};
+}
+function showRecipeMix(p,lines){
+ const host=document.getElementById('recipeMix');
+ const applies=p&&castingPiece(p,lines);
+ host.style.display=applies?'':'none';
+ if(!applies){host.dataset.code='';return}
+ if(host.dataset.code!==p.code){
+   fillMixFields(host.id,p);
+   if(editingProductCodeV147===p.code){
+     const draft=document.getElementById('prodMixInstructions');
+     for(const tag of ['select','input','textarea'])host.querySelector(tag).value=draft.querySelector(tag).value;
+     toggleMixWater(host);
+   }
+ }
+}
+function applyRecipeMix(code,lines=db.productRecipes[code]||[]){
+ const p=findProductByCodeV147(code);
+ if(!p)return false;
+ if(!castingPiece(p,lines))return true;
+ showRecipeMix(p,lines);
+ const mix=readMixFields('recipeMix');
+ if(!mix)return false;
+ p.manufacturingInstructions=mix;
+ // A ficha pode ter sido aberta a partir do editor do mesmo produto.
+ if(editingProductCodeV147===code)fillMixFields('prodMixInstructions',p);
+ return true;
+}
+function saveRecipeMix(){
+ const code=costProduct.value;
+ if(!applyRecipeMix(code))return;
+ if(save('products'))toast('Instruções guardadas neste dispositivo');
+}
+function fillProductProductionFieldsV130(p){const set=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v==null?'':v};set('prodProductionTypeV130',productProductionTypeV130(p));const m=document.getElementById('prodManufacturedV130');if(m)m.checked=productManufacturedV130(p);set('prodCureHoursV130',p?.cureHours);set('prodPrepTempV130',p?.prepTemp);set('prodMixTempV130',p?.mixTemp);set('prodPourTempV130',p?.pourTemp);set('prodProductionNotesV130',p?.productionNotes);set('prodQualityNotesV130',p?.qualityNotes);fillMixFields('prodMixInstructions',p);refreshProductMix()}
 function clearProductProductionFieldsV130(){const p={category:document.getElementById('prodCat')?.value||''};fillProductProductionFieldsV130(p);const m=document.getElementById('prodManufacturedV130');if(m)m.checked=true}
-function syncProductionTypeFromCategoryV130(){const el=document.getElementById('prodProductionTypeV130');if(el)el.value=inferredProductionTypeV130({category:document.getElementById('prodCat')?.value||''})}
+function syncProductionTypeFromCategoryV130(){const el=document.getElementById('prodProductionTypeV130');if(el)el.value=inferredProductionTypeV130({category:document.getElementById('prodCat')?.value||''});refreshProductMix()}
 function productionProfileSummaryV130(p){if(!p)return 'Produto sem perfil técnico';const parts=[productionTypeLabelV130(productProductionTypeV130(p))];if(Number(p.cureHours)>0)parts.push('cura '+Number(p.cureHours).toLocaleString('pt-PT')+' h');if(p.prepTemp!=null)parts.push('preparação '+Number(p.prepTemp).toLocaleString('pt-PT')+' °C');if(p.mixTemp!=null)parts.push('mistura '+Number(p.mixTemp).toLocaleString('pt-PT')+' °C');if(p.pourTemp!=null)parts.push('vertimento '+Number(p.pourTemp).toLocaleString('pt-PT')+' °C');return parts.join(' · ')}
 function purchaseUnitsForBaseV120(base){base=normalizeBaseUnitV120(base);if(base==='g')return [{value:'g',label:'g — gramas'},{value:'kg',label:'kg — quilogramas'}];if(base==='ml')return [{value:'ml',label:'ml — mililitros'},{value:'l',label:'L — litros'}];if(base==='cm')return [{value:'cm',label:'cm — centímetros'},{value:'m',label:'m — metros'}];return [{value:'un',label:'un — unidades'}]}
 function convertToBaseV120(qty,from,base){const q=Number(qty),f=String(from||'').toLowerCase(),b=normalizeBaseUnitV120(base);if(!Number.isFinite(q)||q<0)return null;if((f==='g'&&b==='g')||(f==='ml'&&b==='ml')||(f==='cm'&&b==='cm')||(f==='un'&&b==='un'))return q;if(f==='kg'&&b==='g')return q*1000;if(f==='l'&&b==='ml')return q*1000;if(f==='m'&&b==='cm')return q*100;return null}
@@ -12272,6 +12371,7 @@ function refreshBatchPricingV1744(){
 }
 function refreshBatchPricingV1743(){refreshBatchPricingV1744()}
 function refreshProductTechSheetBridgeV1250(){
+ refreshProductMix();
  const box=document.getElementById('prodTechSheetBridge');if(!box)return;
  const p=productTechSheetProductV1250();box.style.display='';
  const preview=document.getElementById('prodCompositionPreviewV144'),badge=document.getElementById('prodCompositionBadgeV144');
@@ -13036,8 +13136,13 @@ function saveProduct(){
  const archivedNow=existing?.archivedV1803===true;
  const publicReleasePendingV1803=archivedNow?true:(existing?.publicReleasePendingV1803===true&&!prodShopVisible.checked);
  const obj={code,name,category:prodCat.value,...catalogFromEditorV191(),...(window.ArtEssenciaNavigationAdminV1?.read()||{}),publicPriceMode,tagsV1753:productTagsV1753,seasonalTagsV1761,seasonalTagsManualV1761:true,archivedV1803:archivedNow,archivedAtV1803:existing?.archivedAtV1803||null,publicReleasePendingV1803,cost:0,price:directPrice,onlinePrice,shopVisible:archivedNow?false:!!prodShopVisible.checked,shopDescription:prodShopDescription.value.trim(),shopImageUrl:String(document.getElementById('prodShopImageUrl')?.value||'').trim(),shopImageUrl2:String(document.getElementById('prodShopImageUrl2')?.value||'').trim(),shopImageUrl3:String(document.getElementById('prodShopImageUrl3')?.value||'').trim(),personalizationV1773,publicCharacteristics,customizable:(Number(personalizationV1773.colors?.max)||0)>0||!!personalizationV1773.fragrance?.enabled,mixVisible:archivedNow?false:mixVisible,mixMaxQty,mixBoxCapacities,availabilityType,editionExclusive:availabilityType==='edition',editionId,editionIds,editionExtraLaborMinutes,editionExtraWastePct,laborMinutes,profitPct,marginPct,wastePct,moldAverageCost,operatingAverageCost,moldCost,moldUses,moldCavities,moldUnitOverride,packagingCost,equipmentPowerW,equipmentMinutes,indirectCost,otherCost,targetMarginPct,onlineTargetMarginPct,productionType,manufactured,cureHours,prepTemp,mixTemp,pourTemp,productionNotes,qualityNotes,materialsText:additionalIngredientsText,careInstructions:storageInstructions,safetyInstructions:consumptionGuidance,additionalIngredientsText,additionalSafetysContains:[],additionalSafetysMayContain:[],storageInstructions,consumptionGuidance,technicalInfoVerified:false,technicalInfoReviewedAt:''};
+ if(refreshProductMix()){
+   obj.manufacturingInstructions=readMixFields('prodMixInstructions');
+   if(!obj.manufacturingInstructions)return;
+ }
  obj.shopThumbnailV1=productThumbnailForSourceV1(pendingProductImageV1806?pendingProductImageV1806.thumbnail?.item:existing?.shopThumbnailV1,obj.shopImageUrl);
  obj.ingredientsText=productFinalIngredientsV12811(obj);obj.safetysContains=productFinalContainsV12811(obj);obj.safetysMayContain=productFinalMayContainV12811(obj);
+ if(document.getElementById('recipeMix').dataset.code===code)fillMixFields('recipeMix',obj);
  // Reconcile against the immutable opening snapshot, never against a newer
  // live-list version as the draft base. Preserve non-overlapping remote fields.
  // Conflicting fields remain a local draft; the existing per-field resolver
@@ -13607,6 +13712,7 @@ function addRecipeQuickConsumableV180(code,item,{silent=false}={}){
    if(!silent)toast(item+' já está na ficha técnica');
    return false
  }
+ if(!silent&&!applyRecipeMix(code))return false;
  db.productRecipes[code].push({item,qty:1});
  if(!silent){
    save();restoreCostProductSelectionV12628(code);
@@ -13618,6 +13724,8 @@ function addRecipeQuickConsumableV180(code,item,{silent=false}={}){
 function addAllRecipeQuickConsumablesV180(code){
  const p=(db.products||[]).find(x=>String(x?.code||'')===String(code||''));if(!p)return;
  const names=recipeQuickConsumablesV180(p);if(!names.length)return toast('Ainda não existem consumíveis rápidos suficientes para sugerir');
+ if(names.every(name=>(db.productRecipes[code]||[]).some(x=>x.item===name)))return toast('Todos os consumíveis rápidos já estão na ficha técnica');
+ if(!applyRecipeMix(code))return;
  let added=0;names.forEach(name=>{if(addRecipeQuickConsumableV180(code,name,{silent:true}))added++});
  if(!added)return toast('Todos os consumíveis rápidos já estão na ficha técnica');
  save();restoreCostProductSelectionV12628(code);
@@ -13637,6 +13745,7 @@ function renderRecipeQuickConsumablesV180(product,lines){
 function addRecipeLine(){
  const code=costProduct.value,item=costIngredient.value,qty=Number(costIngredientQty.value)||0;
  if(!code||!item||qty<=0){setRecipeSaveStateV143('error','Ficha ainda não guardada','Selecione produto, material e uma quantidade superior a zero.');return toast('Selecione produto, material e quantidade')}
+ if(!applyRecipeMix(code,[...(db.productRecipes[code]||[]),{item}]))return;
  db.productRecipes[code]=db.productRecipes[code]||[];
  const ex=db.productRecipes[code].find(x=>x.item===item);
  ex?ex.qty=qty:db.productRecipes[code].push({item,qty});
@@ -13650,6 +13759,7 @@ function addRecipeLine(){
 }
 function removeRecipeLine(code,item){
  const p=db.products.find(x=>x.code===code);if(!confirm(`Remover ${item} da ficha técnica de ${p?.name||code}?`))return;
+ if(!applyRecipeMix(code))return;
  db.productRecipes[code]=(db.productRecipes[code]||[]).filter(x=>x.item!==item);
  save();restoreCostProductSelectionV12628(code);setRecipeSaveStateV143('saved','Material removido',`${item} deixou de fazer parte da ficha de ${p?.name||code}.`);toast('Material removido da ficha técnica')
 }
@@ -13665,6 +13775,7 @@ function updateRecipeLineQtyV181(code,item,value){
  }
  const previous=Number(line.qty)||0;
  if(Math.abs(previous-qty)<1e-12)return;
+ if(!applyRecipeMix(code))return;
  line.qty=qty;
  save();restoreCostProductSelectionV12628(code);
  const p=(db.products||[]).find(x=>String(x?.code||'')===String(code||'')),st=stockByName(item);
@@ -13674,6 +13785,7 @@ function updateRecipeLineQtyV181(code,item,value){
 function renderProductRecipeEditor(){
  if(!document.getElementById('productRecipeEditor'))return;
  const code=costProduct.value,p=db.products.find(x=>x.code===code);
+ showRecipeMix(p,db.productRecipes[code]||[]);
  if(!p){productRecipeEditor.innerHTML='<div class="empty">Selecione um produto</div>';setRecipeSaveStateV143('neutral','Selecione um produto','Cada material é guardado imediatamente no botão “Guardar material na ficha”.');return}
  const lines=db.productRecipes[code]||[],x=productCostBreakdownV110(p),top=x.materials,lab=x.labor,fixed=x.fixed,other=x.other,total=x.total,state=productTechSheetStateV146(p);
  setRecipeSaveStateV143(state.ok?'saved':'dirty',state.key==='draft'?'Ficha técnica por rever':lines.length?'Ficha técnica guardada':'Ficha técnica ainda vazia',state.key==='draft'?state.detail:lines.length?`${p.name} · ${lines.length} material(is) atualmente guardado(s).`:'Adicione o primeiro material e carregue em “Guardar material”.');
@@ -14866,15 +14978,15 @@ const TECHNICAL_CATEGORY_BASE_V1863=[
 ];
 function technicalCategoryKeyV1863(v){return String(v||'').trim().toLocaleLowerCase('pt-PT')}
 function technicalCategoriesV1863(){
- db.settings=db.settings||{};
- let arr=Array.isArray(db.settings.technicalCategoriesV1863)?db.settings.technicalCategoriesV1863:[];
+ // This is a read/derivation, not a settings edit. Only explicit add/rename actions persist categories.
+ const arr=Array.isArray(db.settings?.technicalCategoriesV1863)?db.settings.technicalCategoriesV1863:[];
  const map=new Map();
  const add=x=>{const name=String(x?.name||'').trim();if(!name)return;const key=technicalCategoryKeyV1863(name),old=map.get(key),aliases=[...new Set([...(old?.aliases||[]),...(Array.isArray(x?.aliases)?x.aliases:[]),name].map(v=>String(v||'').trim()).filter(Boolean))];map.set(key,{name,type:String(x?.type||old?.type||'other'),aliases})};
  TECHNICAL_CATEGORY_BASE_V1863.forEach(add);arr.forEach(add);
  (db.products||[]).forEach(p=>add({name:p?.category,type:p?.productionType||inferredProductionTypeV130LegacyV1863(p)}));
  (catalogFamiliesAdminV1823||[]).forEach(f=>(f.categories||[]).forEach(name=>add({name,type:'other'})));
  const out=[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'pt'));
- db.settings.technicalCategoriesV1863=out;return out
+ return out
 }
 function inferredProductionTypeV130LegacyV1863(p){const c=String(p?.category||'').toLowerCase();if(c.includes('recipiente'))return 'wax_container';if(c.includes('wax'))return 'wax_melt';if(c.includes('sabon'))return 'soap';if(c.includes('resina')||c.includes('jesmonite'))return 'resin';if(c.includes('molde'))return 'wax_mold';if(c.includes('personal'))return 'assembly';return 'other'}
 function technicalProductionTypeV1863(name){
@@ -15555,9 +15667,28 @@ function reportPeriodData(){
   paymentCorrectionsOut.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)-(Number(c.value)||0)});
   Object.keys(byMethod).forEach(k=>{if(Math.abs(byMethod[k])<0.005)delete byMethod[k]});
 
-  return {y,m,pref,orders,validOrders,openOrders,purchases,cash,d,booked,qty,pending,byMethod,receivedPeriod,cashIn,cashOut,cashNet,purchaseCashTotal:purchaseCash.reduce((a,c)=>a+(Number(c.value)||0),0),gatewayFees:gatewayCash.reduce((a,c)=>a+(Number(c.value)||0),0),manualIn,manualOut};
+  return {y,m,pref,orders,validOrders,openOrders,purchases,cash,d,booked,qty,pending,byMethod,receivedPeriod,cashIn,cashOut,cashNet,correctionsOut:paymentCorrectionsOut.reduce((s,c)=>s+(Number(c.value)||0),0),purchaseCashTotal:purchaseCash.reduce((a,c)=>a+(Number(c.value)||0),0),gatewayFees:gatewayCash.reduce((a,c)=>a+(Number(c.value)||0),0),manualIn,manualOut};
 }
-function pdfAscii(s){return String(s??'').replace(/[\u00A0\u202F]/g,' ').replace(/€/g,'EUR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\x20-\x7E]/g,'?').replace(/([\\()])/g,'\\$1')}
+function managementProducts(r){
+ const productMap=Object.create(null);
+ (r.orders||[]).forEach(o=>(o.items||[]).forEach((i,index)=>{
+   if(['quote_discount','quote_adjustment','quote_extra'].includes(i.type))return;
+   const name=i.name||i.code||'Produto';
+   if(!productMap[name])productMap[name]={qty:0,total:0,cost:0,missing:false};
+   const verified=(typeof window==="undefined"?undefined:window.aeFundsVerifiedLineCostV20261206)?.(i,o,index);
+   if(!verified&&(!knownLineCostV20261202(i.cost)||(o.source==="direct_sale"&&i.readyCostStatusV20261202==="unknown"&&Number(i.cost)===0)))productMap[name].missing=true;
+   productMap[name].qty+=(Number(i.qty)||0);
+   productMap[name].total+=(Number(i.qty)||0)*(Number(i.price)||0);
+   productMap[name].cost+=verified ? verified.total : (Number(i.qty)||0)*(Number(i.cost)||0);
+ }));
+ return Object.entries(productMap).sort((a,b)=>b[1].qty-a[1].qty);
+}
+// Keep byte offsets ASCII while preserving Portuguese text in WinAnsi fonts.
+function pdfAscii(s){
+ return String(s??'').normalize('NFC').replace(/[\s\u202f]+/g,' ').replace(/[–—−]/g,'-')
+   .replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/([\\()])/g,'\\$1')
+   .replace(/[^\x20-\x7e]/gu,c=>c==='€'?'\\200':c.charCodeAt(0)<=255?'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'):'?');
+}
 function pdfText(x,y,text,size=10,font='F1'){
  return `BT /${font} ${size} Tf ${x} ${y} Td (${pdfAscii(text)}) Tj ET`;
 }
@@ -15567,9 +15698,18 @@ function pdfRect(x,y,w,h,gray=.96,stroke=.86){
 function makeManagementPDF(){
  const r=reportPeriodData(),d=r.d;
  const purchaseTotal=(r.purchases||[]).reduce((a,p)=>a+(Number(p.total)||0),0);
- const methods=Object.entries(r.byMethod||{});
- const orderRows=(r.orders||[]).map(o=>{const c=calcOrder(o);return [o.id,o.client||'-',o.delivery||o.created||'-',`${c.qty} un`,euro(c.total),o.status||'-']});
- const purchaseRows=(r.purchases||[]).map(p=>[p.date||'-',p.supplier||'-',p.item||'-',euro(Number(p.total)||0)]);
+ const period=reportPeriodV1927();
+ const waiting=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='ordered'&&period.matchDate(p.date));
+ const date=v=>String(v||'-').slice(0,10).replace(/^(....)-(..)-(..)$/,'$3/$2/$1');
+ const sources={purchase:'Compra',gateway_fee:'Taxa online',order_payment:'Encomenda',quote_payment:'Orçamento',order_payment_correction:'Correção',manual:'Manual'};
+ const cashRows=incoming=>r.cash.filter(c=>(c.type==='Entrada')===incoming)
+   .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
+   .map(c=>[date(c.date),sources[c.source]||c.source||'Manual',c.desc||'-',c.orderId||c.purchaseId||c.quoteId||c.id||'-',c.method||'-',euro(c.value)]);
+ const purchaseRows=list=>list.map(p=>[date(p.date),date(p.receivedDate),p.supplier||'-',p.item||'-',p.qty??'-',p.method||'-',euro(p.total)]);
+ const orderRows=list=>list.map(o=>{
+   const c=calcOrder(o);
+   return [o.id,o.client||'-',date(o.delivery||o.created),c.qty,euro(c.total),euro(Math.max(0,c.total-(Number(o.paid)||0))),o.source==='direct_sale'?'Venda direta':o.status];
+ });
  const pages=[],W=595,H=842,M=42;
  let cmds=[],y=0,pageNo=0;
 
@@ -15579,68 +15719,99 @@ function makeManagementPDF(){
    cmds.push(pdfRect(0,0,W,H,1,1));
    cmds.push(pdfText(M,804,'ArtEssencia',22,'F2'));
    cmds.push(pdfText(M,785,'ATELIÊ ARTESANAL',8,'F2'));
-   cmds.push(pdfText(355,804,'RELATORIO DE GESTAO',15,'F2'));
-   cmds.push(pdfText(355,785,'Periodo: '+r.pref,9,'F1'));
+   cmds.push(pdfText(355,804,'RELATÓRIO DE GESTÃO',15,'F2'));
+   cmds.push(pdfText(355,785,'Período de '+date(period.start)+' a '+date(period.end),9,'F1'));
    cmds.push(`0.82 G ${M} 768 ${W-M*2} 0 re S`);
    y=744;
  }
  function ensure(h=40){if(y-h<58)newPage()}
  function section(title){
-   ensure(34);cmds.push(pdfRect(M,y-4,W-M*2,25,.94,.86));cmds.push(pdfText(M+10,y+4,title,11,'F2'));y-=37;
+   ensure(86);cmds.push(pdfRect(M,y-4,W-M*2,25,.94,.86));cmds.push(pdfText(M+10,y+4,title,11,'F2'));y-=28;
  }
  function kv(label,value,x,w){
    cmds.push(pdfRect(x,y-40,w,48,.975,.88));
    cmds.push(pdfText(x+9,y-8,label.toUpperCase(),7,'F2'));
    cmds.push(pdfText(x+9,y-28,value,13,'F2'));
  }
- function table(headers,rows,widths){
-   const x0=M,rowH=22;
-   ensure(48);
-   let x=x0;cmds.push(pdfRect(x0,y-16,widths.reduce((a,b)=>a+b,0),22,.91,.82));
-   headers.forEach((h,i)=>{cmds.push(pdfText(x+5,y-8,h,7,'F2'));x+=widths[i]});y-=22;
-   for(const row of rows){
-     ensure(rowH+8);x=x0;
-     cmds.push(`${.9} G ${x0} ${y-16} ${widths.reduce((a,b)=>a+b,0)} ${rowH} re S`);
-     row.forEach((v,i)=>{
-       let txt=String(v??'-');const max=Math.max(5,Math.floor(widths[i]/5.3));
-       if(txt.length>max)txt=txt.slice(0,max-1)+'...';
-       cmds.push(pdfText(x+5,y-8,txt,7,'F1'));x+=widths[i];
-     });y-=rowH;
+ function table(title,headers,rows,widths){
+   function heading(continued=false){
+     section(title+(continued?' (continuação)':''));
+     cmds.push(pdfRect(M,y-15,W-2*M,21,.91,.82));
+     let x=M;
+     headers.forEach((v,i)=>{cmds.push(pdfText(x+4,y-8,v,8,'F2'));x+=widths[i]});
+     y-=21;
    }
-   y-=8;
+   heading();
+   if(!rows.length){cmds.push(pdfText(M+5,y-7,'Sem registos no período.',8));y-=38;return}
+   for(const row of rows){
+     const cells=row.map((v,i)=>{
+       const lines=[''],limit=widths[i]-10;
+       let used=0;
+       for(const word of String(v??'-').split(/\s+/)){
+         if(used && used+4.6+word.length*5>limit){lines.push('');used=0}
+         for(const ch of (used?' ':'')+word){
+         const width=/[0-9a-z €.,/-]/.test(ch)&&!/[mw]/.test(ch)?4.6:8;
+         if(used+width>limit){lines.push('');used=0}
+         lines[lines.length-1]+=ch;used+=width;
+         }
+       }
+       return lines;
+     });
+     const count=Math.max(...cells.map(c=>c.length));
+     if(y-10*Math.min(count,55)-10<58)heading(true);
+     for(let line=0;line<count;line++){
+       if(y<78)heading(true);
+       let x=M;
+       cells.forEach((c,i)=>{if(c[line])cmds.push(pdfText(x+4,y-7,c[line],8));x+=widths[i]});
+       y-=10;
+     }
+     cmds.push('0.87 G '+M+' '+(y-3)+' '+(W-2*M)+' 0 re S');y-=10;
+   }
+   y-=16;
  }
-
+ function cards(items){
+   const gap=8,w=(W-2*M-2*gap)/3;
+   ensure(60);items.forEach(([label,value],i)=>kv(label,value,M+i*(w+gap),w));y-=62;
+ }
+ function note(text){ensure(20);cmds.push(pdfText(M+2,y,text,8));y-=18}
  newPage();
- cmds.push(pdfText(M,744,'Resumo do periodo',9,'F1'));y=716;
- const gap=8,kw=(W-M*2-gap*2)/3;
- kv('Faturacao',euro(d.total),M,kw);kv('Recebido',euro(d.paid),M+kw+gap,kw);kv('Lucro estimado',reportCostLabelV20261202(d.profit),M+(kw+gap)*2,kw);y-=60;
- kv('Por receber',euro(r.pending),M,kw);kv('Custo estimado',reportCostLabelV20261202(d.cost),M+kw+gap,kw);kv('Margem estimada',reportCostLabelV20261202(d.margin,true),M+(kw+gap)*2,kw);y-=70;
- if(d.missingOrders||d.estimatedOrders){ensure(28);cmds.push(pdfText(M,y,`${d.missingOrders} sem custo; ${d.estimatedOrders} com estimativas. N/D = indisponivel.`,8,'F1'));y-=22;}
-
- section('ATIVIDADE');
- const aw=(W-M*2-gap*2)/3;
- kv('Encomendas',String(r.orders.length),M,aw);kv('Unidades',String(r.qty),M+aw+gap,aw);kv('Compras',euro(purchaseTotal),M+(aw+gap)*2,aw);y-=68;
-
- section('MEIOS DE PAGAMENTO');
- if(methods.length){
-   methods.forEach(([k,v])=>{ensure(24);cmds.push(pdfText(M+8,y,k,8,'F1'));cmds.push(pdfText(440,y,euro(v),8,'F2'));cmds.push(`0.92 G ${M+8} ${y-7} 460 0 re S`);y-=21});
- }else{cmds.push(pdfText(M+8,y,'Sem pagamentos registados no periodo.',8,'F1'));y-=24}
-
- section('ENCOMENDAS');
- if(orderRows.length)table(['N.','Cliente','Data','Qtd.','Total','Estado'],orderRows,[94,126,78,48,68,97]);
- else{cmds.push(pdfText(M+8,y,'Sem encomendas concluidas no periodo.',8,'F1'));y-=24}
-
- section('COMPRAS');
- if(purchaseRows.length)table(['Data','Fornecedor','Artigo','Total'],purchaseRows,[82,145,190,94]);
- else{cmds.push(pdfText(M+8,y,'Sem compras registadas no periodo.',8,'F1'));y-=24}
-
+ section('Vendas e encomendas entregues');
+ cards([['Faturação',euro(d.total)],['Recebido nas entregues',euro(d.paid)],['Por receber',euro(r.pending)]]);
+ cards([['Custo estimado',reportCostLabelV20261202(d.cost)],['Lucro estimado',reportCostLabelV20261202(d.profit)],['Margem estimada',reportCostLabelV20261202(d.margin,true)]]);
+ note('Entregues '+r.orders.length+' · Unidades '+r.qty+' · Em aberto '+r.openOrders.length+' · Carteira total de '+euro(r.booked.total));
+ note(d.missingOrders+' sem custo · '+d.estimatedOrders+' com estimativas · Desvio de materiais '+(d.varianceOrders?euro(d.variance):'N/D')+' · N/D indica valor indisponível.');
+ y-=16;
+ section('Caixa por data do movimento');
+ cards([['Entradas totais',euro(r.cashIn)],['Saídas totais',euro(r.cashOut)],['Saldo do período',euro(r.cashNet)]]);
+ cards([['Pagamentos de compras',euro(r.purchaseCashTotal)],['Taxas online',euro(r.gatewayFees)],['Outras saídas',euro(r.manualOut)]]);
+ const corrections=r.correctionsOut;
+ note(r.cash.length+' movimentos · Correções de pagamentos em saída '+euro(corrections)+' · Outras entradas '+euro(r.manualIn));
+ note('O saldo corresponde às entradas menos as saídas. As compras pagas já estão incluídas nas saídas.');
+ y-=16;
+ section('Compras e recebimentos');
+ cards([['Compras recebidas',euro(purchaseTotal)],['Por receber do fornecedor ('+waiting.length+')',euro(waiting.reduce((s,p)=>s+(Number(p.total)||0),0))],['Recebido no período',euro(r.receivedPeriod)]]);
+ note('As compras seguem a data de receção ou, se faltar, a data do pedido. As pendentes seguem a data do pedido.');
+ note('Os recebimentos do período podem incluir pagamentos de encomendas entregues noutras datas.');
+ y-=16;
+ table('Recebimentos por meio de pagamento, após correções',['Meio','Valor'],Object.entries(r.byMethod).map(([m,v])=>[m,euro(v)]),[395,116]);
+ table('Produtos vendidos antes de descontos globais',['Produto','Qtd.','Valor','Custo'],
+   managementProducts(r).map(([name,v])=>[name,v.qty,euro(v.total),v.missing?'N/D':euro(v.cost)]),[270,59,91,91]);
+ const cashHeaders=['Data','Origem','Descrição','Referência','Meio','Valor'],cashWidths=[61,73,157,83,67,70];
+ table('Saídas de Caixa · '+euro(r.cashOut),cashHeaders,cashRows(false),cashWidths);
+ table('Entradas de Caixa · '+euro(r.cashIn),cashHeaders,cashRows(true),cashWidths);
+ const purchaseHeaders=['Pedido','Receção','Fornecedor','Artigo','Qtd.','Meio','Total'],purchaseWidths=[60,60,98,119,43,65,66];
+ table('Compras recebidas · '+euro(purchaseTotal),purchaseHeaders,purchaseRows(r.purchases),purchaseWidths);
+ table('Compras do período ainda por receber',purchaseHeaders,purchaseRows(waiting),purchaseWidths);
+ const orderHeaders=['N.º','Cliente','Data','Qtd.','Total','Por receber','Estado / canal'],orderWidths=[80,118,60,36,65,68,84];
+ table('Encomendas entregues e vendas diretas',orderHeaders,orderRows(r.orders),orderWidths);
+ table('Encomendas em aberto',orderHeaders,orderRows(r.openOrders),orderWidths);
  pages.push(cmds.join('\n'));
 
  const objs=[null],add=x=>(objs.push(x),objs.length-1),catalog=add(''),pagesObj=add(''),pageIds=[];
  pages.forEach((body,i)=>{
-   const footer=`${body}\n${pdfText(M,30,'ArtEssencia - Relatorio interno de gestao',7,'F1')}\n${pdfText(468,30,'Pagina '+(i+1)+' / '+pages.length,7,'F1')}`;
+   const footer=`${body}\n${pdfText(M,30,'ArtEssencia - Relatório interno de gestão',7,'F1')}\n${pdfText(468,30,'Página '+(i+1)+' / '+pages.length,7,'F1')}`;
    const c=add(`<< /Length ${footer.length} >>\nstream\n${footer}\nendstream`);
-   const page=add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> /F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >> >> >> /Contents ${c} 0 R >>`);
+   const page=add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> /F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >> >> >> /Contents ${c} 0 R >>`);
    pageIds.push(page);
  });
  objs[catalog]=`<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
@@ -15652,7 +15823,7 @@ function makeManagementPDF(){
  out+=`trailer\n<< /Size ${objs.length} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
  return new Blob([out],{type:'application/pdf'});
 }
-function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATORIO DE GESTAO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
+function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATÓRIO DE GESTÃO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
 function exportManagementPDF(){const r=reportPeriodData(),blob=makeManagementPDF(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ArtEssencia_Relatorio_'+r.pref+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function previewManagementReport(){const blob=makeManagementPDF(),u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
 
@@ -16177,18 +16348,8 @@ function renderReports(){
  const methodRows=Object.entries(r.byMethod||{}).sort((a,b)=>b[1]-a[1]);
  if(methods)methods.innerHTML=methodRows.length?methodRows.map(([m,v])=>`<div class="report-line"><span>${escapeHtml(m)}</span><strong>${euro(v)}</strong></div>`).join(''):'<div class="empty">Sem pagamentos recebidos no período</div>';
 
- const productMap={};
- (r.orders||[]).forEach(o=>(o.items||[]).forEach(i=>{
-   if(['quote_discount','quote_adjustment','quote_extra'].includes(i.type))return;
-   const name=i.name||i.code||'Produto';
-   if(!productMap[name])productMap[name]={qty:0,total:0,cost:0,missing:false};
-   if(!knownLineCostV20261202(i.cost))productMap[name].missing=true;
-   productMap[name].qty+=(Number(i.qty)||0);
-   productMap[name].total+=(Number(i.qty)||0)*(Number(i.price)||0);
-   productMap[name].cost+=(Number(i.qty)||0)*(Number(i.cost)||0);
- }));
  const products=document.getElementById('reportProducts');
- const prodRows=Object.entries(productMap).sort((a,b)=>b[1].qty-a[1].qty);
+ const prodRows=managementProducts(r);
  if(products)products.innerHTML=prodRows.length?prodRows.slice(0,10).map(([name,x],idx)=>`<div class="report-product"><span class="report-rank">${idx+1}</span><div><strong>${escapeHtml(name)}</strong><small>${x.qty} un. · margem prevista (antes de descontos globais) ${!x.missing&&x.total?pct((x.total-x.cost)/x.total):'N/D'}</small></div><strong>${euro(x.total)}</strong></div>`).join(''):'<div class="empty">Sem produtos vendidos no período</div>';
 
  const activity=document.getElementById('reportActivity');
@@ -19119,6 +19280,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./order-detail-compact-ui.js"></script>
 <script defer src="./production-compact-ui.js"></script>
 <script defer src="./product-editor-guide.js"></script>
+<script defer src="./client-statement.js"></script>
 <script defer src="./clients-compact-ui.js"></script>
 <script defer src="./purchases-compact-ui.js"></script>
 <script defer src="./cash-compact-ui.js"></script>

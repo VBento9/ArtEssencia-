@@ -85,3 +85,48 @@ test('non-direct unknown remains blocked and changed quantity invalidates reconc
  const x=setup(null,'unknown',1,'manual');x.submit();assert.equal(x.saves(),0);
  const y=setup();y.submit();y.line.qty=2;assert.equal(y.calc(y.order).missingCost,true);
 });
+
+const {sheetEstimate,materialNeeds}=require('../direct-sale-pos');
+const {allocateSaleCost,fifoValuation}=require('../ready-stock');
+function estimated(x,partial){
+ return sheetEstimate(x.line,[{item:'Cera',qty:100}],[{name:'Cera',unitCost:.025}],x.line.qty,
+  ()=>({materials:2.5,labor:1.2,editionLabor:.3,fixed:.5,other:.2,waste:.2,energy:.1,total:5}),partial);
+}
+test('Venda 17,60 € conserva custo 5 €, margem e repartição após alteração da ficha',()=>{
+ const x=setup();x.line.price=x.order.paid=x.cash.value=17.6;
+ x.line.saleEstimateV1=estimated(x);
+ x.db.products.push({code:'TEST',cost:900});x.db.stock[0].unitCost=99;
+ const f=x.report(x.order);
+ assert.equal(f.cost,5);assert.equal(f.estimated,true);
+ assert.equal(f.profit.toFixed(2),'12.60');assert.equal((100*f.margin).toFixed(2),'71.59');
+ const parts=x.t.paymentBreakdown(x.cash);
+ assert.match(parts.why,/estimada/);
+ assert.deepEqual(plain(parts.amounts),{materials:250,expenses:50,fixed:50,labor:150,profit:1260});
+ x.line.saleEstimateV1.total=2;assert.equal(x.calc(x.order).missingCost,true);
+});
+test('Receita com custo em falta, zero ou material ambíguo nunca gera margem artificial',()=>{
+ for(const prices of [[],[0],[null],[undefined],[-2],[Infinity],[1,1]]){
+  assert.equal(sheetEstimate({code:'A'},[{item:'Cera',qty:1}],prices.map(unitCost=>({name:'Cera',unitCost})),1,()=>assert.fail()),null);
+ }
+});
+test('Lote misto mantém o custo de produção conhecido e estima apenas a unidade sem valor',()=>{
+ const x=setup(null,'unknown',2);
+ const runs=['consume','already'].map((mode,i)=>({kind:'ready_stock',mode,id:String(i),createdAt:'2026-12-0'+(i+1)+'T10:00:00Z',
+ products:[{code:'TEST',qty:1}],readyCostSnapshotV20261202:{version:1,materials:1,labor:1,fixed:0,other:0,energy:0,waste:0,unitCost:2}}));
+ const v=fifoValuation(runs,[],'TEST');
+ assert.equal(allocateSaleCost(v,1).cost,2);
+ const mixed=allocateSaleCost(v,2);
+ x.line.saleEstimateV1=estimated(x,mixed.partialFifo);
+ assert.equal(x.line.saleEstimateV1.sheetQty,1);
+ assert.equal(x.calc(x.order).cost,7);
+ assert.equal(x.t.paymentBreakdown(x.cash).amounts.materials,350);
+});
+test('Materiais opcionais agregam linhas e preservam reservas e peças já contabilizadas',()=>{
+ const a={code:'A',qty:2,consumeMaterialsV1:true},b={code:'B',qty:1},recipes={A:[{item:'Cera',qty:10}],B:[{item:'Cera',qty:5}]};
+ const stock=[{name:'Cera',qty:30}];
+ assert.equal(materialNeeds([a,b],recipes,stock,{Cera:10}).Cera,20);
+ b.consumeMaterialsV1=true;
+ assert.throws(()=>materialNeeds([a,b],recipes,stock,{Cera:10}),/comprometido/);
+ assert.throws(()=>materialNeeds([{...a,readyStockTracked:true}],recipes,stock,{}),/ficha/);
+ assert.equal(stock[0].qty,30);
+});

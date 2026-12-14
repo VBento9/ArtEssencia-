@@ -3,7 +3,8 @@ const {stageSale}=require('../direct-sale-pos');
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
-  for(const width of [390,900,1440]){
+  for(const width of [390,900,1440,391,901]){
+   const estimate=width===391||width===901,consume=width===901;
    const ctx=await browser.newContext({viewport:{width,height:920},serviceWorkers:'block'}),page=await ctx.newPage();
    await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
    await page.goto('http://127.0.0.1:8765');
@@ -16,6 +17,13 @@ const {stageSale}=require('../direct-sale-pos');
     db.products=[{code:'POS-TEST',name:'Vela de teste POS',price:7.5,cost:2}];
     db.productRecipes={};localStorage.setItem(KEY,JSON.stringify(db));
     go('sale');
+   });
+   if(estimate)await page.evaluate(()=>{
+    db.stock[0].unitCost=.025;
+    db.productRecipes={'POS-TEST':[{item:'Cera',qty:100}]};
+    db.products[0].laborMinutes=15;db.settings.pricingHourlyRate=8;db.products[0].otherCost=.5;
+    db.settings.pricingGlobalWastePctV1802=0;
+    localStorage.setItem(KEY,JSON.stringify(db));
    });
    await page.getByRole('button',{name:'Venda direta',exact:true}).click();
    const pos=page.locator('#directSalePOS');await pos.waitFor({state:'visible'});
@@ -37,7 +45,7 @@ const {stageSale}=require('../direct-sale-pos');
     relDetectChangedOrders=()=>{};localStorage.removeItem(REL_DIRTY);
     setCloudMeta({dirty:false,conflict:false});
     cloudClient={rpc:async(name,args)=>{
-      const expected=args.p_order.status==='Cancelado'?'artessencia_commit_ready_sale_v2':'artessencia_commit_fragrance_sale_v1';
+      const expected=args.p_order.status==='Cancelado'?'artessencia_commit_ready_sale_v2':args.p_order.saleMaterialNeedsV1?'artessencia_commit_material_sale_v1':'artessencia_commit_fragrance_sale_v1';
       if(name!==expected)throw Error('RPC inesperada: '+name+'; esperada: '+expected);
       if(args.p_order.status!=='Cancelado'&&args.p_order.fragranceContractV1!==true)throw Error('Contrato de fragrâncias em falta');
       if(args.p_order.status!=='Cancelado'){
@@ -56,13 +64,15 @@ const {stageSale}=require('../direct-sale-pos');
    await pos.locator('#posMethod').selectOption('MB Way');
    await pos.locator('#posFinish').click();
    assert.equal(await page.evaluate(()=>db.orders.length),0);
+   if(consume)await pos.getByRole('checkbox',{name:/Descontar agora/}).check();
    await pos.locator('#posStockConfirmed').check();
    await pos.locator('#posFinish').click();
    assert.equal(await page.evaluate(()=>db.orders.length),0);
    assert.equal(await page.evaluate(()=>db.cash.length),0);
    await ctx.setOffline(false);
-   page.once('dialog',async d=>{assert.match(d.message(),/sem custo histórico verificável/);await d.accept()});
+   if(!estimate)page.once('dialog',async d=>{assert.match(d.message(),/sem custo histórico verificável/);await d.accept()});
    await pos.locator('#posFinish').click();
+   if(!await page.evaluate(()=>!!productionPendingV1926()))throw Error('Transação não iniciada: '+await page.locator('#toast').innerText({timeout:1000}));
    const overlay=page.locator('#productionTransactionV1926');
    await overlay.getByRole('heading',{name:'Conclusão da venda direta'}).waitFor();
    await overlay.getByText(/sincronização está a usar/).waitFor();
@@ -74,8 +84,19 @@ const {stageSale}=require('../direct-sale-pos');
    await page.evaluate(()=>openDirectSalePOS());
    let r=await page.evaluate(()=>({o:db.orders[0],cash:db.cash,clients:db.clients.length,stock:db.stock[0].qty,runs:db.productionRuns.length,stored:JSON.parse(localStorage.getItem(KEY)).orders.length}));
    assert.equal(r.o.paid,15);assert.equal(r.o.items[0].cost,null);assert.equal(r.o.items[0].readyCostStatusV20261202,'unknown');assert.equal(r.o.clientId,null);assert.equal(r.cash.length,1);assert.equal(r.cash[0].value,15);assert.equal(r.clients,0);assert.equal(r.stock,20000);assert.equal(r.runs,0);assert.equal(r.stored,1);
+   if(estimate){
+    assert.equal(r.o.items[0].saleEstimateV1.total,10);
+    assert.deepEqual(r.o.saleMaterialNeedsV1,consume?{Cera:200}:undefined);
+    assert.deepEqual(await page.evaluate(()=>{
+     db.stock[0].unitCost=99;
+     const c=calcOrder(db.orders[0]);
+     db.stock[0].unitCost=.025;
+     return [c.cost,c.profit,c.missingCost];
+    }),[10,5,false]);
+   }
    assert.equal(await pos.locator('#posFinish').isDisabled(),true);
    await pos.getByRole('button',{name:'Histórico de vendas diretas'}).click();
+   if(estimate)assert.match(await pos.innerText(),/Estimativa pela ficha técnica/);
    page.once('dialog',d=>d.accept());await pos.getByRole('button',{name:'Anular e registar devolução'}).click();
    await page.waitForFunction(()=>db.cash.length===2);
    await page.evaluate(()=>openDirectSalePOS(db.orders[0].id));

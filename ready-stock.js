@@ -68,7 +68,7 @@
  function allocateSaleCost(valuation,qty){
   if(!Number.isSafeInteger(qty)||qty<1||!valuation||valuation.units<qty)throw Error('Peças prontas insuficientes.');
   if(valuation.uncertain)return {cost:null,readyCostStatusV20261202:'unknown',readyCostLotsV20261202:[]};
-  let left=qty,total=0,materials=0,labor=0,fixed=0,other=0,unknown=false;
+  let left=qty,total=0,materials=0,labor=0,fixed=0,other=0,unknown=false,knownQty=0;
   const allocations=[];
   for(const lot of valuation.lots){
    const take=Math.min(left,lot.qty);if(!take)continue;
@@ -76,10 +76,10 @@
    const valid=knownCost(lot.unitCost)&&values.every(knownCost)&&Math.abs(values.reduce((a,b)=>a+b,0)-lot.unitCost)<1e-7;
    allocations.push({runId:lot.id,qty:take,unitCost:valid?lot.unitCost:null});
    if(!valid)unknown=true;
-   else{total+=take*lot.unitCost;materials+=take*s.materials;labor+=take*s.labor;fixed+=take*s.fixed;other+=take*(s.waste+s.energy+s.other);}
+   else{knownQty+=take;total+=take*lot.unitCost;materials+=take*s.materials;labor+=take*s.labor;fixed+=take*s.fixed;other+=take*(s.waste+s.energy+s.other);}
    left-=take;if(!left)break;
   }
-  if(left||unknown)return {cost:null,readyCostStatusV20261202:'unknown',readyCostLotsV20261202:allocations};
+  if(left||unknown)return {cost:null,readyCostStatusV20261202:'unknown',readyCostLotsV20261202:allocations,...(!left&&knownQty?{partialFifo:{qty:knownQty,materials,labor,fixed,other}}:{})};
   return {cost:total/qty,readyCostStatusV20261202:'fifo_estimated',readyCostLotsV20261202:allocations,costBreakdownSnapshotV1769:{version:1,materials:materials/qty,labor:labor/qty,fixed:fixed/qty,other:other/qty,total:total/qty,source:'ready_stock_fifo',estimated:true}};
  }
  function plan(product,qty,mode,recipes,stock,committed={}){

@@ -23,9 +23,26 @@ scheduleCloudPushV1860=()=>{};
  }
  await page.setViewportSize({width:800,height:1100});
  await page.locator('#reportPeriodModeV1927').selectOption('year');await page.locator('#reportYearV1927').fill('2024');await page.getByRole('button',{name:'Aplicar período',exact:true}).click();assert.equal(await page.evaluate(()=>reportPeriodData().d.total),200);
- assert.ok((await page.evaluate(()=>makeManagementPDF().text())).includes('Periodo: 2024'));
+ assert.ok((await page.evaluate(()=>makeManagementPDF().text())).includes('01/01/2024 a 31/12/2024'));
  await page.locator('#reportPeriodModeV1927').selectOption('custom');await page.locator('#reportStartV1927').fill('2024-12-31');await page.locator('#reportEndV1927').fill('2025-01-01');await page.getByRole('button',{name:'Aplicar período',exact:true}).click();assert.equal(await page.evaluate(()=>reportPeriodData().d.total),200);
- const pdf=await page.evaluate(()=>makeManagementPDF().text());assert.ok(pdf.includes('2024-12-31 a 2025-01-01'));assert.ok(pdf.includes('NEXT'));assert.ok(!pdf.includes('LEAP'));
+ const pdf=await page.evaluate(()=>makeManagementPDF().text());assert.ok(pdf.includes('31/12/2024 a 01/01/2025'));assert.ok(pdf.includes('NEXT'));assert.ok(!pdf.includes('LEAP'));
+ // Capture the preview blob before the browser opens its internal PDF viewer.
+ await page.evaluate(()=>{
+   const original=window.open;
+   window.open=(url,target)=>{
+     window.open=original;
+     if(target!=='_blank'||!url.startsWith('blob:'))throw Error('Invalid PDF preview');
+     window.previewText=fetch(url).then(response=>response.text());
+     return null;
+   };
+ });
+ await page.locator('#reports button[onclick="previewManagementReport()"]').click();
+ assert.equal(await page.evaluate(()=>window.previewText),pdf);
+ const downloadPromise=page.waitForEvent('download');
+ await page.locator('#reports button[onclick="exportManagementPDF()"]').click();
+ const download=await downloadPromise;
+ assert.equal(download.suggestedFilename(),'ArtEssencia_Relatorio_2024-12-31 a 2025-01-01.pdf');
+ assert.equal(require('node:fs').readFileSync(await download.path(),'utf8'),pdf);
  await page.locator('#reportStartV1927').fill('2025-02-01');await page.getByRole('button',{name:'Aplicar período',exact:true}).click();assert.ok(await page.locator('#reportPeriodErrorV1927').isVisible());assert.equal(await page.evaluate(()=>reportPeriodData().pref),'2024-12-31 a 2025-01-01');
  await page.locator('#reportStartV1927').fill('2024-12-31');
  assert.equal(await page.locator('#reportPeriodErrorV1927').isVisible(),false);

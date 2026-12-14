@@ -27,7 +27,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Detalhe sem deslocação horizontal a '+width+' px');
  }
  await page.setViewportSize({width:1000,height:1000});
- assert.deepEqual(await page.locator('#orderDetail .ae-order-detail-primary').evaluateAll(es=>es.map(e=>e.dataset.section)),['Fluxo da encomenda','Produtos']);
+ assert.deepEqual(await page.locator('#orderDetail .ae-order-detail-primary').evaluateAll(es=>es.map(e=>e.dataset.section)),['Fluxo da encomenda','Produtos','Códigos promocionais e vouchers']);
+ const voucherPanel=page.locator('#aeOrderPromotionsV1');
+ assert.equal(await voucherPanel.count(),1);
+ assert.ok(await voucherPanel.isVisible());
+ assert.ok(await voucherPanel.getByRole('textbox',{name:'Código promocional ou voucher de campanha da encomenda',exact:true}).isVisible());
+ assert.ok(await voucherPanel.getByRole('button',{name:'Validar código',exact:true}).isVisible());
+ assert.ok(await voucherPanel.getByRole('button',{name:'Aplicar à encomenda',exact:true}).isVisible());
+ assert.equal(await page.evaluate(()=>!!(document.getElementById('aeOrderPromotionsV1').compareDocumentPosition(document.querySelector('#orderDetail details[data-section="Pagamentos"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
  assert.equal(await page.locator('#detailClient').isVisible(),false);assert.equal(await page.locator('#orderDetail .totalbox').isVisible(),true);
  assert.equal(await page.evaluate(()=>JSON.stringify(db.orders)===initialOrders),true);
  await page.locator('#orderDetail details[data-section="Dados da encomenda"] > summary').click();await page.locator('#detailContact').fill('912345678');await page.locator('#detailNotes').fill('Rascunho preservado');

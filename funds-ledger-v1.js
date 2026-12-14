@@ -73,6 +73,14 @@ function manualHistoricalLineCost(line,order,index){
 /* Respeitar o total de custo registado na venda, sem consultar a ficha
    atual. Uma pequena diferença positiva confirmada pelo total histórico
    representa custo complementar e é imputada aos custos extras. */
+function frozenSaleEstimate(line,qty){
+ const s=line.saleEstimateV1;
+ if(s?.version!==1||s.source!=='technical_sheet'||s.estimated!==true||s.code!==line.code||s.qty!==qty||
+    !Number.isSafeInteger(s.sheetQty)||s.sheetQty<1||s.sheetQty>qty||!Number.isFinite(Date.parse(s.capturedAt))||
+    !['materials','labor','fixed','other','total'].every(k=>Number.isFinite(s[k])&&s[k]>=0)||s.total<=0||
+    Math.abs(s.total-s.materials-s.labor-s.fixed-s.other)>1e-7)return null;
+ return {materials:s.materials,labor:s.labor,fixed:s.fixed,expenses:s.other,total:s.total,estimated:true,adjusted:0};
+}
 function historicalLineCost(line,order,index){
  function reconcile(materials,labor,fixed,other,cost,verifiedTotal){
   const vals=[materials,labor,fixed,other,cost];
@@ -85,13 +93,14 @@ function historicalLineCost(line,order,index){
  }
  const qty=Number(line?.qty),cost=Number(line?.cost);
  if(!line||!Number.isFinite(qty)||qty<=0)return null;
- if(unknownHistoricalLineCost(line,order))return manualHistoricalLineCost(line,order,index);
+ if(unknownHistoricalLineCost(line,order))return manualHistoricalLineCost(line,order,index)||frozenSaleEstimate(line,qty);
  if(line.cost==null||line.cost===''||!Number.isFinite(cost)||cost<0)return null;
  if(line.type==='quote_extra')return {materials:0,expenses:cost*qty,fixed:0,labor:0,total:cost*qty,adjusted:0};
  let parts=null;
  const snap=line.costBreakdownSnapshotV1769;
  if(snap&&typeof snap==='object'){
-  if(snap.estimated!==true&&['materials','labor','fixed','other'].every(k=>snap[k]!=null&&snap[k]!==''&&Number.isFinite(Number(snap[k]))&&Number(snap[k])>=0)){
+  const fifo=order?.saleCostVersion===1&&order?.source==='direct_sale'&&line.readyCostStatusV20261202==='fifo_estimated'&&snap.source==='ready_stock_fifo';
+  if((snap.estimated!==true||fifo)&&['materials','labor','fixed','other'].every(k=>snap[k]!=null&&snap[k]!==''&&Number.isFinite(Number(snap[k]))&&Number(snap[k])>=0)){
    const verified=snap.total!=null&&snap.total!==''&&Number.isFinite(Number(snap.total))&&Math.abs(Number(snap.total)-cost)<=0.03;
    parts=reconcile(Number(snap.materials),Number(snap.labor),Number(snap.fixed),Number(snap.other),cost,verified);
   }
@@ -118,6 +127,7 @@ function orderReserveCosts(o){
   const p=historicalLineCost(line,o,index);
   if(!p)return null;
   for(const k of ['materials','expenses','fixed','labor'])sums[k]+=p[k];
+  if(p.estimated)sums.estimated=true;
   sums.adjusted+=p.adjusted||0;cost+=p.total;
  }
  const boxes=Number(o.boxes)||0;
@@ -145,7 +155,7 @@ function paymentBreakdown(c){
  const labor=Math.round(amount*cents(cost.labor)/gross);
  const profit=amount-materials-expenses-fixed-labor;
  return {amounts:{materials:sign*materials,expenses:sign*expenses,fixed:sign*fixed,labor:sign*labor,profit:sign*profit},
-  why:profit<0?'Venda com margem negativa':cost.adjusted>0?'Repartição automática; complemento histórico nos custos extras':'Repartição automática pelos custos históricos'};
+  why:cost.estimated?'Repartição estimada pela ficha técnica'+(profit<0?' · margem negativa':''):profit<0?'Venda com margem negativa':cost.adjusted>0?'Repartição automática; complemento histórico nos custos extras':'Repartição automática pelos custos históricos'};
 }
 function movements(){
  const cash=Array.isArray(db?.cash)?db.cash:[];
@@ -436,7 +446,7 @@ function bind(){
 }
 window.aeFundsVerifiedLineCostV20261206=(line,order,index)=>{
  const p=historicalLineCost(line,order,index);
- return p?.manual?p:null;
+ return p?.manual||p?.estimated?p:null;
 };
 window.renderFundsV1929=render;
 window.aeFundsCalculateV1929=calculate;
