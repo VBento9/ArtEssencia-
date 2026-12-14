@@ -6275,7 +6275,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="product-photo-slot-v1860">
               <strong>Foto principal</strong>
               <div class="product-photo-editor">
-                <img id="prodShopImagePreview" alt="Pré-visualização da foto principal">
+                <img loading="lazy" decoding="async" id="prodShopImagePreview" alt="Pré-visualização da foto principal">
                 <div>
                   <input id="prodShopImageFile" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewShopImageFile()">
                   <div class="btnrow" style="margin-top:8px">
@@ -6289,7 +6289,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="product-photo-slot-v1860">
               <strong>Foto 2 <small>opcional</small></strong>
               <div class="product-photo-editor">
-                <img id="prodShopImagePreview2" alt="Pré-visualização da foto 2">
+                <img loading="lazy" decoding="async" id="prodShopImagePreview2" alt="Pré-visualização da foto 2">
                 <div>
                   <input id="prodShopImageFile2" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewProductGalleryImageV1860(2)">
                   <div class="btnrow" style="margin-top:8px">
@@ -6303,7 +6303,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="product-photo-slot-v1860">
               <strong>Foto 3 <small>opcional</small></strong>
               <div class="product-photo-editor">
-                <img id="prodShopImagePreview3" alt="Pré-visualização da foto 3">
+                <img loading="lazy" decoding="async" id="prodShopImagePreview3" alt="Pré-visualização da foto 3">
                 <div>
                   <input id="prodShopImageFile3" type="file" accept="image/jpeg,image/png,image/webp" onchange="previewProductGalleryImageV1860(3)">
                   <div class="btnrow" style="margin-top:8px">
@@ -8175,7 +8175,7 @@ function visualActiveProductsV192(){return (db.products||[]).filter(p=>p&&p.acti
 function visualFilterOptionsV192(id,values,label){const h=document.getElementById(id);if(!h)return;const current=h.value;h.innerHTML='<option value="">'+label+'</option>'+[...new Set(values.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt')).map(v=>'<option value="'+escapeAttr(v)+'">'+escapeHtml(v)+'</option>').join('');h.value=[...h.options].some(o=>o.value===current)?current:''}
 function renderVisualCatalogPickerV192(selected=[]){visualCatalogOrderV192=[...new Set(selected.map(String))];visualCatalogExpandedV192=false;visualCatalogSelectedOnlyV192=false;const search=document.getElementById('visualFilterSearchV192');if(search)search.value='';const cat=document.getElementById('visualFilterCategoryV192');if(cat)cat.value='';const col=document.getElementById('visualFilterCollectionV192');if(col)col.value='';renderVisualCatalogFilteredV192();renderVisualCatalogOrderV192()}
 function visualFilteredProductsV192(){const rows=visualActiveProductsV192();visualFilterOptionsV192('visualFilterCategoryV192',rows.map(visualCategoryV192),'Todas as categorias');visualFilterOptionsV192('visualFilterCollectionV192',rows.flatMap(visualCollectionsV192),'Todas as coleções');const q=String(document.getElementById('visualFilterSearchV192')?.value||'').trim().toLocaleLowerCase('pt');const cat=document.getElementById('visualFilterCategoryV192')?.value||'';const col=document.getElementById('visualFilterCollectionV192')?.value||'';return rows.filter((p,i)=>{const id=visualProductIdV192(p,(db.products||[]).indexOf(p));return (!q||(String(p.name||'')+' '+String(p.code||'')).toLocaleLowerCase('pt').includes(q))&&(!cat||visualCategoryV192(p)===cat)&&(!col||visualCollectionsV192(p).includes(col))&&(!visualCatalogSelectedOnlyV192||visualCatalogOrderV192.includes(id))})}
-function renderVisualCatalogFilteredV192(){const h=document.getElementById('visualCatalogPickerV192');if(!h)return;const rows=visualFilteredProductsV192(),shown=visualCatalogExpandedV192?rows:rows.slice(0,8);h.innerHTML=shown.map(p=>{const id=visualProductIdV192(p,(db.products||[]).indexOf(p)),img=visualProductImageV192(p);return '<label class="visual-pick">'+(img?'<img src="'+escapeAttr(img)+'" alt="">':'<div style="width:54px;height:54px;display:grid;place-items:center;background:#f7f1ed;border-radius:8px">🕯️</div>')+'<span><strong>'+escapeHtml(p.name||'Produto')+'</strong><small style="display:block" class="muted">'+escapeHtml(p.code||'')+(Number(p.price)>0?' · '+euro(p.price):'')+'</small></span><input type="checkbox" value="'+escapeAttr(id)+'" '+(visualCatalogOrderV192.includes(id)?'checked':'')+' onchange="visualCatalogSelectionChangedV192()"></label>'}).join('')||'<div class="muted">Sem produtos para os filtros selecionados.</div>';const count=document.getElementById('visualFilterCountV192');if(count)count.textContent=rows.length+' resultado(s) · '+visualCatalogOrderV192.length+' selecionado(s)';const more=document.getElementById('visualFilterMoreV192');if(more){more.style.display=!visualCatalogExpandedV192&&rows.length>8?'inline-flex':'none';more.textContent='Ver todos os '+rows.length+' resultados'}}
+function renderVisualCatalogFilteredV192(){const h=document.getElementById('visualCatalogPickerV192');if(!h)return;const rows=visualFilteredProductsV192(),shown=visualCatalogExpandedV192?rows:rows.slice(0,8);h.innerHTML=shown.map(p=>{const id=visualProductIdV192(p,(db.products||[]).indexOf(p)),img=visualProductImageV192(p);return '<label class="visual-pick">'+(img?pickerPhotoV1(p,img):'<div style="width:54px;height:54px;display:grid;place-items:center;background:#f7f1ed;border-radius:8px">🕯️</div>')+'<span><strong>'+escapeHtml(p.name||'Produto')+'</strong><small style="display:block" class="muted">'+escapeHtml(p.code||'')+(Number(p.price)>0?' · '+euro(p.price):'')+'</small></span><input type="checkbox" value="'+escapeAttr(id)+'" '+(visualCatalogOrderV192.includes(id)?'checked':'')+' onchange="visualCatalogSelectionChangedV192()"></label>'}).join('')||'<div class="muted">Sem produtos para os filtros selecionados.</div>';const count=document.getElementById('visualFilterCountV192');if(count)count.textContent=rows.length+' resultado(s) · '+visualCatalogOrderV192.length+' selecionado(s)';const more=document.getElementById('visualFilterMoreV192');if(more){more.style.display=!visualCatalogExpandedV192&&rows.length>8?'inline-flex':'none';more.textContent='Ver todos os '+rows.length+' resultados'}}
 function visualCatalogSelectionChangedV192(){document.querySelectorAll('#visualCatalogPickerV192 input[type="checkbox"]').forEach(x=>{const id=x.value;if(x.checked){if(!visualCatalogOrderV192.includes(id))visualCatalogOrderV192.push(id)}else visualCatalogOrderV192=visualCatalogOrderV192.filter(v=>v!==id)});renderVisualCatalogOrderV192();renderVisualCatalogFilteredV192()}
 function visualSelectFilteredV192(){visualFilteredProductsV192().forEach(p=>{const id=visualProductIdV192(p,(db.products||[]).indexOf(p));if(!visualCatalogOrderV192.includes(id))visualCatalogOrderV192.push(id)});renderVisualCatalogOrderV192();renderVisualCatalogFilteredV192()}
 function visualClearFiltersV192(){['visualFilterSearchV192','visualFilterCategoryV192','visualFilterCollectionV192'].forEach(id=>{const h=document.getElementById(id);if(h)h.value=''});visualCatalogSelectedOnlyV192=false;visualCatalogExpandedV192=false;renderVisualCatalogFilteredV192()}
@@ -13436,6 +13436,12 @@ function aeCardThumbRefresh(){
   if(aeCardThumbActive())renderProducts();
  });
 }
+// Small selection rows must not preload covers for hidden screens.
+function pickerPhotoV1(product,original){
+ const source=productThumbnailForSourceV1(product?.shopThumbnailV1,original)?.url||original;
+ const fallback=source!==original?' data-ae-original="'+escapeAttr(original)+'" onerror="aeCardThumbFallback(this)"':'';
+ return '<img loading="lazy" decoding="async" src="'+escapeAttr(source)+'" alt=""'+fallback+'>';
+}
 function aeCardThumbFallback(img){
  const original=img.dataset.aeOriginal;
  img.removeAttribute('onerror');delete img.dataset.aeOriginal;
@@ -14635,7 +14641,7 @@ function renderSpecialEditionProductPicker(selected=[]){
    const safeId=escapeHtml(p._rid);
    return `<div class="special-product-option">
      <input data-role="include" type="checkbox" value="${safeId}" ${checked} onchange="syncSpecialExclusiveState('${safeId}')">
-     ${img?`<img src="${escapeHtml(img)}" alt="">`:`<div style="width:42px;height:42px;display:grid;place-items:center;background:#f5efeb;border-radius:9px">🕯️</div>`}
+     ${img?pickerPhotoV1(p,img):`<div style="width:42px;height:42px;display:grid;place-items:center;background:#f5efeb;border-radius:9px">🕯️</div>`}
      <span><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category||'ArtEssencia')} · PVP ${euro(Number(p.price)||0)}</small></span>
      <label class="special-product-exclusive"><input data-role="exclusive" data-product-id="${safeId}" type="checkbox" ${exclusive} ${checked?'':'disabled'}> Apenas nesta edição — fora das datas não aparece na loja</label>
    </div>`;
