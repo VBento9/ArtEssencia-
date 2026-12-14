@@ -16920,7 +16920,7 @@ function markCloudDirty(){
  renderCloudUI()
 }
 function cloudSleep(ms){return new Promise(r=>setTimeout(r,ms))}
-async function fetchCloudRow(user,{retries=3,delay=220}={}){
+async function fetchCloudRow(user,{retries=3,delay=220,metadataOnly=false}={}){
  let lastError=null;
  for(let attempt=0;attempt<=retries;attempt++){
    try{
@@ -16932,7 +16932,7 @@ async function fetchCloudRow(user,{retries=3,delay=220}={}){
      let data,error;
      try{
        ({data,error}=await cloudStateQuery()
-         .select('user_id,data,updated_at,app_version,device_id,revision')
+         .select(metadataOnly?'user_id,revision,updated_at,device_id':'user_id,data,updated_at,app_version,device_id,revision')
          .eq('user_id',user.id)
          .limit(1).abortSignal(controller.signal));
      }finally{clearTimeout(timer)}
@@ -16945,10 +16945,18 @@ async function fetchCloudRow(user,{retries=3,delay=220}={}){
  if(lastError)throw lastError;
  return null
 }
-async function fetchCloudRowAuthoritative(user){
+async function fetchCloudRowAuthoritative(user,{foreground=false}={}){
  let best=null;
  for(let i=0;i<3;i++){
-   const row=await fetchCloudRow(user,{retries:2,delay:160});
+   // Only passive foreground reads may reuse an earlier sample in this call.
+   // Writes, conflict recovery and manual pulls always take three full samples.
+   const metadataOnly=!!(foreground&&best?.user_id===user.id&&best.updated_at&&best.revision!=null);
+   let row=await fetchCloudRow(user,{retries:2,delay:160,metadataOnly});
+   if(metadataOnly){
+     if(row&&row.user_id===best.user_id&&row.updated_at===best.updated_at&&
+        row.revision===best.revision&&row.device_id===best.device_id)row=best;
+     else row=await fetchCloudRow(user,{retries:2,delay:160});
+   }
    if(row&&(!best||Number(row.revision||0)>Number(best.revision||0)))best=row;
    if(i<2)await cloudSleep(260);
  }
@@ -17359,10 +17367,10 @@ function applyOperationalCloudRowSafelyV1949(row,{force=false}={}){
  }
  return changed
 }
-async function pullOperationalCloudStateV139(user,{force=false}={}){
+async function pullOperationalCloudStateV139(user,{force=false,foreground=false}={}){
  if(productionBlockedV1926())return false;
  if(!force&&operationalLocalPendingV1949()){cloudLogMsg('Receção operacional adiada: alterações locais pendentes');return false}
- const row=await fetchCloudRowAuthoritative(user);
+ const row=await fetchCloudRowAuthoritative(user,{foreground:foreground&&!force});
  if(!row?.data||typeof row.data!=='object')return false;
  // A user can save a catalog while the request is in flight. Recheck at apply time.
  if(productionBlockedV1926()||(!force&&operationalLocalPendingV1949())){
@@ -17924,7 +17932,7 @@ async function cloudPullNow(force=false){
  }
  if(cloudMeta().dirty&&!force){cloudLogMsg('Receção V10 adiada: existem alterações locais');return false}
  const u=cloudUser||await ensureCloudSession();
- if(u){try{await pullOperationalCloudStateV139(u,{force})}catch(e){cloudLogMsg('Não foi possível receber dados operacionais: '+cloudErrText(e));if(force)operationWarning('Aviso: Stock/Configuração não puderam ser atualizados')}}
+ if(u){try{await pullOperationalCloudStateV139(u,{force,foreground:!force})}catch(e){cloudLogMsg('Não foi possível receber dados operacionais: '+cloudErrText(e));if(force)operationWarning('Aviso: Stock/Configuração não puderam ser atualizados')}}
  if(force&&(cloudMeta().dirty||hasPendingProductEditsV19102())&&!confirm('Existem alterações locais ainda não confirmadas. Receber a Cloud pode substituir essas edições. Continuar?'))return false;
  const ok1=await relationalHydrateCore(force,force);
   if(!ok1)return false;
