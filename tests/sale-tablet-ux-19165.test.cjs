@@ -12,7 +12,8 @@ test('nova encomenda não exige embalagem global',()=>{
  assert.ok(html.includes('id="saleBox"')&&html.includes('id="saleBoxes"'),'IDs históricos permanecem para compatibilidade');
  assert.match(html,/class="sale-legacy-packaging-v19165" hidden aria-hidden="true"/);
  assert.match(html,/box:boxName,boxCostSnapshot:0,boxes:0,paid,status:'Pedido'/);
- assert.match(html,/const id=await nextManualOrderId\(\),boxName='',clientName=/);
+ assert.match(html,/const id=await nextManualOrderId\(\);/);
+ assert.match(html,/const boxName='',clientName=/);
  assert.ok(!html.includes("return toast('Configura pelo menos uma embalagem antes de guardar a encomenda')"));
 });
 test('custo do produto preservado e legado de embalagem não alterado',()=>{
