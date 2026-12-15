@@ -12,7 +12,10 @@ c.moveStockItem.value='wax';c.moveStockType.value='adjust';c.moveStockNote.value
 c.moveStockQty.value='0';c.moveStock();assert.equal(writes,1);assert.equal(c.db.stock[0].qty,0);
 c.moveStockNote.value='fixture';c.db.stock[0].qty=20;c.moveStockQty.value='21';c.moveStockType.value='out';c.moveStock();assert.equal(writes,1);c.moveStockQty.value='5';c.moveStock();assert.equal(c.db.stock[0].qty,15);assert.equal(c.db.stockMoves.length,2);
 c.db.stock[0].qty='invalid';c.moveStockType.value='in';c.moveStock();assert.equal(writes,2);
-vm.runInContext(html.slice(html.indexOf('let digitalStatsStateV1795='),html.indexOf('function renderReports(){')),c);
+const statsStart=html.indexOf('let digitalStatsStateV1795=');
+const statsEnd=html.indexOf('function renderReports(',statsStart);
+assert(statsStart>=0&&statsEnd>statsStart,'Missing digital stats script boundaries');
+vm.runInContext(html.slice(statsStart,statsEnd),c);
 field('digitalStatsPeriodV1795').value='30';
 const state=()=>vm.runInContext('digitalStatsStateV1795',c);
 (async()=>{

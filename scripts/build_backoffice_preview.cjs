@@ -10,7 +10,7 @@ if (process.env.VERCEL_ENV === 'preview') {
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const orderPromoPermitted = ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211','fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208'].includes(env.VERCEL_GIT_COMMIT_REF)
+  const orderPromoPermitted = ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211','fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215'].includes(env.VERCEL_GIT_COMMIT_REF)
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
   const permitted = promoPermitted || orderPromoPermitted;
@@ -49,7 +49,7 @@ for (const directory of ['.', 'security', 'promotions']) {
 // For the authorised isolated promotion preview, serve the pinned browser SDK
 // from the same origin. npm verifies the package integrity during npm pack.
 // Keep the official production artifact and other previews unchanged.
-if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
+if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
   const {execFileSync} = require('node:child_process');
   const os = require('node:os');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-preview-sdk-'));
@@ -71,5 +71,10 @@ if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-2026121
     html = html.replace("authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');","authGateShowV1880(!isolatedPreviewConfig?.url||!isolatedPreviewConfig?.key?'Configuração de ensaio indisponível.':!window.supabase?.createClient?'Biblioteca de autenticação não carregada.':'Não foi possível inicializar o cliente Cloud.');");
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 }
+// Serve the matching fund calculator with the report even if the asset request fails.
+const fundsTag='<script defer src="./funds-ledger-v1.js"></script>';
+const fundsSource=fs.readFileSync('funds-ledger-v1.js','utf8');
+if(html.split(fundsTag).length!==2||!fundsSource.includes('window.aeReportFunds=')||/<\/script/i.test(fundsSource))throw Error('Missing or invalid funds module');
+html=html.replace(fundsTag,()=>'<script>\n'+fundsSource+'\n</script>');
 fs.writeFileSync('public/index.html', html);
 
