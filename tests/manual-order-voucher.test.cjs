@@ -53,3 +53,12 @@ test('a changed basket during validation does not save at full price',async()=>{
  const {ctx,db,calls}=fixture('ok');const work=ctx.saveOrder();ctx.cart[0].qty++;await work;
  assert.equal(db.orders.length,0);assert.equal(calls.length,0);
 });
+
+test('campaign order keeps exact cents on the relational write after reservation',()=>{
+ const calc=vm.runInNewContext(section('function calcOrder(o){','function saleProductFilterOptionsV1754')+';calcOrder',{knownLineCostV20261202:()=>true});
+ for(const [price,discount,total] of [[9.2,2.76,24.84],[10.2,5,25.6],[9.2,27.6,0]]){
+  const order={items:[{qty:3,price,cost:4}],campaignPromo:{code:'TEST'},discountTotal:discount,total};
+  assert.equal(calc(JSON.parse(JSON.stringify(order))).total,total);
+  assert.equal(calc({...order,total:99}).total,total);
+ }
+});

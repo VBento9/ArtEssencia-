@@ -8564,7 +8564,10 @@ function calcOrder(o){
  const discountTotal=Math.max(0,Number(o?.discountTotal)||0);
  const useServerTotal=isOnline&&Number.isFinite(serverTotal)&&serverTotal>=0;
  const calculatedOnlineTotal=Math.max(0,subtotal+thematicExtra+fulfillmentFee-discountTotal);
- const directTotal=Math.max(0,itemsTotal-discountTotal);const total=useServerTotal?serverTotal:(isOnline?calculatedOnlineTotal:directTotal);
+ // Campaign totals are compared exactly with the reserved amount during Cloud sync.
+ const directTotal=o?.campaignPromo?.code
+  ?Math.max(0,Math.round(itemsTotal*100)-Math.round(discountTotal*100))/100
+  :Math.max(0,itemsTotal-discountTotal);const total=useServerTotal?serverTotal:(isOnline?calculatedOnlineTotal:directTotal);
  let missingCost=false;
  const itemCost=items.reduce((sum,line,index)=>{
   if(['quote_discount','quote_adjustment'].includes(line?.type))return sum;
