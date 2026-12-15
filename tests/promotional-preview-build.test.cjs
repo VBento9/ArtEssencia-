@@ -10,7 +10,9 @@ const isolated='https://thqhyetvxledlgjdtmzp.supabase.co';
 const promo='feature/promo-campaigns-20261129';
 const intelligence='feature/intelligence-hybrid-foundation-20261126';
 const key='sb_publishable_SYNTHETIC_TEST_ONLY';
-const html=`<h1>Iniciar sessão</h1><p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p><script>const isolatedPreviewConfig=null;cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');</script>`;
+const fundsTag='<script defer src="./funds-ledger-v1.js"></script>';
+const fundsSource=fs.readFileSync(path.resolve(__dirname,'../funds-ledger-v1.js'),'utf8');
+const html=`<h1>Iniciar sessão</h1><p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p><script>const isolatedPreviewConfig=null;cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');</script>${fundsTag}`;
 const promoEnv={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:promo,PROMO_ISOLATED_SUPABASE_URL:isolated,PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY:key};
 function build(overrides,expected){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ae-promo-build-'));
@@ -18,6 +20,7 @@ function build(overrides,expected){
   for(const folder of ['scripts','promotions'])fs.mkdirSync(path.join(dir,folder));
   fs.copyFileSync(source,path.join(dir,'scripts/build_backoffice_preview.cjs'));
   fs.writeFileSync(path.join(dir,'index.html'),html);
+  fs.writeFileSync(path.join(dir,'funds-ledger-v1.js'),fundsSource);
   const assets=['core.js','campaigns.js','campaigns.css','order-integration.js'];
   for(const file of [...assets,'core.cjs','internal.sql'])fs.writeFileSync(path.join(dir,'promotions',file),file);
   const result=spawnSync(process.execPath,['scripts/build_backoffice_preview.cjs'],{cwd:dir,env:{...promoEnv,...overrides},encoding:'utf8'});
@@ -27,7 +30,9 @@ function build(overrides,expected){
   assert.equal(fs.readFileSync(path.join(dir,'index.html'),'utf8'),html);
   for(const file of assets)assert.equal(fs.readFileSync(path.join(dir,'public/promotions',file),'utf8'),file);
   for(const file of ['core.cjs','internal.sql'])assert.equal(fs.existsSync(path.join(dir,'public/promotions',file)),false);
-  return output;
+  assert.ok(output.includes(fundsSource));
+  assert.ok(!output.includes(fundsTag));
+  return output.replace('<script>\n'+fundsSource+'\n</script>',fundsTag);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
 test('promotional preview ships browser assets and only isolated public config',()=>assert.match(build({},{url:isolated,key}),/conta de teste ArtEssencia/));
