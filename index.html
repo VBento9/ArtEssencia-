@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.243">
+<meta name="artessencia-version" content="1.9.244">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6541,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.243';
+const APP_VERSION='1.9.244';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -8718,7 +8718,22 @@ function saleNavigateV19166(section){
  el.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
 }
 function clearSale(){cart=[];$('saleClient').value='';$('saleContact').value='';if($('saleEmail'))$('saleEmail').value='';$('salePaid').value=0;if($('saleNotes'))$('saleNotes').value='';clearSalePromoV1813();const st=document.getElementById('saleSelectionStatusV1754');if(st)st.textContent='Nenhum produto selecionado';renderCart();renderPicker()}
+let savingManualOrderV19244=false;
 async function saveOrder(){
+ if(savingManualOrderV19244)return;
+ savingManualOrderV19244=true;
+ const form=document.getElementById('sale'),button=form?.querySelector?.('button[onclick="saveOrder()"]');
+ const previous=button?.textContent,wasInert=form?.inert;
+ if(form)form.inert=true;
+ if(button)button.textContent='A guardar…';
+ try{return await saveManualOrderV19244()}
+ finally{
+  if(form)form.inert=wasInert;
+  if(button)button.textContent=previous;
+  savingManualOrderV19244=false;
+ }
+}
+async function saveManualOrderV19244(){
  if(!$('saleClient').value.trim())return operationWarning('Indique o cliente');
  if(!$('saleContact').value.trim())return operationWarning('Indique o contacto do cliente');
  if(!validCustomerPhone($('saleContact').value))return operationWarning('Confirma o telefone do cliente: 9 algarismos em Portugal ou número internacional com indicativo');
@@ -8726,14 +8741,19 @@ async function saveOrder(){
  if(!cart.length)return toast('Adicione pelo menos um produto');if(!$('saleDate').value)return operationWarning('Indique a data de entrega para integrar a encomenda no planeamento de produção');
 
  const promoInput=String(document.getElementById('salePromoCodeV1813')?.value||'').trim().toUpperCase();
+ const initialContext=promoInput?salePromoContextV1813():null;
+ const unchanged=()=>String(document.getElementById('salePromoCodeV1813')?.value||'').trim().toUpperCase()===promoInput&&(!promoInput||initialContext===salePromoContextV1813());
  if(promoInput&&!(await validateSalePromoV1813()))return;
+ if(!unchanged()||(promoInput&&(!salePromoContextValidV1813()||String(salePromoV1813.code||promoInput).toUpperCase()!==promoInput)))return operationWarning('Os dados mudaram. Valida novamente o código antes de guardar.');
  const validatedPromo=promoInput&&salePromoContextValidV1813()?{...salePromoV1813}:null;
- const subtotal=saleSubtotalV1813(),discountTotal=validatedPromo?Math.max(0,Number(validatedPromo.discount_total)||0):0,total=Math.max(0,subtotal-discountTotal),paid=Number($('salePaid').value)||0;
+ const subtotal=saleSubtotalV1813(),discountTotal=validatedPromo?Math.max(0,Number(validatedPromo.discount_total)||0):0,total=Math.max(0,Math.round((subtotal-discountTotal)*100)/100),paid=Number($('salePaid').value)||0;
  if(paid<0||paid>total)return toast('O valor pago deve estar entre 0 € e o total final da encomenda');
 
  // A embalagem individual já está incluída no custo capturado em cada ficha técnica.
  // Encomendas manuais novas não acrescentam uma embalagem global nem consomem caixas duplicadas.
- const id=await nextManualOrderId(),boxName='',clientName=$('saleClient').value.trim(),clientContact=$('saleContact').value.trim(),clientEmail=saleEmail,clientId=upsertClientFromOrder(clientName,clientContact,clientEmail),payMethod=$('salePayment').value,paymentHistory=paid>0?[{id:uid('PAY'),date:new Date().toISOString(),amount:paid,method:payMethod,type:'payment',source:'order_creation'}]:[];
+ const id=await nextManualOrderId();
+ if(!unchanged())return operationWarning('Os dados mudaram durante a gravação. Confirma a encomenda.');
+ const boxName='',clientName=$('saleClient').value.trim(),clientContact=$('saleContact').value.trim(),clientEmail=saleEmail,clientId=upsertClientFromOrder(clientName,clientContact,clientEmail),payMethod=$('salePayment').value,paymentHistory=paid>0?[{id:uid('PAY'),date:new Date().toISOString(),amount:paid,method:payMethod,type:'payment',source:'order_creation'}]:[];
  const order={id,created:todayISO(),client:clientName,contact:clientContact,email:clientEmail,clientId,delivery:$('saleDate').value,payment:payMethod,box:boxName,boxCostSnapshot:0,boxes:0,paid,status:'Pedido',notes:String($('saleNotes')?.value||'').trim(),promoCode:validatedPromo?.code||'',discountTotal,subtotal,total,items:cart.map(x=>({...ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134(x,'sale_save_v134'),'sale_save_v1769')})),paymentHistory};
 
  relUuid(order);
@@ -8741,7 +8761,12 @@ async function saveOrder(){
  if(validatedPromo?._campaign)order.promoReconciliationPending={code:validatedPromo.code,orderId:order._rid,newOrder:true};
  relMarkOrderPending(order);db.orders.push(order);if(paymentHistory.length)addOrderPaymentCash(order,paymentHistory[0]);
  localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false,conflict:false,localChangedAt:new Date().toISOString()});
- refreshOperationalViewsV1413('order_saved');clearSale();go('orders');requestAnimationFrame(()=>refreshOperationalViewsV1413('order_saved_after_navigation'));setTimeout(()=>refreshOperationalViewsV1413('order_saved_settled'),80);toast('Encomenda '+id+' guardada');
+ const finishSale=(message)=>{
+   refreshOperationalViewsV1413('order_saved');clearSale();go('orders');
+   requestAnimationFrame(()=>refreshOperationalViewsV1413('order_saved_after_navigation'));
+   setTimeout(()=>refreshOperationalViewsV1413('order_saved_settled'),80);toast(message);
+ };
+ if(!validatedPromo)finishSale('Encomenda '+id+' guardada');
 
  let redeemed=false;
  try{
@@ -8754,9 +8779,10 @@ async function saveOrder(){
    const legacyResult=validatedPromo._campaign?null:await cloudClient.rpc('artessencia_redeem_promo_direct_v1',{p_code:validatedPromo.code,p_backoffice_order_id:order._rid,p_subtotal:subtotal,p_phone:clientContact,p_email:clientEmail||null});
    const redeemError=validatedPromo._campaign?campaignError:legacyResult.error;
    const redeem=validatedPromo._campaign?(campaignResult?.ok?{ok:true,code:campaignResult.application.code,discount_total:campaignResult.application.discount,total:campaignResult.application.total}:null):legacyResult.data;
+   if(validatedPromo._campaign&&!campaignError&&(!campaignResult?.ok||campaignResult.order?.campaignPromo?.code!==validatedPromo.code||campaignResult.order?.id!==id))throw new Error('Associação do código por confirmar');
    if(campaignResult?.ok&&campaignResult.order){delete order.promoReconciliationPending;Object.assign(order,campaignResult.order);}
    if(redeemError||!redeem?.ok)throw redeemError||new Error('voucher não consumido');
-   redeemed=true;order.promoCode=String(redeem.code||validatedPromo.code);order.discountTotal=Math.max(0,Number(redeem.discount_total)||0);order.subtotal=subtotal;order.total=Math.max(0,Number.isFinite(Number(redeem.total))?Number(redeem.total):subtotal-order.discountTotal);localStorage.setItem(KEY,JSON.stringify(db));
+   redeemed=true;order.promoCode=String(redeem.code||validatedPromo.code);order.discountTotal=Math.max(0,Number(redeem.discount_total)||0);order.subtotal=subtotal;order.total=Math.max(0,Number.isFinite(Number(redeem.total))?Number(redeem.total):total);localStorage.setItem(KEY,JSON.stringify(db));
    // A RPC já atualizou a encomenda na Cloud. Esta sincronização apenas alinha o snapshot local/relacional.
    await syncSingleOrderToCloud(order);
    const u=cloudUser||await ensureCloudSession();if(u&&cloudClient&&navigator.onLine)await pushOperationalCloudStateV139(u);
@@ -8764,30 +8790,44 @@ async function saveOrder(){
   }else{
    const synced=await syncOrderBusinessStateV1757(order,'criação da encomenda');if(synced)cloudLogMsg('Encomenda e estado operacional confirmados na Cloud: '+id)
   }
-  renderCloudUI()
+ if(redeemed)finishSale('Encomenda '+id+' guardada com código · Total '+euro(order.total));
+ renderCloudUI()
  }catch(e){
   const promoRejected=validatedPromo?._campaign&&!redeemed&&['P0001','40001','22023','22P02','42501'].includes(String(e?.code||''));
-  if(promoRejected)delete order.promoReconciliationPending;
+ if(promoRejected){
+   // The atomic create RPC rolled back. Do not send an undiscounted replacement order.
+   db.orders=db.orders.filter(o=>o._rid!==order._rid);
+   const paymentId=paymentHistory[0]?.id;
+   if(paymentId)db.cash=db.cash.filter(c=>c.orderId!==id||c.paymentId!==paymentId);
+   relClearOrderPending(order);
+   localStorage.setItem(KEY,JSON.stringify(db));
+   const reasons={CUSTOMER_LIMIT:'O cliente já atingiu o limite da campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_NOT_VALID:'A campanha está fora de validade.',ORDER_NOT_ELIGIBLE:'Verifica os produtos elegíveis e o mínimo da campanha.',INVALID_ORDER_TOTAL:'Confirma os preços e as quantidades.',ORDER_TOTAL_CONFLICT:'Confirma o valor dos artigos.'};
+   const reason=reasons[e.message]||'A Cloud recusou a aplicação do código.';
+   clearSalePromoV1813(false,reason+' Encomenda não guardada.');
+   cloudLogMsg('Gravação promocional recusada · '+cloudErrText(e));
+   return operationWarning(reason+' A encomenda não foi guardada. O carrinho e o código foram mantidos.');
+ }
   if(validatedPromo?._campaign&&!redeemed&&!promoRejected){
    // A lost response does not prove that the transaction failed. Read the canonical order first.
    try{
     const {data:confirmed,error:reconcileError}=await cloudClient.from(REL_TABLES.orders).select('data').eq('user_id',cloudUser.id).eq('id',order._rid).single();
     if(reconcileError)throw reconcileError;
-    if(confirmed?.data?.campaignPromo?.code){delete order.promoReconciliationPending;Object.assign(order,confirmed.data);redeemed=true;}else if(confirmed?.data){delete order.promoReconciliationPending;}
+    if(confirmed?.data?.campaignPromo?.code!==validatedPromo.code||confirmed.data.id!==id)throw new Error('A promoção ainda não foi confirmada.');
+    delete order.promoReconciliationPending;Object.assign(order,confirmed.data);redeemed=true;
    }catch(reconcileFailure){
     order.promoReconciliationPending={code:validatedPromo.code,orderId:order._rid,newOrder:true};
     localStorage.setItem(KEY,JSON.stringify(db));localStorage.setItem(REL_DIRTY,'1');
     setCloudMeta({dirty:true,verified:false,conflict:true});renderCloudUI();
-    toast('Resposta Cloud por confirmar. Recebe os dados Cloud antes de alterar esta encomenda.');
+    finishSale('Encomenda '+id+' pendente de confirmação. Não repitas a encomenda nem o código.');
     cloudLogMsg('Promoção por reconciliar '+id+' · '+cloudErrText(reconcileFailure));return;
    }
   }
-  if(validatedPromo&&!redeemed){
+  if(validatedPromo&&!validatedPromo._campaign&&!redeemed){
    order.promoCode='';order.discountTotal=0;order.subtotal=subtotal;order.total=subtotal;localStorage.setItem(KEY,JSON.stringify(db));await syncSingleOrderToCloud(order).catch(()=>{});
-   toast(validatedPromo._campaign?'A encomenda ficou sem promoção. Este pedido não consumiu o código; verifica o estado antes de o voltar a utilizar.':'A encomenda foi guardada sem desconto. O voucher não foi consumido e continua disponível.');cloudLogMsg('Voucher não consumido '+id+' · '+cloudErrText(e))
+   finishSale('O código antigo não foi confirmado. Verifica a encomenda '+id+' antes de voltar a utilizar o código.');cloudLogMsg('Voucher por verificar '+id+' · '+cloudErrText(e))
   }else if(redeemed){
    // O consumo já foi confirmado no servidor: nunca repor o voucher por uma falha posterior de sincronização.
-   localStorage.setItem(KEY,JSON.stringify(db));toast('Voucher aplicado. A encomenda ficou pendente de sincronização final.');cloudLogMsg('Voucher consumido; sincronização final pendente '+id+' · '+cloudErrText(e))
+   localStorage.setItem(KEY,JSON.stringify(db));finishSale('Voucher aplicado. A encomenda ficou pendente de sincronização final.');cloudLogMsg('Voucher consumido; sincronização final pendente '+id+' · '+cloudErrText(e))
   }
   localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false,conflict:false});cloudLogMsg('Encomenda '+id+' segura localmente · Cloud pendente: '+cloudErrText(e));renderCloudUI();scheduleRelationalSync()
  }
@@ -14715,7 +14755,11 @@ function renderCatalogDigitalCenterV160(){
 }
 
 let salePromoV1813=null,launchStatsV1813=null;
-function saleSubtotalV1813(){return cart.reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.price)||0),0)}
+function saleSubtotalV1813(){
+ const lines=cart;
+ // Same rounding as create_order: sum rounded line amounts as integer cents.
+ return lines.reduce((s,x)=>s+Math.round(((Number(x.qty)||0)*(Number(x.price)||0)+Number.EPSILON)*100),0)/100;
+}
 function salePromoContextV1813(){
  const client=String(document.getElementById('saleClient')?.value||'').trim().toLocaleLowerCase('pt-PT');
  let phone=String(document.getElementById('saleContact')?.value||'').replace(/[^0-9]/g,'');if(phone.length===9)phone='351'+phone;
@@ -18365,7 +18409,7 @@ async function reconcilePromoOrderBeforeWriteV1(order,user){
  const before=relOrderFingerprint(order);
  let {data:canonical,error}=await cloudClient.from(REL_TABLES.orders).select('data').eq('user_id',user.id).eq('id',order._rid).single();
  if(pending?.newOrder&&(!error||error.code==='PGRST116')&&!canonical?.data){
-  const base=relClone(order);delete base.promoReconciliationPending;delete base.campaignPromo;base.promoCode='';base.discountTotal=0;base.subtotal=(base.items||[]).reduce((n,l)=>n+Math.round(Number(l.price)*100)*Number(l.qty)/100,0);base.total=base.subtotal;
+  const base=relClone(order);delete base.promoReconciliationPending;delete base.campaignPromo;base.promoCode='';base.discountTotal=0;base.subtotal=(base.items||[]).reduce((n,l)=>n+Math.round((Number(l.price)*Number(l.qty)+Number.EPSILON)*100),0)/100;base.total=base.subtotal;
   const response=await cloudClient.rpc('artessencia_create_promo_order_v1',{p_code:pending.code,p_order:base});
   if(response.error||!response.data?.ok)throw response.error||new Error('Criação promocional por confirmar');
   canonical={data:response.data.order};error=null;
@@ -18373,6 +18417,7 @@ async function reconcilePromoOrderBeforeWriteV1(order,user){
  if(error||!canonical?.data)throw error||new Error('Estado promocional Cloud por confirmar');
  if(relOrderFingerprint(order)!==before)throw new Error('Encomenda editada durante a reconciliação promocional. Tenta novamente.');
  const remote=canonical.data;
+ if(pending?.newOrder&&remote.campaignPromo?.code!==pending.code)throw new Error('Código desta encomenda ainda por confirmar.');
  if(pending&&remote.campaignPromo?.code&&remote.campaignPromo.code!==pending.code&&typeof cloudLogMsg==='function')cloudLogMsg('A Cloud confirmou outro código nesta encomenda; preservado '+remote.campaignPromo.code);
  if(!pending&&!(remote.status==='Cancelado'&&!remote.campaignPromo))return false;
  for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete order[key];
@@ -18437,6 +18482,7 @@ async function syncSingleOrderToCloud(order){
  if(order.campaignPromo||order.promoReconciliationPending){
    const {data:canonical,error:readbackError}=await cloudClient.from(REL_TABLES.orders).select('data').eq('user_id',u.id).eq('id',order._rid).single();
    if(readbackError||!canonical?.data)throw readbackError||new Error('Não foi possível confirmar o estado promocional Cloud');
+   if(order.status!=='Cancelado'&&order.campaignPromo?.code&&canonical.data.campaignPromo?.code!==order.campaignPromo.code)throw new Error('Associação do código não confirmada pela Cloud');
    if(relOrderFingerprint(order)!==relOrderFingerprint(row.data))throw new Error('Encomenda editada durante a confirmação promocional. Reconciliar com a Cloud.');
    for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete order[key];
    Object.assign(order,canonical.data);
