@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.242">
+<meta name="artessencia-version" content="1.9.243">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -5833,7 +5833,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <section class="card reports-section-v1725">
         <div class="reports-section-head-v1725">
           <div class="section-title" style="margin:0">Meios de pagamento</div>
-          <small>Distribuição dos recebimentos por método utilizado.</small>
+          <small>Pagamentos de clientes após correções e devoluções, pela data do movimento.</small>
         </div>
         <div id="reportMethods"></div>
       </section>
@@ -6541,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.242';
+const APP_VERSION='1.9.243';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7972,6 +7972,7 @@ function go(id){
  if(typeof window.aeUXOpenNavGroup==='function')window.aeUXOpenNavGroup(id);
  if(typeof window.aeUXRecordPage==='function')window.aeUXRecordPage(id);
  target.classList.add('active');
+ if(id==='reports')renderReports();
  requestAnimationFrame(()=>target.classList.add('screen-enter'));
  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
  document.getElementById('pageTitle').textContent=pages.find(x=>x[0]===id)?.[1]||'';
@@ -15646,6 +15647,56 @@ function summarizeReportFinanceV20261202(list){
  return {total,paid,due:Math.max(total-paid,0),cost:missingOrders?null:cost,profit,margin:missingOrders||!total?null:profit/total,orders:list.length,missingOrders,estimatedOrders,variance,varianceOrders};
 }
 function reportCostLabelV20261202(value,percent=false){return value===null||value===undefined?'N/D':percent?pct(value):euro(value);}
+const reportPromoCache=new Map();
+let reportPromoRequest=null;
+function reportPromoKey(o){return JSON.stringify([o._rid,o.campaignPromo?.code||o.promoCode]);}
+async function loadReportPromos(orders){
+ const pending=orders.filter(o=>o._rid&&(o.campaignPromo?.code||o.promoCode)&&Number(o.discountTotal)>0&&!reportPromoCache.has(reportPromoKey(o)));
+ if(!pending.length)return;
+ if(reportPromoRequest){await reportPromoRequest;return loadReportPromos(orders);}
+ reportPromoRequest=(async()=>{
+   try{
+     const client=initCloudClient();
+     if(!client)return;
+     // Only fetch the applied amount and type. Never load customer data or the whole campaign.
+     for(let i=0;i<pending.length;i+=40){
+       const batch=pending.slice(i,i+40);
+       const {data,error}=await client.from('ae_promo_codes_v1')
+         .select('code,redemption_order_id,kind:prize->>kind,amount:application->>discount')
+         .eq('state','used').in('redemption_order_id',batch.map(o=>o._rid));
+       if(error)return;
+       for(const row of data||[]){
+         const key=JSON.stringify([row.redemption_order_id,row.code]);
+         if(row.kind&&row.amount!=null&&Number.isFinite(Number(row.amount)))reportPromoCache.set(key,row);
+       }
+     }
+   }catch{/* Offline reports retain the exact total and identify unclassified amounts. */}
+ })();
+ try{await reportPromoRequest}finally{reportPromoRequest=null}
+}
+function reportDiscounts(orders){
+ let vouchers=0,other=0,unknown=0;
+ const rows=[],cents=v=>Math.round((Number(v)||0)*100);
+ for(const o of orders){
+   const global=Math.max(0,cents(o.discountTotal));
+   const quote=(o.items||[]).reduce((sum,l)=>sum+(l.type==='quote_discount'?Math.max(0,-cents(l.price*l.qty)):0),0);
+   if(!global&&!quote)continue;
+   const promo=reportPromoCache.get(reportPromoKey(o));
+   const applied=promo?Math.min(global,Math.max(0,cents(promo.amount))):0;
+   const voucher=promo?.kind==='voucher'?applied:0;
+   const unidentified=(o.campaignPromo?.code||o.promoCode)&&!promo?global:0;
+   const discount=quote+global-voucher-unidentified;
+   vouchers+=voucher;other+=discount;unknown+=unidentified;
+   rows.push([o.id,euro(voucher/100),euro(discount/100),euro(unidentified/100),euro((quote+global)/100)]);
+ }
+ return {vouchers:vouchers/100,other:other/100,unknown:unknown/100,total:(vouchers+other+unknown)/100,rows};
+}
+function reportDiscountLines(r){
+ const x=r.discounts;
+ return [['Antes das reduções registadas',euro(r.d.total+x.total)],['Vouchers utilizados',euro(x.vouchers)],['Outros descontos',euro(x.other)],
+   ...(x.unknown?[['Códigos por classificar (tipo não confirmado)',euro(x.unknown)]]:[]),
+   ['Total de reduções já deduzidas',euro(x.total)],['Faturação após reduções',euro(r.d.total)]];
+}
 function reportPeriodData(){
   const {y,m,pref,matchDate}=reportPeriodV1927();
   const validOrders=db.orders.filter(o=>completed(o)&&matchDate(o.delivery||o.created));
@@ -15660,20 +15711,22 @@ function reportPeriodData(){
   // V1.3.8 mantém custos históricos enquanto Produtos/Coleções passam a usar associação múltipla.
   const paymentCash=cash.filter(c=>c.type==='Entrada'&&['order_payment','quote_payment','order_payment_correction'].includes(c.source));
   const paymentCorrectionsOut=cash.filter(c=>c.type!=='Entrada'&&c.source==='order_payment_correction');
-  const receivedPeriod=Math.max(0,paymentCash.reduce((a,c)=>a+(Number(c.value)||0),0)-paymentCorrectionsOut.reduce((a,c)=>a+(Number(c.value)||0),0));
+  const sumCash=rows=>rows.reduce((s,c)=>s+Math.round((Number(c.value)||0)*100),0)/100;
+  const customerIn=sumCash(paymentCash), correctionsOut=sumCash(paymentCorrectionsOut);
+  const receivedPeriod=Math.round((customerIn-correctionsOut)*100)/100;
   const purchaseCash=cash.filter(c=>c.type!=='Entrada'&&c.source==='purchase');
   const gatewayCash=cash.filter(c=>c.type!=='Entrada'&&c.source==='gateway_fee');
-  const manualIn=cash.filter(c=>c.type==='Entrada'&&!['order_payment','quote_payment','order_payment_correction'].includes(c.source)).reduce((a,c)=>a+(Number(c.value)||0),0);
-  const manualOut=cash.filter(c=>c.type!=='Entrada'&&!['purchase','gateway_fee','order_payment_correction'].includes(c.source)).reduce((a,c)=>a+(Number(c.value)||0),0);
-  const cashIn=cash.filter(c=>c.type==='Entrada').reduce((a,c)=>a+(Number(c.value)||0),0);
-  const cashOut=cash.filter(c=>c.type!=='Entrada').reduce((a,c)=>a+(Number(c.value)||0),0);
-  const cashNet=cashIn-cashOut;
-  const byMethod={};
-  paymentCash.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)+(Number(c.value)||0)});
-  paymentCorrectionsOut.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)-(Number(c.value)||0)});
+  const manualIn=cash.filter(c=>c.type==='Entrada'&&!['order_payment','quote_payment','order_payment_correction'].includes(c.source)).reduce((a,c)=>a+Math.round((Number(c.value)||0)*100)/100,0);
+  const manualOut=cash.filter(c=>c.type!=='Entrada'&&!['purchase','gateway_fee','order_payment_correction'].includes(c.source)).reduce((a,c)=>a+Math.round((Number(c.value)||0)*100)/100,0);
+  const cashIn=sumCash(cash.filter(c=>c.type==='Entrada'));
+  const cashOut=sumCash(cash.filter(c=>c.type!=='Entrada'));
+  const cashNet=Math.round((cashIn-cashOut)*100)/100;
+  const byMethod=Object.create(null);
+  paymentCash.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)+Math.round((Number(c.value)||0)*100)/100});
+  paymentCorrectionsOut.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)-Math.round((Number(c.value)||0)*100)/100});
   Object.keys(byMethod).forEach(k=>{if(Math.abs(byMethod[k])<0.005)delete byMethod[k]});
 
-  return {y,m,pref,orders,validOrders,openOrders,purchases,cash,d,booked,qty,pending,byMethod,receivedPeriod,cashIn,cashOut,cashNet,correctionsOut:paymentCorrectionsOut.reduce((s,c)=>s+(Number(c.value)||0),0),purchaseCashTotal:purchaseCash.reduce((a,c)=>a+(Number(c.value)||0),0),gatewayFees:gatewayCash.reduce((a,c)=>a+(Number(c.value)||0),0),manualIn,manualOut};
+  return {discounts:reportDiscounts(orders),y,m,pref,orders,validOrders,openOrders,purchases,cash,d,booked,qty,pending,byMethod,receivedPeriod,cashIn,cashOut,cashNet,customerIn,correctionsOut,purchaseCashTotal:sumCash(purchaseCash),gatewayFees:sumCash(gatewayCash),manualIn,manualOut};
 }
 function managementProducts(r){
  const productMap=Object.create(null);
@@ -15781,25 +15834,41 @@ function makeManagementPDF(){
  }
  function note(text){ensure(20);cmds.push(pdfText(M+2,y,text,8));y-=18}
  newPage();
- section('Vendas e encomendas entregues');
- cards([['Faturação',euro(d.total)],['Recebido nas entregues',euro(d.paid)],['Por receber',euro(r.pending)]]);
+ section('Vendas e encomendas entregues · após descontos');
+ cards([['Faturação',euro(d.total)],['Já pago nas entregues',euro(d.paid)],['Por receber',euro(r.pending)]]);
+ note('O valor já pago inclui pagamentos de outras datas relativos às entregas deste período.');
  cards([['Custo estimado',reportCostLabelV20261202(d.cost)],['Lucro estimado',reportCostLabelV20261202(d.profit)],['Margem estimada',reportCostLabelV20261202(d.margin,true)]]);
  note('Entregues '+r.orders.length+' · Unidades '+r.qty+' · Em aberto '+r.openOrders.length+' · Carteira total de '+euro(r.booked.total));
  note(d.missingOrders+' sem custo · '+d.estimatedOrders+' com estimativas · Desvio de materiais '+(d.varianceOrders?euro(d.variance):'N/D')+' · N/D indica valor indisponível.');
  y-=16;
- section('Caixa por data do movimento');
- cards([['Entradas totais',euro(r.cashIn)],['Saídas totais',euro(r.cashOut)],['Saldo do período',euro(r.cashNet)]]);
+ section('Clientes · pagamentos pela data do movimento');
+ cards([['Entradas de clientes',euro(r.customerIn)],['Devoluções e correções (-)',euro(r.correctionsOut)],['Clientes após correções',euro(r.receivedPeriod)]]);
+ note('Inclui vendas, encomendas e sinais, mesmo que a entrega ocorra noutro período. Inclui correções a favor.');
+ y-=12;
+ section('Caixa · variação do período');
+ cards([['Variação da caixa',euro(r.cashNet)],['Entradas brutas',euro(r.cashIn)],['Saídas totais',euro(r.cashOut)]]);
+ note('Entradas menos saídas = '+euro(r.cashIn)+' - '+euro(r.cashOut)+' = '+euro(r.cashNet)+'. Esta variação não representa o lucro.');
+ note('Entradas: clientes '+euro(r.customerIn)+' + outras entradas '+euro(r.manualIn)+'.');
+ note('As saídas já incluem '+euro(r.correctionsOut)+' de devoluções e correções de clientes, além dos valores abaixo.');
  cards([['Pagamentos de compras',euro(r.purchaseCashTotal)],['Taxas online',euro(r.gatewayFees)],['Outras saídas',euro(r.manualOut)]]);
- const corrections=r.correctionsOut;
- note(r.cash.length+' movimentos · Correções de pagamentos em saída '+euro(corrections)+' · Outras entradas '+euro(r.manualIn));
- note('O saldo corresponde às entradas menos as saídas. As compras pagas já estão incluídas nas saídas.');
+
+
+
  y-=16;
- section('Compras e recebimentos');
- cards([['Compras recebidas',euro(purchaseTotal)],['Por receber do fornecedor ('+waiting.length+')',euro(waiting.reduce((s,p)=>s+(Number(p.total)||0),0))],['Recebido no período',euro(r.receivedPeriod)]]);
+ section('Compras · receção de artigos');
+ cards([['Compras recebidas',euro(purchaseTotal)],['Por receber ('+waiting.length+')',euro(waiting.reduce((s,p)=>s+(Number(p.total)||0),0))],['Compras recebidas (n.º)',r.purchases.length]]);
  note('As compras seguem a data de receção ou, se faltar, a data do pedido. As pendentes seguem a data do pedido.');
- note('Os recebimentos do período podem incluir pagamentos de encomendas entregues noutras datas.');
+
  y-=16;
- table('Recebimentos por meio de pagamento, após correções',['Meio','Valor'],Object.entries(r.byMethod).map(([m,v])=>[m,euro(v)]),[395,116]);
+ newPage();
+ section('Vouchers e descontos nas entregues · já deduzidos na faturação');
+ const reductions=reportDiscountLines(r);
+ cards(reductions.slice(0,3));
+ cards(reductions.slice(3));
+ note('Inclui apenas reduções registadas nas vendas entregues. Não são saídas de caixa.');
+ if(r.discounts.unknown)note('Os códigos por classificar já estão no total. O tipo de benefício não pôde ser confirmado.');
+ if(r.discounts.rows.length)table('Reduções por venda ou encomenda',['Referência','Vouchers','Descontos','Por classificar','Total'],r.discounts.rows,[139,90,90,100,92]);
+ table('Clientes por meio de pagamento, após correções',['Meio','Valor'],Object.entries(r.byMethod).map(([m,v])=>[m,euro(v)]),[395,116]);
  table('Produtos vendidos antes de descontos globais',['Produto','Qtd.','Valor','Custo'],
    managementProducts(r).map(([name,v])=>[name,v.qty,euro(v.total),v.missing?'N/D':euro(v.cost)]),[270,59,91,91]);
  const cashHeaders=['Data','Origem','Descrição','Referência','Meio','Valor'],cashWidths=[61,73,157,83,67,70];
@@ -15829,9 +15898,9 @@ function makeManagementPDF(){
  out+=`trailer\n<< /Size ${objs.length} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
  return new Blob([out],{type:'application/pdf'});
 }
-function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATÓRIO DE GESTÃO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO','Faturacao realizada: '+euro(r.d.total),'Recebido nas entregues: '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','MEIOS DE PAGAMENTO'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
-function exportManagementPDF(){const r=reportPeriodData(),blob=makeManagementPDF(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ArtEssencia_Relatorio_'+r.pref+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
-function previewManagementReport(){const blob=makeManagementPDF(),u=URL.createObjectURL(blob);window.open(u,'_blank');setTimeout(()=>URL.revokeObjectURL(u),60000)}
+function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATÓRIO DE GESTÃO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO',...reportDiscountLines(r).map(([k,v])=>k+': '+v),'Já pago nas entregues (todas as datas): '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','CAIXA POR DATA DO MOVIMENTO','Entradas de clientes: '+euro(r.customerIn),'Devoluções e correções em saída: '+euro(r.correctionsOut),'Clientes após correções: '+euro(r.receivedPeriod),'Outras entradas: '+euro(r.manualIn),'Entradas brutas: '+euro(r.cashIn),'Compras pagas: '+euro(r.purchaseCashTotal),'Taxas online: '+euro(r.gatewayFees),'Outras saídas: '+euro(r.manualOut),'Saídas totais: '+euro(r.cashOut),'Variação da caixa (entradas menos saídas): '+euro(r.cashNet),'','CLIENTES POR MEIO APÓS CORREÇÕES'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
+async function exportManagementPDF(){if(reportPromoRequest)await reportPromoRequest;const r=reportPeriodData(),blob=makeManagementPDF(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ArtEssencia_Relatorio_'+r.pref+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
+async function previewManagementReport(){const tab=window.open('about:blank','_blank');if(reportPromoRequest)await reportPromoRequest;const blob=makeManagementPDF(),u=URL.createObjectURL(blob);if(tab)tab.location.href=u;else exportManagementPDF();setTimeout(()=>URL.revokeObjectURL(u),60000)}
 
 function quoteCalc(q){const sub=(q.items||[]).reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0);let disc=0;const type=q.discountType||((Number(q.discount)||0)>0?'fixed':'none'),value=Math.max(0,Number(q.discountValue??q.discount)||0);if(type==='percent')disc=Math.min(sub,sub*Math.min(100,value)/100);else if(type==='fixed')disc=Math.min(sub,value);const total=Math.max(0,sub-disc);return{sub,disc,total,discountType:type,discountValue:value}}
 function quoteDepositPct(q){if(q.paymentTerms==='100_upfront')return 100;if(q.paymentTerms==='50_50')return 50;const v=Number(q.depositPct);return Math.min(100,Math.max(0,Number.isFinite(v)?v:50))}
@@ -16326,25 +16395,29 @@ async function loadDigitalStatsV1795(showToast=false){
  }
 }
 
-function renderReports(){
+function renderReports(skipLookup=false){
  const r=reportPeriodData();
+ if(skipLookup!==true&&r.discounts.unknown&&!reportPromoRequest&&document.getElementById('reports')?.classList.contains('active')){
+   const selection=r.orders.map(reportPromoKey).join();
+   loadReportPromos(r.orders).then(()=>renderReports(selection===reportPeriodData().orders.map(reportPromoKey).join()));
+ }
  const d=r.d;
  const purchasesTotal=(r.purchases||[]).reduce((s,p)=>s+(Number(p.total)||0),0);
 
  const kpis=document.getElementById('reportKpis');
  if(kpis)kpis.innerHTML=[
    ['Faturação realizada',euro(d.total),'Encomendas entregues no período'],
-   ['Recebido no período',euro(r.receivedPeriod),'Pagamentos realmente recebidos'],
+   ['Variação da caixa',euro(r.cashNet),'Entradas '+euro(r.cashIn)+' menos saídas '+euro(r.cashOut)],
    ['Lucro estimado',reportCostLabelV20261202(d.profit),d.missingOrders?'Custos históricos em falta':'Faturação menos custos calculados'],
    ['Margem estimada',reportCostLabelV20261202(d.margin,true),'Margem das entregues; não certificada'],
-   ['Saldo de caixa',euro(r.cashNet),'Entradas menos saídas do período'],
+   ['Clientes após correções',euro(r.receivedPeriod),'Pela data do pagamento, incluindo sinais e devoluções'],
    ['Unidades',r.qty,'Unidades entregues']
  ].map(([label,value,note])=>`<div class="card report-kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
 
  const financial=document.getElementById('reportFinancial');
  if(financial)financial.innerHTML=[
-   ['Faturação realizada',euro(d.total)],
-   ['Recebido no período',euro(r.receivedPeriod)],
+   ...reportDiscountLines(r),
+
    ['Recebido acumulado nas entregues',euro(d.paid)],
    ['Por receber das entregues',euro(r.pending)],
    ['Carteira total do período',euro(r.booked.total)],
@@ -16355,11 +16428,16 @@ function renderReports(){
    ['Encomendas com custos estimados',d.estimatedOrders],
    ['Desvio de materiais (registado − previsto)',d.varianceOrders?euro(d.variance):'N/D'],
    ['Compras recebidas',euro(purchasesTotal)],
+   ['Entradas de clientes, incluindo sinais e correções positivas',euro(r.customerIn)],
+   ['Devoluções e correções em saída',euro(r.correctionsOut)],
+   ['Clientes após correções',euro(r.receivedPeriod)],
+   ['Outras entradas',euro(r.manualIn)],
+   ['Entradas brutas (clientes e outras entradas)',euro(r.cashIn)],
    ['Pagamentos de compras no Caixa',euro(r.purchaseCashTotal)],
    ['Taxas de pagamento online',euro(r.gatewayFees)],
-   ['Entradas totais em Caixa',euro(r.cashIn)],
-   ['Saídas totais em Caixa',euro(r.cashOut)],
-   ['Saldo líquido de Caixa',euro(r.cashNet)]
+   ['Outras saídas',euro(r.manualOut)],
+   ['Saídas totais, incluindo devoluções e correções',euro(r.cashOut)],
+   ['Variação da caixa (entradas menos saídas)',euro(r.cashNet)]
  ].map(([l,v])=>`<div class="report-line"><span>${l}</span><strong>${v}</strong></div>`).join('');
 
  const methods=document.getElementById('reportMethods');
@@ -16376,7 +16454,7 @@ function renderReports(){
    ['Encomendas em aberto',r.openOrders.length],
    ['Unidades produzidas/entregues',r.qty],
    ['Compras recebidas',(r.purchases||[]).length],
-   ['Pagamentos recebidos',(r.cash||[]).filter(c=>c.type==='Entrada'&&['order_payment','quote_payment','order_payment_correction'].includes(c.source)).length],
+   ['Entradas de clientes, incluindo correções',(r.cash||[]).filter(c=>c.type==='Entrada'&&['order_payment','quote_payment','order_payment_correction'].includes(c.source)).length],
    ['Movimentos de caixa',(r.cash||[]).length]
  ].map(([l,v])=>`<div class="report-activity"><span>${l}</span><strong>${v}</strong></div>`).join('');
 }

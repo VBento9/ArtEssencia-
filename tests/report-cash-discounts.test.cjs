@@ -1,0 +1,26 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const html=fs.readFileSync('index.html','utf8');
+const part=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
+const cash=(source,value,type='Entrada')=>({source,value,type,date:'2026-01-02',method:'Cartão'});
+const order={id:'Demo',_rid:'demo',status:'Entregue',created:'2026-01-02',promoCode:'TEST',discountTotal:7,items:[{name:'Peça',qty:1,price:50,cost:10},{type:'quote_discount',qty:1,price:-3}]};
+const db={orders:[order,{...order,status:'Confirmada'}],purchases:[],cash:[cash('order_payment',40),cash('quote_payment',5),cash('manual',8),cash('order_payment_correction',2,'Saída'),cash('purchase',10,'Saída'),cash('gateway_fee',1,'Saída'),cash('manual',3,'Saída')]};
+const elements={reportFinancial:{},reportKpis:{}};
+const ctx=vm.createContext({db,Blob,document:{getElementById:id=>elements[id]},completed:()=>true,knownLineCostV20261202:()=>true,dashboardOrderCostComponentsV1769:()=>({total:10,materialVariance:null}),euro:v=>v.toFixed(2)+' €',pct:v=>String(v*100)+'%',reportPeriodV1927:()=>({matchDate:()=>true,start:'2026-01-01',end:'2026-01-31'}),initCloudClient:()=>({from(){return this},select(){return this},eq(k,v){assert.equal(v,'used');return this},in(){return {data:[{code:'TEST',redemption_order_id:'demo',kind:'voucher',amount:'5'}]}}})});
+vm.runInContext(part('function calcOrder(o){','\n}')+'\n}\n'+part('function reportOrderFinanceV20261202','async function exportManagementPDF')+part('function renderReports(','function ensureQuotePaymentModel'),ctx);
+require('node:test')('cash, stacked voucher, quote, open orders, offline and refund-only period',async()=>{
+ const data=ctx.reportPeriodData;
+ assert.equal(data().discounts.unknown,7);
+ await ctx.loadReportPromos(data().orders);
+ const r=data();
+ assert.deepEqual([r.customerIn,r.receivedPeriod,r.cashIn,r.cashOut,r.cashNet],[45,43,53,16,37]);
+ assert.deepEqual([r.discounts.vouchers,r.discounts.other,r.discounts.total,r.discounts.unknown,r.d.total],[5,5,10,0,40]);
+ ctx.renderReports();
+ assert.match(elements.reportFinancial.innerHTML,/Vouchers utilizados.*5.00/);
+ const pdf=Buffer.from(await ctx.makeManagementPDF().arrayBuffer());
+ assert.match(pdf.toString(),/VOUCHERS UTILIZADOS/);
+ if(process.env.REPORT_SAMPLE)fs.writeFileSync(process.env.REPORT_SAMPLE,pdf);
+ db.cash=[cash('order_payment_correction',9,'Saída')];
+ assert.equal(data().receivedPeriod,-9);
+ assert.equal(data().cashNet,-9);
+ assert.equal(data().byMethod.Cartão,-9);
+});
