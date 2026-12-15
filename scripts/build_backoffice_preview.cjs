@@ -71,5 +71,10 @@ if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-2026121
     html = html.replace("authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');","authGateShowV1880(!isolatedPreviewConfig?.url||!isolatedPreviewConfig?.key?'Configuração de ensaio indisponível.':!window.supabase?.createClient?'Biblioteca de autenticação não carregada.':'Não foi possível inicializar o cliente Cloud.');");
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 }
+// Serve the matching fund calculator with the report even if the asset request fails.
+const fundsTag='<script defer src="./funds-ledger-v1.js"></script>';
+const fundsSource=fs.readFileSync('funds-ledger-v1.js','utf8');
+if(html.split(fundsTag).length!==2||!fundsSource.includes('window.aeReportFunds=')||/<\/script/i.test(fundsSource))throw Error('Missing or invalid funds module');
+html=html.replace(fundsTag,()=>'<script>\n'+fundsSource+'\n</script>');
 fs.writeFileSync('public/index.html', html);
 

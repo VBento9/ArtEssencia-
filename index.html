@@ -15613,7 +15613,7 @@ async function exportReportCSVV1927(kind){
  if(kind==='orders'){
    const selected=db.orders.filter(o=>r.matchDate(o.delivery||o.created));
    if(selected.some(o=>o.discountTotal>0&&(o.campaignPromo?.code||o.promoCode)))await loadReportPromos(selected.filter(completed));
-   const rows=selected.map(o=>{const c=reportOrderFinanceV20261202(o),x=reportDiscounts(completed(o)?[o]:[]);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'',o.status==='Entregue'?x.vouchers:0,o.status==='Entregue'?0:x.vouchers,x.other,x.unknown,x.total]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais','Vouchers utilizados','Vouchers reservados','Outros descontos','Por classificar','Total de reduções'],rows)}
+   const rows=selected.map(o=>{const c=reportOrderFinanceV20261202(o),x=reportDiscounts(completed(o)?[o]:[]);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'',x.used,x.reserved,x.other,x.unknown,x.total]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais','Vouchers utilizados','Vouchers reservados','Outros descontos','Por classificar','Total de reduções'],rows)}
  if(kind==='purchases')downloadCSV('ArtEssencia_compras_'+suffix,['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.filter(p=>r.matchDate(p.receivedDate||p.date)).map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]));
  if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor com sinal','Origem','Fundo da saída'],db.cash.filter(c=>r.matchDate(c.date)).map(c=>[c.date,c.type,c.desc,c.method,c.type==='Entrada'?c.value:-Number(c.value),c.source||'manual',c.type==='Entrada'||c.source==='order_payment_correction'?'':reportFundLabel(c)]));
 }
@@ -15652,7 +15652,7 @@ function summarizeReportFinanceV20261202(list){
 function reportCostLabelV20261202(value,percent=false){return value===null||value===undefined?'N/D':percent?pct(value):euro(value);}
 const reportPromoCache=new Map();
 let reportPromoRequest=null;
-function reportPromoKey(o){return JSON.stringify([o._rid,o.campaignPromo?.code||o.promoCode,o.status==='Entregue'?'used':'reserved']);}
+function reportPromoKey(o){return JSON.stringify([o._rid,o.campaignPromo?.code||o.promoCode,o.status,o.discountTotal]);}
 async function loadReportPromos(orders){
  const pending=orders.filter(o=>o._rid&&(o.campaignPromo?.code||o.promoCode)&&Number(o.discountTotal)>0&&!reportPromoCache.has(reportPromoKey(o)));
  if(!pending.length)return;
@@ -15669,7 +15669,9 @@ async function loadReportPromos(orders){
          .in('state',['used','reserved']).in('redemption_order_id',batch.map(o=>o._rid));
        if(error)return;
        for(const row of data||[]){
-         const key=JSON.stringify([row.redemption_order_id,row.code,row.state]);
+         const order=batch.find(o=>o._rid===row.redemption_order_id&&(o.campaignPromo?.code||o.promoCode)===row.code);
+         if(!order||!['used','reserved'].includes(row.state))continue;
+         const key=reportPromoKey(order);
          if(row.kind&&row.amount!=null&&Number.isFinite(Number(row.amount)))reportPromoCache.set(key,row);
        }
      }
@@ -15678,7 +15680,7 @@ async function loadReportPromos(orders){
  try{await reportPromoRequest}finally{reportPromoRequest=null}
 }
 function reportDiscounts(orders){
- let vouchers=0,other=0,unknown=0;
+ let vouchers=0,reserved=0,other=0,unknown=0;
  const rows=[],cents=v=>Math.round((Number(v)||0)*100);
  for(const o of orders){
    const global=Math.max(0,cents(o.discountTotal));
@@ -15689,21 +15691,23 @@ function reportDiscounts(orders){
    const voucher=promo?.kind==='voucher'?applied:0;
    const unidentified=(o.campaignPromo?.code||o.promoCode)&&!promo?global:0;
    const discount=quote+global-voucher-unidentified;
+   if(promo?.state==='reserved')reserved+=voucher;
    vouchers+=voucher;other+=discount;unknown+=unidentified;
    rows.push([o.id,euro(voucher/100),euro(discount/100),euro(unidentified/100),euro((quote+global)/100)]);
  }
- return {vouchers:vouchers/100,other:other/100,unknown:unknown/100,total:(vouchers+other+unknown)/100,rows};
+ return {vouchers:vouchers/100,used:(vouchers-reserved)/100,reserved:reserved/100,other:other/100,unknown:unknown/100,total:(vouchers+other+unknown)/100,rows};
 }
 function reportDiscountLines(r){
  const x=r.discounts;
- return [['Antes das reduções registadas',euro(r.d.total+x.total)],['Vouchers utilizados',euro(x.vouchers)],['Outros descontos',euro(x.other)],
+ return [['Antes das reduções registadas',euro(r.d.total+x.total)],['Vouchers utilizados',euro(x.used)],['Outros descontos',euro(x.other)],
+   ...(x.reserved?[['Vouchers ainda reservados',euro(x.reserved)]]:[]),
    ...(x.unknown?[['Códigos por classificar (tipo não confirmado)',euro(x.unknown)]]:[]),
    ['Total de reduções já deduzidas',euro(x.total)],['Faturação após reduções',euro(r.d.total)]];
 }
 function openDiscountLines(r){
  const x=r.openDiscounts;
- return [['Vouchers reservados',euro(x.vouchers)],['Descontos em aberto',euro(x.other)],['Por classificar em aberto',euro(x.unknown)],
-   ['Reduções em aberto',euro(x.total)],['Vouchers e descontos de todas as encomendas do período',euro(x.total+r.discounts.total)]];
+ return [['Vouchers reservados',euro(x.reserved)],['Descontos em aberto',euro(x.other)],['Por classificar em aberto',euro(x.unknown)],
+   ['Vouchers usados em aberto',euro(x.used)],['Reduções em aberto',euro(x.total)],['Vouchers e descontos de todas as encomendas do período',euro(x.total+r.discounts.total)]];
 }
 function reportPaymentGroups(payments,orders){
  const statuses=new Map(db.orders.map(o=>[o.id,o.status]));
@@ -15712,7 +15716,7 @@ function reportPaymentGroups(payments,orders){
  for(const c of payments){
    const status=statuses.get(c.orderId);
    const name=delivered.has(c.orderId)?'Entregues no período':status==='Entregue'?'Entregues noutra data':
-     ['Confirmada','Pronta','Em produção','Produção','Cancelado'].includes(status)?'Estado atual: '+status:
+     ['Pedido','Confirmada','Pronta','Em produção','Produção','Cancelado'].includes(status)?'Estado atual: '+status:
      c.source==='quote_payment'?'Sinais de orçamento':'Outros pagamentos';
    const row=groups.get(name)||{count:0,cents:0};
    row.count++;row.cents+=Math.round((Number(c.value)||0)*100);groups.set(name,row);
@@ -15889,6 +15893,7 @@ function makeManagementPDF(){
  y-=16;
  newPage();
  table('Entradas de clientes por estado da encomenda · '+euro(r.customerIn),['Estado (n.º de movimentos)','Valor'],r.paymentGroups.map(([label,value])=>[label,euro(value)]),[395,116]);
+ if(!r.funds.length)note('Mapa de fundos indisponível. Volte a carregar a aplicação para obter os saldos por fundo.');
  if(r.funds.length){
    ensure(240);
    table('Fundos · distribuição da mesma caixa',['Fundo','Inicial','Atribuído (+)','Utilizado (-)','Final'],r.funds.map(([name,...v])=>[name,...v.map(x=>euro(x))]),[167,86,86,86,86]);
@@ -15899,7 +15904,8 @@ function makeManagementPDF(){
  section('Vouchers e descontos nas entregues · já deduzidos na faturação');
  const reductions=reportDiscountLines(r);
  cards(reductions.slice(0,3));
- cards(reductions.slice(3));
+ cards(reductions.slice(3,6));
+ if(reductions.length>6)cards(reductions.slice(6));
  note('Inclui apenas reduções registadas nas vendas entregues. Não são saídas de caixa.');
  if(r.discounts.unknown)note('Os códigos por classificar já estão no total. O tipo de benefício não pôde ser confirmado.');
  if(r.discounts.rows.length)table('Reduções por venda ou encomenda',['Referência','Vouchers','Descontos','Por classificar','Total'],r.discounts.rows,[139,90,90,100,92]);
@@ -15907,7 +15913,7 @@ function makeManagementPDF(){
  section('Vouchers e descontos em aberto · fora da faturação');
  cards(openDiscountLines(r).slice(0,3));
  note('Total em aberto: '+euro(r.openDiscounts.total)+' · Total de reduções nas entregues e em aberto: '+euro(r.discounts.total+r.openDiscounts.total));
- note('As reservas já reduzem o valor da encomenda. Só contam como utilizadas após a entrega.');
+ note('Vouchers já utilizados em aberto: '+euro(r.openDiscounts.used)+'. O estado do código é confirmado pela campanha.');
  if(r.openDiscounts.rows.length)table('Reduções por encomenda em aberto',['Referência','Vouchers','Descontos','Por classificar','Total'],r.openDiscounts.rows,[139,90,90,100,92]);
  table('Clientes por meio de pagamento, após correções',['Meio','Valor'],Object.entries(r.byMethod).map(([m,v])=>[m,euro(v)]),[395,116]);
  table('Produtos vendidos antes de descontos globais',['Produto','Qtd.','Valor','Custo'],
@@ -16490,6 +16496,7 @@ function renderReports(skipLookup=false){
    ['Saídas avulsas (incluem retiradas dos fundos)',euro(r.manualOut)],
    ['Saídas totais, incluindo devoluções e correções',euro(r.cashOut)],
    ['Variação da caixa (entradas menos saídas)',euro(r.cashNet)],
+   ...(!r.funds.length?[['Mapa de fundos indisponível','Recarregar a aplicação']]:[]),
    ...r.funds.map(([name,start,added,used,end])=>['Fundo · '+name+' · inicial '+euro(start)+' + atribuído '+euro(added)+' − utilizado '+euro(used),euro(end)])
  ].map(([l,v])=>`<div class="report-line"><span>${l}</span><strong>${v}</strong></div>`).join('');
 
