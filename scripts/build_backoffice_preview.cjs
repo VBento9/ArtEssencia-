@@ -76,5 +76,13 @@ const fundsTag='<script defer src="./funds-ledger-v1.js"></script>';
 const fundsSource=fs.readFileSync('funds-ledger-v1.js','utf8');
 if(html.split(fundsTag).length!==2||!fundsSource.includes('window.aeReportFunds=')||/<\/script/i.test(fundsSource))throw Error('Missing or invalid funds module');
 html=html.replace(fundsTag,()=>'<script>\n'+fundsSource+'\n</script>');
+// The campaign validator must load with the form. Otherwise validation falls back to legacy codes.
+for(const name of ['core','campaigns','order-integration']){
+ const tag='<script src="promotions/'+name+'.js" defer></script>';
+ if(!html.includes(tag))continue;
+ const source=fs.readFileSync('promotions/'+name+'.js','utf8');
+ if(html.split(tag).length!==2||!source.trim()||/<\/script/i.test(source))throw Error('Invalid promotion module: '+name);
+ html=html.replace(tag,()=>'<script>\n'+source+'\n</script>');
+}
 fs.writeFileSync('public/index.html', html);
 
