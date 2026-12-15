@@ -24,3 +24,21 @@ require('node:test')('cash, stacked voucher, quote, open orders, offline and ref
  assert.equal(data().cashNet,-9);
  assert.equal(data().byMethod.Cartão,-9);
 });
+
+require('node:test')('manual withdrawals reduce the selected fund and cash once',async()=>{
+ ctx.window={};ctx.document.readyState='loading';ctx.document.addEventListener=()=>{};
+ vm.runInContext(fs.readFileSync('funds-ledger-v1.js','utf8'),ctx);
+ db.cash=[{...cash('manual',80),date:'2025-12-30',fundsDepartmentV1929:'materials'},
+ {...cash('manual',16,'Despesa'),fundsDepartmentV1929:'materials'},
+ {...cash('manual',4,'Saída'),fundsDepartmentV1929:'profit'},
+ {...cash('order_payment',12),orderId:'Demo'}];
+ ctx.reportPeriodV1927=()=>({start:'2026-01-01',end:'2026-01-31',matchDate:d=>d.startsWith('2026-01')});
+ db.orders=db.orders.slice(0,1);
+ const r=ctx.reportPeriodData();
+ assert.deepEqual([r.cashIn,r.cashOut,r.cashNet,r.manualOut,r.purchaseCashTotal],[12,20,-8,20,0]);
+ assert.equal(r.funds[0][1],80);assert.equal(r.funds[0][3],16);assert.equal(r.funds[4][3],4);
+ assert.equal(r.paymentGroups[0][0],'Entregues no período (1)');
+ const pdf=Buffer.from(await ctx.makeManagementPDF().arrayBuffer());
+ assert.match(pdf.toString(),/-16.00/);
+ if(process.env.REPORT_SAMPLE)fs.writeFileSync('funds-sample.pdf',pdf);
+});

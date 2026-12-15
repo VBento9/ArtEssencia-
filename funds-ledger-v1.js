@@ -179,8 +179,8 @@ function period(){
  const until=y+'-'+String(m2).padStart(2,'0')+'-'+String(new Date(y,m2,0).getDate()).padStart(2,'0');
  return {from,until,label,year:y,firstMonth:m1,lastMonth:m2};
 }
-function calculate(){
- const p=period(),opening=base(),inflow=base(),outflow=base(),closing=base(),rows=[],invalid=[];
+function calculate(p=period()){
+ const opening=base(),inflow=base(),outflow=base(),closing=base(),rows=[],invalid=[];
  for(const m of movements()){
   if(!m.date){invalid.push(m);continue}
   if(m.date<p.from){fill(opening,m.amounts);continue}
@@ -449,7 +449,11 @@ window.aeFundsVerifiedLineCostV20261206=(line,order,index)=>{
  return p?.manual||p?.estimated?p:null;
 };
 window.renderFundsV1929=render;
-window.aeFundsCalculateV1929=calculate;
+window.aeFundsCalculateV1929=()=>calculate();
+window.aeReportFunds=({start,end})=>{
+ const r=calculate({from:start,until:end});
+ return DEPTS.map(k=>[LABEL[k],r.opening[k]/100,r.inflow[k]/100,r.outflow[k]/100,r.closing[k]/100]);
+};
 window.aeFundsAnnualRowsV1930=annualRows;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 })();
