@@ -23,3 +23,28 @@ function fixture(){
  const x=fixture();Object.assign(x.c,{stockDialogTitle:{},stockHistoryDetail:{},stockDialog:{showModal(){}},stockTargetValueV135:()=>0,formatUnitCostV145:()=>'',euro:()=>''});x.c.db.stock=[{name:'Test',unit:'g',qty:1}];x.c.db.purchases=[];x.c.db.stockMoves=[{item:'Test',note:'<img src=x onerror="alert(1)">',type:'in',qty:1}];vm.runInContext(html.split('\n').find(l=>l.startsWith('function escapeHtml(s)')),x.c);vm.runInContext(html.split('\n').find(l=>l.startsWith('function showStockHistory(i)')),x.c);x.c.showStockHistory(0);assert.ok(!x.c.stockHistoryDetail.innerHTML.includes('<img'));assert.ok(x.c.stockHistoryDetail.innerHTML.includes('&lt;img'));console.log('PASS: stock history displays hostile notes as text.');
  const handlers={},cache=new Map();let offline=false;const sw={URL,Response,self:{location:{origin:'https://test.invalid'},addEventListener:(n,f)=>handlers[n]=f,skipWaiting(){},clients:{claim:async()=>{}}},caches:{open:async()=>({addAll:async urls=>{for(const u of urls)cache.set(u,new Response('cached:'+u))},put:async(r,v)=>cache.set(r.url,v),match:async r=>cache.get(typeof r==='string'?r:r.url)||cache.get(new URL(r.url).pathname)})},fetch:async()=>{if(offline)throw new Error('offline');return new Response('fresh')}};vm.createContext(sw);vm.runInContext(fs.readFileSync('sw.js','utf8'),sw);let task;handlers.install({waitUntil:p=>task=p});await task;offline=true;for(const path of ['/pwa-update.js','/stock-compact-ui.js','/stock-compact-ui.css']){handlers.fetch({request:{method:'GET',url:'https://test.invalid'+path},respondWith:p=>task=p});assert.match(await(await task).text(),/cached:/)}handlers.fetch({request:{method:'GET',url:'https://test.invalid/version.json'},respondWith:p=>task=p});await assert.rejects(task,/offline/);console.log('PASS: current-release code/CSS recover offline; version discovery never uses stale cache.');
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const quota=Object.assign(new Error('quota'),{code:22,name:'QuotaExceededError'});
+ const old={clients:[{id:'one',name:'Original'}],products:[],orders:[],quotes:[]};
+ const noop=()=>{},no=()=>false,meta=[];
+ const c={db:structuredClone(old),cloudBusy:false,cloudUser:{id:'fixture'},cloudApplying:false,cloudPushPending:false,
+  productionBlockedV1926:no,cloudMeta:()=>({}),hasPendingProductEditsV19102:no,cloudLocalChangedMsV1739:()=>0,
+  localStorage:{getItem:()=>null,setItem(){throw quota}},KEY:'db',REL_DIRTY:'dirty',REL_TABLES:{clients:'clients'},
+  renderCloudUI:noop,relFetchAll:async table=>table==='clients'?[{id:'rid',data:{id:'one',name:'Remote'}}]:[],
+  readProductRowsV19231:async()=>[],fetchQuoteDeletionIdsV19189:async()=>[],relClone:structuredClone,
+  stableStringify:JSON.stringify,relOrderPendingSet:()=>new Set(),relOrderShadowMap:()=>({}),quoteDeletionFilterV19189:x=>x,
+  setCloudMeta:m=>meta.push(m),cloudLogMsg:noop,cloudValidationFailureV19131:'',cloudConflict:null,
+  todayISO:()=>'',hasRestorePendingV12645:no,pullOperationalCloudStateV139:async()=>{throw quota}};
+ vm.createContext(c);
+ const start=html.indexOf('async function relationalHydrateCore(');
+ vm.runInContext(html.slice(start,html.indexOf("document.addEventListener('input'",start))+'\n'+
+  html.split('\n').find(l=>l.startsWith('function cloudErrText('))+'\n'+
+  html.slice(html.indexOf('async function hydrateOperationalCloudStartupV1755('),html.indexOf('function cloudLocalChangedMsV1739(')),c);
+ assert.equal(await c.relationalHydrateCore(true),false);
+ assert.match(c.cloudValidationFailureV19131,/Sem espaço local/);
+ assert.equal(JSON.stringify(c.db),JSON.stringify(old));
+ assert.equal(meta.length,1);assert.equal(meta[0].verified,false);assert.equal(c.cloudApplying,false);
+ await assert.rejects(c.hydrateOperationalCloudStartupV1755(c.cloudUser),{code:22});
+ console.log('PASS: incomplete Cloud download cannot confirm sync or mutate prior client data on quota failure.');
+})().catch(e=>{console.error(e);process.exitCode=1});
