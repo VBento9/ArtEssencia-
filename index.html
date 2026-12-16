@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.247">
+<meta name="artessencia-version" content="1.9.248">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6541,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.247';
+const APP_VERSION='1.9.248';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -16740,6 +16740,7 @@ function attachCloudAuthListenerV19134(client){
   setTimeout(()=>{
    if(cloudClient!==client)return;
    if(event==='SIGNED_OUT'){
+    operationalReadV19248=null;
     cloudUser=null;
     lockNow();
     authGateShowV1880('Sessão Cloud terminada. Inicia sessão novamente.');
@@ -16829,7 +16830,7 @@ async function cloudConnect(){
    if(cloudPushPending&&cloudStartupDone&&!cloudHydrating&&!cloudMeta().conflict&&!hasRestorePendingV12645()&&navigator.onLine!==false) scheduleCloudPushV1860(250)
  }
 }
-async function cloudDisconnect(){try{if(cloudChannel&&cloudClient)await cloudClient.removeChannel(cloudChannel);cloudChannel=null;if(cloudClient)await cloudClient.auth.signOut()}catch(e){}cloudUser=null;cloudConflict=null;cloudStartupDone=true;setCloudMeta({conflict:false,verified:false});cloudLogMsg('Sessão cloud terminada');renderCloudUI();configureLock();authGateShowV1880('Sessão terminada. Inicia sessão novamente.')}
+async function cloudDisconnect(){operationalReadV19248=null;try{if(cloudChannel&&cloudClient)await cloudClient.removeChannel(cloudChannel);cloudChannel=null;if(cloudClient)await cloudClient.auth.signOut()}catch(e){}cloudUser=null;cloudConflict=null;cloudStartupDone=true;setCloudMeta({conflict:false,verified:false});cloudLogMsg('Sessão cloud terminada');renderCloudUI();configureLock();authGateShowV1880('Sessão terminada. Inicia sessão novamente.')}
 async function ensureCloudSession(){const c=initCloudClient();if(!c)return null;try{const {data}=await c.auth.getSession();cloudUser=data?.session?.user||null;return cloudUser}catch(e){return null}}
 
 function authGateMessageV1880(message=''){const e=document.getElementById('authGateMessageV1880');if(e)e.textContent=message}
@@ -17234,19 +17235,37 @@ async function fetchCloudRow(user,{retries=3,delay=220,metadataOnly=false}={}){
  if(lastError)throw lastError;
  return null
 }
-async function fetchCloudRowAuthoritative(user,{foreground=false}={}){
+// Keep only the identity of a successful read in this session. The data must
+// already exist in the confirmed comparison snapshot, never in a new local copy.
+let operationalReadV19248=null;
+function confirmedForegroundV19248(user,client){
+ const last=operationalReadV19248;
+ if(!last||last.client!==client||last.user_id!==user.id)return null;
+ const meta=cloudMeta();
+ if(!meta.verified||meta.dirty||meta.conflict||meta.baseRevision!==last.revision||
+    meta.remoteRevision!==last.revision||cloudValidationFailureV19131)return null;
+ const shadow=readShadowV19245();
+ if(!shadow?.data||shadow.revision!==last.revision||shadow.updated_at!==last.updated_at)return null;
+ if(stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(shadow)))return null;
+ return {user_id:last.user_id,revision:last.revision,device_id:last.device_id,updated_at:last.updated_at,data:shadow.data}
+}
+async function fetchCloudRowAuthoritative(user,{foreground=false,confirmed=null}={}){
  let best=null;
  for(let i=0;i<3;i++){
-   // Only passive foreground reads may reuse an earlier sample in this call.
-   // Writes, conflict recovery and manual pulls always take three full samples.
-   const metadataOnly=!!(foreground&&best?.user_id===user.id&&best.updated_at&&best.revision!=null);
+   // No sample from a previous call counts until the server confirms its identity.
+   const candidate=best||(i===0?confirmed:null);
+   const metadataOnly=!!(foreground&&candidate?.user_id===user.id&&candidate.updated_at&&candidate.revision!=null);
    let row=await fetchCloudRow(user,{retries:2,delay:160,metadataOnly});
    if(metadataOnly){
-     if(row&&row.user_id===best.user_id&&row.updated_at===best.updated_at&&
-        row.revision===best.revision&&row.device_id===best.device_id)row=best;
-     else row=await fetchCloudRow(user,{retries:2,delay:160});
+     if(row&&row.user_id===candidate.user_id&&row.updated_at===candidate.updated_at&&
+        row.revision===candidate.revision&&row.device_id===candidate.device_id)row=candidate;
+     else{
+      row=await fetchCloudRow(user,{retries:2,delay:160});
+      if(!row?.data)throw new Error('Não foi possível confirmar os dados da Cloud');
+      if(confirmed&&Number(row.revision||0)<Number(confirmed.revision))throw new Error('Revisão Cloud anterior à última confirmação');
+     }
    }
-   if(row&&(!best||Number(row.revision||0)>Number(best.revision||0)))best=row;
+   if(row&&(!best||Number(row.revision||0)>Number(best.revision||0)||(foreground&&row.revision===best.revision)))best=row;
    if(i<2)await cloudSleep(260);
  }
  if(best)cloudLogMsg('Leitura autoritativa cloud · revisão '+Number(best.revision||0));
@@ -17675,14 +17694,28 @@ function applyOperationalCloudRowSafelyV1949(row,{force=false}={}){
 async function pullOperationalCloudStateV139(user,{force=false,foreground=false}={}){
  if(productionBlockedV1926())return false;
  if(!force&&operationalLocalPendingV1949()){cloudLogMsg('Receção operacional adiada: alterações locais pendentes');return false}
- const row=await fetchCloudRowAuthoritative(user,{foreground:foreground&&!force});
+ const client=cloudClient;
+ const confirmed=foreground&&!force?confirmedForegroundV19248(user,client):null;
+ const row=await fetchCloudRowAuthoritative(user,{foreground:foreground&&!force,confirmed});
+ if(client!==cloudClient||cloudUser?.id!==user.id)throw new Error('Sessão alterada durante a leitura da Cloud');
  if(!row?.data||typeof row.data!=='object')return false;
  // A user can save a catalog while the request is in flight. Recheck at apply time.
  if(productionBlockedV1926()||(!force&&operationalLocalPendingV1949())){
    cloudLogMsg('Resposta Cloud adiada: dados locais alterados durante a consulta');
    return false
  }
+ if(row===confirmed){
+  const current=confirmedForegroundV19248(user,client);
+  if(!current||current.revision!==row.revision||current.updated_at!==row.updated_at||current.device_id!==row.device_id)
+   throw new Error('Dados alterados durante a leitura da Cloud');
+  cloudLogMsg('Revisão operacional confirmada sem nova transferência · '+row.revision);
+  return false
+ }
  const changed=applyOperationalCloudRowSafelyV1949(row,{force});
+ if(changed){
+  operationalReadV19248=row.user_id===user.id&&row.updated_at&&Number.isSafeInteger(row.revision)&&row.revision>0&&row.device_id
+   ?{client,user_id:user.id,revision:row.revision,updated_at:row.updated_at,device_id:row.device_id}:null;
+ }
  if(changed)cloudLogMsg('Dados operacionais recebidos · catálogos, stock, compras, caixa, produção e configuração');
  return changed
 }
@@ -18784,15 +18817,28 @@ async function pullOnlineOrders(showToast=false){
  }
 }
 async function relFetchAll(table){
- const userId=cloudUser?.id;
- if(!userId)throw new Error('Sessão Cloud indisponível ao ler '+table);
- const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
- try{
-  const {data,error}=await cloudClient.from(table).select('*').eq('user_id',userId).abortSignal(controller.signal);
-  if(error)throw error;
-  if(cloudUser?.id!==userId)throw new Error('A sessão Cloud mudou durante a leitura');
-  return data||[];
- }finally{clearTimeout(timer)}
+ const userId=cloudUser?.id,client=cloudClient;
+ if(!userId||!client)throw new Error('Sessão Cloud indisponível ao ler '+table);
+ const rows=[],seen=new Set();
+ let expected=null;
+ do{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+  try{
+   let query=client.from(table).select('*',{count:'exact'}).eq('user_id',userId).order('id',{ascending:true});
+   if(rows.length)query=query.gt('id',rows[rows.length-1].id);
+   const {data,error,count}=await query.limit(500).abortSignal(controller.signal);
+   if(error)throw error;
+   if(cloudUser?.id!==userId||cloudClient!==client)throw new Error('A sessão Cloud mudou durante a leitura');
+   if(!Array.isArray(data)||!Number.isSafeInteger(count)||count<0)throw new Error('Contagem Cloud indisponível');
+   if(expected===null)expected=count;
+   if(rows.length+count!==expected||data.length>count||(!data.length&&count))throw new Error('Leitura incompleta ou alterada · '+table);
+   for(const row of data){
+    if(!row?.id||seen.has(row.id)||row.user_id!==userId)throw new Error('Registo Cloud inconsistente · '+table);
+    seen.add(row.id);rows.push(row);
+   }
+  }finally{clearTimeout(timer)}
+ }while(rows.length<expected);
+ return rows
 }
 async function relDeleteMissing(table,remoteRows,localIds){
  const missing=(remoteRows||[]).map(r=>r.id).filter(id=>!localIds.has(id));
@@ -18901,9 +18947,12 @@ async function relationalSyncCore(showToast=false){
    (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);db.orders.forEach(relUuid);(db.quotes||[]).forEach(relUuid);
    localStorage.setItem(KEY,JSON.stringify(db));
 
-   const [remoteClients,remoteProducts,remoteOrders,remoteQuotes,deletedQuoteIds]=await Promise.all([
-     relFetchAll(REL_TABLES.clients),relFetchAll(REL_TABLES.products),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
+   // Products and pending orders have dedicated write paths. This comparison
+   // uses only customers, quotes and deletion records.
+   const [remoteClients,remoteQuotes,deletedQuoteIds]=await Promise.all([
+     relFetchAll(REL_TABLES.clients),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
    ]);
+   if(cloudUser?.id!==u.id)throw new Error('Sessão alterada antes do envio');
    db.quotes=quoteDeletionFilterV19189(db.quotes,deletedQuoteIds);
    localStorage.setItem(KEY,JSON.stringify(db));
 
@@ -19059,7 +19108,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      relFetchAll(REL_TABLES.clients),readProductRowsV19231(u.id,{force:initial||allowLocalOverwriteV19102}),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
    ]);
 
-   if(productionBlockedV1926())return false;
+   if(productionBlockedV1926()||cloudUser?.id!==u.id)return false;
    // Revalidar após a consulta: a edição local pode ter ocorrido em voo.
    if(!allowLocalOverwriteV19102&&(
      cloudLocalChangedMsV1739()>hydrateStartedAtV19105||
