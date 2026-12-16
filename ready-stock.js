@@ -100,7 +100,125 @@
   }
   return needs;
  }
- if(typeof module!=='undefined'&&module.exports){module.exports={inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost};return}
+ // A location is a distribution of available pieces. It is never a sale or a stock movement.
+ function shopRows(db,shops,id){
+  const stock=inventory(db.productionRuns,db.orders);
+  const products=new Map((db.products||[]).map(p=>[p.code,p])),names=new Map(),used=new Map();
+  for(const r of db.productionRuns||[])if(r.kind==='ready_stock')for(const p of r.products||[])if(p.name)names.set(p.code,p.name);
+  const selected=new Map();
+  for(const shop of shops)for(const item of shop.items){
+   if(!Number.isSafeInteger(item.qty)||item.qty<1)throw Error('Distribuição inválida. Verifica as quantidades guardadas.');
+   used.set(item.code,(used.get(item.code)||0)+item.qty);
+   if(shop.id===id)selected.set(item.code,item);
+  }
+  return [...new Set([...stock.keys(),...used.keys()])].map(code=>{
+   const p=products.get(code),balance=stock.get(code)||{},current=selected.get(code);
+   const available=Math.max(0,balance.available||0),assigned=used.get(code)||0,qty=current?.qty||0;
+   const signature=[balance.sold||0,balance.adjusted||0,balance.damagedReturns||0].join('/');
+   const price=p?.price;
+   const cents=price!=null&&String(price).trim()!==''&&Number.isFinite(+price)&&+price>=0?Math.round(+price*100):null;
+   return {code,name:p?.name||names.get(code)||code,cents,available,assigned,qty,signature,
+    max:Math.max(0,available-assigned+qty),review:!!current&&current.signature!==signature};
+  }).filter(r=>r.available||r.assigned).sort((a,b)=>a.name.localeCompare(b.name,'pt'));
+ }
+ function editShop(db,shops,id,name,values,consignment=false){
+  name=name.trim().replace(/\s+/g,' ');
+  if(!name||name.length>60)throw Error('Indica o nome da loja com até 60 caracteres.');
+  if(shops.some(s=>s.id!==id&&s.name.localeCompare(name,'pt',{sensitivity:'base'})===0))throw Error('Já existe uma loja com esse nome.');
+  const items=[];
+  for(const row of shopRows(db,shops,id)){
+   const qty=values.get(row.code)??row.qty;
+   if(!Number.isSafeInteger(qty)||qty<0||qty>row.max)throw Error(row.name+' · indica entre 0 e '+row.max+' unidades.');
+   if(qty)items.push({code:row.code,qty,signature:row.signature});
+  }
+  return [...shops.filter(s=>s.id!==id),{id,name,items,consignment}].sort((a,b)=>a.name.localeCompare(b.name,'pt'));
+ }
+ function stockReport(db,shops,id,prices){
+  const shop=shops.find(s=>s.id===id);
+  if(!shop&&id!=='all'&&id!=='free')throw Error('Guarda a loja antes de gerar o PDF.');
+  const rows=[];let units=0,total=0;
+  for(const row of shopRows(db,shops,id)){
+   if(id!=='all'&&row.assigned>row.available&&(row.qty||id==='free'))throw Error('Revê a distribuição de '+row.name+'. Há mais peças distribuídas do que disponíveis.');
+   if(shop&&row.review)throw Error('O stock mudou. Confirma as quantidades desta loja e guarda novamente.');
+   const qty=id==='all'?row.available:id==='free'?row.available-row.assigned:row.qty;
+   if(!qty)continue;
+   if(prices&&(row.cents===null||!Number.isSafeInteger(row.cents*qty)))throw Error('PVP indisponível para '+row.name+'. Revê o preço ou oculta os preços.');
+   rows.push({code:row.code,name:row.name,qty,...(prices?{cents:row.cents}:{} )});
+   units+=qty;if(prices)total+=qty*row.cents;
+  }
+  if(!rows.length)throw Error('Não há peças disponíveis nesta seleção.');
+  return {title:shop?.name||(id==='all'?'Inventário geral':'Por distribuir'),shop:!!shop,consignment:!!shop?.consignment,rows,units,prices,...(prices?{total}:{})};
+ }
+ function inventoryPDF(report,date){
+  const {title,rows,units,prices,total}=report, pages=[];
+  let page,y;
+  const money=n=>(n/100).toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+  const ink='0.22 0.15 0.11 rg',muted='0.39 0.33 0.28 rg',green='0.18 0.31 0.25 rg';
+  function rect(x,y,w,h,c){page.push(c+' '+x+' '+y+' '+w+' '+h+' re f')}
+  function width(s,size){return Array.from(s).reduce((n,c)=>n+(/[MW@%]/.test(c)?.97:/[ilI., ']/.test(c)?.31:/[A-ZÀ-Ü]/.test(c)?.78:.58),0)*size}
+  function line(x,y,s,size=10,bold=false,color=ink,max=520){
+   const f=Math.min(size,size*max/Math.max(1,width(s,size)));
+   page.push(color+' '+pdfText(x,y,s,+f.toFixed(2),bold?'F2':'F1'));
+  }
+  function wrap(s,max,size){
+   let part='',lines=[];
+   for(const word of String(s).trim().split(/\s+/)){
+    if(part&&width(part+' '+word,size)>max){lines.push(part);part=''}
+    if(part)part+=' ';
+    for(const c of word){if(width(part+c,size)>max){lines.push(part);part=''}part+=c}
+   }
+   lines.push(part);return lines
+  }
+  function start(){
+   page=[];pages.push(page);
+   rect(36,799,523,2,green);line(36,773,'ArtEssencia',17,true);
+   line(431,775,date.split('-').reverse().join('/'),10,true,muted);
+   line(36,738,report.consignment?'INVENTÁRIO EM LOJA · À CONSIGNAÇÃO':report.shop?'INVENTÁRIO EM LOJA':'INVENTÁRIO DE PRODUTOS ACABADOS',9,true,green);
+   y=710;
+   for(const t of wrap(title,520,21)){line(36,y,t,21,true);y-=24}
+   y-=6;
+   line(36,y,rows.length+(rows.length===1?' referência':' referências')+'  /  '+units+(units===1?' unidade':' unidades'),10,false,muted);
+   if(prices)line(360,y,'Total a PVP   '+money(total),11,true,green,198);
+   y-=34;rect(36,y,523,24,green);
+   for(const [x,t] of [[45,'Referência'],[150,'Produto'],[prices?350:493,'Qtd.'],...(prices?[[397,'PVP un.'],[475,'Subtotal']]:[])])line(x,y+8,t,9,true,'1 1 1 rg');
+  }
+  start();
+  rows.forEach((r,i)=>{
+   const a=wrap(r.code,96,8),b=wrap(r.name,prices?189:332,10);
+   let count=Math.max(a.length,b.length),offset=0;
+   while(offset<count){
+    if(y<100)start();
+    const length=Math.min(count-offset,Math.floor((y-72)/13));
+    const height=length*13+14;
+    if(i%2===0)rect(36,y-height,523,height,'0.965 0.953 0.928 rg');
+    for(let n=0;n<length;n++){
+     if(a[offset+n])line(45,y-16-n*13,a[offset+n],8,false,muted,96);
+     if(b[offset+n])line(150,y-16-n*13,b[offset+n],10,false,ink,prices?189:332);
+    }
+    if(!offset){
+     line(prices?350:493,y-16,String(r.qty),10,true,ink,42);
+     if(prices){line(397,y-16,money(r.cents),9,false,ink,73);line(475,y-16,money(r.cents*r.qty),9,true,ink,80)}
+    }
+    y-=height;offset+=length;
+   }
+  });
+  const objects=['','',''],kids=[];
+  pages.forEach((commands,i)=>{
+   page=commands;rect(36,49,523,1,green);
+   line(36,31,'Produtos acabados por vender'+(prices?' · Valores a preço de venda ao público':''),8,false,muted);
+   line(482,31,'Pág. '+(i+1)+' / '+pages.length,8,true);
+   const body=commands.join('\n'),stream=objects.length;
+   objects.push('<< /Length '+body.length+' >>\nstream\n'+body+'\nendstream');
+   kids.push(objects.length+' 0 R');
+   objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> /F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >> >> >> /Contents '+stream+' 0 R >>');
+  });
+  objects[1]='<< /Type /Catalog /Pages 2 0 R >>';objects[2]='<< /Type /Pages /Kids ['+kids.join(' ')+'] /Count '+kids.length+' >>';
+  let out='%PDF-1.4\n',xref='0000000000 65535 f \n';
+  for(let n=1;n<objects.length;n++){xref+=String(out.length).padStart(10,'0')+' 00000 n \n';out+=n+' 0 obj\n'+objects[n]+'\nendobj\n'}
+  out+='xref\n0 '+objects.length+'\n'+xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+out.length+'\n%%EOF';
+  return new Blob([out],{type:'application/pdf'});
+ }
+ if(typeof module!=='undefined'&&module.exports){module.exports={shopRows,editShop,stockReport,inventoryPDF,inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost};return}
  window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);
  window.readyStockValuationV20261202=code=>fifoValuation(db.productionRuns,db.orders,code);
  window.readyStockSaleCostV20261202=(code,qty)=>allocateSaleCost(window.readyStockValuationV20261202(code),qty);
@@ -110,16 +228,139 @@
  const selected=()=> (db.products||[]).find(p=>p.code===el('readyProduct').value&&productUsableV1803(p));
  const qty=()=>Number(el('readyQty').value);
  const mode=()=>el('readyMode').value;
+ function mountShops(){
+  const section=document.createElement('section');section.id='readyShops';section.hidden=true;
+  section.innerHTML=`
+   <h3>Inventário por loja</h3>
+   <div class="rs-pick"><label>Local<select id="rsLocation"></select></label><button type="button" class="btn" id="rsNew">+ Nova loja</button></div>
+   <div id="rsEdit">
+    <label>Nome da loja / ponto de venda<input id="rsName" maxlength="60" placeholder="Ex. Estúdio do Fundão"></label>
+    <label class="ready-confirm"><input type="checkbox" id="rsConsign"> À consignação</label>
+    <small>Indica quantas peças estão agora nesta loja. Usa 0 para retirar unidades. Esta distribuição não regista vendas nem movimenta a caixa.</small>
+   </div>
+   <div class="rs-actions">
+    <strong id="rsTotal"></strong>
+    <label class="ready-confirm"><input type="checkbox" id="rsPrices" checked> Incluir PVP e totais no PDF</label>
+    <div class="rs-buttons"><button type="button" class="btn" id="rsSave">Guardar loja e quantidades</button><button type="button" class="btn primary" id="rsPdf">Gerar PDF</button></div>
+    <div id="rsMessage" role="status"></div>
+   </div>
+   <label>Pesquisar produto<input type="search" id="rsSearch" placeholder="Nome ou referência"></label>
+   <small>A pesquisa só filtra o ecrã. O PDF inclui todos os artigos do local escolhido.</small>
+   <div id="rsRows"></div>`;
+  el('readyInventory').after(section);
+  const shops=()=>db.settings?.readyShopsV1||[];
+  const msg=t=>{el('rsMessage').textContent=t};
+  let id='all',base='',rows=[],inputs=[],dirty=false;
+  const editing=()=>id!=='all'&&id!=='free';
+  const values=()=>new Map(inputs.map(({item,input})=>[item.code,input.value===''&&!input.validity.badInput?0:input.valueAsNumber]));
+  const stamp=()=>JSON.stringify([shops(),shopRows(db,shops(),id)]);
+  const canLeave=()=>!dirty||confirm('Descartar as alterações não guardadas desta loja?');
+  const filter=()=>{
+   const q=el('rsSearch').value.toLocaleLowerCase('pt').trim();
+   for(const node of el('rsRows').children)node.hidden=!node.dataset.label.includes(q)
+  };
+  function total(){
+   const amounts=values();let n=0,value=0,invalid=false,missing=false;
+   for(const r of rows){
+    const qty=editing()?amounts.get(r.code):id==='all'?r.available:r.available-r.assigned;
+    if(!Number.isSafeInteger(qty)||qty<0||editing()&&qty>r.max)invalid=true;
+    if(qty&&r.cents===null)missing=true;
+    n+=qty;value+=qty*r.cents;
+   }
+   el('rsTotal').textContent=invalid?'Revê as quantidades':n+(n===1?' unidade':' unidades')+(el('rsPrices').checked?(missing?' · PVP em falta':' · '+euro(value/100)+' a PVP'):'');
+   el('rsPdf').disabled=dirty||invalid||!n||!!(editing()&&rows.some(r=>r.review));
+  }
+  function changed(){dirty=true;msg('Guarda a loja antes de gerar o PDF.');total()}
+  function load(next){
+   id=next;dirty=false;inputs=[];base=stamp();rows=shopRows(db,shops(),id);
+   const shop=shops().find(s=>s.id===id),pick=el('rsLocation'),host=el('rsRows');
+   pick.replaceChildren(new Option('Inventário geral','all'),new Option('Por distribuir','free'));
+   for(const s of shops())pick.add(new Option(s.name,s.id));
+   if(id==='new')pick.add(new Option('Nova loja','new'));
+   pick.value=id;el('rsName').value=shop?.name||'';el('rsConsign').checked=!!shop?.consignment;
+   el('rsSearch').value='';el('rsEdit').hidden=el('rsSave').hidden=!editing();
+   host.replaceChildren();let excess=false,review=false;
+   for(const item of rows){
+    const here=editing()?item.qty:id==='all'?item.available:item.available-item.assigned;
+    if(!editing()&&here===0&&item.available>=item.assigned)continue;
+    const node=document.createElement('div'),info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
+    node.className='rs-line';node.dataset.label=(item.name+' '+item.code).toLocaleLowerCase('pt');
+    name.textContent=item.name;
+    meta.textContent=item.code+' · '+(item.cents===null?'Sem PVP':euro(item.cents/100))+' · '+item.available+' em stock';
+    info.append(name,meta);node.append(info);
+    const alert=document.createElement('small');
+    if(item.assigned>item.available){
+     alert.textContent='Excesso de '+(item.assigned-item.available)+' un. · '+shops().filter(s=>s.items.some(x=>x.code===item.code)).map(s=>s.name).join(', ');
+     excess=true
+    }else if(item.review){alert.textContent='Movimento de stock · confirma a contagem';review=true}
+    if(alert.textContent){alert.className='rs-alert';info.append(alert)}
+    if(editing()){
+     const label=document.createElement('label'),input=document.createElement('input');
+     label.textContent='Máx. '+item.max;input.type='number';input.inputMode='numeric';input.min='0';input.max=String(item.max);input.step='1';input.value=String(item.qty);
+     input.setAttribute('aria-label',item.name+' · unidades na loja');input.oninput=changed;
+     inputs.push({input,item});label.append(input);node.append(label)
+    }else{
+     const amount=document.createElement('b');amount.textContent=Math.max(0,here)+' un.';node.append(amount);
+     const distribution=shops().flatMap(s=>s.items.filter(i=>i.code===item.code).map(i=>s.name+' · '+i.qty));
+     if(id==='all'&&distribution.length){const where=document.createElement('small');where.textContent=distribution.join(' / ')+' / Por distribuir · '+Math.max(0,item.available-item.assigned);info.append(where)}
+    }
+    host.append(node)
+   }
+   if(!host.childElementCount)host.textContent='Não há peças disponíveis neste local.';
+   msg(excess?'Há peças em excesso. Reduz as quantidades nas lojas indicadas.':review?'Confirma as peças após os movimentos e guarda a contagem.':editing()?'As vendas diretas não indicam a loja. Atualiza aqui a contagem após cada venda.':'');
+   total();
+  }
+  function check(){
+   if(!auth()||busy||productionBlockedV1926())throw Error('Aguarda a confirmação dos movimentos de stock.');
+   if(stamp()!==base)throw Error('Os dados mudaram. Volta a abrir o inventário e confirma as quantidades.');
+   if(cloudMeta().conflict||cloudConflict||cloudHydrating||cloudValidationFailureV19131||localSaveFailedV1926)throw Error('Confirma a sincronização antes de continuar.');
+  }
+  el('rsLocation').onchange=e=>{if(canLeave())load(e.target.value);else e.target.value=id};
+  el('rsNew').onclick=()=>{if(canLeave()){load('new');el('rsName').focus()}};
+  el('rsName').oninput=el('rsConsign').onchange=changed;
+  el('rsSearch').oninput=filter;el('rsPrices').onchange=total;
+  el('rsSave').onclick=()=>{
+   try{
+    check();
+    const key=id==='new'?uid('LOJA'):id;
+    const next=editShop(db,shops(),key,el('rsName').value,values(),el('rsConsign').checked);
+    db.settings=db.settings||{};db.settings.readyShopsV1=next;
+    if(!save('none'))return msg('Gravação local por confirmar. Mantém a aplicação aberta e verifica a recuperação.');
+    load(key);msg('Contagem guardada neste dispositivo. Consulta a confirmação em Cloud Sync.');
+   }catch(e){msg(e.message)}
+  };
+  el('rsPdf').onclick=()=>{
+   try{
+    check();if(dirty)return msg('Guarda as quantidades primeiro.');
+    const report=stockReport(db,shops(),id,el('rsPrices').checked),date=todayISO();
+    const slug=report.title.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_');
+    downloadPdfBlob(()=>inventoryPDF(report,date),'ArtEssencia_Inventario_'+slug+'_'+date+(report.prices?'':'_sem_precos')+'.pdf');
+   }catch(e){msg(e.message)}
+  };
+  const tab=document.createElement('button');tab.type='button';tab.id='rsTab';tab.className='btn';tab.textContent='Lojas e PDF';el('readyInventoryTab').after(tab);
+  tab.onclick=()=>{
+   if(!auth()||busy||!section.hidden)return;
+   el('readyInventory').hidden=el('readyForm').hidden=true;section.hidden=false;
+   tab.setAttribute('aria-pressed','true');for(const k of ['readyInventoryTab','readyRegisterTab'])el(k).setAttribute('aria-pressed','false');
+   load('all');
+  };
+  for(const key of ['readyClose','readyInventoryTab','readyRegisterTab'])el(key).addEventListener('click',e=>{
+   if(!section.hidden&&!canLeave())e.stopImmediatePropagation();
+  },true);
+  dialog.addEventListener('cancel',e=>{if(!section.hidden&&!canLeave())e.preventDefault()});
+  dialog.addEventListener('close',()=>{section.hidden=true;dirty=false});
+ }
  function mount(){
   if(dialog)return;
   dialog=document.createElement('dialog');dialog.id='readyStockDialog';
   dialog.innerHTML='<header><div><small>PRODUÇÃO PARA STOCK</small><h2>Produtos acabados</h2></div><button type="button" class="btn" id="readyClose">Fechar</button></header><div class="ready-body"><nav><button type="button" id="readyRegisterTab" class="btn">Registar movimento</button> <button type="button" id="readyInventoryTab" class="btn">Inventário e histórico</button></nav><section id="readyForm"><p>Regista a produção ou um ajuste à contagem física.</p><label>Pesquisar produto<input id="readySearch" placeholder="Nome ou código"></label><label>Produto<select id="readyProduct"></select></label><label>Data do movimento<input type="date" id="readyDate" required></label><label>Unidades<input id="readyQty" type="number" min="1" step="1" value="1"></label><label>Movimento<select id="readyMode"><option value="consume">Descontar pela ficha técnica</option><option value="already">Materiais já contabilizados</option><option value="damage">Peças danificadas</option><option value="loss">Perda</option><option value="correct_down">Correção de contagem (retirar)</option><option value="correct_up">Correção de contagem (adicionar)</option></select></label><label id="readyReasonLabel" hidden>Motivo do ajuste<input id="readyReason" maxlength="250"></label><div id="readyPreview" role="status"></div><label class="ready-confirm"><input id="readyConfirm" type="checkbox"> Confirmo a quantidade física e o estado dos materiais.</label><button id="readySubmit" type="button" class="btn primary">Confirmar registo</button></section><section id="readyInventory"><h3>Produtos acabados</h3><label>Pesquisar no inventário<input id="readyFilter" placeholder="Nome, referência ou categoria"></label><label>Disponibilidade<select id="readyAvailability"><option value="">Todas</option><option value="yes">Disponíveis</option><option value="no">Esgotados</option></select></label><div id="readyList"></div></section></div>';
-  document.body.append(dialog);el('readyRegisterTab').onclick=()=>showArea(false);el('readyInventoryTab').onclick=()=>showArea(true);el('readyClose').onclick=()=>{if(!busy)dialog.close()};
+  document.body.append(dialog);mountShops();el('readyRegisterTab').onclick=()=>showArea(false);el('readyInventoryTab').onclick=()=>showArea(true);el('readyClose').onclick=()=>{if(!busy)dialog.close()};
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   el('readyFilter').oninput=renderList;el('readyAvailability').onchange=renderList;el('readySearch').oninput=renderOptions;for(const id of ['readyProduct','readyQty','readyMode','readyDate','readyReason'])el(id).onchange=()=>{el('readyConfirm').checked=false;preview()};
   el('readyReason').oninput=()=>{el('readyConfirm').checked=false;preview()};el('readyConfirm').onchange=preview;el('readySubmit').onclick=submit;
  }
  function showArea(inventoryOnly){
+  el('readyShops').hidden=true;el('rsTab').setAttribute('aria-pressed','false');
   el('readyForm').hidden=inventoryOnly;el('readyInventory').hidden=!inventoryOnly;
   el('readyRegisterTab').setAttribute('aria-pressed',String(!inventoryOnly));
   el('readyInventoryTab').setAttribute('aria-pressed',String(inventoryOnly));

@@ -56,3 +56,16 @@
   #directSalePOS .pos-line>span:nth-child(4) {text-align:center}
  }
 }
+
+#readyStockDialog nav,#readyShops .rs-buttons,#readyShops .rs-pick{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+#readyStockDialog nav .btn,#readyShops .btn{flex:1 1 124px;min-height:44px;white-space:normal;line-height:1.3}
+#readyStockDialog nav [aria-pressed=true]{background:#523825;color:#fff}
+#readyShops .rs-pick label{flex:3 1 175px;min-width:0}
+#readyShops .rs-pick .btn{margin-top:13px}
+#readyShops .rs-actions{padding:14px;background:#f4ede3;border-radius:12px;margin:12px 0}
+#readyShops .rs-line{display:grid;grid-template-columns:minmax(0,1fr) 82px;align-items:center;gap:10px;border-bottom:1px solid #e4d9cc;padding:10px 0;overflow-wrap:anywhere;font-size:14px}
+#readyShops small,#rsMessage{display:block;color:#614f41;font-size:12px;line-height:1.5;margin-top:4px}
+#readyShops .rs-alert,#rsMessage:not(:empty){color:#86391f;font-weight:600;margin-top:9px}
+#readyShops .rs-line label{margin:0}
+#readyShops .rs-line input{font-size:16px}
+#readyShops .btn:disabled{opacity:.55}

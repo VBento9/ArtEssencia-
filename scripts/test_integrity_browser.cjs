@@ -53,6 +53,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   console.log('PASS Chromium: real production button flow, lost-response retry with same id, hostile notes, quota recovery and offline code/CSS reload.');await context.close();
   await verifyCloudStorage(browser);
   await verifyRebaseQuota(browser);
+  await verifyShopInventory(browser);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
 
@@ -123,5 +124,42 @@ async function verifyRebaseQuota(browser){
   });
   assert.deepEqual(result,[22,true,2301,2529,1,2,1300000]);
   console.log('PASS Chromium: rebase after quota 22 with verified prior state and preserved order.');
+ }finally{await ctx.close()}
+}
+
+async function verifyShopInventory(browser){
+ const ctx=await browser.newContext({viewport:{width:375,height:820},serviceWorkers:'block'}),p=await ctx.newPage(),errors=[];
+ try{
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7000);
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
+  await p.goto('http://127.0.0.1:8765');await p.waitForFunction(()=>typeof openReadyStock==='function');
+  await p.evaluate(()=>{
+   document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
+   scheduleCloudPushV1860=()=>{};cloudHydrating=false;cloudConflict=null;cloudValidationFailureV19131='';
+   db.settings=db.settings||{};db.settings.readyShopsV1=[];
+   db.products=[{name:'Peça teste',code:'DEMO',price:9.2}];db.orders=[];
+   db.productionRuns=[{kind:'ready_stock',mode:'already',date:'2026-12-16',products:[{code:'DEMO',qty:10}]}];
+   localStorage.setItem(KEY,JSON.stringify(db));
+   openReadyStock(true);
+  });
+  await p.click('#rsTab');
+  for(const [name,n] of [['Estúdio',4],['Loja B',3]]){
+   await p.click('#rsNew');await p.fill('#rsName',name);await p.check('#rsConsign');
+   await p.fill('#rsRows input',String(n));await p.click('#rsSave');
+   assert.match(await p.innerText('#rsMessage'),/guardada/);
+  }
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).settings.readyShopsV1.length),2);
+  assert.ok(await p.evaluate(()=>{const d=document.querySelector('#readyStockDialog');return d.scrollWidth<=d.clientWidth+1}));
+  await p.selectOption('#rsLocation','free');assert.match(await p.innerText('#rsTotal'),/3 unidades/);
+  await p.selectOption('#rsLocation',{label:'Estúdio'});assert.match(await p.innerText('#rsTotal'),/4 unidades/);
+  for(const prices of [true,false]){
+   await p.setChecked('#rsPrices',prices);
+   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#rsPdf')]);
+   assert.match(file.suggestedFilename(),/Estudio/);
+   const text=require('node:fs').readFileSync(await file.path(),'ascii');
+   assert.ok(text.includes('DEMO'));assert.ok(!text.includes('Loja B'));assert.equal(text.includes('36,80'),prices);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS Chromium: two shops on mobile, saved allocations, remaining pieces, PDF with and without prices.');
  }finally{await ctx.close()}
 }
