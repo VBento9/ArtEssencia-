@@ -51,5 +51,46 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const offline=await page.evaluate(async()=>Promise.all(['/stock-compact-ui.js','/stock-compact-ui.css','/pwa-update.js'].map(async url=>{const r=await fetch(url);return r.ok&&(await r.text()).length>20})));
   assert.deepEqual(offline,[true,true,true]);assert.deepEqual(errors,[]);
   console.log('PASS Chromium: real production button flow, lost-response retry with same id, hostile notes, quota recovery and offline code/CSS reload.');await context.close();
+  await verifyCloudStorage(browser);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+async function verifyCloudStorage(browser){
+ const ctx=await browser.newContext({serviceWorkers:'block'}),p=await ctx.newPage();
+ await ctx.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));
+ const html=require('node:fs').readFileSync('index.html','utf8');
+ const boot=async()=>{
+  await p.goto('http://127.0.0.1:8765/');
+  await p.addScriptTag({content:"const CLOUD_SHADOW='shadow',parseLocal=k=>JSON.parse(localStorage.getItem(k)),dataFingerprint=()=>1;"+html.slice(html.indexOf('let shadowCacheV19245'),html.indexOf('function sec(){'))});
+ };
+ try{
+  await boot();
+  const result=await p.evaluate(async()=>{
+   const snapshot={revision:10,data:{items:'x'.repeat(1800000),description:'Cera 🌿'}};
+   localStorage.shadow=JSON.stringify(snapshot);
+   localStorage.pending='pendente';localStorage.backup='preservar';
+   localStorage.db='A'.repeat(3000000);
+   let code;try{localStorage.db='B'.repeat(3600000)}catch(e){code=e.code}
+   await archiveShadowV19245();
+   const matches=JSON.stringify(readShadowV19245())===JSON.stringify(snapshot);
+   localStorage.db='B'.repeat(3600000);
+   return [code,matches,localStorage.shadow.length<150,localStorage.db.length]
+  });
+  assert.deepEqual(result,[22,true,true,3600000]);
+  await boot();
+  assert.deepEqual(await p.evaluate(async()=>{
+   await archiveShadowV19245();
+   const n=readShadowV19245().data.items.length;
+   await Promise.all([saveConfirmedShadow({data:{x:1},revision:11}),saveConfirmedShadow({data:{x:2},revision:12})]);
+   const rev=readShadowV19245().revision;
+   const migrating=saveConfirmedShadow({data:{x:3},revision:13});
+   localStorage.shadow=JSON.stringify({data:{x:4},revision:14});
+   await migrating;
+   const other=readShadowV19245().revision;
+   snapshotStoreV19245=async()=>{throw new Error('unavailable')};
+   await archiveShadowV19245();
+   return [n,rev,other,readShadowV19245().revision,localStorage.pending,localStorage.backup]
+  }),[1800000,12,14,14,'pendente','preservar']);
+  console.log('PASS Chromium: quota 22, verified IndexedDB migration, reload, competing writes and unavailable IndexedDB.');
+ }finally{await ctx.close()}
+}
