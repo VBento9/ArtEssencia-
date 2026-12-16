@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.245">
+<meta name="artessencia-version" content="1.9.246">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6541,7 +6541,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.245';
+const APP_VERSION='1.9.246';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -10597,7 +10597,14 @@ function backupBlob(){return new Blob([JSON.stringify(backupPayload(),null,2)],{
 function backupFileName(prefix='ArtEssencia_backup'){return `${prefix}_${todayISO()}_${new Date().toTimeString().slice(0,5).replace(':','')}.json`}
 function recordBackup(kind){const meta=JSON.parse(localStorage.getItem(BACKUP_META)||'[]');meta.unshift({at:new Date().toISOString(),kind,orders:db.orders.length,quotes:(db.quotes||[]).length,clients:(db.clients||[]).length});localStorage.setItem(BACKUP_META,JSON.stringify(meta.slice(0,10)));localStorage.setItem(LAST,new Date().toISOString());renderBackupInfo()}
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
-function exportBackup(){downloadBlob(backupBlob(),backupFileName());recordBackup('Manual');toast('Backup criado')}
+function exportBackup(){
+ downloadBlob(backupBlob(),backupFileName());
+ try{recordBackup('Manual')}catch(e){
+  if(e?.name!=='QuotaExceededError'&&e?.code!==22)throw e;
+  return toast('Confirma o ficheiro em Descargas. Sem espaço para atualizar o histórico local.')
+ }
+ toast('Backup criado')
+}
 async function shareBackup(){const file=new File([backupBlob()],backupFileName(),{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:'Backup ArtEssencia',files:[file]});recordBackup('Partilhado')}else exportBackup()}catch(e){if(e.name!=='AbortError')exportBackup()}}
 function validateBackupPayload(x){const d=x&&x.data?x.data:x;if(!d||typeof d!=='object'||Array.isArray(d))return{ok:false,msg:'Estrutura inválida'};const required=['orders','stock','products'];for(const k of required)if(!Array.isArray(d[k]))return{ok:false,msg:'Falta a área '+k};if(d.visualCatalogsV1935!==undefined&&!visualCatalogStateValidV1935(d.visualCatalogsV1935))return{ok:false,msg:'Rascunhos de catálogos inválidos'};const optionalArrays=['quotes','clients','purchases','cash','stockMoves','productionRuns','packaging','themedBoxes'];for(const k of optionalArrays)if(d[k]!=null&&!Array.isArray(d[k]))return{ok:false,msg:'Área '+k+' com formato inválido'};if(d.settings!=null&&(typeof d.settings!=='object'||Array.isArray(d.settings)))return{ok:false,msg:'Configurações inválidas'};if(d.orders.some(o=>!o||typeof o!=='object'||!o.id||!Array.isArray(o.items)||o.items.some(i=>!i||typeof i!=='object'||!Number.isFinite(Number(i.qty))||!Number.isFinite(Number(i.price)))))return{ok:false,msg:'Existem encomendas com estrutura inválida'};if(d.stock.some(i=>!i||typeof i!=='object'||!i.name||!Number.isFinite(Number(i.qty))))return{ok:false,msg:'Existem artigos de stock inválidos'};if(d.products.some(p=>!p||typeof p!=='object'||!p.code||!p.name||!Number.isFinite(Number(p.price))))return{ok:false,msg:'Existem produtos inválidos'};if((d.quotes||[]).some(q=>!q||typeof q!=='object'||!q.id||!Array.isArray(q.items)))return{ok:false,msg:'Existem orçamentos inválidos'};if(x&&x.data&&x.checksum&&simpleHash(JSON.stringify(d))!==x.checksum)return{ok:false,msg:'Falha de integridade: o conteúdo do backup foi alterado ou está corrompido'};const schema=Number(x?.schema||1);if(schema>7)return{ok:false,msg:'Backup criado por uma versão mais recente da app'};return{ok:true,data:d,version:x?.version||'antiga',schema,exportedAt:x?.exportedAt||'',summary:{orders:d.orders.length,quotes:(d.quotes||[]).length,clients:(d.clients||[]).length,purchases:(d.purchases||[]).length,stock:d.stock.length,production:(d.productionRuns||[]).length,cash:(d.cash||[]).length}}}
 function inspectBackupFile(){const f=backupFile.files[0],el=document.getElementById('backupPreview');if(!f){el.textContent='Escolha um backup para o verificar antes da reposição.';return}const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result),v=validateBackupPayload(x);if(!v.ok){el.innerHTML='<strong style="color:#990000">Ficheiro inválido:</strong> '+v.msg;backupFile.dataset.valid='';return}backupFile.dataset.valid='1';backupFile.dataset.summary=JSON.stringify(v.summary);el.innerHTML=`<strong>Backup válido</strong><br>Versão: ${v.version} · schema ${v.schema}${v.exportedAt?' · '+new Date(v.exportedAt).toLocaleString('pt-PT'):''}<br>${v.summary.orders} encomendas · ${v.summary.quotes} orçamentos · ${v.summary.clients} clientes · ${v.summary.purchases} compras · ${v.summary.stock} artigos de stock.`}catch(e){backupFile.dataset.valid='';el.innerHTML='<strong style="color:#990000">Ficheiro JSON inválido.</strong>'}};r.readAsText(f)}
@@ -17395,7 +17402,7 @@ function mergeDirectSaleCashV19190(base,local,remote){
  const sorted=[...additions.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||a.id.localeCompare(b.id));
  return {ok:true,merged:[...base,...sorted]};
 }
-function trySafeOperationalRebaseV19102(remote,baseRevision){
+async function trySafeOperationalRebaseV19102(remote,baseRevision){
  if(!remote?.data)return false;
  const remoteRev=Number(remote.revision||0);
  const localOps=operationalCloudSnapshotV139();
@@ -17433,29 +17440,55 @@ function trySafeOperationalRebaseV19102(remote,baseRevision){
    return false;
   }
  }
- const before=relClone(db);
+ const key='artessencia_v9_pre_operational_rebase_v19186';
+ const needsCopy=stableStringify(localOps)!==stableStringify(remoteOps);
+ const localOperationalPending=CLOUD_OPERATIONAL_KEYS_V139.some(k=>
+  stableStringify(merged[k]===undefined?localOps[k]:merged[k])!==stableStringify(remoteOps[k]));
+ let phase='cópia de segurança',orphan=null;
  try{
-  // Uma conciliação automática deve conservar a versão operacional anterior.
-  // Falhar ao criar esta cópia bloqueia o rebase em vez de arriscar perda de dados.
-  if(stableStringify(localOps)!==stableStringify(remoteOps)){
-   localStorage.setItem('artessencia_v9_pre_operational_rebase_v19186',JSON.stringify({
-    at:new Date().toISOString(),baseRevision:expectedBase,remoteRevision:remoteRev,
-    operations:localOps
-   }));
+  if(needsCopy){
+   const prior=localStorage.getItem(key);
+   const payload=JSON.stringify({at:new Date().toISOString(),baseRevision:expectedBase,remoteRevision:remoteRev,operations:localOps});
+   const guard=()=>[localStorage.getItem(KEY),localStorage.getItem(CLOUD_SHADOW),localStorage.getItem(REL_DIRTY),
+    localStorage.getItem(key),JSON.stringify(cloudMeta()),JSON.stringify(cloudConflict),JSON.stringify(db),cloudUser?.id];
+   const state=guard();
+   let id;
+   try{
+    id='rebase-'+crypto.randomUUID();
+    await snapshotStoreV19245('add',id,payload);
+    orphan=id;
+    if(await snapshotStoreV19245('get',id)!==payload)throw new Error('A cópia de segurança não foi confirmada');
+   }catch(error){
+    if(orphan)throw error;
+    id=null; // IndexedDB unavailable: keep the original local backup requirement.
+   }
+   if(guard().some((v,i)=>v!==state[i])||productionBlockedV1926()||hasRestorePendingV12645()){
+    cloudLogMsg('Conciliação adiada · dados alterados durante a cópia de segurança');
+    return false;
+   }
+   localStorage.setItem(key,id?JSON.stringify({indexedSnapshot:id}):payload);
+   orphan=null;
+   try{
+    const previous=JSON.parse(prior)?.indexedSnapshot;
+    if(typeof previous==='string'&&previous.startsWith('rebase-'))snapshotStoreV19245('delete',previous).catch(()=>{})
+   }catch{}
   }
+  phase='dados de trabalho';
   assertManualFragranceHistoryV1(db,merged);
+  const candidate={...db};
   for(const k of CLOUD_OPERATIONAL_KEYS_V139){
-   if(merged[k]!==undefined)db[k]=relClone(merged[k]);
+   if(merged[k]!==undefined)candidate[k]=relClone(merged[k]);
   }
-  localStorage.setItem(KEY,JSON.stringify(db));
+  if(localOperationalPending)localStorage.setItem(REL_DIRTY,'1');
+  localStorage.setItem(KEY,JSON.stringify(candidate));
+  Object.assign(db,candidate);
  }catch(e){
-  db=before;
-  cloudLogMsg('Rebase operacional não guardado: '+cloudErrText(e));
+  cloudValidationFailureV19131='Conciliação interrompida ('+phase+') · '+cloudErrText(e);
+  cloudLogMsg(cloudValidationFailureV19131);
   return false;
+ }finally{
+  if(orphan)snapshotStoreV19245('delete',orphan).catch(()=>{})
  }
- // Alterações locais que não constam da revisão remota continuam por enviar.
- const localOperationalPending=stableStringify(operationalCloudSnapshotV139())!==stableStringify(remoteOps);
- if(localOperationalPending)localStorage.setItem(REL_DIRTY,'1');
  saveConfirmedShadow(remote);
  setCloudMeta({baseRevision:remoteRev,remoteRevision:remoteRev,lastCloudAt:remote.updated_at||null,conflict:false,verified:false,...(localOperationalPending?{dirty:true}:{})});
  cloudConflict=null;
@@ -17541,7 +17574,7 @@ async function recoverStaleCloudConflictV19103(user){
        }
      }
    }
-   if(operationalDifferentV19104&&!trySafeOperationalRebaseV19102(remote,Number(meta.baseRevision||0))){
+   if(operationalDifferentV19104&&!await trySafeOperationalRebaseV19102(remote,Number(meta.baseRevision||0))){
      cloudLogMsg('Conflito operacional sem conciliação segura · alterações locais preservadas');
      return false;
    }
@@ -17563,25 +17596,12 @@ async function validateCloudRevisionBeforePushV1860(user){
  if(!remote)return true;
  const meta=cloudMeta(),remoteRev=Number(remote.revision||0),baseRev=Number(meta.baseRevision||0);
  if(remoteRev<=0)return true;
- if((baseRev<=0||remoteRev>baseRev)&&typeof trySafeOperationalRebaseV19102==='function'&&trySafeOperationalRebaseV19102(remote,baseRev))return true;
- if(baseRev<=0){
-   if(remote.device_id&&remote.device_id===getDeviceId()){
-     setCloudMeta({baseRevision:remoteRev,remoteRevision:remoteRev,lastCloudAt:remote.updated_at||meta.lastCloudAt});
-     return true
-   }
-   cloudConflict={type:'revision',baseRevision:baseRev,remoteRevision:remoteRev};
-   setCloudMeta({dirty:true,conflict:true,verified:false,remoteRevision:remoteRev});
-   cloudLogMsg('Conflito Cloud preventivo · revisão local desconhecida · Cloud '+remoteRev);
-   return false
- }
- if(remoteRev>baseRev&&remote.device_id!==getDeviceId()){
+ if(baseRev<=0||remoteRev>baseRev){
+   if(typeof trySafeOperationalRebaseV19102==='function'&&await trySafeOperationalRebaseV19102(remote,baseRev))return true;
    cloudConflict={type:'revision',baseRevision:baseRev,remoteRevision:remoteRev};
    setCloudMeta({dirty:true,conflict:true,verified:false,remoteRevision:remoteRev});
    cloudLogMsg('Conflito Cloud preventivo · base '+baseRev+' · Cloud '+remoteRev+' · nenhum dado relacional foi enviado');
    return false
- }
- if(remoteRev>baseRev&&remote.device_id===getDeviceId()){
-   setCloudMeta({baseRevision:remoteRev,remoteRevision:remoteRev,lastCloudAt:remote.updated_at||meta.lastCloudAt})
  }
  return true
 }

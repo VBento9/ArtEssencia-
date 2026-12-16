@@ -52,6 +52,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(offline,[true,true,true]);assert.deepEqual(errors,[]);
   console.log('PASS Chromium: real production button flow, lost-response retry with same id, hostile notes, quota recovery and offline code/CSS reload.');await context.close();
   await verifyCloudStorage(browser);
+  await verifyRebaseQuota(browser);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
 
@@ -92,5 +93,35 @@ async function verifyCloudStorage(browser){
    return [n,rev,other,readShadowV19245().revision,localStorage.pending,localStorage.backup]
   }),[1800000,12,14,14,'pendente','preservar']);
   console.log('PASS Chromium: quota 22, verified IndexedDB migration, reload, competing writes and unavailable IndexedDB.');
+ }finally{await ctx.close()}
+}
+
+async function verifyRebaseQuota(browser){
+ const ctx=await browser.newContext({serviceWorkers:'block'}),p=await ctx.newPage();
+ try{
+  await ctx.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));
+  await p.goto('http://127.0.0.1:8765/');
+  const html=require('node:fs').readFileSync('index.html','utf8');
+  await p.addScriptTag({content:html.slice(html.indexOf('let shadowCacheV19245'),html.indexOf('function sec(){'))+
+   html.slice(html.indexOf('async function trySafeOperationalRebaseV19102'),html.indexOf('/* V1.9.103:'))});
+  const result=await p.evaluate(async()=>{
+   const ops={stock:['X'.repeat(2100000)],settings:{v:1}};
+   const original={...ops,orders:['A'.repeat(1300000)]};
+   const remote={revision:2529,data:{...ops,settings:{v:2}}};
+   Object.assign(window,{db:original,KEY:'work',REL_DIRTY:'dirty',CLOUD_SHADOW:'shadow',cloudUser:{id:'demo'},cloudConflict:null,
+    CLOUD_OPERATIONAL_KEYS_V139:['stock','settings'],stableStringify:JSON.stringify,relClone:x=>structuredClone(x),
+    operationalCloudSnapshotV139:()=>({stock:db.stock,settings:db.settings}),operationalCloudRowSnapshotV1858:r=>r.data,
+    parseLocal:()=>({revision:2301,data:ops}),cloudMeta:()=>({baseRevision:2301}),setCloudMeta:()=>{},
+    hasRestorePendingV12645:()=>false,productionBlockedV1926:()=>false,assertManualFragranceHistoryV1:()=>{},
+    cloudLogMsg:()=>{},cloudErrText:String,dataFingerprint:()=>1});
+   localStorage.work=JSON.stringify(original);
+   let code;try{localStorage.duplicate=JSON.stringify(ops)}catch(e){code=e.code}
+   const ok=await trySafeOperationalRebaseV19102(remote,2301);
+   const id=JSON.parse(localStorage.artessencia_v9_pre_operational_rebase_v19186).indexedSnapshot;
+   const copy=JSON.parse(await snapshotStoreV19245('get',id));
+   return [code,ok,copy.baseRevision,copy.remoteRevision,copy.operations.settings.v,JSON.parse(localStorage.work).settings.v,db.orders[0].length]
+  });
+  assert.deepEqual(result,[22,true,2301,2529,1,2,1300000]);
+  console.log('PASS Chromium: rebase after quota 22 with verified prior state and preserved order.');
  }finally{await ctx.close()}
 }
