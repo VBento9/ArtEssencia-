@@ -11,11 +11,12 @@ begin
  if actual#>>'{products,0,price_direct}' is distinct from '12.5' then raise exception 'FAIL PVP %',actual;end if;
  actual:=public.catalog_capacity_preview_v1('[{"product_ref":"FICT-A","quantity":10}]');
  if actual->>'estimatedDate' is distinct from (today+7)::text then raise exception 'FAIL public preview %',actual;end if;
- p:=jsonb_build_object('capacity_mode','completion_v1','name','Cliente fictício','phone','000000001','message','Pedido de teste fictício','kind','order','privacy_consent',true,'client_request_id',gen_random_uuid(),'requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(jsonb_build_object('version',1,'product_ref','FICT-A','quantity',10,'colors','[]'::jsonb,'fragrance','','price_mode','fixed','unit_price',12.5))));
+ p:=jsonb_build_object('capacity_mode','completion_v1','email','teste@example.invalid','delivery_date',today+9,'name','Cliente fictício','phone','000000001','message','Pedido de teste fictício','kind','order','privacy_consent',true,'client_request_id',gen_random_uuid(),'requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(jsonb_build_object('version',1,'product_ref','FICT-A','quantity',10,'colors','[]'::jsonb,'fragrance','','price_mode','fixed','unit_price',12.5))));
  req:=public.catalog_submit_order_v2(p);
  select personalization into actual from public.artessencia_shop_event_requests where request_id=req and user_id=u;
  if actual#>>'{catalogCapacityV1,estimatedDate}' is distinct from (today+7)::text then raise exception 'FAIL reserve %',actual;end if;
- if exists(select 1 from public.artessencia_shop_event_requests where request_id=req and event_date is not null) or actual?'requested_delivery_date' then raise exception 'FAIL delivery date';end if;
+ if not exists(select 1 from public.artessencia_shop_event_requests where request_id=req and event_date=today+9)
+  or actual->>'requested_delivery_date' is distinct from (today+9)::text then raise exception 'FAIL requested delivery date';end if;
  replay:=public.catalog_submit_order_v2(p);
  if replay is distinct from req then raise exception 'FAIL replay';end if;
  p:=p||jsonb_build_object('phone','000000002','client_request_id',gen_random_uuid());

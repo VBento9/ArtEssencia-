@@ -163,7 +163,7 @@
    line(card,'Estado:',r.status==='new'?(orderGroup?'Pendente de confirmação':'Novo'):r.status==='reviewing'?'Em análise':r.status==='dismissed'?(orderGroup?'Recusada / arquivada':'Arquivado'):r.status==='converted'?'Convertida em encomenda':r.status);
    line(card,'Referência:',String(r.request_id||'').slice(0,8).toUpperCase());
    line(card,'Produto(s):',Array.isArray(r.products)&&r.products.length?r.products.join(', '):'Pedido geral');
-   if(orderGroup){line(card,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(card,'Data pretendida (histórico):',requestedDate(r));
+   if(orderGroup){renderDeliveryDates(card,r);
     const submitted=r.personalization?.requested_order;
     if(submitted?.version===2&&Array.isArray(submitted.items)){submitted.items.forEach((item,i)=>{const entry=element('div',undefined,'border-top:1px solid #d8cbbd;margin-top:8px;padding-top:6px');line(entry,'Artigo '+(i+1)+':',r.products?.[i]||item.product_ref);renderRequested(entry,requestedOrder({personalization:{requested_order:item}}));card.append(entry);});}
     else renderRequested(card,requestedOrder(r));renderPromotion(card,r);}
@@ -201,8 +201,24 @@
    card.append(actions);target.append(card);
   }
  }
- function capacityDate(r){const c=r.personalization?.catalogCapacityV1;return c?.quote?'Sob consulta':(/^\d{4}-\d{2}-\d{2}$/.test(String(c?.estimatedDate||''))?c.estimatedDate:'A confirmar');}
- function requestedDate(r){const value=String(r.personalization?.requested_delivery_date||r.event_date||'');return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:'';}
+ function requestedDate(r){
+  return validDay(r.personalization?.requested_delivery_date)||validDay(r.event_date);
+ }
+ function validDay(value){
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value.startsWith('0000'))return '';
+  const date=new Date(value+'T00:00:00Z');
+  return Number.isFinite(+date)&&date.toISOString().slice(0,10)===value?value:'';
+ }
+ function displayDay(value){return value.split('-').reverse().join('/')}
+ function renderDeliveryDates(parent,r){
+  const requested=requestedDate(r),capacity=r.personalization?.catalogCapacityV1;
+  const estimate=capacity?.quote?'':validDay(capacity?.estimatedDate);
+  line(parent,'Data pretendida de entrega:',displayDay(requested)||'Não registada');
+  line(parent,'Conclusão estimada:',capacity?.quote?'Sob consulta':displayDay(estimate)||'A confirmar');
+  if(requested&&estimate&&requested<estimate&&activeStatus(r.status)){
+   parent.append(element('small','A data pretendida é anterior à conclusão estimada. Confirma o prazo com o cliente.','display:block;color:#833e18;margin:5px 0'));
+  }
+ }
  function promotionOf(r){
   const p=r.personalization?.catalogPromotion;
   if(!p||typeof p.code!=='string'||!p.code.trim()||![p.subtotal,p.discount,p.total].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||(p.benefit?!(p.discount===0&&typeof p.benefit.label==='string'&&p.benefit.label.trim()&&(p.benefit.kind==='custom'||(p.benefit.kind==='product'&&Number.isInteger(p.benefit.units)&&p.benefit.units>0))):p.discount<=0)||Math.abs(p.subtotal-p.discount-p.total)>0.005||!['reserved','transferred','released'].includes(p.state))return null;
@@ -261,7 +277,7 @@
   dialog.style.maxHeight='88dvh';
   const form=element('form');form.style.cssText='display:grid;gap:12px';
   const title=element('h2','Confirmar encomenda do catálogo');title.id='catalogOrderReviewTitleV1';form.append(title);
-  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);line(form,'Conclusão estimada:',capacityDate(r));if(requestedDate(r))line(form,'Data pretendida pelo cliente (histórico):',requestedDate(r));
+  line(form,'Cliente:',r.customer_name);line(form,'Contacto:',r.phone);if(r.email)line(form,'Email:',r.email);line(form,'Pedido original:',r.notes);renderDeliveryDates(form,r);
   form.append(element('p',rows[0].requested.structured?'Dados enviados pelo cliente. As opções solicitadas estão bloqueadas para evitar alterações involuntárias.':'Pedido antigo: os dados explícitos foram recuperados da mensagem. Confirma os elementos que não foram registados.','font-size:13px;color:#735f50'));
   const field=(title,input)=>{const label=element('label',undefined,'display:grid;gap:4px');label.append(element('strong',title),input);form.append(label);return input;};
   const controls=rows.map(({ref,requested},index)=>{
@@ -404,7 +420,10 @@
    state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
   }catch(e){capacityReady=false;records=[];receiptStates=new Map();receiptHistory=new Map();receiptStatusReady=false;render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
-  finally{pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false}
+  finally{
+   pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false;
+   document.dispatchEvent(new Event('catalogInboxUpdated'));
+  }
  }
  async function changeStatus(row,status){
   if(!['reviewing','dismissed'].includes(status)||(isOrder(row)&&!activeStatus(row.status)))return false;
@@ -426,7 +445,7 @@
   if(!row)return;
   const d=element('dialog');d.id='catalogNewOrderNoticeV1';d.style.cssText='max-width:min(460px,90vw);border:1px solid #d8cbbd;border-radius:12px;padding:20px';
   d.append(element('h2','Nova encomenda do Catálogo'));
-  line(d,'Cliente:',row.customer_name);line(d,'Conclusão estimada:',capacityDate(row));if(requestedDate(row))line(d,'Data pretendida (histórico):',requestedDate(row));line(d,'Artigos:',(row.products||[]).join(', '));
+  line(d,'Cliente:',row.customer_name);renderDeliveryDates(d,row);line(d,'Artigos:',(row.products||[]).join(', '));
   const actions=element('div',undefined,'display:flex;flex-wrap:wrap;gap:8px;margin-top:12px');
   const later=element('button','Rever mais tarde'),review=element('button','Rever encomenda');for(const b of [later,review]){b.type='button';b.className='btn';}review.className='btn primary';
   later.onclick=()=>d.close();review.onclick=()=>{d.close();orderFilter='new';go('orders');render();reviewOrder(row);};
@@ -447,6 +466,12 @@
  window.ArtEssenciaCatalogCapacityInbox=Object.freeze({
   requests:()=>typeof cloudUser!=='undefined'&&cloudUser?.id===capacityOwner?capacityRecords:[],
   ready:()=>capacityReady&&typeof cloudUser!=='undefined'&&cloudUser?.id===capacityOwner,
+  requestedDeliveryDate:id=>{
+   if(!id||typeof cloudUser==='undefined'||!cloudUser?.id||cloudUser.id!==capacityOwner)return null;
+   const match=r=>r.request_id===id&&r.user_id===cloudUser.id&&isOrder(r);
+   const row=records.find(match)||(capacityReady&&capacityRecords.find(match));
+   return row?displayDay(requestedDate(row)):null;
+  },
   refresh,
   open:async id=>{try{
    const {c,user}=await client();

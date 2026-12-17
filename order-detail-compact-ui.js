@@ -140,6 +140,12 @@ function init(){
  const title=dialog?.querySelector('h2');
  if(title){title.id='orderDetailTitle';dialog.setAttribute('aria-labelledby',title.id)}
  const remembered=new Map();
+ function showCatalogPreference(field){
+  if(!field)return;
+  const requested=window.ArtEssenciaCatalogCapacityInbox?.requestedDeliveryDate?.(field.dataset.catalogRequest);
+  field.textContent='Data pretendida de entrega: '+(requested==null?'Indisponível':requested||'Não registada');
+ }
+ document.addEventListener?.('catalogInboxUpdated',()=>showCatalogPreference(root.querySelector('[data-catalog-request]')));
  function decorate(){
   if(!root.children.length||root.querySelector(':scope > .ae-order-detail-layout'))return;
   observer.disconnect();
@@ -152,8 +158,17 @@ function init(){
    if(node.classList.contains('section-title')){group={label:node.textContent.trim(),heading:node,nodes:[]};groups.push(group)}
    else if(group)group.nodes.push(node);else intro.push(node);
   }
+  const order=typeof db!=='undefined'?(db.orders||[]).find(o=>String(o.id)===id):null;
   const customer=document.createElement('div');customer.className='ae-order-detail-customer';
-  const name=document.createElement('strong'),date=document.createElement('span');name.textContent=root.querySelector('#detailClient')?.value||'Cliente';date.textContent='Entrega: '+(root.querySelector('#detailDelivery')?.value||'Por definir');customer.append(name,date);
+  const name=document.createElement('strong'),date=document.createElement('span');name.textContent=root.querySelector('#detailClient')?.value||'Cliente';
+  const delivery=root.querySelector('#detailDelivery')?.value||'Por definir';
+  customer.append(name);
+  if(order?.sourceCatalogRequestId){
+   const preference=document.createElement('span');preference.dataset.catalogRequest=order.sourceCatalogRequestId;
+   showCatalogPreference(preference);customer.append(preference);
+   date.textContent='Entrega acordada: '+delivery.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
+  }else date.textContent='Entrega: '+delivery;
+  customer.append(date);
   layout.append(...intro,customer);
   const totals=root.querySelector('.totalbox');if(totals){layout.append(totals);for(const g of groups)g.nodes=g.nodes.filter(n=>n!==totals)}
   const print=root.querySelector('button[onclick*="printOrderCompleteV12634"]');
@@ -215,7 +230,6 @@ function init(){
     details.addEventListener('toggle',()=>{const current=remembered.get(id)||new Set();if(details.open)current.add(g.label);else current.delete(g.label);remembered.set(id,current)});layout.append(details);
    }
   }
-  const order=typeof db!=='undefined'?(db.orders||[]).find(o=>String(o.id)===id):null;
   if(order&&['Pedido','Confirmada','Em produção','Produção'].includes(order.status)&&!isOrderProduced(order.id)){
    const materials=materialPreview(id,expanded.has('Materiais previstos'),open=>{const current=remembered.get(id)||new Set();if(open)current.add('Materiais previstos');else current.delete('Materiais previstos');remembered.set(id,current)});
    const products=[...layout.children].find(el=>el.dataset.section==='Produtos');if(products)products.after(materials);else layout.append(materials);

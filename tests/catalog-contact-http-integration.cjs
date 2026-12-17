@@ -59,6 +59,17 @@ async function main(){
    client_request_id:'44444444-4444-4444-8444-444444444444'}
  });
  assert.ok(oversized.status>=400,'Oversized public submission was accepted');
+ const order={...payload,kind:'order',phone:'100200300',product_ref:'',client_request_id:'55555555-5555-4555-8555-555555555555',
+  capacity_mode:'completion_v1',requested_order:{version:2,items:[{version:1,product_ref:'AE-TEST-002',quantity:1,colors:[],fragrance:'',price_mode:'fixed',unit_price:4}]}};
+ const undated=await call('/rpc/catalog_submit_order_v2',{p_payload:order});
+ assert.equal(undated.status,422,JSON.stringify(undated));
+ assert.equal(undated.data.code,'PT422');assert.equal(undated.data.details,'CATALOG_DELIVERY_DATE');
+ const dated={...order,delivery_date:new Date(Date.now()+10*86400000).toISOString().slice(0,10)};
+ const accepted=await call('/rpc/catalog_submit_order_v2',{p_payload:dated});
+ assert.equal(accepted.status,200,JSON.stringify(accepted));
+ assert.match(accepted.data,/^[a-f0-9-]{36}$/i);
+ assert.equal((await call('/rpc/catalog_submit_order_v2',{p_payload:dated})).data,accepted.data);
+ console.log('PASS: HTTP 422 for undated order, corrected submission and retry');
  console.log('PASS: HTTP RPC, UUID response, idempotency, denial of public PII, consent and size limits');
 }
 

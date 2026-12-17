@@ -72,10 +72,36 @@ test('requested delivery date and new order notice are available',()=>{
  const source=inboxSource.slice(inboxSource.indexOf(' function requestedDate('),inboxSource.indexOf(' function renderRequested('));
  const date=vm.runInNewContext(source+';requestedDate');
  assert.equal(date({personalization:{requested_delivery_date:'2027-01-15'}}),'2027-01-15');
+ assert.equal(date({event_date:'2027-02-01'}),'2027-02-01');
+ assert.equal(date({personalization:{requested_delivery_date:'2027-02-30'},event_date:'2027-02-28'}),'2027-02-28');
+ assert.equal(date({personalization:{requested_delivery_date:'2027-03-01'},event_date:'2027-02-28'}),'2027-03-01');
+ assert.equal(date({personalization:{catalogCapacityV1:{estimatedDate:'2027-01-15'}},event_date:null}),'');
+ assert.equal(date({event_date:'2027-02-29'}),'');
  assert.equal(date({}),'');
  assert.match(inboxSource,/catalogNewOrderNoticeV1/);
  assert.match(inboxSource,/noticeSeen.add\(row.request_id\)/);
  assert.match(inboxSource,/delivery.value=requestedDate\(r\)/);
+});
+
+test('preference is visible separately from a missing, earlier or later estimate',()=>{
+ const output=[],warnings=[];
+ const render=vm.runInNewContext(inboxSource.slice(inboxSource.indexOf(' function requestedDate('),inboxSource.indexOf(' function promotionOf('))+';renderDeliveryDates',{
+  line:(_,title,value)=>output.push([title,value]),element:(_,text)=>text,activeStatus:s=>s==='new'
+ });
+ const show=(event_date,capacity,status='new')=>{
+  output.length=warnings.length=0;
+  render({append:text=>warnings.push(text)},{status,event_date,personalization:{catalogCapacityV1:capacity}});
+  return output.map(x=>x[1]);
+ };
+ assert.deepEqual(show(null,{estimatedDate:'2027-01-09'}),['Não registada','09/01/2027']);
+ assert.equal(warnings.length,0);
+ assert.deepEqual(show('2027-01-08',{estimatedDate:'2027-01-09'}),['08/01/2027','09/01/2027']);
+ assert.equal(warnings.length,1);
+ assert.deepEqual(show('2027-01-10',{estimatedDate:'2027-01-09'}),['10/01/2027','09/01/2027']);
+ assert.equal(warnings.length,0);
+ assert.deepEqual(show('2027-01-08',{quote:true}),['08/01/2027','Sob consulta']);
+ assert.equal(warnings.length,0);
+ assert.deepEqual(show('2027-01-08',{}),['08/01/2027','A confirmar']);
 });
 
 test('Android WhatsApp replies explicitly target Business, not personal WhatsApp',()=>{

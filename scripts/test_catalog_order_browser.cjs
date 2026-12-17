@@ -15,10 +15,11 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    const row={request_id:request,user_id:owner,customer_name:'Cliente sintético',phone:'912345679',products:['TEST — Vela'],personalization:{intent:'order',product_ref:'TEST',requested_order:{version:1,quantity:2,colors:['Bege'],fragrance:'Baunilha',fragrance_id:'F1',price_mode:'fixed',unit_price:8.5}},status:'new',event_date:null,notes:'Duas velas de ensaio.'};
    const original={...row.personalization.requested_order,product_ref:'TEST'};
    row.personalization.catalogCapacityV1={configured:true,quote:false,estimatedDate:'2026-12-07'};
+   row.event_date='2026-12-09';row.personalization.requested_delivery_date=row.event_date;
    row.personalization.requested_order={version:2,items:[original,{...original,quantity:1,fragrance:'Lavanda',fragrance_id:''},{version:1,product_ref:'QUOTE',quantity:1,colors:[],fragrance:'',price_mode:'quote',unit_price:null}]};
    row.products=['TEST — Vela','TEST — Vela','QUOTE — Base sob consulta'];
    const info={...row,request_id:'info',customer_name:'Informação sintética',personalization:{intent:'information'}};
-   const refused={...row,request_id:'refused',customer_name:'Recusada sintética',status:'dismissed'};
+   const refused={...row,request_id:'refused',customer_name:'Recusada sintética',status:'dismissed',event_date:null,personalization:{...row.personalization,requested_delivery_date:null}};
    await page.exposeFunction('testRead',()=>[canonical?{...row,status:'converted',personalization:{...row.personalization,linked_order_id:canonical.id}}:row,info,refused]);
    await page.exposeFunction('testRpc',(name,args)=>{
     assert.equal(name,'artessencia_confirm_catalog_order_v1');assert.equal(args.p_request,request);
@@ -58,6 +59,7 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    assert.doesNotMatch(await page.locator('#catalogOrderInboxV1').innerText(),/Recusada sintética/);
    assert.match(await page.locator('#catalogDirectInboxV1').innerText(),/Informação sintética/);
    assert.doesNotMatch(await page.locator('#catalogDirectInboxV1').innerText(),/Cliente sintético/);
+   assert.doesNotMatch(await page.locator('#catalogDirectInboxV1').innerText(),/Data pretendida de entrega/);
    // Measure the real generated groups, without accessing any production service.
    const verifyActions=async group=>{
     const layout=await group.evaluate(el=>{
@@ -87,7 +89,10 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     }
     await page.setViewportSize({width,height:900});
     const notice=page.locator('#catalogNewOrderNoticeV1');await notice.waitFor();
-    assert.match(await notice.innerText(),/Conclusão estimada:[\s\S]*2026-12-07/);assert.doesNotMatch(await notice.innerText(),/Data pretendida/);
+    for(const surface of [notice,page.locator('#catalogOrderInboxV1')]){
+     assert.match(await surface.innerText(),/Data pretendida de entrega:\s*09\/12\/2026/);
+     assert.match(await surface.innerText(),/Conclusão estimada:\s*07\/12\/2026/);
+    }
     await notice.getByRole('button',{name:'Rever encomenda',exact:true}).click();
     const d=page.locator('#catalogOrderReviewV1');
     await verifyActions(d.locator('.ae-catalog-action-group'));
@@ -104,8 +109,9 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     assert.equal(await legacy.isDisabled(),false);
     await legacy.selectOption('F2');
     assert.equal(await legacy.inputValue(),'F2');
-    assert.equal(await d.getByLabel('Data de entrega acordada').inputValue(),'','Conclusão não é data de entrega');
+    assert.equal(await d.getByLabel('Data de entrega acordada').inputValue(),'2026-12-09','Sugestão inicial do cliente');
     await d.getByLabel('Data de entrega acordada').fill('2026-12-10');
+    assert.match(await d.innerText(),/Data pretendida de entrega:\s*09\/12\/2026/);
     await d.getByLabel('Meio de pagamento acordado').selectOption('MB Way');
     const submit=d.getByRole('button',{name:'Confirmar encomenda',exact:true});
     await submit.click();assert.equal(calls,0);
@@ -123,6 +129,15 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     // Exercise the real PDF generator in Chromium with the order just confirmed.
     const html=fs.readFileSync('index.html','utf8');
     const pdfSource=fs.readFileSync('order-detail-compact-ui.js','utf8');
+    await page.evaluate(()=>{
+     window.isOrderProduced=()=>false;
+     const panel=document.createElement('div');panel.id='orderDetail';panel.dataset.orderId=db.orders[0].id;
+     const day=document.createElement('input');day.id='detailDelivery';day.value=db.orders[0].delivery;panel.append(day);document.body.append(panel);
+    });
+    await page.addScriptTag({content:pdfSource});
+    const summary=page.locator('#orderDetail .ae-order-detail-customer');
+    assert.match(await summary.innerText(),/Data pretendida de entrega: 09\/12\/2026/);
+    assert.match(await summary.innerText(),/Entrega acordada: 10\/12\/2026/);
     const extract=name=>{
      const start=html.search(new RegExp('^(?:async )?function '+name+'\\(','m'));
      assert.ok(start>=0,name);
@@ -156,11 +171,13 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    }else{
     await page.getByRole('button',{name:/Confirmadas \(/}).click();
     await page.getByRole('button',{name:'Ver encomenda AS-2026-9001'}).waitFor();
+    assert.match(await page.locator('#catalogOrderInboxV1').innerText(),/Data pretendida de entrega:\s*09\/12\/2026/);
     await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
     assert.equal(await page.getByRole('button',{name:'Rever e confirmar encomenda'}).count(),0);
    }
    await page.getByRole('button',{name:/Recusadas \/ arquivadas/}).click();
    assert.match(await page.locator('#catalogOrderInboxV1').innerText(),/Recusada sintética/);
+   assert.match(await page.locator('#catalogOrderInboxV1').innerText(),/Data pretendida de entrega:\s*Não registada/);
    await verifyActions(page.locator('#catalogOrderInboxV1 .ae-catalog-action-group').first());
    assert.equal(await page.locator('#catalogOrderInboxV1').getByRole('button',{name:'Rever e confirmar encomenda'}).count(),0);
    assert.deepEqual(errors,[]);
