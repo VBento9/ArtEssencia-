@@ -15,13 +15,15 @@ begin
  insert into public.store_products(backoffice_product_id,code,name,slug,price_online,active,available,personalization) values(pid::text,'FICT-A','Artigo fictício','fict-a',99,true,true,'{"pricing":{"mode":"fixed"}}');
  insert into public.ae_promo_campaigns_v1(id,user_id,data) values(campaign,u,jsonb_build_object('start',today-1,'end',today+30,'state','active','budgetCents',100000,'perCustomer',1));
  insert into public.ae_promo_codes_v1(code,user_id,campaign_id,prize,expires,state) values(code1,u,campaign,'{"kind":"percent","value":1000}',today+30,'generated'),(code2,u,campaign,'{"kind":"percent","value":1000}',today+30,'generated');
- p:=jsonb_build_object('capacity_mode','completion_v1','name','Cliente fictício','phone','100000011','message','Pedido de teste fictício','kind','order','privacy_consent',true,'client_request_id',gen_random_uuid(),'promo_code',code1,'expected_discount',12.5,'requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(jsonb_build_object('version',1,'product_ref','FICT-A','quantity',10,'colors','[]'::jsonb,'fragrance','','price_mode','fixed','unit_price',12.5))));
+ p:=jsonb_build_object('capacity_mode','completion_v1','email','teste@example.invalid','delivery_date',today+9,'name','Cliente fictício','phone','100000011','message','Pedido de teste fictício','kind','order','privacy_consent',true,'client_request_id',gen_random_uuid(),'promo_code',code1,'expected_discount',12.5,'requested_order',jsonb_build_object('version',2,'items',jsonb_build_array(jsonb_build_object('version',1,'product_ref','FICT-A','quantity',10,'colors','[]'::jsonb,'fragrance','','price_mode','fixed','unit_price',12.5))));
  res:=public.catalog_submit_promo_order_v1(p);
  if res->>'request_id' is null then raise exception 'FAIL promotional submission %',res;end if;
  req:=(res->>'request_id')::uuid;
  if (res#>>'{promotion,subtotal}')::numeric is distinct from 125::numeric or (res#>>'{promotion,discount}')::numeric is distinct from 12.5::numeric or (res#>>'{promotion,total}')::numeric is distinct from 112.5::numeric then raise exception 'FAIL discount %',res;end if;
  select personalization into actual from public.artessencia_shop_event_requests where request_id=req and user_id=u;
  if actual#>>'{catalogCapacityV1,estimatedDate}' is distinct from (today+7)::text then raise exception 'FAIL capacity %',actual;end if;
+ if not exists(select 1 from public.artessencia_shop_event_requests where request_id=req and event_date=today+9)
+  or actual->>'requested_delivery_date' is distinct from (today+9)::text then raise exception 'FAIL requested delivery date';end if;
  if not exists(select 1 from public.ae_promo_codes_v1 where code=code1 and state='reserved' and application->>'requestId'=req::text) then raise exception 'FAIL promo reservation';end if;
  replay:=public.catalog_submit_promo_order_v1(p);
  if replay is distinct from res then raise exception 'FAIL idempotency %',replay;end if;
