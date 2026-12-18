@@ -18,13 +18,6 @@ async function checkQuoteAccess({url,key}) {
 let html = fs.readFileSync('index.html', 'utf8');
 const quoteReview = process.env.VERCEL_ENV === 'preview'
   && process.env.VERCEL_GIT_COMMIT_REF === 'fix/quote-personalization-display-20261218';
-// The short-lived receipt test can only run on this branch's protected deployment.
-const receiptTest = quoteReview
-  && /^art-essencia-[a-z0-9]+-vascobento9-4541[.]vercel[.]app$/.test(process.env.VERCEL_URL || '')
-  && (!process.env.VERCEL_GIT_PULL_REQUEST_ID || process.env.VERCEL_GIT_PULL_REQUEST_ID === '350')
-  && process.env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
-  && /^sb_publishable_[A-Za-z0-9_-]+$/.test(process.env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '')
-  && Date.now() < Date.parse('2026-12-20T12:00:00Z');
 if (process.env.VERCEL_ENV === 'preview') {
   const env = process.env;
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
@@ -59,8 +52,8 @@ if (process.env.VERCEL_ENV === 'preview') {
         '<meta name="artessencia-environment" content="'+(permitted?'isolated':'blocked')+'">')
       .replace('<div class="auth-card-v1880">','<div class="auth-card-v1880"><style>#authGateV1880 :is(.field,button){display:none!important}</style>');
     if (html.includes('ihtsonqnnlrxvorfrarl')) throw Error('Production reference in preview');
-    // The connection-only fallback stays signed out.
-    if (!receiptTest) replaceOnce('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>','');
+    // No SDK or persisted session in this connectivity-only preview.
+    replaceOnce('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>','');
     replaceOnce('setTimeout(authGateStartupV1880,250);', 'authGateShowV1880();');
     replaceOnce('class="auth-gate-v1880 hidden"','class="auth-gate-v1880"');
     if (permitted) {
@@ -104,7 +97,7 @@ for (const directory of ['.', 'security', 'promotions']) {
 // For the authorised isolated promotion preview, serve the pinned browser SDK
 // from the same origin. npm verifies the package integrity during npm pack.
 // Keep the official production artifact and other previews unchanged.
-if (receiptTest || process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
+if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
   const {execFileSync} = require('node:child_process');
   const os = require('node:os');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-preview-sdk-'));
@@ -142,11 +135,6 @@ for(const name of ['core','campaigns','order-integration']){
 if (quoteReview) {
   fs.writeFileSync('public/sw.js', "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\n"+
     "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n");
-}
-if (receiptTest) {
-  html = require('./pr350_receipt_preview.cjs')({
-    origin:isolatedProjectUrl, key:process.env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY, host:process.env.VERCEL_URL
-  });
 }
 fs.writeFileSync('public/index.html', html);
 
