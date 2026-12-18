@@ -2,15 +2,28 @@
 const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 
+// Shared by the protected preview and its build. No login, session cookies or order data.
+async function checkQuoteAccess({url,key}) {
+  const options = () => ({headers:{apikey:key},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+  const settings = await fetch(url+'/auth/v1/settings',options());
+  if (!settings.ok) throw Error();
+  const path = '/rest/v1/artessencia_shop_event_requests?select=request_id&request_id=eq.00000000-0000-4000-8000-000000000350&limit=0';
+  const orders = await fetch(url+path,options());
+  if (![401,403].includes(orders.status) || (await orders.json()).code !== '42501') throw Error();
+  return [settings.status,orders.status];
+}
+
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+const quoteReview = process.env.VERCEL_ENV === 'preview'
+  && process.env.VERCEL_GIT_COMMIT_REF === 'fix/quote-personalization-display-20261218';
 if (process.env.VERCEL_ENV === 'preview') {
   const env = process.env;
   const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
     && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const orderPromoPermitted = ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211','fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(env.VERCEL_GIT_COMMIT_REF)
+  const orderPromoPermitted = (quoteReview || ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211','fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(env.VERCEL_GIT_COMMIT_REF))
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
   const permitted = promoPermitted || orderPromoPermitted;
@@ -20,14 +33,49 @@ if (process.env.VERCEL_ENV === 'preview') {
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
   html = html.replace(marker, 'const isolatedPreviewConfig=' + JSON.stringify(config) + ';');
-  // Change only the preview artefact. Do not change the production login flow.
   const replaceOnce = (source, replacement) => {
     if (html.split(source).length !== 2) throw Error('Missing unique preview login marker');
     html = html.replace(source, replacement);
   };
+  if (quoteReview) {
+    // Limit this connectivity check to the test project. Do not accept credentials or sync.
+    const host = new URL(isolatedProjectUrl);
+    const policy = permitted
+      ? 'connect-src '+host.origin+'/auth/v1/settings '+host.origin+'/rest/v1/artessencia_shop_event_requests'
+      : "connect-src 'none'";
+    const fallback = /const ARTESSENCIA_SUPABASE_V1421=\{[^\n]*?\};/;
+    if (!fallback.test(html)) throw Error('Missing Cloud defaults');
+    html = html.replace(fallback,'const ARTESSENCIA_SUPABASE_V1421='+JSON.stringify({...config,projectRef:host.hostname.split('.')[0]})+';')
+      .replaceAll('ihtsonqnnlrxvorfrarl.supabase.co',host.hostname)
+      .replace(/<head\b[^>]*>/i, tag=>tag+'<meta http-equiv="Content-Security-Policy" content="'+policy+
+        "; form-action 'none'; img-src 'self' data: blob: "+host.origin+'/storage/v1/object/public/">'+
+        '<meta name="artessencia-environment" content="'+(permitted?'isolated':'blocked')+'">')
+      .replace('<div class="auth-card-v1880">','<div class="auth-card-v1880"><style>#authGateV1880 :is(.field,button){display:none!important}</style>');
+    if (html.includes('ihtsonqnnlrxvorfrarl')) throw Error('Production reference in preview');
+    // No SDK or persisted session in this connectivity-only preview.
+    replaceOnce('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>','');
+    replaceOnce('setTimeout(authGateStartupV1880,250);', 'authGateShowV1880();');
+    replaceOnce('class="auth-gate-v1880 hidden"','class="auth-gate-v1880"');
+    if (permitted) {
+      replaceOnce('</head>\n<body>',`<script>
+        document.addEventListener('DOMContentLoaded',async function(){
+          const label=document.getElementById('quotePreviewStatus');
+          try{
+            await (${checkQuoteAccess.toString()})(isolatedPreviewConfig);
+            label.textContent='Ligação ao ambiente de ensaio confirmada. O acesso anónimo aos pedidos foi recusado.';
+          }catch{ label.textContent='Não foi possível confirmar a ligação e as permissões de ensaio.'; }
+        },{once:true});
+      </script></head>\n<body>`);
+      if (env.VERCEL === '1') checkQuoteAccess(config).then(([auth,orders])=>{
+        console.log('PR350 PASS: isolated settings HTTP '+auth+', anonymous requests HTTP '+orders+' (42501)');
+      }).catch(()=>{console.error('PR350 isolated read check failed');process.exitCode=1;});
+    }
+  }
+  // Change only the preview artefact. Do not change the production login flow.
   replaceOnce('<h1>Iniciar sessão</h1>','<h1>Ambiente de ensaio</h1>');
   replaceOnce('<p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p>', permitted
-    ? '<p>Utiliza a conta de teste ArtEssencia, independente da aplicação instalada. A palavra-passe de produção não é aceite automaticamente neste ambiente.</p>'
+    ? quoteReview ? '<p>Ensaio de leitura. O início de sessão e os envios estão desativados.</p><p id="quotePreviewStatus" role="status">A verificar a ligação…</p>'
+      : '<p>Utiliza a conta de teste ArtEssencia, independente da aplicação instalada. A palavra-passe de produção não é aceite automaticamente neste ambiente.</p>'
     : '<p>Configuração de ensaio indisponível. Não introduzas credenciais da aplicação instalada.</p>');
   replaceOnce("cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');",
     "cloudUser=null;authGateShowV1880(error?.code==='invalid_credentials'?'Credenciais da conta de ensaio recusadas. Confirma a conta de teste.':navigator.onLine===false?'Sem ligação à internet.':error?.status===429?'Demasiadas tentativas. Tenta novamente mais tarde.':'Não foi possível validar a conta de ensaio. Confirma a ligação e a configuração.');");
@@ -83,6 +131,10 @@ for(const name of ['core','campaigns','order-integration']){
  const source=fs.readFileSync('promotions/'+name+'.js','utf8');
  if(html.split(tag).length!==2||!source.trim()||/<\/script/i.test(source))throw Error('Invalid promotion module: '+name);
  html=html.replace(tag,()=>'<script>\n'+source+'\n</script>');
+}
+if (quoteReview) {
+  fs.writeFileSync('public/sw.js', "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\n"+
+    "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n");
 }
 fs.writeFileSync('public/index.html', html);
 
