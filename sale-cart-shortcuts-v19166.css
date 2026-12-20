@@ -50,3 +50,17 @@
  #sale .sale-cart-shortcut-v19166 .sale-cart-open-v19166{font-size:12px;min-width:120px}
  #sale .sale-cart-nav-v19166 .btn{flex:1 1 130px}
 }
+
+#sale :is(#aeManualResumeV1,#aeManualHintV1)[hidden]{display:none!important}
+#sale #aeManualResumeV1,#sale #aeManualHintV1{
+ background:#edf5ef;border:1px solid #cddfd2;color:#234c3a;border-radius:14px;
+ font-size:15px;line-height:1.45;margin:12px 0;padding:16px;overflow-wrap:anywhere;scroll-margin-block:86px
+}
+#sale #aeManualResumeV1 h2{margin:0;font-size:19px;font-weight:700;line-height:1.3;color:#264933}
+#sale #aeManualResumeV1 p{margin:7px 0;font-size:14px;line-height:1.45}
+#sale #aeManualSummaryV1{font-weight:700}
+#sale #aeManualResumeV1 div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:14px}
+#sale #aeManualResumeV1 button{font-size:14px;line-height:1.3;min-height:46px;white-space:normal;padding:11px 14px}
+#sale #aeManualHintV1{padding:10px 14px;font-size:14px}
+#sale #aeManualHintV1.is-warning{background:#ffefdf;border-color:#dbbe9b;color:#69381c}
+@media(max-width:370px){#sale #aeManualResumeV1 .btn{width:100%}}

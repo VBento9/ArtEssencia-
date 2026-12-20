@@ -39,7 +39,7 @@ async function customerOrderPdf(order){
    }
    headingY+=35;
   }
-  ctx.font='bold 24px Arial';ctx.fillText('Produto',70,headingY);ctx.textAlign='right';ctx.fillText('Qtd.',760,headingY);ctx.fillText('Preço un.',960,headingY);ctx.fillText('Total',1170,headingY);ctx.textAlign='left';
+  ctx.font='bold 24px Arial';ctx.fillText('Produto',70,headingY);ctx.textAlign='right';ctx.fillText('Qtd.',760,headingY);ctx.fillText('Preço unitário',960,headingY);ctx.fillText('Total',1170,headingY);ctx.textAlign='left';
   ctx.font='26px Arial';y=headingY+70;
  }
  async function finishPage(){
@@ -114,7 +114,7 @@ function materialPreview(orderId,expanded,onToggle){
     const st=stockByName(name),rawStock=st?.qty,stock=Number(rawStock),reserved=Number(commitments[name]||0);
     const valid=!!st&&rawStock!==null&&rawStock!==undefined&&String(rawStock).trim()!==''&&Number.isFinite(stock)&&stock>=0&&Number.isFinite(reserved)&&reserved>=0;
     const available=valid?Math.max(0,stock-reserved):null,shortage=valid?Math.max(0,qty-available):null;
-    const unit=String(st?.unit||''),fmt=n=>productionFmtQtyV12632(n)+(unit?' '+unit:' · unidade por confirmar');
+    const unit=displayUnitV1(st?.unit),fmt=n=>productionFmtQtyV12632(n)+(unit?' '+unit:' · unidade por confirmar');
     const row=node('section','','ae-material-row');row.append(node('strong',name));
     const values=node('dl','','ae-material-values');
     for(const [label,value] of [['Necessário',fmt(qty)],['Em stock',valid?fmt(stock):'Não confirmado'],['Outros compromissos',valid?fmt(reserved):'—'],['Disponível',valid?fmt(available):'—']]){
@@ -140,12 +140,6 @@ function init(){
  const title=dialog?.querySelector('h2');
  if(title){title.id='orderDetailTitle';dialog.setAttribute('aria-labelledby',title.id)}
  const remembered=new Map();
- function showCatalogPreference(field){
-  if(!field)return;
-  const requested=window.ArtEssenciaCatalogCapacityInbox?.requestedDeliveryDate?.(field.dataset.catalogRequest);
-  field.textContent='Data pretendida de entrega: '+(requested==null?'Indisponível':requested||'Não registada');
- }
- document.addEventListener?.('catalogInboxUpdated',()=>showCatalogPreference(root.querySelector('[data-catalog-request]')));
  function decorate(){
   if(!root.children.length||root.querySelector(':scope > .ae-order-detail-layout'))return;
   observer.disconnect();
@@ -159,20 +153,11 @@ function init(){
    else if(group)group.nodes.push(node);else intro.push(node);
   }
   const order=typeof db!=='undefined'?(db.orders||[]).find(o=>String(o.id)===id):null;
-  const customer=document.createElement('div');customer.className='ae-order-detail-customer';
-  const name=document.createElement('strong'),date=document.createElement('span');name.textContent=root.querySelector('#detailClient')?.value||'Cliente';
-  const delivery=root.querySelector('#detailDelivery')?.value||'Por definir';
-  customer.append(name);
-  if(order?.sourceCatalogRequestId){
-   const preference=document.createElement('span');preference.dataset.catalogRequest=order.sourceCatalogRequestId;
-   showCatalogPreference(preference);customer.append(preference);
-   date.textContent='Entrega acordada: '+delivery.replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
-  }else date.textContent='Entrega: '+delivery;
-  customer.append(date);
-  layout.append(...intro,customer);
+  const pending=!!order?.promoReconciliationPending?.newOrder;
+  layout.append(...intro);
   const totals=root.querySelector('.totalbox');if(totals){layout.append(totals);for(const g of groups)g.nodes=g.nodes.filter(n=>n!==totals)}
   const print=root.querySelector('button[onclick*="printOrderCompleteV12634"]');
-  if(print){
+  if(print&&!pending){
    const toolbar=document.createElement('div');toolbar.className='ae-order-detail-tools';const customerPdf=document.createElement('button');customerPdf.type='button';customerPdf.className='btn primary';
    customerPdf.textContent='PDF para o cliente';
    const hint=document.createElement('small');hint.className='muted';
@@ -221,11 +206,12 @@ function init(){
   const priority=['Fluxo da encomenda','Produtos','Conjuntos Temáticos','Aviso de levantamento','Códigos promocionais e vouchers','Entrega e pagamento','Saldo após entrega','Conclusão'];
   const ordered=[...priority.map(label=>groups.find(g=>g.label===label)).filter(Boolean),...groups.filter(g=>!priority.includes(g.label))];
   for(const g of ordered){
+   if(pending&&['Fluxo da encomenda','Anulação / eliminação','Códigos promocionais e vouchers'].includes(g.label))continue;
    if(priority.includes(g.label)){
     const section=document.createElement('section');section.className='ae-order-detail-primary';section.dataset.section=g.label;section.append(...(g.heading?[g.heading]:[]),...g.nodes);layout.append(section);
    }else{
     const details=document.createElement('details'),summary=document.createElement('summary');details.className='ae-order-detail-section';details.dataset.section=g.label;
-    const label=g.label==='Dados da encomenda'?'Editar dados e notas':g.label;
+    const label=g.label==='Dados da encomenda'?(pending?'Dados e notas':'Editar dados e notas'):g.label;
     summary.textContent=label;details.append(summary,...g.nodes);details.open=expanded.has(g.label);
     details.addEventListener('toggle',()=>{const current=remembered.get(id)||new Set();if(details.open)current.add(g.label);else current.delete(g.label);remembered.set(id,current)});layout.append(details);
    }
@@ -235,6 +221,14 @@ function init(){
    const products=[...layout.children].find(el=>el.dataset.section==='Produtos');if(products)products.after(materials);else layout.append(materials);
   }
   // Histórico de estados and Anulação / eliminação remain available, collapsed by default.
+  if(pending){
+   // Os valores ainda são provisórios. Manter a consulta, sem lançar outra
+   // entrada, alterar o pedido enviado ou gerar um PDF para o cliente.
+   for(const el of layout.querySelectorAll('input,textarea,select,button')){
+    if(el.closest('.order-sync-notice'))continue;
+    el.disabled=true;if(el.tagName==='BUTTON')el.hidden=true;
+   }
+  }
   root.replaceChildren(layout);observer.observe(root,{childList:true});
  }
  const observer=new MutationObserver(decorate);observer.observe(root,{childList:true});decorate();

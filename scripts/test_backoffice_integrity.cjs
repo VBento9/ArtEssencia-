@@ -28,7 +28,7 @@ function fixture(){
  const quota=Object.assign(new Error('quota'),{code:22,name:'QuotaExceededError'});
  const old={clients:[{id:'one',name:'Original'}],products:[],orders:[],quotes:[]};
  const noop=()=>{},no=()=>false,meta=[];
- const c={db:structuredClone(old),cloudBusy:false,cloudUser:{id:'fixture'},cloudApplying:false,cloudPushPending:false,
+ const c={db:structuredClone(old),cloudBusy:false,cloudUser:{id:'fixture'},cloudClient:{},cloudReadErrorV1:null,cloudApplying:false,cloudPushPending:false,
   productionBlockedV1926:no,cloudMeta:()=>({}),hasPendingProductEditsV19102:no,cloudLocalChangedMsV1739:()=>0,
   localStorage:{getItem:()=>null,setItem(){throw quota}},KEY:'db',REL_DIRTY:'dirty',REL_TABLES:{clients:'clients'},
   renderCloudUI:noop,relFetchAll:async table=>table==='clients'?[{id:'rid',data:{id:'one',name:'Remote'}}]:[],
@@ -39,12 +39,13 @@ function fixture(){
  vm.createContext(c);
  const start=html.indexOf('async function relationalHydrateCore(');
  vm.runInContext(html.slice(start,html.indexOf("document.addEventListener('input'",start))+'\n'+
+  html.slice(html.indexOf('function noteCloudReadErrorV1('),html.indexOf('async function cloudPullNow('))+'\n'+
   html.split('\n').find(l=>l.startsWith('function cloudErrText('))+'\n'+
   html.slice(html.indexOf('async function hydrateOperationalCloudStartupV1755('),html.indexOf('function cloudLocalChangedMsV1739(')),c);
  assert.equal(await c.relationalHydrateCore(true),false);
  assert.match(c.cloudValidationFailureV19131,/Sem espaço local/);
  assert.equal(JSON.stringify(c.db),JSON.stringify(old));
- assert.equal(meta.length,1);assert.equal(meta[0].verified,false);assert.equal(c.cloudApplying,false);
+ assert.equal(meta.length,2);assert.equal(meta[0].localOwnerV1,c.cloudUser.id);assert.equal(meta[1].verified,false);assert.equal(c.cloudReadErrorV1.message,c.cloudValidationFailureV19131);assert.equal(c.cloudApplying,false);
  await assert.rejects(c.hydrateOperationalCloudStartupV1755(c.cloudUser),{code:22});
  console.log('PASS: incomplete Cloud download cannot confirm sync or mutate prior client data on quota failure.');
 })().catch(e=>{console.error(e);process.exitCode=1});

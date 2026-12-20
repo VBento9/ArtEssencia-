@@ -22,7 +22,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   });
   await page.locator('#production button[onclick="consumeProduction()"]').click();
   const confirmation=page.getByRole('dialog',{name:'Confirmar produção realizada'});
-  assert.equal(await confirmation.locator('[data-delivery]').innerText(),'2026-10-25');
+  assert.equal(await confirmation.locator('[data-delivery]').innerText(),'25/10/2026');
   await confirmation.getByLabel('Data real de produção').fill('2026-10-24');
   assert.equal(await page.evaluate(()=>rpcCalls.length),0);
   await confirmation.getByRole('button',{name:'Confirmar produção',exact:true}).click();

@@ -52,7 +52,10 @@
    if(o.voidedAt&&o.readyRestocked===true)event(o.voidedAt,'in',l.qty,null,o.id);
   }
   events.sort((a,b)=>a.t-b.t||a.sequence-b.sequence);
-  for(let i=1;i<events.length;i++)if(events[i].t===events[i-1].t&&events[i].kind!==events[i-1].kind)uncertain=true;
+  // Mesma regra da função FIFO do servidor. Duas entradas simultâneas
+  // (por exemplo, uma peça e a oferta repostas juntas) não têm ordem certa.
+  for(let i=1;i<events.length;i++)if(events[i].t===events[i-1].t&&
+   (events[i].kind==='in'||events[i-1].kind==='in'))uncertain=true;
   for(const e of events){
    if(e.kind==='in'){lots.push({id:e.id,qty:e.qty,unitCost:e.unitCost,snapshot:e.snapshot});continue;}
    let left=e.qty;
@@ -105,20 +108,29 @@
   const stock=inventory(db.productionRuns,db.orders);
   const products=new Map((db.products||[]).map(p=>[p.code,p])),names=new Map(),used=new Map();
   for(const r of db.productionRuns||[])if(r.kind==='ready_stock')for(const p of r.products||[])if(p.name)names.set(p.code,p.name);
-  const selected=new Map();
+  const selected=new Map(),assignments=new Map();
   for(const shop of shops)for(const item of shop.items){
    if(!Number.isSafeInteger(item.qty)||item.qty<1)throw Error('Distribuição inválida. Verifica as quantidades guardadas.');
    used.set(item.code,(used.get(item.code)||0)+item.qty);
+   if(!assignments.has(item.code))assignments.set(item.code,[]);
+   assignments.get(item.code).push({shop,item});
    if(shop.id===id)selected.set(item.code,item);
   }
   return [...new Set([...stock.keys(),...used.keys()])].map(code=>{
    const p=products.get(code),balance=stock.get(code)||{},current=selected.get(code);
    const available=Math.max(0,balance.available||0),assigned=used.get(code)||0,qty=current?.qty||0;
    const signature=[balance.sold||0,balance.adjusted||0,balance.damagedReturns||0].join('/');
+   // O total geral é conhecido após uma quebra. Só a conferência das
+   // lojas distingue uma peça perdida na loja de uma peça sem local.
+   const seen=new Set(),pending=new Map();
+   for(const {shop,item} of assignments.get(code)||[]){
+    if(item.signature!==signature||seen.has(shop.id))pending.set(shop.id,shop.name);
+    seen.add(shop.id);
+   }
    const price=p?.price;
    const cents=price!=null&&String(price).trim()!==''&&Number.isFinite(+price)&&+price>=0?Math.round(+price*100):null;
-   return {code,name:p?.name||names.get(code)||code,cents,available,assigned,qty,signature,
-    max:Math.max(0,available-assigned+qty),review:!!current&&current.signature!==signature};
+   return {code,name:p?.name||names.get(code)||code,cents,available,assigned,qty,signature,pendingShops:[...pending.values()],
+    max:Math.max(0,available-assigned+qty),review:pending.has(id)};
   }).filter(r=>r.available||r.assigned).sort((a,b)=>a.name.localeCompare(b.name,'pt'));
  }
  function editShop(db,shops,id,name,values,consignment=false){
@@ -133,12 +145,67 @@
   }
   return [...shops.filter(s=>s.id!==id),{id,name,items,consignment}].sort((a,b)=>a.name.localeCompare(b.name,'pt'));
  }
+ // Mudar a distribuição em memória uma única vez. Não recalcular a contagem de outras fichas.
+ function transferStock(db,shops,code,from,to,qty){
+  if(!Number.isSafeInteger(qty)||qty<1)throw Error('Indica um número inteiro de unidades, a partir de 1.');
+  if(!from||!to||from===to||[from,to].some(id=>id!=='free'&&shops.filter(s=>s.id===id).length!==1))
+   throw Error('Escolhe locais de origem e destino diferentes.');
+  const row=shopRows(db,shops,from).find(r=>r.code===code);
+  if(!row||row.assigned>row.available)throw Error('Revê a distribuição deste artigo.');
+  for(const s of shops){
+   const matches=s.items.filter(i=>i.code===code);
+   if(matches.length>1||matches.some(i=>i.signature!==row.signature))
+    throw Error('Confirma a contagem de '+row.name+' em '+s.name+' antes de transferir.');
+  }
+  const units=id=>id==='free'?row.available-row.assigned:shops.find(s=>s.id===id).items.find(i=>i.code===code)?.qty||0;
+  const origin=units(from),destination=units(to);
+  if(qty>origin)throw Error('Só há '+origin+' un. na origem. Revê a quantidade.');
+  const next=shops.map(s=>{
+   if(s.id!==from&&s.id!==to)return s;
+   const n=s.id===from?origin-qty:destination+qty;
+   const items=s.items.filter(i=>i.code!==code);
+   if(n)items.push({...s.items.find(i=>i.code===code),code,qty:n,signature:row.signature});
+   return {...s,items};
+  });
+  return {next,origin,destination,total:row.available,name:row.name};
+ }
+ // O produto pago e a oferta podem sair da mesma referência. O servidor
+ // confirma novamente a contagem na transação que regista a venda.
+ function saleLocations(db,shops,lines){
+  if(!shops?.length||!lines.length)return [];
+  const ready=inventory(db.productionRuns,db.orders),wanted=new Map();
+  for(const line of lines){
+   if(!ready.has(line.code))continue;
+   const qty=(wanted.get(line.code)||0)+line.qty;
+   if(!Number.isSafeInteger(qty)||qty<1)throw Error('Confirma a quantidade de '+line.name+'.');
+   wanted.set(line.code,qty);
+  }
+  if(!wanted.size)return [];
+  const rows=new Map(shopRows(db,shops,'all').map(r=>[r.code,r]));
+  return Array.from(wanted,([code,qty])=>{
+   const row=rows.get(code),name=row?.name||code;
+   const options=[],ids=new Set(['free','all','new','']);
+   let review=!row||row.assigned>row.available;
+   for(const shop of shops){
+    const items=shop.items.filter(i=>i.code===code);
+    if(ids.has(shop.id)||!shop.id||items.length>1||items.some(i=>i.signature!==row?.signature))review=true;
+    ids.add(shop.id);
+    if(items.length)options.push({id:shop.id,name:shop.name,available:items[0].qty,consignment:shop.consignment===true});
+   }
+   if(row&&row.available>row.assigned)options.push({id:'free',name:'Por distribuir',available:row.available-row.assigned});
+   const error=review?'Confirma a contagem em Produtos acabados → Lojas e PDF.':
+    !options.some(o=>o.available>=qty)?'Nenhum local tem '+qty+' un. Reduz a quantidade ou transfere primeiro as peças.':'';
+   return {code,name,qty,options:review?[]:options,error};
+  });
+ }
+ function reviewMessage(row){return 'Confirma a contagem de '+row.name+' em '+row.pendingShops.join(', ')+'.'}
  function stockReport(db,shops,id,prices){
   const shop=shops.find(s=>s.id===id);
   if(!shop&&id!=='all'&&id!=='free')throw Error('Guarda a loja antes de gerar o PDF.');
   const rows=[];let units=0,total=0;
   for(const row of shopRows(db,shops,id)){
    if(id!=='all'&&row.assigned>row.available&&(row.qty||id==='free'))throw Error('Revê a distribuição de '+row.name+'. Há mais peças distribuídas do que disponíveis.');
+   if(id==='free'&&row.pendingShops.length)throw Error(reviewMessage(row));
    if(shop&&row.review)throw Error('O stock mudou. Confirma as quantidades desta loja e guarda novamente.');
    const qty=id==='all'?row.available:id==='free'?row.available-row.assigned:row.qty;
    if(!qty)continue;
@@ -180,7 +247,7 @@
    line(36,y,rows.length+(rows.length===1?' referência':' referências')+'  /  '+units+(units===1?' unidade':' unidades'),10,false,muted);
    if(prices)line(360,y,'Total a PVP   '+money(total),11,true,green,198);
    y-=34;rect(36,y,523,24,green);
-   for(const [x,t] of [[45,'Referência'],[150,'Produto'],[prices?350:493,'Qtd.'],...(prices?[[397,'PVP un.'],[475,'Subtotal']]:[])])line(x,y+8,t,9,true,'1 1 1 rg');
+   for(const [x,t] of [[45,'Referência'],[150,'Produto'],[prices?350:493,'Qtd.'],...(prices?[[397,'PVP unitário'],[475,'Valor total']]:[])])line(x,y+8,t,9,true,'1 1 1 rg');
   }
   start();
   rows.forEach((r,i)=>{
@@ -196,7 +263,7 @@
      if(b[offset+n])line(150,y-16-n*13,b[offset+n],10,false,ink,prices?189:332);
     }
     if(!offset){
-     line(prices?350:493,y-16,String(r.qty),10,true,ink,42);
+     line(prices?350:493,y-16,r.qty.toLocaleString('pt-PT')+' un.',10,true,ink,42);
      if(prices){line(397,y-16,money(r.cents),9,false,ink,73);line(475,y-16,money(r.cents*r.qty),9,true,ink,80)}
     }
     y-=height;offset+=length;
@@ -218,7 +285,8 @@
   out+='xref\n0 '+objects.length+'\n'+xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+out.length+'\n%%EOF';
   return new Blob([out],{type:'application/pdf'});
  }
- if(typeof module!=='undefined'&&module.exports){module.exports={shopRows,editShop,stockReport,inventoryPDF,inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost};return}
+ if(typeof module!=='undefined'&&module.exports){module.exports={shopRows,editShop,transferStock,saleLocations,stockReport,inventoryPDF,inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost};return}
+ window.readySaleLocationsV1=lines=>saleLocations(db,db.settings?.readyShopsV1,lines);
  window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);
  window.readyStockValuationV20261202=code=>fifoValuation(db.productionRuns,db.orders,code);
  window.readyStockSaleCostV20261202=(code,qty)=>allocateSaleCost(window.readyStockValuationV20261202(code),qty);
@@ -228,11 +296,63 @@
  const selected=()=> (db.products||[]).find(p=>p.code===el('readyProduct').value&&productUsableV1803(p));
  const qty=()=>Number(el('readyQty').value);
  const mode=()=>el('readyMode').value;
+ // A contagem depende das encomendas e dos movimentos. Uma leitura parcial
+ // não permite inferir quantas peças podem ser vendidas ou transferidas.
+ let refreshing=false,resumeShops;
+ const unconfirmed=()=>refreshing||!!window.aeStockReadPendingV1?.();
+ function syncAccess(){
+  const body=dialog.querySelector('.ready-body'),notice=el('readySyncNotice');
+  const blocked=unconfirmed(),resume=body.hidden&&!blocked;
+  body.hidden=blocked;notice.hidden=!blocked;
+  if(blocked){
+   for(const id of ['readySubmit','rsMove','rsSave','rsPdf'])el(id).disabled=true;
+   dialog.scrollTop=0;return;
+  }
+  if(!resume)return;
+  renderOptions();
+  if(!el('readyInventory').hidden)renderList();
+  if(!el('readyShops').hidden)resumeShops();
+ }
+ function mountSync(){
+  const notice=document.createElement('section');
+  notice.id='readySyncNotice';notice.className='card';notice.hidden=true;
+  notice.innerHTML='<h3>Stock por confirmar</h3><p role="status">Faltam dados para confirmar as quantidades. Atualiza antes de mover peças, guardar uma contagem ou gerar o PDF.</p><button class="btn primary" type="button" id="readyRetryStock">Atualizar disponibilidade</button>';
+  dialog.append(notice);
+  const button=el('readyRetryStock'),message=notice.querySelector('p');
+  button.onclick=async()=>{
+   if(refreshing||busy||!auth()||!window.aeStockReadPendingV1?.())return;
+   refreshing=true;button.disabled=true;button.textContent='A atualizar…';
+   try{await cloudPullNow(false,{verifyStock:true})}
+   catch{/* A leitura incompleta mantém o aviso e as ações protegidas. */}
+   finally{
+    refreshing=false;button.disabled=false;button.textContent='Atualizar disponibilidade';
+    if(dialog.open&&auth()){
+     syncAccess();
+     if(unconfirmed())message.textContent='Não foi possível confirmar o stock. Verifica a ligação e tenta novamente.';
+    }
+   }
+  };
+  window.addEventListener('ae-stock-read-change',()=>{if(dialog.open)syncAccess()});
+ }
  function mountShops(){
   const section=document.createElement('section');section.id='readyShops';section.hidden=true;
   section.innerHTML=`
    <h3>Inventário por loja</h3>
    <div class="rs-pick"><label>Local<select id="rsLocation"></select></label><button type="button" class="btn" id="rsNew">+ Nova loja</button></div>
+   <details id="rsTransfer">
+    <summary>Transferir peças entre locais</summary>
+    <label>Produto acabado<select id="rsProduct"></select></label>
+    <div class="rs-places">
+     <label>Origem<select id="rsFrom"></select></label>
+     <label>Destino<select id="rsTo"></select></label>
+    </div>
+    <label>Quantidade (un.)<input type="number" id="rsQty" inputmode="numeric" min="1" step="1" aria-describedby="rsEffect"></label>
+    <div id="rsEffect" role="status"></div>
+    <div class="rs-buttons ae-edit-actions">
+     <button type="button" id="rsCancel" class="btn">Cancelar</button>
+     <button type="button" id="rsMove" class="btn primary" disabled>Confirmar transferência</button>
+    </div>
+   </details>
    <div id="rsEdit">
     <label>Nome da loja / ponto de venda<input id="rsName" maxlength="60" placeholder="Ex. Estúdio do Fundão"></label>
     <label class="ready-confirm"><input type="checkbox" id="rsConsign"> À consignação</label>
@@ -249,12 +369,13 @@
    <div id="rsRows"></div>`;
   el('readyInventory').after(section);
   const shops=()=>db.settings?.readyShopsV1||[];
-  const msg=t=>{el('rsMessage').textContent=t};
+  const msg=(t,saved=false)=>{el('rsMessage').textContent=t;el('rsMessage').dataset.saved=String(saved)};
   let id='all',base='',rows=[],inputs=[],dirty=false;
   const editing=()=>id!=='all'&&id!=='free';
   const values=()=>new Map(inputs.map(({item,input})=>[item.code,input.value===''&&!input.validity.badInput?0:input.valueAsNumber]));
   const stamp=()=>JSON.stringify([shops(),shopRows(db,shops(),id)]);
-  const canLeave=()=>!dirty||confirm('Descartar as alterações não guardadas desta loja?');
+  const hasMove=()=>!!el('rsQty').value||el('rsQty').validity.badInput;
+  const canLeave=()=>!(dirty||hasMove())||confirm('Descartar as alterações por guardar no inventário?');
   const filter=()=>{
    const q=el('rsSearch').value.toLocaleLowerCase('pt').trim();
    for(const node of el('rsRows').children)node.hidden=!node.dataset.label.includes(q)
@@ -267,10 +388,19 @@
     if(qty&&r.cents===null)missing=true;
     n+=qty;value+=qty*r.cents;
    }
-   el('rsTotal').textContent=invalid?'Revê as quantidades':n+(n===1?' unidade':' unidades')+(el('rsPrices').checked?(missing?' · PVP em falta':' · '+euro(value/100)+' a PVP'):'');
-   el('rsPdf').disabled=dirty||invalid||!n||!!(editing()&&rows.some(r=>r.review));
+   const pending=id==='free'&&rows.some(r=>r.pendingShops.length);
+   el('rsTotal').textContent=invalid?'Revê as quantidades':pending?'Contagem por confirmar':n+(n===1?' unidade':' unidades')+(el('rsPrices').checked?(missing?' · PVP em falta':' · '+euro(value/100)+' a PVP'):'');
+   el('rsPdf').disabled=dirty||invalid||pending||!n||!!(editing()&&rows.some(r=>r.review));
   }
-  function changed(){dirty=true;msg('Guarda a loja antes de gerar o PDF.');total()}
+  function changed(){
+   dirty=true;
+   msg(hasMove()?'Cancela primeiro a transferência por guardar.':'Guarda a loja antes de gerar o PDF ou transferir peças.');
+   for(const {item,input} of inputs){
+    const invalid=!input.validity.valid;input.setAttribute('aria-invalid',String(invalid));
+    input.parentElement.firstChild.textContent=invalid?'0 a '+item.max+' un.':'Máx. '+item.max+' un.';
+   }
+   total();previewTransfer();
+  }
   function load(next){
    id=next;dirty=false;inputs=[];base=stamp();rows=shopRows(db,shops(),id);
    const shop=shops().find(s=>s.id===id),pick=el('rsLocation'),host=el('rsRows');
@@ -278,43 +408,101 @@
    for(const s of shops())pick.add(new Option(s.name,s.id));
    if(id==='new')pick.add(new Option('Nova loja','new'));
    pick.value=id;el('rsName').value=shop?.name||'';el('rsConsign').checked=!!shop?.consignment;
+   el('rsTransfer').hidden=id==='new'||!shops().length||!rows.length;
+   el('rsTransfer').open=false;el('rsQty').value='';
+   el('rsProduct').replaceChildren(new Option('Escolher produto',''),...rows.map(r=>new Option(r.name+' · '+r.code,r.code)));
+   for(const select of [el('rsFrom'),el('rsTo')]){
+    select.replaceChildren(new Option('Por distribuir','free'),...shops().map(s=>new Option(s.name,s.id)));
+   }
+   el('rsFrom').value=shop?.id||'free';
+   el('rsTo').value=shop?'free':shops()[0]?.id||'free';
+   previewTransfer();
    el('rsSearch').value='';el('rsEdit').hidden=el('rsSave').hidden=!editing();
    host.replaceChildren();let excess=false,review=false;
    for(const item of rows){
     const here=editing()?item.qty:id==='all'?item.available:item.available-item.assigned;
-    if(!editing()&&here===0&&item.available>=item.assigned)continue;
+    const pending=!editing()&&(item.pendingShops.length>0||item.assigned>item.available);
+    if(!editing()&&here===0&&!pending)continue;
     const node=document.createElement('div'),info=document.createElement('div'),name=document.createElement('strong'),meta=document.createElement('small');
     node.className='rs-line';node.dataset.label=(item.name+' '+item.code).toLocaleLowerCase('pt');
     name.textContent=item.name;
-    meta.textContent=item.code+' · '+(item.cents===null?'Sem PVP':euro(item.cents/100))+' · '+item.available+' em stock';
+    meta.textContent=item.code+' · '+(item.cents===null?'Sem PVP':euro(item.cents/100))+' · '+item.available+' un. em stock';
     info.append(name,meta);node.append(info);
     const alert=document.createElement('small');
     if(item.assigned>item.available){
      alert.textContent='Excesso de '+(item.assigned-item.available)+' un. · '+shops().filter(s=>s.items.some(x=>x.code===item.code)).map(s=>s.name).join(', ');
      excess=true
-    }else if(item.review){alert.textContent='Movimento de stock · confirma a contagem';review=true}
+    }else if(pending){alert.textContent='Confirma a contagem em '+item.pendingShops.join(', ')+'.';review=true}
+    else if(item.review){alert.textContent='Movimento de stock · confirma a contagem';review=true}
     if(alert.textContent){alert.className='rs-alert';info.append(alert)}
     if(editing()){
      const label=document.createElement('label'),input=document.createElement('input');
-     label.textContent='Máx. '+item.max;input.type='number';input.inputMode='numeric';input.min='0';input.max=String(item.max);input.step='1';input.value=String(item.qty);
+     label.textContent='Máx. '+item.max+' un.';input.type='number';input.inputMode='numeric';input.min='0';input.max=String(item.max);input.step='1';input.value=String(item.qty);
      input.setAttribute('aria-label',item.name+' · unidades na loja');input.oninput=changed;
      inputs.push({input,item});label.append(input);node.append(label)
     }else{
-     const amount=document.createElement('b');amount.textContent=Math.max(0,here)+' un.';node.append(amount);
-     const distribution=shops().flatMap(s=>s.items.filter(i=>i.code===item.code).map(i=>s.name+' · '+i.qty));
-     if(id==='all'&&distribution.length){const where=document.createElement('small');where.textContent=distribution.join(' / ')+' / Por distribuir · '+Math.max(0,item.available-item.assigned);info.append(where)}
+     const amount=document.createElement('b');amount.textContent=id==='free'&&pending?'Por rever':Math.max(0,here)+' un.';node.append(amount);
+     if(id==='all'&&!pending){
+      const distribution=shops().flatMap(s=>s.items.filter(i=>i.code===item.code).map(i=>s.name+' · '+i.qty+' un.'+(s.consignment?' à consignação':'')));
+      if(distribution.length){const where=document.createElement('small');where.textContent=distribution.join(' / ')+' / Por distribuir · '+(item.available-item.assigned)+' un.';info.append(where)}
+     }
     }
     host.append(node)
    }
    if(!host.childElementCount)host.textContent='Não há peças disponíveis neste local.';
-   msg(excess?'Há peças em excesso. Reduz as quantidades nas lojas indicadas.':review?'Confirma as peças após os movimentos e guarda a contagem.':editing()?'As vendas diretas não indicam a loja. Atualiza aqui a contagem após cada venda.':'');
+   msg(excess?'Há peças em excesso. Reduz as quantidades nas lojas indicadas.':review?(editing()?'Confere as unidades e toca em «Guardar loja e quantidades».':'Em «Local», escolhe cada loja indicada. Confere as unidades e toca em «Guardar loja e quantidades».'):editing()?'As vendas com local de saída atualizam a contagem desta loja.':'');
    total();
   }
   function check(){
+   if(unconfirmed())throw Error('Atualiza a disponibilidade antes de continuar.');
    if(!auth()||busy||productionBlockedV1926())throw Error('Aguarda a confirmação dos movimentos de stock.');
    if(stamp()!==base)throw Error('Os dados mudaram. Volta a abrir o inventário e confirma as quantidades.');
    if(cloudMeta().conflict||cloudConflict||cloudHydrating||cloudValidationFailureV19131||localSaveFailedV1926)throw Error('Confirma a sincronização antes de continuar.');
   }
+  function previewTransfer(){
+   const product=el('rsProduct'),from=el('rsFrom'),to=el('rsTo'),n=el('rsQty'),effect=el('rsEffect');
+   el('rsMove').disabled=true;el('rsSave').disabled=hasMove();n.removeAttribute('aria-invalid');
+   effect.textContent='Só muda a localização. Sem venda nem movimento de Caixa.';
+   n.disabled=dirty&&!hasMove();
+   if(dirty){effect.textContent=hasMove()?'Cancela esta transferência e guarda a contagem da loja.':'Guarda primeiro a contagem da loja.';return}
+   if(!product.value){effect.textContent='Escolhe um produto para ver a distribuição. Sem venda nem movimento de Caixa.';return}
+   const row=rows.find(r=>r.code===product.value);
+   if(!row||row.assigned>row.available||row.pendingShops.length){
+    n.removeAttribute('max');n.disabled=true;
+    effect.textContent=row?.pendingShops.length?reviewMessage(row):'Revê a distribuição deste artigo.';
+    return;
+   }
+   const available=from.value==='free'?row.available-row.assigned:shops().find(s=>s.id===from.value)?.items.find(i=>i.code===product.value)?.qty||0;
+   n.max=String(Math.max(0,available));
+   if(!hasMove()){effect.textContent='Na origem · '+Math.max(0,available)+' un. disponíveis. Sem venda nem movimento de Caixa.';return}
+   try{
+    const quantity=n.valueAsNumber,plan=transferStock(db,shops(),product.value,from.value,to.value,quantity);
+    effect.textContent=plan.name+' · '+quantity+' un.\n'+from.selectedOptions[0].text+' · '+plan.origin+' → '+(plan.origin-quantity)+' un.\n'+to.selectedOptions[0].text+' · '+plan.destination+' → '+(plan.destination+quantity)+' un.\nTotal inalterado · '+plan.total+' un.\nSem venda nem movimento de Caixa.';
+    el('rsMove').disabled=false;
+    return plan;
+   }catch(error){
+    if(!n.validity.valid)n.setAttribute('aria-invalid','true');
+    effect.textContent=error.message;
+   }
+  }
+  for(const field of ['rsProduct','rsFrom','rsTo'])el(field).onchange=previewTransfer;
+  el('rsQty').oninput=previewTransfer;
+  el('rsCancel').onclick=()=>{
+   if(hasMove()&&!confirm('Descartar esta transferência por guardar?'))return;
+   el('rsQty').value='';el('rsTransfer').open=false;previewTransfer();if(dirty)changed();
+  };
+  el('rsMove').onclick=()=>{
+   if(el('rsMove').disabled||dirty)return;
+   try{
+    check();
+    const plan=previewTransfer();if(!plan)return;
+    el('rsMove').disabled=true;
+    const summary=el('rsQty').value+' un. de '+plan.name+' · '+el('rsFrom').selectedOptions[0].text+' → '+el('rsTo').selectedOptions[0].text;
+    db.settings.readyShopsV1=plan.next;
+    if(!save('none'))return void(el('rsEffect').textContent='Gravação local por confirmar. Mantém a aplicação aberta e verifica a recuperação antes de repetir.');
+    load('all');msg('Guardado neste dispositivo. '+summary+'. Total inalterado · '+plan.total+' un. Sem venda nem movimento de Caixa.',true);
+   }catch(error){el('rsEffect').textContent=error.message;el('rsMove').disabled=true}
+  };
   el('rsLocation').onchange=e=>{if(canLeave())load(e.target.value);else e.target.value=id};
   el('rsNew').onclick=()=>{if(canLeave()){load('new');el('rsName').focus()}};
   el('rsName').oninput=el('rsConsign').onchange=changed;
@@ -326,7 +514,7 @@
     const next=editShop(db,shops(),key,el('rsName').value,values(),el('rsConsign').checked);
     db.settings=db.settings||{};db.settings.readyShopsV1=next;
     if(!save('none'))return msg('Gravação local por confirmar. Mantém a aplicação aberta e verifica a recuperação.');
-    load(key);msg('Contagem guardada neste dispositivo. Consulta a confirmação em Cloud Sync.');
+    load(key);msg('Contagem guardada neste dispositivo. Consulta a confirmação em Cloud Sync.',true);
    }catch(e){msg(e.message)}
   };
   el('rsPdf').onclick=()=>{
@@ -337,9 +525,32 @@
     downloadPdfBlob(()=>inventoryPDF(report,date),'ArtEssencia_Inventario_'+slug+'_'+date+(report.prices?'':'_sem_precos')+'.pdf');
    }catch(e){msg(e.message)}
   };
+  // Recalcular limites e totais a partir das duas leituras completas.
+  // Apenas as quantidades de facto editadas passam para a nova contagem.
+  resumeShops=()=>{
+   const oldShop=JSON.parse(base)[0].find(s=>s.id===id);
+   const transfer=el('rsTransfer').open||hasMove();
+   const saved=['rsProduct','rsFrom','rsTo','rsQty','rsSearch'].map(key=>[key,el(key).value]);
+   const name=el('rsName').value,consign=el('rsConsign').checked,edited=dirty;
+   const changes=new Map(inputs.filter(({item,input})=>input.value!==String(item.qty)).map(({item,input})=>[item.code,input.value]));
+   const removed=editing()&&id!=='new'&&!shops().some(s=>s.id===id);
+   load(removed?'all':id);
+   if(removed){msg('A loja foi removida. Confirma a distribuição antes de continuar.');return}
+   if(edited){
+    if(name!==(oldShop?.name||''))el('rsName').value=name;
+    if(consign!==!!oldShop?.consignment)el('rsConsign').checked=consign;
+    for(const {item,input} of inputs)if(changes.has(item.code))input.value=changes.get(item.code);
+    changed();msg('Stock atualizado. Revê os valores que editaste antes de guardar.');
+   }
+   if(transfer&&!el('rsTransfer').hidden){
+    el('rsTransfer').open=true;
+    for(const [key,value] of saved)el(key).value=value;
+    previewTransfer();
+   }
+  };
   const tab=document.createElement('button');tab.type='button';tab.id='rsTab';tab.className='btn';tab.textContent='Lojas e PDF';el('readyInventoryTab').after(tab);
   tab.onclick=()=>{
-   if(!auth()||busy||!section.hidden)return;
+   if(!auth()||busy||unconfirmed()||!section.hidden)return;
    el('readyInventory').hidden=el('readyForm').hidden=true;section.hidden=false;
    tab.setAttribute('aria-pressed','true');for(const k of ['readyInventoryTab','readyRegisterTab'])el(k).setAttribute('aria-pressed','false');
    load('all');
@@ -348,23 +559,24 @@
    if(!section.hidden&&!canLeave())e.stopImmediatePropagation();
   },true);
   dialog.addEventListener('cancel',e=>{if(!section.hidden&&!canLeave())e.preventDefault()});
-  dialog.addEventListener('close',()=>{section.hidden=true;dirty=false});
+  dialog.addEventListener('close',()=>{section.hidden=true;dirty=false;el('rsQty').value=''});
  }
  function mount(){
   if(dialog)return;
-  dialog=document.createElement('dialog');dialog.id='readyStockDialog';
+  dialog=document.createElement('dialog');dialog.id='readyStockDialog';dialog.className='ae-edit-dialog';
   dialog.innerHTML='<header><div><small>PRODUÇÃO PARA STOCK</small><h2>Produtos acabados</h2></div><button type="button" class="btn" id="readyClose">Fechar</button></header><div class="ready-body"><nav><button type="button" id="readyRegisterTab" class="btn">Registar movimento</button> <button type="button" id="readyInventoryTab" class="btn">Inventário e histórico</button></nav><section id="readyForm"><p>Regista a produção ou um ajuste à contagem física.</p><label>Pesquisar produto<input id="readySearch" placeholder="Nome ou código"></label><label>Produto<select id="readyProduct"></select></label><label>Data do movimento<input type="date" id="readyDate" required></label><label>Unidades<input id="readyQty" type="number" min="1" step="1" value="1"></label><label>Movimento<select id="readyMode"><option value="consume">Descontar pela ficha técnica</option><option value="already">Materiais já contabilizados</option><option value="damage">Peças danificadas</option><option value="loss">Perda</option><option value="correct_down">Correção de contagem (retirar)</option><option value="correct_up">Correção de contagem (adicionar)</option></select></label><label id="readyReasonLabel" hidden>Motivo do ajuste<input id="readyReason" maxlength="250"></label><div id="readyPreview" role="status"></div><label class="ready-confirm"><input id="readyConfirm" type="checkbox"> Confirmo a quantidade física e o estado dos materiais.</label><button id="readySubmit" type="button" class="btn primary">Confirmar registo</button></section><section id="readyInventory"><h3>Produtos acabados</h3><label>Pesquisar no inventário<input id="readyFilter" placeholder="Nome, referência ou categoria"></label><label>Disponibilidade<select id="readyAvailability"><option value="">Todas</option><option value="yes">Disponíveis</option><option value="no">Esgotados</option></select></label><div id="readyList"></div></section></div>';
-  document.body.append(dialog);mountShops();el('readyRegisterTab').onclick=()=>showArea(false);el('readyInventoryTab').onclick=()=>showArea(true);el('readyClose').onclick=()=>{if(!busy)dialog.close()};
+  document.body.append(dialog);mountShops();mountSync();el('readyRegisterTab').onclick=()=>showArea(false);el('readyInventoryTab').onclick=()=>showArea(true);el('readyClose').onclick=()=>{if(!busy)dialog.close()};
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   el('readyFilter').oninput=renderList;el('readyAvailability').onchange=renderList;el('readySearch').oninput=renderOptions;for(const id of ['readyProduct','readyQty','readyMode','readyDate','readyReason'])el(id).onchange=()=>{el('readyConfirm').checked=false;preview()};
-  el('readyReason').oninput=()=>{el('readyConfirm').checked=false;preview()};el('readyConfirm').onchange=preview;el('readySubmit').onclick=submit;
+  el('readyQty').oninput=el('readyReason').oninput=()=>{el('readyConfirm').checked=false;preview()};el('readyConfirm').onchange=preview;el('readySubmit').onclick=submit;
  }
  function showArea(inventoryOnly){
   el('readyShops').hidden=true;el('rsTab').setAttribute('aria-pressed','false');
   el('readyForm').hidden=inventoryOnly;el('readyInventory').hidden=!inventoryOnly;
   el('readyRegisterTab').setAttribute('aria-pressed',String(!inventoryOnly));
   el('readyInventoryTab').setAttribute('aria-pressed',String(inventoryOnly));
-  if(inventoryOnly)renderList();
+  syncAccess();
+  if(inventoryOnly&&!unconfirmed())renderList();
  }
  function renderOptions(){
   const s=el('readyProduct'),previous=s.value,q=el('readySearch').value.toLowerCase().trim();
@@ -391,7 +603,12 @@
  }
  function preview(){
   const host=el('readyPreview');host.replaceChildren();let ok=false;
-  try{validateMovement();const p=selected(),needs=plan(p,qty(),mode(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));const text=document.createElement('p');text.textContent=mode()!=='consume'?'Este movimento regista apenas unidades acabadas.':Object.entries(needs).map(([name,n])=>name+' · '+productionFmtQtyV12632(n)+' '+(stockByName(name)?.unit||'')).join(' | ');host.append(text);const fragrance=fragranceForMovement(p,qty(),mode());if(fragrance){fragrance.ledger.mountSelection(host,fragranceDraft,fragrance.recipe,fragrance.rows,{disabled:busy,onChange:()=>{el('readyConfirm').checked=false;el('readySubmit').disabled=true}});try{fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows);ok=true}catch(e){ok=false}}else ok=true}catch(e){host.textContent=e.message}
+  if(unconfirmed()){el('readySubmit').disabled=true;return}
+  try{validateMovement();const p=selected(),needs=plan(p,qty(),mode(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));const text=document.createElement('p');text.textContent=mode()!=='consume'||!Object.keys(needs).length?'Sem desconto de materiais. Só muda a quantidade de produtos acabados.':'Materiais a descontar ao confirmar · '+Object.entries(needs).map(([name,n])=>name+' · '+displayQuantityV1(n,stockByName(name)?.unit)).join(' | ');host.append(text);const fragrance=fragranceForMovement(p,qty(),mode());if(fragrance){fragrance.ledger.mountSelection(host,fragranceDraft,fragrance.recipe,fragrance.rows,{disabled:busy,onChange:()=>{el('readyConfirm').checked=false;el('readySubmit').disabled=true}});try{fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows);ok=true}catch(e){ok=false}}else ok=true}catch(e){host.textContent=e.message}
+  if(selected()&&Number.isSafeInteger(qty())&&qty()>0){
+   const summary=document.createElement('strong');summary.textContent=selected().name+' · '+qty()+' un. · '+el('readyMode').selectedOptions[0].text;
+   host.prepend(summary,document.createElement('br'));
+  }
   el('readySubmit').disabled=busy||!ok||!el('readyConfirm').checked;
  }
  function renderList(){
@@ -415,8 +632,8 @@
    const img=visualProductImageV192(p);
    if(img){const photo=new Image();photo.src=img;photo.alt='';photo.loading='lazy';summary.append(photo)}
    const name=document.createElement('strong');name.textContent=label;
-   summary.append(name,document.createTextNode(' · '+x.available+' disponíveis'));
-   const stats=document.createElement('small');stats.textContent='Produzidas '+x.made+' · Vendidas '+x.sold+' · Devolvidas sem reposição '+(x.damagedReturns||0)+' · Ajustes '+(x.adjusted||0)+' · Última produção '+(last||'—');
+   summary.append(name,document.createTextNode(' · '+x.available+' un. disponíveis'));
+   const stats=document.createElement('small');stats.textContent='Produzidas '+x.made+' un. · Vendidas '+x.sold+' un. · Devolvidas sem reposição '+(x.damagedReturns||0)+' un. · Ajustes '+(x.adjusted||0)+' un. · Última produção '+(last||'—');
    summary.append(stats);details.append(summary);
    const valuation=window.readyStockValuationV20261202(code),costLine=document.createElement('p');costLine.textContent=valuation.unitCost===null?'Custo histórico: N/D'+(valuation.unknownUnits?' · '+valuation.unknownUnits+' un. sem valorização verificável':''):'Custo médio do stock produzido (estimado à data do fabrico): '+euro(valuation.unitCost)+' / un.';details.append(costLine);
    for(const event of events.sort((a,b)=>String(b.date).localeCompare(String(a.date)))){const line=document.createElement('p');line.textContent=event.date+' · '+event.text;details.append(line)}
@@ -425,7 +642,7 @@
   if(!host.childElementCount)host.textContent='Sem produtos acabados para esta pesquisa.';
  }
  async function submit(){
-  if(busy||!auth()||!el('readyConfirm').checked)return;
+  if(busy||!auth()||unconfirmed()||!el('readyConfirm').checked)return;
   if(productionBlockedV1926())return toast('Existe uma produção por confirmar.');
   if(!navigator.onLine)return toast('Liga a internet para registar produção com segurança.');
   if(cloudBusy||cloudPushRunning||cloudHydrating||!cloudStartupDone)return toast('Aguarda a sincronização Cloud.');
@@ -438,6 +655,7 @@
    if(m==='consume'&&fragranceSelectionV1.length)fragrance.ledger.planLinkedConsumption(fragrance.rows,fragranceSelectionV1,{id:'preview',kind:'production',date:el('readyDate').value},fragrance.ledger.apply);
    const user=await ensureCloudSession();if(!user||!auth())throw Error('Sessão necessária.');
    const [state,products]=await Promise.all([fetchCloudRowAuthoritative(user),relFetchAll(REL_TABLES.products)]);
+   if(unconfirmed())throw Error('Atualiza a disponibilidade antes de continuar.');
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Recebe os dados antes de continuar.');
    const row=products.find(x=>x.id===p._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(p,'product'))throw Error('Produto ainda não sincronizado ou alterado.');
    if(!auth())throw Error('Desbloqueia a aplicação.');
@@ -451,6 +669,6 @@
   finally{busy=false;productionBusyV1926=false;preview()}
   await resumeProductionV1926();
  }
- window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();fragranceDraft=null;el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open)dialog.showModal();if(inventoryOnly)el('readyFilter').focus()};
+ window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();fragranceDraft=null;el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open){dialog.showModal();window.aeFitEditorV1?.(dialog)}if(inventoryOnly)el('readyFilter').focus()};
  window.closeReadyStockOnLock=()=>{if(dialog?.open)dialog.close()};
 })();

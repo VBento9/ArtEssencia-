@@ -9,6 +9,7 @@ function account() {
   const { window } = new JSDOM(html,{runScripts:'outside-only',url:'https://example.test/conta/'});
   window.document.documentElement.classList.add('business-account');
   Object.assign(window,{
+    businessAccountMode:true, operationWarning:()=>{},
     db:{cash:[]}, editingCashId:null, uid:()=> 'test-cash', save:()=>true,
     todayISO:()=> '2026-11-24', toast:()=>{}, ensureRecordIds:()=>{},
     ensureOrderPaymentCashLedger:()=>{}, euro:String, escapeHtml:String

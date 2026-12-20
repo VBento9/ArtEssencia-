@@ -68,6 +68,12 @@
   label.append(checkbox,document.createTextNode(' Criar ficha independente, mesmo com nome ou contacto repetido'));
   matchBox.after(label);
   let selectedId='';
+  // O nome, por si só, não identifica a ficha escolhida entre homónimos.
+  window.manualClientChoiceV1=()=>({id:selectedId,independent:checkbox.checked});
+  window.restoreManualClientChoiceV1=choice=>{
+   checkbox.checked=!!choice?.independent;
+   selectedId=!checkbox.checked&&choice?.id&&(db.clients||[]).some(c=>safe(c)&&String(c.id)===choice.id&&normal(c.name)===normal(nameInput.value))?choice.id:'';
+  };
   nameInput.addEventListener('input',()=>{selectedId=''},true);
   checkbox.addEventListener('change',()=>{if(checkbox.checked)selectedId=''});
   const originalChoose=chooseSaleClientV1756,originalClear=clearSale;
@@ -315,7 +321,7 @@
     card.dataset.aeOrderState=info.state;
     card.dataset.aePaymentState=info.payment;
     const header=card.querySelector('.order-card-head');
-    if(header)setBadge(makeBadge(header),info,!!header.querySelector('.order-attention-v1915'));
+    if(header&&!card.querySelector('.ae-order-summary'))setBadge(makeBadge(header),info,false);
    });
    table.querySelectorAll('tr').forEach(row=>{
     const id=row.querySelector('[data-order-open]')?.dataset.orderOpen;
@@ -328,7 +334,7 @@
      const badge=makeBadge(balanceCell);
      setBadge(badge,info,false);
      // O saldo liquidado já apresenta «Pago» no próprio valor.
-     badge.hidden=badge.hidden||info.payment==='paid';
+     badge.hidden=badge.hidden||info.payment==='paid'||!!row.querySelector('.ae-table-next');
     }
    });
    if(detail){
@@ -338,7 +344,9 @@
     if(order&&heading){
      const info=visualState(order);
      detail.dataset.aeOrderState=info.state;
-     setBadge(makeBadge(heading),info,false);
+     const field=heading.querySelector('.ae-order-fact.is-paid b');
+     if(field)field.classList.add('ae-order-payment-v19163');
+     else if(!heading.classList.contains('ae-order-summary'))setBadge(makeBadge(heading),info,false);
     }
    }
   }

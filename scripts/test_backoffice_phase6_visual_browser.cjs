@@ -25,6 +25,18 @@ const nr=s=>s.trim().split(/\s+/).filter(Boolean).length;
   assert.equal(v.catKpis,catK,'Catálogo KPIs: '+JSON.stringify({width,v}));
   assert.equal(v.catGrid,v.cat<=1090?1:2,'Catálogo painéis: '+JSON.stringify({width,v}));
   assert.equal(v.catWorkflow,v.cat<=350?1:v.cat<=1090?2:4,'Catálogo fluxo: '+JSON.stringify({width,v}));
+  // Depois de concentrar a navegação, a gestão usa apenas Produtos e Catálogos PDF.
+  const pair=await page.locator('#catalogDigital .catalog-center-workflow').evaluate(grid=>{
+   grid.replaceChildren(...Array.from(grid.children).slice(0,2));
+   return getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length;
+  });
+  assert.equal(pair,v.cat<=350?1:2,'Gestão com dois atalhos a '+width+' px');
+  if(width===390){
+   await page.setViewportSize({width:320,height:900});
+   const narrow=await page.locator('#catalogDigital .catalog-center-workflow').evaluate(grid=>
+    getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length);
+   assert.equal(narrow,1,'Os dois atalhos devem ficar empilhados no telemóvel estreito');
+  }
   assert.equal(v.deliveryKpis,v.delivery<=475?1:v.delivery<=950?2:4,'Entregas: '+JSON.stringify({width,v}));
   assert.equal(v.capacityKpis,v.delivery<=475?1:v.delivery<=950?2:4,'Capacidade: '+JSON.stringify({width,v}));
   assert.equal(v.campaignGrid,v.campaign<=1090?1:2,'Campanhas: '+JSON.stringify({width,v}));

@@ -27,11 +27,19 @@
  };
  function canAdd(order){
   if(!order||order.source==='online_store'||order.voidedAt||order.deletedAt||order.deleted||order.clientDeleted)return false;
-  if(!ALLOWED_STATUS.has(txt(order.status||'Pedido')))return false;
+  if(order.promoReconciliationPending?.newOrder||!ALLOWED_STATUS.has(txt(order.status||'Pedido')))return false;
   return !isOrderProduced(order.id);
  }
  window.canAddProductsToOrderV19160=canAdd;
  let activeDialog=null;
+ const parked=new Map();
+ const identity=o=>o?._rid||o;
+ window.hasAddDraftV2=()=>!!parked.size||!!activeDialog?.hasChanges?.();
+ const articleKey=p=>JSON.stringify([p?._rid,p?.code,p?.name,profileOf(p)]);
+ const matchesDraft=d=>{
+  const p=productFor(d.code);
+  return activeProduct(p)&&articleKey(p)===d.article&&Number(p.price)===d.price;
+ };
  function field(label,control){
   const n=create('label','ae-order-add-field-v19160');
   n.append(create('span','',label),control);
@@ -50,7 +58,7 @@
   return select;
  }
  function createDraft(product){
-  return {code:String(product.code),qty:1,colors:[],fragrance:'',notes:'',colorLabels:[]};
+  return {code:String(product.code),article:articleKey(product),price:Number(product.price),qty:1,colors:[],fragrance:'',notes:'',colorLabels:[]};
  }
  function buildLine(product,draft){
   if(!activeProduct(product))throw new Error('Produto indisponível: '+txt(product?.name||draft.code));
@@ -79,6 +87,8 @@
   const remove=create('button','btn ghost','Remover');
   remove.type='button';remove.addEventListener('click',()=>onDelete(index));
   head.append(name,remove);article.append(head);
+  article.append(create('small','',matchesDraft(draft)?euroLocal(draft.price)+' por unidade':
+   'Artigo ou opções alterados. Revê as instruções, remove a linha e volta a escolher o artigo.'));
   const controls=create('div','ae-order-add-controls-v19160');
   const qty=create('input');qty.type='number';qty.min='1';qty.max='999';qty.step='1';qty.value=String(draft.qty);
   qty.addEventListener('input',()=>{draft.qty=qty.value;onUpdate()});
@@ -115,6 +125,9 @@
   if(activeDialog?.open)return;
   const order=(db.orders||[]).find(o=>String(o.id)===String(orderId));
   if(!canAdd(order))return toast('Só podes acrescentar artigos antes de iniciar a produção.');
+  const editor=document.getElementById('orderDialog')?.aeOrderEditor;
+  const owner=identity(order);
+  if(editor&&(!editor.valid(orderId)||identity(editor.order)!==owner))return;
   const dialog=create('dialog','ae-order-add-dialog-v19160');
   dialog.setAttribute('aria-label','Adicionar artigos à encomenda');
   dialog.innerHTML='<div class="ae-order-add-shell-v19160">'+
@@ -129,7 +142,36 @@
    rows=$('[data-ae-order-drafts-v19160]',dialog),total=$('[data-ae-order-total-v19160]',dialog),
    confirm=$('[data-ae-order-confirm-v19160]',dialog);
   let submitting=false,visibleLimit=20,previousQuery='';
-  const close=()=>{if(submitting)return;dialog.close();dialog.remove();if(activeDialog===dialog)activeDialog=null};
+  dialog.hasChanges=()=>!!drafts.length&&!submitting;
+  dialog.parkOrderDraftV2=current=>{
+   if(!editor||editor!==current||!dialog.open||!dialog.hasChanges())return;
+   const lines=drafts.map(d=>({...d,colors:[...d.colors],colorLabels:[...d.colorLabels]}));
+   parked.set(editor.key,{owner,lines,query:search.value});
+  };
+  const saved=editor&&parked.get(editor.key);
+  if(saved){
+   parked.delete(editor.key);
+   let message='A referência corresponde a outra encomenda. Os artigos anteriores não foram aplicados.';
+   if(saved.owner===owner){
+    drafts.push(...saved.lines);search.value=saved.query;
+    let updated=false;
+    for(const d of drafts){
+     const p=productFor(d.code);
+     if(activeProduct(p)&&articleKey(p)===d.article&&Number(p.price)!==d.price){
+      d.price=Number(p.price);updated=true;
+     }
+    }
+    message=updated?'O preço mudou. Revê o preço atual de cada artigo e o novo total antes de guardar.':
+     'Artigos recuperados neste separador. Revê as quantidades, opções e preços antes de guardar.';
+   }
+   const notice=create('p','soft-note',message);notice.setAttribute('role','status');
+   rows.before(notice);
+  }
+  const close=()=>{
+   if(submitting)return;
+   if(dialog.hasChanges()&&(!editor||editor.valid(orderId))&&!window.confirm('Descartar os artigos e opções por guardar?'))return;
+   dialog.close();dialog.remove();if(activeDialog===dialog)activeDialog=null;
+  };
   dialog.addEventListener('cancel',event=>{event.preventDefault();close()});
   $('.ae-order-add-close-v19160',dialog).addEventListener('click',close);
   $('[data-ae-order-cancel-v19160]',dialog).addEventListener('click',close);
@@ -137,7 +179,7 @@
   function updateSummary(){
    const valid=drafts.every(d=>{
     const p=productFor(d.code),q=Number(d.qty),price=Number(p?.price);
-    return !!p&&activeProduct(p)&&Number.isSafeInteger(q)&&q>=1&&q<=999&&Number.isFinite(price)&&price>=0;
+    return matchesDraft(d)&&Number.isSafeInteger(q)&&q>=1&&q<=999&&Number.isFinite(price)&&price>=0;
    });
    const units=drafts.reduce((n,d)=>n+(Number.isSafeInteger(Number(d.qty))&&Number(d.qty)>0?Number(d.qty):0),0);
    const existing=calcOrder(order);
@@ -201,12 +243,13 @@
    }
   }
   confirm.addEventListener('click',()=>{
-   if(submitting||!drafts.length)return;
+   if(submitting||!drafts.length||!dialog.open||activeDialog!==dialog||editor&&!editor.valid(orderId))return;
    const freshOrder=(db.orders||[]).find(o=>String(o.id)===String(orderId));
-   if(!canAdd(freshOrder)){
+   if(!canAdd(freshOrder)||identity(freshOrder)!==owner){
     toast('A produção foi iniciada ou o estado da encomenda mudou. Não foram acrescentados artigos.');
     close();return;
    }
+   if(!drafts.every(matchesDraft)){renderDrafts();return toast('Os artigos ou preços mudaram. Revê a seleção.')}
    let newLines;
    try{newLines=drafts.map(d=>buildLine(productFor(d.code),d))}
    catch(error){toast(error.message||'Confirma os artigos e quantidades.');return}

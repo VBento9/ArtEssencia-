@@ -8,8 +8,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
    await page.goto('http://127.0.0.1:8765');
    await page.waitForFunction(()=>typeof showOrder==='function'&&!!window.AeOrderPriceEditV19168);
+   // O bloqueio inicial suspende as fichas abertas antes do fim do arranque.
+   await page.locator('#authGateV1880:not(.hidden)').waitFor({state:'visible'});
    await page.evaluate(()=>{
-    document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
+    authGateHideV1880();
+    if(!finishAppUnlockV19135())throw new Error('A sessão fictícia ficou bloqueada');
     scheduleCloudPushV1860=()=>{};queueOrderBusinessSyncV1757=()=>{};
     save=()=>{localStorage.setItem(KEY,JSON.stringify(db));return true};
     db.orders=[{id:'PRICE-TEST',client:'Cliente fictício',contact:'912345678',status:'Pedido',source:'manual',paid:6,discountTotal:2,

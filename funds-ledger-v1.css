@@ -112,6 +112,11 @@
   #funds #fundsTableBodyV1929>tr>td:nth-child(4)::before{content:"Saídas"}
   #funds #fundsTableBodyV1929>tr>td:nth-child(5)::before{content:"Saldo final"}
   #funds #fundsTableBodyV1929>tr>td:nth-child(5)>strong{font-size:15px;font-variant-numeric:tabular-nums}
+  #funds #fundsAnnualBreakdownV1930 tbody th{grid-column:1/-1}
+  #funds #fundsAnnualBreakdownV1930 td:nth-child(2)::before{content:"Entradas"}
+  #funds #fundsAnnualBreakdownV1930 td:nth-child(3)::before{content:"Saídas"}
+  #funds #fundsAnnualBreakdownV1930 td:nth-child(4)::before{content:"Variação"}
+  #funds #fundsAnnualBreakdownV1930 td:nth-child(5)::before{content:"Saldo acumulado"}
   #funds #fundsMovementBodyV1929>tr>td:nth-child(1)::before{content:"Data"}
   #funds #fundsMovementBodyV1929>tr>td:nth-child(2)::before{content:"Movimento"}
   #funds #fundsMovementBodyV1929>tr>td:nth-child(3)::before{content:"Departamento"}
@@ -166,4 +171,33 @@
   #funds .funds-rule-fields-v1929,#funds .funds-history-grid-v1 {grid-template-columns:minmax(0,1fr)}
   #funds .funds-history-actions-v1 .btn {width:100%}
  }
+}
+
+/* Cobertura do período separada dos saldos já calculados pelo mapa. */
+#funds #fundsCoverage{margin-top:11px;padding:16px;min-width:0;font-size:14px;line-height:1.45;color:#43352e}
+#funds #fundsCoverage header,#funds .funds-coverage-total{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap}
+#funds #fundsCoverage h3{margin:0;font-size:18px;line-height:1.3}
+#funds #fundsCoverage header span{font-size:13px;font-weight:650;color:#71503e}
+#funds #fundsCoverage p{font-size:13px;color:#625246;margin:8px 0}
+#funds #fundsCoverage p[role=status]{font-weight:600;color:#824022}
+#funds #fundsCoverage table{min-width:0;margin-top:12px}
+#funds #fundsCoverage :is(td,th){font-size:14px;white-space:normal;overflow-wrap:anywhere}
+#funds #fundsCoverage thead th{font-size:13px}
+#funds #fundsCoverage td span{display:none}
+#funds #fundsCoverage tr td:last-child{font-weight:750}
+#funds .funds-coverage-total{padding:10px;background:#f3eee7;font-variant-numeric:tabular-nums}
+#funds .funds-coverage-total strong{font-size:18px}
+#funds #fundsCoverage summary{cursor:pointer;min-height:44px;padding:11px 0;box-sizing:border-box;font-size:13px;font-weight:750;text-decoration:underline;text-underline-offset:3px}
+@container (max-width: 610px){
+ #funds #fundsCoverage{padding:12px}
+ #funds #fundsCoverage table,#funds #fundsCoverage tbody{display:block;width:100%;margin:0}
+ #funds #fundsCoverage thead{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ #funds #fundsCoverage tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 6px;padding:10px 0;border-top:1px solid #e8dbd1}
+ #funds #fundsCoverage tbody th{grid-column:1/-1}
+ #funds #fundsCoverage tbody :is(td,th){display:block;text-align:left;padding:0;border:0;min-width:0}
+ #funds #fundsCoverage tbody td{font-size:clamp(12px,3.8cqi,15px)}
+ #funds #fundsCoverage tbody td:nth-child(3){text-align:center}
+ #funds #fundsCoverage tbody td:last-child{text-align:right}
+ #funds #fundsCoverage td span{display:block;color:#705b4e;font-size:12px;font-weight:500;line-height:1.5}
+ #funds #fundsCoverage .funds-coverage-total{padding:9px 7px}
 }

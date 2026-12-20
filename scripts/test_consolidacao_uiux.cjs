@@ -27,6 +27,11 @@ fs.mkdirSync(evidence,{recursive:true});
   }
   const modules=await page.locator('.main .screen[id]').evaluateAll(nodes=>nodes.map(el=>el.id));
   await page.evaluate(ids=>{for(const id of ids){const b=document.createElement('button');b.dataset.page=id;b.textContent=id;document.querySelector('#nav').append(b)}},modules);
+  // Incluir a mesma normalização de pesquisa que o menu usa na aplicação.
+  const termStart=source.indexOf('function moduleTermV1(');
+  const termEnd=source.indexOf('const pages=',termStart);
+  assert.ok(termStart>=0&&termEnd>termStart);
+  await page.addScriptTag({content:source.slice(termStart,termEnd)});
   const start=source.indexOf('(function initUXQuickNav20261019()');
   await page.addScriptTag({content:source.slice(start,source.indexOf('function updateTopDateTimeV1906',start))});
   const summary=[];
@@ -102,6 +107,7 @@ fs.mkdirSync(evidence,{recursive:true});
   const opener=page.getByRole('button',{name:'Módulos',exact:true});await opener.click();
   const panel=page.getByRole('dialog',{name:'Escolher módulo'});
   await panel.getByRole('searchbox').fill('stock');
+  await panel.getByRole('button',{name:'stock',exact:true}).waitFor({state:'visible'});
   for(const key of ['Tab','Tab','Tab','Shift+Tab','Shift+Tab']){
    await page.keyboard.press(key);
    assert.ok(await panel.evaluate(el=>el.contains(document.activeElement)));

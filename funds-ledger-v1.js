@@ -191,6 +191,76 @@ function calculate(p=period()){
  for(const k of DEPTS)closing[k]=opening[k]+inflow[k]-outflow[k];
  return {period:p,opening,inflow,outflow,closing,rows,invalid};
 }
+// Cenário de leitura. As metas são as da configuração atual, mesmo num
+// período passado. Os movimentos, os saldos e a exportação permanecem intactos.
+function coverage(r,settings){
+ const months=r.period.lastMonth-r.period.firstMonth+1;
+ const fixedRows=settings.pricingFixedCosts;
+ const valid=x=>x!==null&&x!==undefined&&String(x).trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0;
+ const fixedMonthly=Array.isArray(fixedRows)&&fixedRows.length&&
+  fixedRows.every(x=>valid(x?.value))&&fixedRows.some(x=>Number(x.value)>0||String(x.name||'').trim())
+  ?cents(fixedRows.reduce((sum,x)=>sum+Number(x.value),0)):null;
+ const hourly=settings.pricingLaborMode==='hourly';
+ const rate=settings.pricingHourlyRate,hours=settings.pricingProductiveHoursMonthly;
+ // Valor da hora de mão de obra, sem o rateio dos fixos nem custos de produção.
+ const salary=hourly?(valid(rate)&&valid(hours)&&Number(hours)>=1&&Number(hours)<=744?Number(rate)*Number(hours):null):settings.pricingSalaryMonthly;
+ const laborMonthly=valid(salary)&&cents(salary)>0?cents(salary):null;
+ let basis=0,pending=0;
+ for(const {c,amounts,signed} of r.rows){
+  if(!SOURCES.has(c.source))continue;
+  if(amounts.unclassified){pending++;continue}
+  // Proteger materiais e extras também nas vendas com margem negativa.
+  // Numa devolução, inverter o mesmo limite aplicado ao recebimento.
+  const share=Math.abs((amounts.fixed||0)+(amounts.labor||0));
+  const limit=Math.max(0,Math.abs(signed)-Math.abs(amounts.materials||0)-Math.abs(amounts.expenses||0));
+  basis+=Math.sign(signed)*Math.min(share,limit);
+ }
+ const pool=Math.max(0,basis);
+ const row=(monthly,available)=>{
+  const goal=monthly===null?null:monthly*months;
+  const covered=goal===null||available===null?null:Math.min(goal,available);
+  return {goal,covered,missing:covered===null?null:goal-covered};
+ };
+ const fixed=row(fixedMonthly,pool);
+ const labor=row(laborMonthly,fixed.covered===null?null:pool-fixed.covered);
+ return {months,hourly,fixed,labor,pool,pending,
+  missing:labor.missing===null?null:fixed.missing+labor.missing};
+}
+function renderCoverage(r,kpi){
+ if(!kpi||!kpi.parentElement)return;
+ let panel=document.getElementById('fundsCoverage');
+ if(!panel){
+  panel=document.createElement('section');panel.id='fundsCoverage';
+  panel.className='card';panel.setAttribute('aria-labelledby','fundsCoverageTitle');
+  kpi.before(panel);
+ }
+ const s=db.settings||{},v=coverage(r,s),opened=panel.querySelector('details')?.open;
+ const money=n=>n===null?'Por definir':euroC(n);
+ const cells=(name,line)=>'<tr><th scope="row">'+name+'</th>'+
+  ['goal','covered','missing'].map((key,i)=>'<td><span aria-hidden="true">'+['Meta','Coberto','Em falta'][i]+'</span>'+
+   (key!=='goal'&&line[key]===null?'—':money(line[key]))+'</td>').join('')+'</tr>';
+ const reference=v.hourly&&v.labor.goal!==null
+  ?'Referência mensal pelo valor da hora de trabalho ('+euroC(cents(s.pricingHourlyRate))+' × '+Number(s.pricingProductiveHoursMonthly).toLocaleString('pt-PT')+' h).'
+  :'A meta de remuneração usa o rendimento mensal pretendido.';
+ const missing=v.fixed.goal===null||v.labor.goal===null;
+ panel.innerHTML='<header><h3 id="fundsCoverageTitle">Simulação de cobertura</h3><span>'+escapeHtml(r.period.label)+'</span></header>'+
+  '<p>A simulação aplica <b>'+euroC(v.pool)+'</b> das vendas recebidas primeiro às despesas fixas e depois à remuneração.</p>'+
+  '<table aria-labelledby="fundsCoverageTitle"><thead><tr><th scope="col">Objetivo</th><th scope="col">Meta</th><th scope="col">Coberto</th><th scope="col">Em falta</th></tr></thead>'+
+  '<tbody>'+cells('Despesas fixas',v.fixed)+cells('Remuneração',v.labor)+'</tbody></table>'+
+  '<div class="funds-coverage-total"><b>Total em falta</b><strong>'+ (missing?'Por apurar':money(v.missing))+'</strong></div>'+
+  (missing?'<p role="status">Revê '+(v.fixed.goal===null?'os custos fixos mensais':'')+
+    (v.labor.goal===null?((v.fixed.goal===null?' e ':'')+(v.hourly?'o valor da hora e as horas produtivas':'o rendimento mensal pretendido')):'')+
+    ' em Configuração → Precificação.'+(v.fixed.goal===null?' Sem a meta das despesas fixas não se calcula a cobertura da remuneração.':'')+'</p>':'')+
+  (v.hourly&&v.labor.goal!==null?'<p>'+reference+'</p>':'')+
+  (v.pending||r.invalid.length?'<p>Há movimentos por conciliar ou sem data válida. Estes valores estão fora da simulação.</p>':'')+
+  '<p class="funds-reserves"><b>Saldos do mapa</b> · Custos fixos '+euroC(r.closing.fixed)+' · Mão de obra '+euroC(r.closing.labor)+'. Esta simulação não reserva dinheiro nem altera a Caixa.</p>'+
+  '<details'+(opened?' open':'')+'><summary>Como se calcula a cobertura?</summary>'+
+  '<p>Metas mensais da Precificação atual × '+v.months+(v.months===1?' mês. ':' meses. ')+
+    (v.labor.goal===null||v.hourly?'':reference)+'</p>'+
+  '<p>Somam-se as parcelas de custos fixos e mão de obra das vendas recebidas, descontando correções e perdas de vendas com margem negativa. Ficam de fora os materiais, os extras, o lucro, os movimentos manuais e os saldos anteriores.</p>'+
+  '<p>Os pagamentos de despesas e as retiradas refletem-se nos saldos do mapa. A simulação mede o que as vendas geraram no período, mesmo que já tenha sido usado.</p>'+
+  '</details>';
+}
 function slotOptions(){
  const el=document.getElementById('fundsSlotV1929');if(!el)return;
  const options=[];
@@ -381,6 +451,7 @@ function render(){
  const body=document.getElementById('fundsTableBodyV1929');if(!body)return;
  const r=calculate(),label=document.getElementById('fundsAppliedV1929');if(label)label.textContent='Período: '+r.period.label;
  const kpi=document.getElementById('fundsKpisV1929'),inSum=total(r.inflow),outSum=total(r.outflow);
+ renderCoverage(r,kpi);
  if(kpi)kpi.innerHTML=[...FUNDS_DEPTS.map(k=>[LABEL[k],r.closing[k]]),['Total distribuído',distributed(r.closing)]].map(([name,v])=>'<div class="funds-kpi-v1929"><small>'+name+'</small><strong>'+euroC(v)+'</strong></div>').join('');
  body.innerHTML=FUNDS_DEPTS.map(k=>'<tr><th scope="row">'+LABEL[k]+'</th><td>'+euroC(r.opening[k])+'</td><td>'+euroC(r.inflow[k])+'</td><td>'+euroC(r.outflow[k])+'</td><td class="'+(r.closing[k]<0?'funds-negative-v1929':'')+'"><strong>'+euroC(r.closing[k])+'</strong></td></tr>').join('')+
  '<tr class="funds-total-v1929"><th scope="row">Total distribuído</th><td>'+euroC(distributed(r.opening))+'</td><td>'+euroC(distributed(r.inflow))+'</td><td>'+euroC(distributed(r.outflow))+'</td><td><strong>'+euroC(distributed(r.closing))+'</strong></td></tr>';

@@ -463,14 +463,22 @@
   void load();
  }
  const refresh=()=>{lastRefresh=Date.now();void load()};
+ function orderRequest(id){
+   if(!id||typeof cloudUser==='undefined'||!cloudUser?.id||cloudUser.id!==capacityOwner)return null;
+   const match=r=>r.request_id===id&&r.user_id===cloudUser.id&&isOrder(r);
+   const row=records.find(match)||(capacityReady&&capacityRecords.find(match));
+   return row||null;
+ }
  window.ArtEssenciaCatalogCapacityInbox=Object.freeze({
   requests:()=>typeof cloudUser!=='undefined'&&cloudUser?.id===capacityOwner?capacityRecords:[],
   ready:()=>capacityReady&&typeof cloudUser!=='undefined'&&cloudUser?.id===capacityOwner,
   requestedDeliveryDate:id=>{
-   if(!id||typeof cloudUser==='undefined'||!cloudUser?.id||cloudUser.id!==capacityOwner)return null;
-   const match=r=>r.request_id===id&&r.user_id===cloudUser.id&&isOrder(r);
-   const row=records.find(match)||(capacityReady&&capacityRecords.find(match));
+   const row=orderRequest(id);
    return row?displayDay(requestedDate(row)):null;
+  },
+  estimatedCompletionDate:id=>{
+   const capacity=orderRequest(id)?.personalization?.catalogCapacityV1;
+   return capacity&&!capacity.quote?displayDay(validDay(capacity.estimatedDate)):'';
   },
   refresh,
   open:async id=>{try{

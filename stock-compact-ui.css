@@ -173,6 +173,10 @@
 
 /* Revisão visual: tipografia e largura das 10 colunas, sem alterar registos. */
 @media screen {
+ dialog#readyStockDialog[open],dialog#directSalePOS[open] {padding:0!important;scroll-padding-block:88px 68px}
+ #readyStockDialog .ready-body :is(input:not([type=checkbox]),select),#directSalePOS .pos-body :is(input:not([type=checkbox]),select) {border:1px solid #cbbdae;color:#36291e;background:#fff;padding-inline:8px;font-size:15px;font-weight:450;border-radius:10px}
+ #readyStockDialog .ready-body nav {margin-bottom:12px}
+ #readyStockDialog .ready-body input[aria-invalid=true]{border:2px solid #973717}
  .app #stock .stock-list-card .stock-table{width:100%;min-width:1120px;table-layout:fixed}
  .app #stock .stock-list-card .stock-table th{font-size:11px;line-height:1.35;white-space:nowrap}
  .app #stock .stock-list-card .stock-table td{font-size:12px;line-height:1.4;overflow-wrap:break-word;word-break:normal}
@@ -212,6 +216,24 @@
 
 /* Consolidação UI/UX: criação e movimentos de stock pela largura útil. */
 @media screen {
+ #readyStockDialog #rsTransfer {margin:10px 0;padding:0 12px;border:1px solid #d6c6b8;border-radius:12px;background:#fffefa;overflow-wrap:anywhere}
+ #rsTransfer summary {padding-block:13px;font-size:15px;line-height:1.35;font-weight:650;cursor:pointer}
+ #rsTransfer .rs-places {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:0 10px}
+ #readyStockDialog #rsTransfer label {min-width:0;font-size:13px;margin:6px 0}
+ #rsTransfer #rsEffect {font-size:14px;line-height:1.5;white-space:pre-line;background:#eef3ed;color:#264633;padding:10px 12px;border-radius:10px;margin:10px 0}
+ #rsTransfer .rs-buttons {padding-bottom:10px}
+ #rsTransfer #rsMove {flex:2 1 155px}
+ #rsTransfer #rsCancel {flex:1 1 82px}
+ #readyShops label:has(input[aria-invalid=true]) + #rsEffect {background:#fff0e8;color:#86391f}
+ #readyStockDialog #rsMessage[data-saved=true] {color:#315337}
+ #readyStockDialog :is(input,select) {scroll-margin-block:90px 70px}
+ #directSalePOS #posImpact {padding:10px 12px;background:#eef3ed;color:#264633;line-height:1.5;font-size:14px;overflow-wrap:anywhere;white-space:pre-line;border-radius:10px;margin:8px 0}
+ #directSalePOS .pos-line small {font-size:13px;line-height:1.4}
+ @media(max-width:375px){
+  #directSalePOS[open] header,#readyStockDialog[open] header {padding:8px 10px}
+  #directSalePOS[open] header .btn,#readyStockDialog[open] header .btn {white-space:nowrap;flex-shrink:0}
+  #directSalePOS[open] header h2,#readyStockDialog[open] header h2 {font-size:19px;line-height:1.25}
+ }
  .app #stock :is(.stock-hero,.stock-create-section-v1736,.stock-move-section-v1721){container-type:inline-size}
  .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736,.stock-auto-calc-v1736){min-width:0}
  .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736)>.field{min-width:0;max-width:100%}
@@ -229,4 +251,8 @@
   .app #stock :is(.stock-simple-grid-v1736,.stock-move-grid-v1721,.stock-advanced-grid-v1736)>.field{grid-column:1/-1}
   .app #stock .stock-move-action-v1721>.btn{width:100%}
  }
+}
+@media screen {
+ .app #stock .stock-move-section-v1721 .field > label{font-size:13px;line-height:1.35}
+ .app #stock .stock-move-section-v1721 .stock-move-action-v1721 > .btn{font-size:15px;line-height:1.3}
 }

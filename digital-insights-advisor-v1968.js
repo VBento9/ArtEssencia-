@@ -34,10 +34,10 @@
   return item;
  }
  function planText(proposal,source,from,to){
-  const lines=['ArtEssencia — Consultor IA',source==='shop'?'Loja Online':'Catálogo Digital','Período: '+from+' a '+to,'',proposal.diagnosis||''];
+  const lines=['ArtEssencia — Consultor IA',source==='shop'?'Loja Online (histórico)':'Catálogo Digital','Período: '+from+' a '+to,'',proposal.diagnosis||''];
   for(const [i,a] of (proposal.actions||[]).entries())lines.push('',(i+1)+'. '+a.title+' ['+a.priority+' · '+a.area+']','Observação: '+a.evidence,'Ação: '+a.action,'Acompanhar: '+a.metric);
   if(proposal.limitations)lines.push('','Limitações: '+proposal.limitations);
-  lines.push('','Sugestões sujeitas à aprovação humana. A loja permanece fechada a encomendas.');
+  lines.push('','Sugestões sujeitas à aprovação humana.');
   return lines.join('\n');
  }
  function renderResult(host,response){
@@ -93,7 +93,7 @@
    const data=await api.json().catch(()=>({}));
    if(!api.ok||!data.ok)throw Error(data.error||'Não foi possível gerar recomendações.');
    latest=data;createdFor=st.source+'|'+r.from+'|'+r.to;
-   renderResult(host,data);status.textContent='Análise concluída. As sugestões não alteram os dados nem a loja.';
+   renderResult(host,data);status.textContent='Análise concluída. As sugestões não alteram os dados.';
   }catch(error){status.textContent=String(error?.message||'Falha ao consultar a IA.').slice(0,280)}
   finally{busy=false;button.disabled=false;button.textContent='Gerar recomendações com IA'}
  }
@@ -107,7 +107,7 @@
   panel.id='aeAdvisorPanelV1968';panel.dataset.dsPanel='consultor';panel.setAttribute('aria-label','Consultor IA');panel.hidden=true;
   const head=el('div','ae-advisor-head');
   const intro=el('div');
-  addText(intro,'h3','','Consultor IA · Catálogo e Loja');
+  addText(intro,'h3','','Consultor IA · Estatísticas Digitais');
   addText(intro,'p','','Sugestões baseadas nos eventos agregados existentes. A IA não publica nem altera produtos.');
   const btn=el('button','btn primary','Gerar recomendações com IA');btn.type='button';
   head.append(intro,btn);panel.append(head);
@@ -116,7 +116,7 @@
   const host=el('div','ae-advisor-results');panel.append(host);
   const quality=el('details','ae-advisor-method');
   const summary=el('summary','','Dados e limites da análise');
-  addText(quality,'p','','Envia apenas contagens agregadas e nomes de até 15 produtos, nunca nomes, moradas, emails ou telefones de clientes. O acesso exige autenticação e confirmação de proprietário no servidor. As visualizações não são vendas; dados insuficientes não permitem previsões. A loja mantém-se fechada.');
+  addText(quality,'p','','Envia apenas contagens agregadas e nomes de até 15 produtos, nunca nomes, moradas, emails ou telefones de clientes. O acesso exige autenticação e confirmação de proprietário no servidor. As visualizações não são vendas; dados insuficientes não permitem previsões.');
   quality.prepend(summary);panel.append(quality);
   nav.append(tab);panes.append(panel);
   tab.addEventListener('click',()=>{

@@ -9,7 +9,7 @@ function parsePrice(raw){
  return Number.isSafeInteger(cents)&&cents>=0&&cents<=999999999?cents/100:null;
 }
 function editable(order,produced){
- return !!order&&!produced&&!order.voidedAt&&order.source!=='online_store'&&
+ return !!order&&!order.promoReconciliationPending?.newOrder&&!produced&&!order.voidedAt&&order.source!=='online_store'&&
   ['Pedido','Confirmada','Em produção'].includes(String(order.status||'Pedido'));
 }
 function preview(order,index,raw,calculator){
@@ -36,6 +36,8 @@ function el(tag,value,klass){
 }
 const findOrder=id=>(db.orders||[]).find(o=>String(o.id)===String(id));
 let active=null;
+const parked=new Map(),identity=o=>o?._rid||o;
+root.hasPriceDraftV2=()=>!!parked.size||!!active?.hasChanges?.();
 function decorate(){
  const host=document.getElementById('orderDetail');
  if(!host?.dataset.orderId)return;
@@ -73,6 +75,10 @@ function open(orderId,index){
  if(!editable(order,order&&isOrderProduced(order.id)))return toast('Edição indisponível nesta fase da encomenda.');
  const line=order.items?.[index];
  if(!line||['quote_discount','quote_adjustment'].includes(line.type))return toast('Artigo não editável.');
+ const editor=document.getElementById('orderDialog')?.aeOrderEditor;
+ const owner=identity(order),signature=JSON.stringify(line);
+ if(editor&&(!editor.valid(orderId)||identity(editor.order)!==owner))return;
+ const key=editor&&JSON.stringify([editor.key,index]);
  const initialPrice=Number(line.price),initialCode=String(line.code||''),initialName=String(line.name||'');
  const hasPayments=Number(order.paid||0)>0.005||
   (Array.isArray(order.paymentHistory)&&order.paymentHistory.some(p=>Number(p.amount)>0));
@@ -103,7 +109,23 @@ function open(orderId,index){
   cancel=el('button','Cancelar','btn ghost'),submit=el('button','Guardar novo preço','btn primary');
  cancel.type='button';submit.type='submit';actions.append(cancel,submit);form.append(actions);
  dlg.append(form);document.body.append(dlg);active=dlg;
- let result=null;
+ let result=null,submitting=false;
+ const initialValue=priceInput.value;
+ dlg.hasChanges=()=>!submitting&&(priceInput.value!==initialValue||!!reason.value);
+ dlg.parkOrderDraftV2=current=>{
+  if(editor&&current===editor&&dlg.open&&dlg.hasChanges()){
+   parked.set(key,{owner,signature,price:priceInput.value,reason:reason.value});
+  }
+ };
+ const saved=editor&&parked.get(key);
+ if(saved){
+  parked.delete(key);
+  const same=saved.owner===owner&&saved.signature===signature;
+  if(same){priceInput.value=saved.price;reason.value=saved.reason}
+  const notice=el('p',same?'Preço e motivo recuperados. Revê os valores antes de guardar.':
+   'A encomenda, o artigo ou o preço mudou. O preço proposto anteriormente não foi aplicado.','soft-note');
+  notice.setAttribute('role','status');priceLabel.before(notice);
+ }
  function refresh(){
   error.textContent='';
   try{
@@ -115,16 +137,21 @@ function open(orderId,index){
   submit.disabled=!result||Math.abs(result.price-initialPrice)<0.001||
    reason.value.trim().length<3||(ack&&!ack.checked);
  }
- function close(){if(dlg.open)dlg.close();dlg.remove();active=null}
+ function close(){
+  if(dlg.hasChanges()&&(!editor||editor.valid(orderId))&&!root.confirm('Descartar o novo preço e o motivo da alteração?'))return;
+  if(dlg.open)dlg.close();dlg.remove();active=null;
+ }
  cancel.addEventListener('click',close);
  dlg.addEventListener('cancel',e=>{e.preventDefault();close()});
  priceInput.addEventListener('input',refresh);reason.addEventListener('input',refresh);
  ack?.addEventListener('change',refresh);
  form.addEventListener('submit',event=>{
-  event.preventDefault();refresh();if(submit.disabled||!result)return;
+  event.preventDefault();
+  if(submitting||!dlg.open||active!==dlg||editor&&!editor.valid(orderId))return;
+  refresh();if(submit.disabled||!result)return;
   const fresh=findOrder(orderId);
   if(!editable(fresh,fresh&&isOrderProduced(fresh.id))||
-     fresh.items?.[index]!==line||String(line.code||'')!==initialCode||
+     identity(fresh)!==owner||fresh.items?.[index]!==line||JSON.stringify(line)!==signature||String(line.code||'')!==initialCode||
      String(line.name||'')!==initialName||Number(line.price)!==initialPrice){
    error.textContent='A encomenda mudou entretanto. Fecha e reabre para atualizar os valores.';submit.disabled=true;return;
   }
@@ -132,7 +159,7 @@ function open(orderId,index){
   try{proposed=preview(fresh,index,priceInput.value,calcOrder)}
   catch(e){error.textContent=e.message;return}
   const prior={price:line.price,subtotal:fresh.subtotal,total:fresh.total,history:fresh[HISTORY]};
-  submit.disabled=true;
+  submitting=true;submit.disabled=true;
   try{
    line.price=proposed.price;
    fresh.subtotal=fresh.items.reduce((sum,item)=>sum+(Number(item.qty)||0)*(Number(item.price)||0),0);
@@ -151,7 +178,7 @@ function open(orderId,index){
    line.price=prior.price;fresh.subtotal=prior.subtotal;fresh.total=prior.total;
    if(prior.history===undefined)delete fresh[HISTORY];else fresh[HISTORY]=prior.history;
    error.textContent=e.message||'Erro ao guardar o preço.';submit.disabled=false;
-  }
+  }finally{submitting=false}
  });
  dlg.showModal();priceInput.focus();priceInput.select();refresh();
 }

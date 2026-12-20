@@ -12,7 +12,7 @@
 #directSalePOS input:not([type=checkbox]),#directSalePOS select,#readyStockDialog input:not([type=checkbox]),#readyStockDialog select{width:100%;min-width:0;min-height:40px}
 #directSalePOS .pos-products{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:7px;max-height:46dvh;overflow:auto;margin:10px 0}
 #directSalePOS .pos-product{min-width:0;min-height:78px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:4px;white-space:normal;background:#faf4eb;border:1px solid #e3d7c7;padding:9px}
-#directSalePOS .pos-product strong{font-size:12px;line-height:1.25;overflow-wrap:anywhere}#directSalePOS .pos-product small{font-size:10px;color:#78685b}#directSalePOS .pos-product b{font-size:14px;color:#493523;margin-top:auto}
+#directSalePOS .pos-product strong{color:#35271e;font-size:14px;line-height:1.35;overflow-wrap:anywhere}#directSalePOS .pos-product small{font-size:11px;color:#694f3b}#directSalePOS .pos-product b{font-size:14px;color:#493523;margin-top:auto}
 #directSalePOS .pos-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto auto;align-items:center;gap:5px;padding:8px 0;border-bottom:1px solid #e9dfd3;font-size:12px}
 #directSalePOS .pos-line strong{overflow-wrap:anywhere}#directSalePOS .pos-line .btn{min-width:34px;min-height:38px;padding:4px}
 #directSalePOS .pos-total{display:flex;justify-content:space-between;font-size:22px;padding:12px;background:#f2e7d9;border-radius:10px;margin:10px 0}
@@ -69,3 +69,29 @@
 #readyShops .rs-line label{margin:0}
 #readyShops .rs-line input{font-size:16px}
 #readyShops .btn:disabled{opacity:.55}
+
+/* A origem só é pedida para peças prontas de um inventário com locais. */
+#directSalePOS #posLocations:not([hidden]){
+ display:grid;gap:6px;min-width:0;margin:12px 0;padding:12px;border-radius:12px;background:#f6f1e9;
+}
+#directSalePOS #posLocations label{margin:0;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+#directSalePOS #posLocations small{line-height:1.45;font-size:13px;font-weight:600;color:#254d3f;overflow-wrap:anywhere}
+#directSalePOS #posLocations small+label{margin-top:8px}
+#directSalePOS #posLocations select{display:block;min-width:0;max-width:100%;min-height:44px;text-overflow:ellipsis;background-color:white;font-size:14px}
+#directSalePOS #posRefundError,#directSalePOS #posSaveError{margin:8px 0;padding:12px;border-radius:10px;background:#fff0e8;line-height:1.5}
+#directSalePOS #posRefundError,#directSalePOS #posSaveError,#directSalePOS #posLocations small[data-error=true]{color:#8e341d}
+#directSalePOS #posLocations select[aria-invalid=true]{border:2px solid #8e341d}
+#directSalePOS .pos-refund{background:#f6f1e9;color:#35271e;font-size:14px;line-height:1.45;border-radius:12px;padding:14px;margin:12px 0;overflow-wrap:anywhere}
+#directSalePOS .pos-refund select{font-size:14px;text-overflow:ellipsis}
+#directSalePOS .pos-refund [role=status]{white-space:pre-line;font-weight:600}
+#directSalePOS .pos-refund>div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#directSalePOS .pos-refund .btn{min-height:44px;white-space:normal}
+#directSalePOS .pos-record .btn[hidden]{display:none!important}
+#directSalePOS .pos-line>small{grid-column:1/-1;line-height:1.45;overflow-wrap:anywhere}
+#directSalePOS #posRefundError,#directSalePOS #posSaveError{scroll-margin-block-start:90px;font-size:14px}
+#directSalePOS #posRefreshReview{width:100%;margin-bottom:8px;white-space:normal;min-height:44px}
+#directSalePOS #posRefreshReview[hidden],#directSalePOS #posSaveError[hidden]{display:none!important}
+#directSalePOS :is(#posFinish,#posPromoValidate):disabled{
+ background:#ece5dc!important;color:#65584c!important;border-color:#dbd1c5!important;
+ opacity:1!important;cursor:not-allowed;box-shadow:none!important
+}

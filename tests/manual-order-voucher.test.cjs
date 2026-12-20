@@ -21,9 +21,9 @@ function fixture(mode){
  const ctx={cart,db,document:{getElementById:id=>fields[id]},$:id=>fields[id],validCustomerPhone:()=>true,operationWarning:m=>msgs.push(m),toast:m=>msgs.push(m),salePromoV1813:null,renderSalePromoV1813:noop,clearSalePromoV1813:noop,
   cloudUser:{id:'demo'},cloudClient,initCloudClient:()=>cloudClient,navigator:{onLine:true},todayISO:()=> '2026-12-01',AEPromoCore:{discount:()=>500},validateSalePromoV1813:noop,
   nextManualOrderId:async()=> 'DEMO',upsertClientFromOrder:()=> 'C',uid:()=> 'P',ensureLineDetailedCostSnapshotV1769:x=>x,ensureLineCostSnapshotV134:x=>x,relUuid:o=>o._rid='R',relMarkOrderPending:noop,relClearOrderPending:noop,
-  addOrderPaymentCash:(o,p)=>db.cash.push({orderId:o.id,paymentId:p.id}),KEY:'db',REL_DIRTY:'dirty',localStorage:{setItem:(k,v)=>storage.set(k,v)},setCloudMeta:noop,refreshOperationalViewsV1413:noop,clearSale:()=>fields.salePromoCodeV1813.value='',go:noop,requestAnimationFrame:noop,setTimeout:noop,relClone:structuredClone,syncSingleOrderToCloud:async()=>calls.push('sync'),pushOperationalCloudStateV139:noop,renderCloudUI:noop,cloudLogMsg:noop,cloudErrText:String,euro:String,scheduleRelationalSync:noop,REL_TABLES:{orders:'orders'}};
+  addOrderPaymentCash:(o,p)=>db.cash.push({orderId:o.id,paymentId:p.id}),KEY:'db',REL_DIRTY:'dirty',REL_ORDER_PENDING:'pending',CLOUD_META:'meta',cloudMeta:()=>({}),localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},setCloudMeta:noop,refreshOperationalViewsV1413:noop,clearSale:()=>fields.salePromoCodeV1813.value='',go:noop,requestAnimationFrame:noop,setTimeout:noop,relClone:structuredClone,syncSingleOrderToCloud:async()=>calls.push('sync'),pushOperationalCloudStateV139:noop,renderCloudUI:noop,cloudLogMsg:noop,cloudErrText:String,euro:String,scheduleRelationalSync:noop,REL_TABLES:{orders:'orders'}};
  ctx.window=ctx;vm.createContext(ctx);
- vm.runInContext(section('function saleSubtotalV1813(){','function saleFinalTotalV1813')+section('let savingManualOrderV19244','function canDeleteOrder('),ctx);
+ vm.runInContext(section('function saleSubtotalV1813(){','function saleFinalTotalV1813')+section('let savingManualOrderV19244','function canDeleteOrder(')+section('function verifyManualPromoReplyV1(','async function syncSingleOrderToCloud('),ctx);
  vm.runInContext(fs.readFileSync('promotions/order-integration.js','utf8'),ctx);
  return {ctx,db,fields,msgs,calls,storage,code};
 }
@@ -61,4 +61,30 @@ test('campaign order keeps exact cents on the relational write after reservation
   assert.equal(calc(JSON.parse(JSON.stringify(order))).total,total);
   assert.equal(calc({...order,total:99}).total,total);
  }
+});
+test('sem espaço, repõe cliente e pendências e só usa o voucher quando consegue guardar',async()=>{
+ const {ctx,db,fields,storage,calls,code}=fixture('ok');
+ fields.salePaid.value='5';
+ db.clients=[{id:'C',name:'Demo'}];
+ ctx.upsertClientFromOrder=()=>{db.clients[0].phone='900000000';return 'C'};
+ storage.set('pending','antiga');storage.set('meta','{}');
+ ctx.relMarkOrderPending=(o,strict)=>{assert.equal(strict,true);storage.set('pending','nova')};
+ const set=ctx.localStorage.setItem;
+ ctx.localStorage.setItem=(k,v)=>{if(k==='db')throw Error('Sem espaço');set(k,v)};
+ await ctx.saveOrder();
+ assert.deepEqual(db.clients,[{id:'C',name:'Demo'}]);
+ assert.equal(storage.get('pending'),'antiga');assert.equal(storage.get('meta'),'{}');assert.equal(storage.has('dirty'),false);
+ assert.equal(ctx.cart.length,2);assert.equal(fields.salePromoCodeV1813.value,code);
+ assert.deepEqual(calls,[]);assert.equal(db.orders.length,0);assert.equal(db.cash.length,0);
+ ctx.localStorage.setItem=set;
+ await Promise.all([ctx.saveOrder(),ctx.saveOrder()]);
+ assert.deepEqual(calls,['artessencia_create_promo_order_v1','sync']);
+ assert.equal(db.orders.length,1);assert.equal(db.orders[0].paid,5);assert.equal(db.cash.length,1);
+});
+test('mudar de conta enquanto se obtém o número impede a gravação e a reserva do voucher',async()=>{
+ const {ctx,db,fields,storage,calls,code}=fixture('ok');
+ ctx.nextManualOrderId=async()=>{ctx.cloudUser={id:'B'};return 'DEMO'};
+ await ctx.saveOrder();
+ assert.deepEqual(calls,[]);assert.equal(db.orders.length,0);assert.equal(db.cash.length,0);
+ assert.equal(storage.has('db'),false);assert.equal(fields.salePromoCodeV1813.value,code);
 });
