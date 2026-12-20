@@ -66,10 +66,13 @@ const quote = {id:'Q-TEST',client:'Cliente de ensaio',status:'Aceite',eventDate:
         }catch(e){await db.query('rollback');throw e}
       });
       await page.goto('http://app.test/');
+      // Instalar a sessão de ensaio só depois da verificação inicial em cada página.
+      await page.locator('#authGateV1880:not(.hidden)').waitFor({state:'visible'});
       await page.evaluate(({account,quote,number})=>{
-        document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
-        db.orders=[];db.cash=[];db.quotes=[quote];addQuotePaymentCash(quote,quote.paymentHistory[0]);
         cloudUser={id:account};cloudClient={rpc:window.callConversion};
+        authGateHideV1880();
+        if(!finishAppUnlockV19135())throw new Error('A sessão fictícia ficou bloqueada');
+        db.orders=[];db.cash=[];db.quotes=[quote];addQuotePaymentCash(quote,quote.paymentHistory[0]);
         nextManualOrderId=async()=> 'TEST-'+number;
       },{account,quote,number});
     }

@@ -814,6 +814,8 @@
  .app #catalogDigital .catalog-center-grid{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:10px}
  .app #catalogDigital .catalog-center-grid>*{min-width:0}
  .app #catalogDigital .catalog-center-workflow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+ /* Com dois atalhos, usar a largura disponível e respeitar a coluna única nos painéis estreitos. */
+ .app #catalogDigital .catalog-center-workflow:where(:has(> .catalog-center-step:nth-child(2):last-child)){grid-template-columns:repeat(2,minmax(0,1fr))}
  .app #catalogDigital .catalog-center-step{min-width:0;min-height:52px;padding:10px;font-size:12px;line-height:1.35;overflow-wrap:break-word;word-break:normal}
  .app #catalogDigital .catalog-quick-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
  .app #catalogDigital .catalog-quick-action{min-width:0;min-height:58px;padding:10px;font-size:12px;line-height:1.35;overflow-wrap:break-word}
@@ -1471,7 +1473,6 @@
 #catalogDigital .ae-catalog-checks{margin-bottom:10px}
 #catalogDigital .ae-catalog-checks summary{font-weight:650;cursor:pointer;line-height:1.45;padding:7px 0}
 #catalogDigital .ae-catalog-checks[open] summary{margin-bottom:12px}
-.app #catalogDigital .catalog-center-workflow{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:680px){
  #catalogDigital .ae-catalog-routes{grid-template-columns:1fr;gap:0;border:1px solid #e3d6c9;border-radius:12px;overflow:hidden}
  #catalogDigital .ae-catalog-routes .btn{border:none;border-bottom:1px solid #efe4d9;border-radius:0;padding:9px 13px;flex-direction:row;align-items:center;justify-content:space-between;gap:9px}
