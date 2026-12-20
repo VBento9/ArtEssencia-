@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.261">
+<meta name="artessencia-version" content="1.9.262">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -48,6 +48,8 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <script src="catalog-navigation-admin-v1.js"></script>
 <script src="catalog-capacity.js"></script>
 <script src="catalog-capacity-admin.js"></script>
+<link rel="stylesheet" href="catalog-cover-admin.css">
+<script src="catalog-cover-admin.js" defer></script>
 <link rel="icon" href="icon-192.png">
 <title>ArtEssencia Backoffice</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -5105,12 +5107,46 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
     </div>
 
+    <section id="catalogCoverEditor" class="card" aria-labelledby="coverTitle">
+      <div class="cover-controls">
+        <h3 id="coverTitle">Fotografia de capa</h3>
+        <p>Aparece na entrada do Catálogo geral. O fundo, o logótipo e as edições mantêm as suas próprias imagens.</p>
+        <div class="cover-options">
+          <input type="file" data-cover="file" accept="image/jpeg,image/png,image/webp" hidden disabled>
+          <button type="button" data-cover="choose" disabled>Escolher fotografia</button>
+          <button type="button" data-cover="reset" disabled>Repor flores</button>
+        </div>
+        <p class="cover-help">JPG, PNG ou WebP até 8 MB. Centra a peça na fotografia.</p>
+        <label data-cover="description" hidden>Descrição para leitores de ecrã
+          <input data-cover="alt" type="text" maxlength="200" placeholder="Ex. Três anjos de cera sobre uma base de madeira">
+        </label>
+        <div class="cover-actions">
+          <button type="button" data-cover="save" disabled>Guardar capa</button>
+          <button type="button" data-cover="cancel" disabled>Cancelar</button>
+        </div>
+        <p role="status" data-cover="status" aria-live="polite">A consultar a capa…</p>
+      </div>
+      <div class="cover-example">
+        <div class="cover-switch" role="group" aria-label="Pré-visualizar a capa">
+          <button type="button" data-format="phone" aria-pressed="true">Telemóvel</button>
+          <button type="button" data-format="wide" aria-pressed="false">Computador</button>
+        </div>
+        <div data-cover="frame">
+          <div class="cover-sample">
+            <img data-cover="preview" alt="Ramo de flores em cera da ArtEssencia sobre uma base de madeira" src="./ramo-artessencia.webp" loading="lazy">
+            <div aria-hidden="true">Velas artesanais, aromas para a casa e presentes personalizados<span>Ver todos os produtos →</span></div>
+          </div>
+        </div>
+        <p class="cover-help">Pré-visualização aproximada do enquadramento</p>
+      </div>
+    </section>
+
     <div class="homepage-workspace-v12649 homepage-workspace-v1735">
       <div class="homepage-editor-v12649 homepage-editor-v1735">
 
         <div class="card homepage-card homepage-block-v12649 homepage-block-v1735">
           <div class="homepage-block-head-v12649">
-            <div><span class="homepage-step-v12649">01</span><div><div class="section-title">Hero principal</div><small>A primeira mensagem e imagem que o cliente vê.</small></div></div>
+            <div><span class="homepage-step-v12649">01</span><div><div class="section-title">Hero principal</div><small>O fundo e a imagem frontal são independentes da fotografia de capa.</small></div></div>
           </div>
           <div class="form-grid homepage-form-v12649">
             <div class="field span2"><label for="homeEyebrowV12637">Frase pequena</label><input id="homeEyebrowV12637" maxlength="45" placeholder="AROMAS E PEÇAS COM ALMA"></div>
@@ -6582,7 +6618,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.261';
+const APP_VERSION='1.9.262';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7642,9 +7678,57 @@ function removeHomepageFeaturedCategoryV170(i){homepageFeaturedCategoriesV170.sp
 function homepageFormV12637(){const featuredCategories=homepageFeaturedCategoriesV170.map(x=>({...x}));const legacy={};['Classic','Special','Premium'].forEach((k,i)=>{const x=featuredCategories[i]||{};legacy[k]={name:x.name||HOME_CATEGORY_DEFAULTS_V170[i],text:x.text||x.name||HOME_CATEGORY_DEFAULTS_V170[i],image:x.image||''}});const editorial={enabled:!!$('homeEditorialEnabledV184')?.checked,aboutTitle:$('homeAboutTitleV184')?.value.trim()||'',aboutText:$('homeAboutTextV184')?.value.trim()||'',orderingTitle:$('homeOrderingTitleV184')?.value.trim()||'',orderingIntro:$('homeOrderingIntroV184')?.value.trim()||'',orderingSteps:[1,2,3,4,5].map(i=>$('homeOrderingStep'+i+'V184')?.value.trim()||''),customizationTitle:$('homeCustomizationTitleV184')?.value.trim()||'',customizationText:$('homeCustomizationTextV184')?.value.trim()||'',faqTitle:$('homeFaqTitleV184')?.value.trim()||'',faq:[1,2,3,4,5].map(i=>({q:$('homeFaqQ'+i+'V184')?.value.trim()||'',a:$('homeFaqA'+i+'V184')?.value.trim()||''})).filter(x=>x.q||x.a),footerText:$('homeFooterTextV184')?.value.trim()||''};return {eyebrow:$('homeEyebrowV12637')?.value.trim()||HOME_DEFAULTS_V12637.eyebrow,title:$('homeTitleV12637')?.value.trim()||HOME_DEFAULTS_V12637.title,subtitle:$('homeSubtitleV12637')?.value.trim()||HOME_DEFAULTS_V12637.subtitle,cta1:$('homeCta1V12637')?.value.trim()||HOME_DEFAULTS_V12637.cta1,cta2:$('homeCta2V12637')?.value.trim()||HOME_DEFAULTS_V12637.cta2,heroImage:$('homeHeroImageV12637')?.value.trim()||'',heroForegroundImage:$('homeHeroForegroundImageV1862')?.value.trim()||'',catalogNoticeEnabled:!!$('homeCatalogNoticeEnabledV1904')?.checked,catalogNoticeTitle:$('homeCatalogNoticeTitleV1904')?.value.trim()||HOME_DEFAULTS_V12637.catalogNoticeTitle,catalogNoticeText:$('homeCatalogNoticeTextV1904')?.value.trim()||HOME_DEFAULTS_V12637.catalogNoticeText,catalogInstallNoteEnabled:!!$('homeCatalogInstallNoteEnabledV1904')?.checked,catalogInstallNoteText:$('homeCatalogInstallNoteTextV1904')?.value.trim()||HOME_DEFAULTS_V12637.catalogInstallNoteText,featuredProductIds:[0,1,2].map(i=>$('homeFeaturedProductV1906_'+i)?.value||'').filter(Boolean),benefits:[{icon:$('homeB1IconV12637')?.value.trim()||'✦',text:$('homeB1TextV12637')?.value.trim()||'Produção artesanal'},{icon:$('homeB2IconV12637')?.value.trim()||'🚚',text:$('homeB2TextV12637')?.value.trim()||'Levantamento ou entrega'},{icon:$('homeB3IconV12637')?.value.trim()||'♡',text:$('homeB3TextV12637')?.value.trim()||'Feitos por encomenda'}],featuredCategories,categories:legacy,publicEditorial:editorial}}
 function fillHomepageFormV12637(x){x={...HOME_DEFAULTS_V12637,...(x||{})};x.benefits=Array.isArray(x.benefits)?x.benefits:HOME_DEFAULTS_V12637.benefits;const ed={...HOME_DEFAULTS_V12637.publicEditorial,...(x.publicEditorial||{})};ed.orderingSteps=Array.isArray(ed.orderingSteps)?ed.orderingSteps:[];ed.faq=Array.isArray(ed.faq)?ed.faq:[];homepageFeaturedCategoriesV170=normalizeHomepageFeaturedV170(x);[['homeEyebrowV12637',x.eyebrow],['homeTitleV12637',x.title],['homeSubtitleV12637',x.subtitle],['homeCta1V12637',x.cta1],['homeCta2V12637',x.cta2],['homeHeroImageV12637',x.heroImage],['homeHeroForegroundImageV1862',x.heroForegroundImage],['homeCatalogNoticeTitleV1904',x.catalogNoticeTitle],['homeCatalogNoticeTextV1904',x.catalogNoticeText],['homeCatalogInstallNoteTextV1904',x.catalogInstallNoteText],['homeAboutTitleV184',ed.aboutTitle],['homeAboutTextV184',ed.aboutText],['homeOrderingTitleV184',ed.orderingTitle],['homeOrderingIntroV184',ed.orderingIntro],['homeCustomizationTitleV184',ed.customizationTitle],['homeCustomizationTextV184',ed.customizationText],['homeFaqTitleV184',ed.faqTitle],['homeFooterTextV184',ed.footerText]].forEach(([id,v])=>{if($(id))$(id).value=v||''});if($('homeCatalogNoticeEnabledV1904'))$('homeCatalogNoticeEnabledV1904').checked=!!x.catalogNoticeEnabled;if($('homeCatalogInstallNoteEnabledV1904'))$('homeCatalogInstallNoteEnabledV1904').checked=!!x.catalogInstallNoteEnabled;if($('homeEditorialEnabledV184'))$('homeEditorialEnabledV184').checked=!!ed.enabled;for(let i=0;i<3;i++){if($(`homeB${i+1}IconV12637`))$(`homeB${i+1}IconV12637`).value=x.benefits[i]?.icon||HOME_DEFAULTS_V12637.benefits[i].icon;if($(`homeB${i+1}TextV12637`))$(`homeB${i+1}TextV12637`).value=x.benefits[i]?.text||HOME_DEFAULTS_V12637.benefits[i].text}for(let i=1;i<=5;i++){if($('homeOrderingStep'+i+'V184'))$('homeOrderingStep'+i+'V184').value=ed.orderingSteps[i-1]||'';if($('homeFaqQ'+i+'V184'))$('homeFaqQ'+i+'V184').value=ed.faq[i-1]?.q||'';if($('homeFaqA'+i+'V184'))$('homeFaqA'+i+'V184').value=ed.faq[i-1]?.a||''}renderHomepageFeaturedCategoriesV170();renderHomepageFeaturedProductsV1906(x.featuredProductIds);updateHomepagePreviewV12637()}
 function updateHomepagePreviewV12637(){const x=homepageFormV12637();if($('homePreviewEyebrowV12637'))$('homePreviewEyebrowV12637').textContent=x.eyebrow;if($('homePreviewTitleV12637'))$('homePreviewTitleV12637').textContent=x.title;if($('homePreviewSubtitleV12637'))$('homePreviewSubtitleV12637').textContent=x.subtitle;const im=$('homePreviewImageV12637');if(im)im.src=x.heroForegroundImage||x.heroImage||'brand-artessencia-transparente.svg'}
-async function loadHomepageAdminV12637(showToast=false){try{const c=initCloudClient(),u=await ensureCloudSession();if(!c||!u)throw new Error('Liga primeiro a Cloud');const q=await c.from('artessencia_shop_settings').select('data').eq('user_id',u.id).maybeSingle();if(q.error)throw q.error;homepageAdminV12637={...HOME_DEFAULTS_V12637,...(q.data?.data?.homepage||{})};fillHomepageFormV12637(homepageAdminV12637);if(showToast)toast('Página inicial atualizada')}catch(e){if(showToast)toast('Página inicial · '+cloudErrText(e))}}
-async function saveHomepageAdminV12637(){try{const c=initCloudClient(),u=await ensureCloudSession();if(!c||!u)throw new Error('Liga primeiro a Cloud');const q=await c.from('artessencia_shop_settings').select('data').eq('user_id',u.id).maybeSingle();if(q.error)throw q.error;const old=q.data?.data||{};const homepage={...(old.homepage||{}),...homepageFormV12637()};const {error}=await c.from('artessencia_shop_settings').upsert({user_id:u.id,data:{...old,homepage},updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;homepageAdminV12637=homepage;toast('Página inicial guardada na Cloud')}catch(e){toast('Erro ao guardar a página inicial · '+cloudErrText(e))}}
-async function persistHomepageHeroMediaV1862(field,url){const c=initCloudClient(),u=await ensureCloudSession();if(!c||!u)throw new Error('Liga primeiro a Cloud');const q=await c.from('artessencia_shop_settings').select('data').eq('user_id',u.id).maybeSingle();if(q.error)throw q.error;const old=q.data?.data||{},homepage={...(old.homepage||{}),[field]:String(url||'')};const {error}=await c.from('artessencia_shop_settings').upsert({user_id:u.id,data:{...old,homepage},updated_at:new Date().toISOString()},{onConflict:'user_id'});if(error)throw error;homepageAdminV12637={...HOME_DEFAULTS_V12637,...homepage};return homepage}
+let homepageWritesV1=0;
+async function loadHomepageAdminV12637(showToast=false){
+ const cover=window.catalogCoverEditorV1,token=cover?.begin();
+ try{
+  const c=initCloudClient(),u=await ensureCloudSession();
+  if(!c||!u)throw new Error('Liga primeiro a Cloud');
+  const q=await c.from('artessencia_shop_settings').select('data').eq('user_id',u.id).maybeSingle();
+  if(q.error)throw q.error;
+  homepageAdminV12637={...HOME_DEFAULTS_V12637,...(q.data?.data?.homepage||{})};
+  fillHomepageFormV12637(homepageAdminV12637);
+  cover?.load(token,homepageAdminV12637,u.id);
+  if(showToast)toast('Página inicial atualizada')
+ }catch(e){
+  cover?.fail(token);
+  if(showToast)toast('Página inicial · '+cloudErrText(e))
+ }
+}
+async function saveHomepageAdminV12637(){
+ const cover=window.catalogCoverEditorV1;
+ if(cover?.saving())return toast('Aguarda a conclusão da gravação da capa.');
+ if(cover?.dirty())return toast('Usa «Guardar capa» ou cancela a alteração da fotografia antes de guardar a página.');
+ homepageWritesV1++;
+ try{
+  const c=initCloudClient(),u=await ensureCloudSession();
+  if(!c||!u)throw new Error('Liga primeiro a Cloud');
+  const q=await c.from('artessencia_shop_settings').select('data').eq('user_id',u.id).maybeSingle();
+  if(q.error)throw q.error;
+  const old=q.data?.data||{};
+  const homepage={...(old.homepage||{}),...homepageFormV12637()};
+  const {error}=await c.from('artessencia_shop_settings').upsert({user_id:u.id,data:{...old,homepage},updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw error;
+  homepageAdminV12637=homepage;
+  toast('Página inicial guardada na Cloud')
+ }catch(e){toast('Erro ao guardar a página inicial · '+cloudErrText(e))}
+ finally{homepageWritesV1--}
+}
+async function persistHomepageHeroMediaV1862(field,url){
+ if(window.catalogCoverEditorV1?.saving())throw Error('Aguarda a conclusão da gravação da capa.');
+ homepageWritesV1++;
+ try{
+  const c=initCloudClient(),u=await ensureCloudSession();
+  if(!c||!u)throw new Error('Liga primeiro a Cloud');
+  const q=await c.from('artessencia_shop_settings').select('data').eq('user_id',u.id).maybeSingle();
+  if(q.error)throw q.error;
+  const old=q.data?.data||{},homepage={...(old.homepage||{}),[field]:String(url||'')};
+  const {error}=await c.from('artessencia_shop_settings').upsert({user_id:u.id,data:{...old,homepage},updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(error)throw error;
+  homepageAdminV12637={...HOME_DEFAULTS_V12637,...homepage};
+  return homepage
+ }finally{homepageWritesV1--}
+}
 async function uploadHomepageImageV12637(kind){
  const foreground=kind==='foreground',inputId=foreground?'homeHeroForegroundFileV1862':'homeHeroFileV12637',fieldId=foreground?'homeHeroForegroundImageV1862':'homeHeroImageV12637',cloudField=foreground?'heroForegroundImage':'heroImage';
  const file=$(inputId)?.files?.[0];if(!file)return toast('Escolhe primeiro uma imagem');if(file.size>8*1024*1024)return toast('Imagem demasiado grande (máx. 8 MB)');
