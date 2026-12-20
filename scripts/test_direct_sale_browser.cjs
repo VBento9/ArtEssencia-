@@ -16,7 +16,7 @@ const {stageSale}=require('../direct-sale-pos');
     db.orders=[];db.cash=[];db.clients=[];db.productionRuns=[];db.stock=[{name:'Cera',qty:20000,unit:'g'}];
     db.products=[{code:'POS-TEST',name:'Vela de teste POS',price:7.5,cost:2}];
     db.productRecipes={};localStorage.setItem(KEY,JSON.stringify(db));
-    go('sale');
+    cloudUser={id:'fixture-owner'};go('sale');
    });
    if(estimate)await page.evaluate(()=>{
     db.stock[0].unitCost=.025;

@@ -46,7 +46,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  page.on('dialog',d=>d.accept());
  await page.locator('#orderDetail details[data-section="Dados da encomenda"] > summary').click();await page.locator('#orderDetail details[data-section="Dados da encomenda"] > summary').click();assert.equal(await page.locator('#detailContact').inputValue(),'912345678');assert.equal(await page.locator('#detailNotes').inputValue(),'Rascunho preservado');
  await page.getByRole('button',{name:'Guardar dados',exact:true}).click();await page.waitForFunction(id=>db.orders.find(o=>o.id===id).contact==='912345678',id);await page.locator('#orderDetail details[data-section="Dados da encomenda"][open]').waitFor();
- await page.locator('#orderDetail details[data-section="Pagamentos"] > summary').click();await page.locator('#detailNewPaid').fill('5');await page.getByRole('button',{name:'Registar pagamento',exact:true}).click();await page.waitForFunction(id=>db.orders.find(o=>o.id===id).paid===5,id);assert.equal(await page.evaluate(id=>db.cash.filter(c=>c.orderId===id).reduce((s,c)=>s+c.value,0),id),5);
+ await page.locator('#orderDetail details[data-section="Pagamentos"] > summary').click();await page.locator('#detailNewPaid').fill('5');await page.getByRole('button',{name:'Rever recebimento',exact:true}).click();await page.locator('#orderReceiptReview [type=submit]').click();await page.waitForFunction(id=>db.orders.find(o=>o.id===id).paid===5,id);assert.equal(await page.evaluate(id=>db.cash.filter(c=>c.orderId===id).reduce((s,c)=>s+c.value,0),id),5);
  const popupPromise=page.waitForEvent('popup');await page.getByRole('button',{name:'🖨️ Imprimir encomenda completa',exact:true}).click();const popup=await popupPromise;await popup.waitForLoadState('domcontentloaded');assert.ok((await popup.locator('body').innerText()).includes(id));await popup.close();
  await page.locator('#orderDialog').getByRole('button',{name:'Fechar',exact:true}).click();assert.equal(await page.locator('#orderSearch').inputValue(),'alvaro');assert.match(await page.locator('[data-orders-page-count]').first().innerText(),/11–20 de 25/);await page.waitForFunction(id=>document.activeElement?.dataset.orderOpen===id,id);
  await button.click();
@@ -70,7 +70,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.match(await page.locator('[data-orders-page-count]').first().innerText(),/11–20 de 25/);
  assert.equal(await page.evaluate(()=>JSON.stringify([db.orders,db.stock,db.productionRuns,db.cash])),beforeAgenda);
  await page.locator('[data-orders-next]').first().click();assert.equal(await page.locator('#ordersBody tr').count(),5);assert.equal(await page.locator('[data-orders-next]').first().isEnabled(),false);
- await page.locator('#orderSearch').fill('sem-correspondencia');assert.match(await page.locator('#ordersBody').innerText(),/Sem encomendas/);await page.locator('#ordersClearFiltersV1915').click();assert.equal(await page.locator('#ordersBody tr').count(),10);
+ await page.locator('#orderSearch').fill('sem-correspondencia');assert.match(await page.locator('#ordersBody').innerText(),/Sem resultados para estes filtros/);await page.locator('#ordersClearFiltersV1915').click();assert.equal(await page.locator('#ordersBody tr').count(),10);
  await page.locator('#ordersHistoryTabV1882').click();assert.equal(await page.locator('#ordersBody tr').count(),1);assert.match(await page.locator('#ordersBody').innerText(),/HISTORY/);await page.locator('#ordersActiveTabV1882').click();assert.equal(await page.locator('#ordersBody tr').count(),10);
  // Priority sorting must reset pagination, put missing dates last and never save.
  await page.evaluate(()=>{
@@ -111,7 +111,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.deepEqual(await wax.locator('dd').allTextContents(),['60 g','100 g','50 g','50 g']);assert.match(await wax.innerText(),/Em falta: 10 g/);
   assert.match(await details.innerText(),/Sem receita/);assert.match(await details.innerText(),/Não encontrado/);assert.match(await details.innerText(),/Material não encontrado no Stock/);assert.match(await details.innerText(),/Stock inválido: verifica/);
   assert.equal(await details.locator('img,script').count(),0);
-  assert.deepEqual(await details.locator('.ae-material-row').last().locator('dd').allTextContents(),['1 un','5 un','0 un','5 un']);
+  assert.deepEqual(await details.locator('.ae-material-row').last().locator('dd').allTextContents(),['1 un.','5 un.','0 un.','5 un.']);
   await details.locator('summary').click();await details.locator('summary').click();
   assert.equal(await page.evaluate(()=>JSON.stringify(db)===materialsBefore&&materialWrites===0),true);
   assert.equal(await page.locator('#orderDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);

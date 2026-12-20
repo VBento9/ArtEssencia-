@@ -35,7 +35,7 @@ const {chromium}=require('playwright'),{PGlite}=require('@electric-sql/pglite');
       document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
       db.products=[product];db.orders=[];db.cash=[];db.stockMoves=[];db.productionRuns=[];db.clients=[];
       db.stock=[{name:'Cera',qty:100,unit:'g'}];db.productRecipes={'VELA-F':[{item:'Cera',qty:10}]};
-      ensureCloudSession=async()=>({id:owner});fetchCloudRowAuthoritative=window.fixtureState;relFetchAll=window.fixtureProducts;cloudClient={rpc:window.fixtureRpc};
+      cloudUser={id:owner};ensureCloudSession=async()=>cloudUser;fetchCloudRowAuthoritative=window.fixtureState;relFetchAll=window.fixtureProducts;cloudClient={rpc:window.fixtureRpc};
       scheduleCloudPushV1860=()=>{};relDetectChangedOrders=()=>{};cloudStartupDone=true;cloudBusy=false;cloudHydrating=false;cloudPushRunning=false;
       localStorage.removeItem(REL_DIRTY);setCloudMeta({dirty:false,conflict:false});localStorage.setItem(KEY,JSON.stringify(db));go('production');
       return operationalCloudSnapshotV139();

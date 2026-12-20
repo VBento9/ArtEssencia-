@@ -35,7 +35,7 @@
    display:block;font-size:11px;font-weight:500;color:#65584d
   }
   #orders #ordersBody td:nth-child(4)::before{content:"Total"}
-  #orders #ordersBody td:nth-child(5)::before{content:"Saldo"}
+  #orders #ordersBody td:nth-child(5)::before{content:"Pagamento"}
   #orders #ordersBody td:nth-child(6){grid-area:state}
   #orders #ordersBody td:nth-child(7){grid-area:open;text-align:end}
   #orders #ordersBody td[colspan]{grid-area:auto;grid-column:1/-1}
@@ -90,7 +90,7 @@
 @media screen {
  #orders #ordersTableWrap :is(th,td):is(:nth-child(4),:nth-child(5)){text-align:right;font-variant-numeric:tabular-nums}
  #orders #ordersBody td:is(:nth-child(3),:nth-child(4)){white-space:nowrap}
- #orders #ordersBody td:nth-child(5)>strong{display:block;white-space:nowrap}
+ #orders #ordersBody td:nth-child(5)>strong{display:block;white-space:normal}
  #orders #ordersBody td:nth-child(5)>.ae-order-payment-v19163{margin-top:3px;font-size:11px}
  #orders #ordersBody td:nth-child(2){font-weight:650}
  #orders #ordersBody .btn{min-height:44px}
@@ -150,4 +150,49 @@
  @container (max-width: 300px) {
    .app #orders .orders-list-card-v1728 .order-card-actions{grid-template-columns:minmax(0,1fr)}
  }
+}
+
+/* O mesmo resumo na lista e na ficha. */
+#orders .ae-order-summary,#orderDetail .ae-order-summary.ae-order-detail-customer{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0;margin:0;
+ text-align:left;font-size:14px;line-height:1.35;color:#423126;overflow-wrap:anywhere;white-space:normal;
+}
+.ae-order-summary .ae-order-identity{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px}
+.ae-order-identity>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.ae-order-summary .ae-order-contact{font-size:12px;color:#786556;margin-top:-6px}
+.ae-order-summary .ae-order-next{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;background:#f6efe5;border-radius:9px;padding:8px 10px}
+.ae-order-summary .ae-order-next small,.ae-order-summary .ae-order-fact small{display:block;color:#705947;font-size:12px;font-weight:500}
+.ae-order-summary .ae-order-facts{display:grid;grid-template-columns:1fr 1.24fr 1fr;gap:8px}
+.ae-order-summary .ae-order-fact{min-width:0;font-size:13px}
+.ae-order-fact b{display:inline-block;margin-top:3px}
+.ae-order-fact.is-paid b{color:#116449}
+.ae-order-fact.is-due b{color:#95461b}
+.ae-order-dates{display:grid;gap:4px;font-size:12px;color:#685949;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+.ae-order-dates:not(:empty){border-top:1px solid #e8dfd4;padding-top:7px}
+.ae-order-dates:empty{display:none}
+.ae-order-dates b{color:#493525;white-space:nowrap;font-variant-numeric:tabular-nums}
+#ordersBody .ae-table-next{display:block;font-weight:700;color:#70482a;margin-top:4px}
+#ordersBody td .ae-order-dates{border:none;padding-top:0;white-space:normal}
+@media(max-width:355px){
+ .ae-order-summary .ae-order-facts{grid-template-columns:1fr 1fr}
+ .ae-order-facts .ae-order-fact:nth-child(2){grid-column:1/-1;grid-row:2;display:flex;align-items:baseline;gap:8px}
+}
+
+/* Pesquisa e filtros independentes. Os pormenores de contacto ficam na ficha. */
+#orders .order-card-main .ae-order-contact{display:none}
+#orders .ae-order-dates:not(:empty){border-top:0;padding:0}
+#orders .ae-order-dates span:first-child{color:#513b29;font-size:13px}
+#orders .ae-order-summary .ae-order-identity{flex-wrap:wrap;row-gap:2px}
+#orders .orders-delivery-filter{min-width:0}
+#orders .orders-delivery-filter select{width:100%;min-width:0;max-width:100%}
+#orders .orders-empty .btn{min-height:44px}
+@media(min-width:1051px){
+ .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728{grid-template-columns:minmax(178px,1.4fr) repeat(3,minmax(125px,1fr))}
+}
+@media(max-width:650px){
+ .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+ .app #orders .orders-toolbar-v1728 .orders-search,.app #orders .orders-toolbar-v1728 .orders-payment-filter-v19164{grid-column:1/-1!important}
+ .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728>.field{width:100%;min-width:0}
+ .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728>.field select{min-height:44px;min-width:0;width:100%;padding-inline:7px;box-sizing:border-box;font-size:14px}
+ .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728>.field:has(.orders-view-switch){grid-column:1/-1}
 }

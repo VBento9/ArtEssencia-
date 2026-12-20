@@ -93,9 +93,9 @@ function render(){
  else if(views)conclusions.push(['Ainda sem sinal sólido de intenção','Não há produtos com pelo menos 20 visualizações e uma ação de interesse nos dados devolvidos. Mantém a recolha antes de tirar conclusões.']);
  if(review)conclusions.push(['Produto a rever antes de promover',review.name+' acumulou '+n(review.views)+' visualizações sem '+review.actionLabel+' registados. Experimenta melhorar a descrição ou a fotografia e volta a medir.']);
  if(peak)conclusions.push(['Pico diário observado',safeDate(peak.day)+' teve '+n(peak.product_views)+' aberturas de produtos. Isto não determina o melhor horário para lançar novidades.']);
- if(shop)conclusions.push(['Atenção à disponibilidade da loja','Os eventos de carrinho ou checkout não provam encomendas pagas. Se a loja estiver fechada, usa estes dados apenas como interesse exploratório.']);
+ if(shop)conclusions.push(['Histórico da Loja Online','Os eventos de carrinho ou de finalização indicam interesse. Para confirmar um pagamento, consulta os recebimentos.']);
  summary.innerHTML=kpis+
-   '<div class="ds-summary-v1966"><div class="ds-summary-head-v1966"><strong>O que estes números sugerem</strong><small>'+safe(shop?'Loja':'Catálogo Digital')+' · período selecionado</small></div>'+
+   '<div class="ds-summary-v1966"><div class="ds-summary-head-v1966"><strong>O que estes números sugerem</strong><small>'+safe(shop?'Loja Online (histórico)':'Catálogo Digital')+' · período selecionado</small></div>'+
    '<div class="ds-summary-list-v1966">'+conclusions.map(x=>row(...x)).join('')+'</div>'+
    '<p class="ds-method-v1966">Os sinais são eventos agregados e podem repetir-se para a mesma pessoa. A classificação de candidato usa um mínimo exploratório de 20 visualizações; não representa uma previsão estatística.</p></div>';
  const maxViews=Math.max(1,...rows.map(x=>x.views));

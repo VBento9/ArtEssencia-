@@ -129,15 +129,6 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
     // Exercise the real PDF generator in Chromium with the order just confirmed.
     const html=fs.readFileSync('index.html','utf8');
     const pdfSource=fs.readFileSync('order-detail-compact-ui.js','utf8');
-    await page.evaluate(()=>{
-     window.isOrderProduced=()=>false;
-     const panel=document.createElement('div');panel.id='orderDetail';panel.dataset.orderId=db.orders[0].id;
-     const day=document.createElement('input');day.id='detailDelivery';day.value=db.orders[0].delivery;panel.append(day);document.body.append(panel);
-    });
-    await page.addScriptTag({content:pdfSource});
-    const summary=page.locator('#orderDetail .ae-order-detail-customer');
-    assert.match(await summary.innerText(),/Data pretendida de entrega: 09\/12\/2026/);
-    assert.match(await summary.innerText(),/Entrega acordada: 10\/12\/2026/);
     const extract=name=>{
      const start=html.search(new RegExp('^(?:async )?function '+name+'\\(','m'));
      assert.ok(start>=0,name);
@@ -145,6 +136,19 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
      assert.ok(next>=0,name);
      return html.slice(start,start+next+1);
     };
+    // A ficha e os cartões passaram a partilhar o resumo criado em index.html.
+    await page.addScriptTag({content:['escapeHtml','orderPaymentPositionV19164','orderDeliveryStateV2','orderOverviewV1','orderDatesV1','orderDatesBlockV1','orderSummaryHtmlV1'].map(extract).join('\n')});
+    await page.evaluate(()=>{
+     window.isOrderProduced=()=>false;
+     const panel=document.createElement('div');panel.id='orderDetail';panel.dataset.orderId=db.orders[0].id;
+     window.calcOrder=()=>({total:38,qty:4});
+     panel.innerHTML=orderSummaryHtmlV1(db.orders[0],calcOrder(db.orders[0]),true);
+     const day=document.createElement('input');day.id='detailDelivery';day.value=db.orders[0].delivery;panel.append(day);document.body.append(panel);
+    });
+    await page.addScriptTag({content:pdfSource});
+    const summary=page.locator('#orderDetail .ae-order-detail-customer');
+    assert.match(await summary.innerText(),/Pedida pelo cliente: 09\/12\/2026/);
+    assert.match(await summary.innerText(),/Combinada: 10\/12\/2026/);
     const start=pdfSource.indexOf('async function customerOrderPdf('),end=pdfSource.indexOf('function materialPreview(');
     assert.ok(start>=0&&end>start);
     await page.addScriptTag({content:['directOrderLineInstructionsV19158','loadCanvasImage','createCatalogPrintCanvas','drawArtEssenciaHeader','wrapCanvasText','jpegBlobToPDF','jpegBlobsToPDF'].map(extract).join('\n')+'\n'+pdfSource.slice(start,end)});

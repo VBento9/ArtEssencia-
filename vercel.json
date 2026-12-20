@@ -1,4 +1,10 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "feature/usabilidade-backoffice-20261219": false
+    }
+  },
   "buildCommand": "node scripts/build_backoffice_preview.cjs",
   "headers": [
     {

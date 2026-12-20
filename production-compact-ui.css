@@ -61,3 +61,12 @@
   .app #production .prod-day-row-main-v12653 {grid-template-columns:minmax(0,1fr)}
  }
 }
+
+#productionDateConfirmV1 .ae-prod-review-scope{background:#edf4ee;color:#264f40;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.45}
+#productionDateConfirmV1 :is([data-materials],[data-orders]){line-height:1.45;overflow-wrap:anywhere}
+#production .prod-head-actions .production-complete-action:disabled{opacity:1;background:#eee7dd;color:#675843;cursor:default}
+@media (max-width:680px){
+ .app #production #orderProductionContextV1915 #orderProductionMessageV1915{display:block;flex-basis:100%!important;line-height:1.45}
+ #productionDateConfirmV1.ae-edit-sheet{padding:10px!important}
+ #productionDateConfirmV1 .ae-edit-scroll :is(p,ul){margin-block:8px;font-size:14px}
+}

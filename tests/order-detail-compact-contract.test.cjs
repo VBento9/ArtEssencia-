@@ -127,7 +127,7 @@ test('customer PDF prints historical unit prices and line totals without exposin
  const before=JSON.stringify(order);
  await pdf(order);
  const row=label=>{const y=drawn.find(x=>x.value===label).y;return drawn.filter(x=>x.y===y).map(x=>x.value)};
- assert.deepEqual(row('Produto'),['Produto','Qtd.','Preço un.','Total']);
+ assert.deepEqual(row('Produto'),['Produto','Qtd.','Preço unitário','Total']);
  assert.deepEqual(row('Produto A'),['Produto A','2','5.25 EUR','10.50 EUR']);
  assert.deepEqual(row('Produto B'),['Produto B','1','6.00 EUR','6.00 EUR']);
  assert.ok(drawn.some(x=>x.value==='−1.65 EUR'));

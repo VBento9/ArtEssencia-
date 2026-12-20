@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8'),pos=fs.readFileSync('direct-sale-pos.js','utf8');
-const start=html.indexOf('function productionPendingRpcV20261202('),end=html.indexOf('async function resumeProductionV1926()',start);
+const start=html.indexOf('function productionPendingRpcV20261202('),end=html.indexOf('async function resumeProductionV1926(',start);
 assert.ok(start>=0&&end>start);
 const c=vm.createContext({});vm.runInContext(html.slice(start,end),c);
 const pending=(version,order={status:'Entregue'})=>JSON.parse(JSON.stringify({kind:'ready_sale',rpcVersion:version,args:{p_order:order}}));
@@ -29,4 +29,10 @@ test('candidate SQL adds v2 without replacing v1 or legacy promotion RPC',()=>{
  assert.match(promo,/core:=public\.artessencia_commit_ready_sale_v2\(/);
  assert.doesNotMatch(promo,/create or replace function ae_promo_private\.commit_pos\(/i);
  assert.doesNotMatch(promo,/create or replace function public\.artessencia_commit_promo_ready_sale_v1\(/i);
+});
+
+test('vendas com local e devoluções usam sempre a mesma transação ao retomar',()=>{
+ for(const data of [{status:'Entregue'},{promoCode:'FICTICIO'},{status:'Cancelado',readyRestocked:false},{saleMaterialNeedsV1:{}}]){
+  assert.equal(c.productionPendingRpcV20261202(pending(4,data)),'artessencia_commit_located_sale_v1');
+ }
 });
