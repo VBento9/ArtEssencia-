@@ -39,6 +39,7 @@ function fixture(){
  vm.createContext(c);
  const start=html.indexOf('async function relationalHydrateCore(');
  vm.runInContext(html.slice(start,html.indexOf("document.addEventListener('input'",start))+'\n'+
+  html.slice(html.indexOf('function orderNumberConflictV1('),html.indexOf('async function bindOrderRidFromCloud('))+'\n'+
   html.slice(html.indexOf('function noteCloudReadErrorV1('),html.indexOf('async function cloudPullNow('))+'\n'+
   html.split('\n').find(l=>l.startsWith('function cloudErrText('))+'\n'+
   html.slice(html.indexOf('async function hydrateOperationalCloudStartupV1755('),html.indexOf('function cloudLocalChangedMsV1739(')),c);
