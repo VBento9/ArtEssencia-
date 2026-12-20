@@ -14,7 +14,8 @@ const connect = async () => {
 const account = 'aaaaaaaa-0000-0000-0000-000000000001';
 const quote = {id:'Q-TEST',client:'Cliente de ensaio',status:'Aceite',eventDate:'2027-02-01',
   items:[{type:'free',name:'Vela',qty:2,price:12,cost:3}],discount:4,depositPaid:10,
-  paymentTerms:'50_50',depositPct:50,paymentHistory:[{id:'SINAL',amount:10,method:'MB Way'}]};
+  paymentTerms:'50_50',depositPct:50,balanceDays:3,paymentMethod:'MB Way',statusHistory:[],
+  paymentHistory:[{id:'SINAL',amount:10,method:'MB Way'}]};
 (async()=>{
   const admin=await connect(), sessions=[];
   let browser;
@@ -50,9 +51,9 @@ const quote = {id:'Q-TEST',client:'Cliente de ensaio',status:'Aceite',eventDate:
           ? r.fulfill({path:path.join(process.cwd(),url.pathname==='/'?'index.html':url.pathname)})
           : r.abort();
       });
-      page.on('dialog',d=>d.accept());
-      await page.exposeFunction('callConversion',async(name,args)=>{
-        assert.equal(name,'artessencia_convert_quote_once_v1');
+      // Intercetar apenas a conversão local. Cada página usa a sua ligação SQL.
+      await page.route('http://app.test/api/artessencia_convert_quote_once_v1',async route=>{
+        const args=route.request().postDataJSON();
         const call=++rpcCount;
         await db.query('begin');
         try{
@@ -61,25 +62,55 @@ const quote = {id:'Q-TEST',client:'Cliente de ensaio',status:'Aceite',eventDate:
             [args.p_account,args.p_quote,args.p_order]);
           if(call===1)await secondStarted;
           await db.query('commit');
-          if(call===1)return {error:{message:'Resposta perdida em trânsito'}};
-          return {data:result.rows[0].reply};
-        }catch(e){await db.query('rollback');throw e}
+          const json=call===1?{error:{message:'Resposta perdida em trânsito'}}:{data:result.rows[0].reply};
+          await route.fulfill({json});
+        }catch(e){await db.query('rollback');await route.abort();throw e}
       });
       await page.goto('http://app.test/');
       // Instalar a sessão de ensaio só depois da verificação inicial em cada página.
       await page.locator('#authGateV1880:not(.hidden)').waitFor({state:'visible'});
-      await page.evaluate(({account,quote,number})=>{
-        cloudUser={id:account};cloudClient={rpc:window.callConversion};
+      page.on('framenavigated',frame=>{
+        if(frame===page.mainFrame())console.log('Navegação durante o ensaio',number,frame.url());
+      });
+    }
+    // Preparar os dois orçamentos depois do arranque de ambas as páginas.
+    await Promise.all(pages.map((page,index)=>
+      page.evaluate(({account,quote,number})=>{
+        cloudUser={id:account};
+        cloudClient={rpc:async(name,args)=>{
+          const reply=await fetch('/api/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args)});
+          return reply.json();
+        }};
+        window.confirmations=[];
+        window.confirm=message=>{
+          window.confirmations.push(message);
+          return message.startsWith('Converter Q-TEST em encomenda?');
+        };
         authGateHideV1880();
         if(!finishAppUnlockV19135())throw new Error('A sessão fictícia ficou bloqueada');
         db.orders=[];db.cash=[];db.quotes=[quote];addQuotePaymentCash(quote,quote.paymentHistory[0]);
         nextManualOrderId=async()=> 'TEST-'+number;
-      },{account,quote,number});
+      },{account,quote,number:index+1})
+    ));
+    async function convert(page){
+      await page.evaluate(()=>{
+        window.conversionState='pending';
+        convertQuoteToOrder('Q-TEST').then(()=>{window.conversionState='done'},e=>{window.conversionState=String(e)});
+      });
+      await page.waitForFunction(()=>window.conversionState!=='pending');
+      assert.equal(await page.evaluate(()=>window.conversionState),'done');
     }
-    await Promise.all(pages.map(p=>p.evaluate(()=>convertQuoteToOrder('Q-TEST'))));
+    await Promise.all(pages.map(convert));
+    assert.equal(rpcCount,2);
     const counts=await Promise.all(pages.map(p=>p.evaluate(()=>db.orders.length)));
     assert.deepEqual(counts.slice().sort(),[0,1]);
-    await pages[counts.indexOf(0)].evaluate(()=>convertQuoteToOrder('Q-TEST'));
+    await convert(pages[counts.indexOf(0)]);
+    assert.equal(rpcCount,3);
+    for(const [index,page] of pages.entries()){
+      const prompts=await page.evaluate(()=>window.confirmations);
+      assert.equal(prompts.length,counts[index]===0?2:1);
+      for(const prompt of prompts)assert.match(prompt,/Converter Q-TEST em encomenda\?/);
+    }
     const results=await Promise.all(pages.map(p=>p.evaluate(()=>{
       const o=db.orders[0];
       return [db.orders.length,o.id,o._rid,db.quotes[0].orderId,calcOrder(o).total,o.paid,db.cash.length,db.cash[0].value,orderDialog.open,orderDetail.dataset.orderId];
