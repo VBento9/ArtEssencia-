@@ -25,6 +25,7 @@
  }
  function closeOffer(){
   document.getElementById('ae-update-available')?.remove();
+  forgetBackup();
   updateBanner=null;latestVersion='';
  }
 
@@ -60,28 +61,55 @@
   try{return typeof KEY==='string'&&typeof db!=='undefined'&&localStorage.getItem(KEY)===JSON.stringify(db)}
   catch(_){return false}
  }
- let backupRequestedV19187=false,backupSnapshotV19187='';
+ let backupRequestedV19187=false,backupSnapshotV19187='',backupOwner='';
+ function currentOwner(){return typeof cloudUser==='undefined'?'':cloudUser?.id||''}
+ function forgetBackup(){
+  backupRequestedV19187=false;backupSnapshotV19187='';backupOwner='';
+ }
+ function canRecover(){
+  try{
+   return (typeof orderEditorAvailableV2!=='function'||orderEditorAvailableV2())&&
+     (typeof localAccountMismatchV1!=='function'||!localAccountMismatchV1());
+  }catch(_){return false}
+ }
+ function operationBusy(){
+  try{
+   return (typeof cloudBusy==='boolean'&&cloudBusy)||
+     (typeof cloudPushRunning==='boolean'&&cloudPushRunning)||
+     (typeof productSyncBusyV19104==='boolean'&&productSyncBusyV19104)||
+     (typeof cloudHydrating==='boolean'&&cloudHydrating)||
+     (typeof cloudApplying==='boolean'&&cloudApplying)||
+     (typeof productionBusyV1926==='boolean'&&productionBusyV1926)||
+     (typeof savingManualOrderV19244==='boolean'&&savingManualOrderV19244)||
+     (typeof orderWritesV1==='number'&&orderWritesV1>0)||
+     (typeof hasRestorePendingV12645==='function'&&hasRestorePendingV12645());
+  }catch(_){return true}
+ }
+ function requireRecoveryAccess(){
+  if(canRecover()&&(!backupRequestedV19187||backupOwner===currentOwner()))return true;
+  forgetBackup();
+  bannerMessage('Desbloqueia a conta que guardou a edição antes de recuperar os dados.');
+  return false;
+ }
  function pwaExportBeforeUpdateV19187(){
+  if(!requireRecoveryAccess())return false;
   try{
    if(typeof backupBlob!=='function'||typeof backupFileName!=='function'||typeof downloadBlob!=='function')throw new Error('Backup indisponível');
    const blob=backupBlob();
    if(!blob||!blob.size)throw new Error('Backup vazio');
    downloadBlob(blob,backupFileName('ArtEssencia_ANTES_ATUALIZAR'));
-   backupRequestedV19187=true;
+   backupRequestedV19187=true;backupOwner=currentOwner();
    try{backupSnapshotV19187=JSON.stringify(db)}catch(_){backupSnapshotV19187=''}
    bannerMessage('Cópia dos dados em memória preparada. Confirma que o ficheiro JSON ficou guardado antes de continuar.');
    return true;
-  }catch(error){backupRequestedV19187=false;backupSnapshotV19187='';bannerMessage('Não foi possível criar o backup: '+String(error?.message||error));return false}
+  }catch(error){forgetBackup();bannerMessage('Não foi possível criar o backup: '+String(error?.message||error));return false}
  }
  function pwaPersistBeforeUpdateV19187(){
+  if(!requireRecoveryAccess())return false;
   if(!backupRequestedV19187){bannerMessage('Primeiro descarrega uma cópia dos dados em memória.');return false}
-  try{if(!backupSnapshotV19187||backupSnapshotV19187!==JSON.stringify(db)){backupRequestedV19187=false;bannerMessage('Os dados mudaram depois do backup. Descarrega uma cópia atualizada antes de guardar.');return false}}catch(_){backupRequestedV19187=false;bannerMessage('Não foi possível verificar o backup. Não atualizar.');return false}
-  if((typeof cloudBusy==='boolean'&&cloudBusy)||
-     (typeof cloudPushRunning==='boolean'&&cloudPushRunning)||
-     (typeof productSyncBusyV19104==='boolean'&&productSyncBusyV19104)||
-     (typeof cloudHydrating==='boolean'&&cloudHydrating)||
-     (typeof hasRestorePendingV12645==='function'&&hasRestorePendingV12645())){
-   bannerMessage('Existe uma operação Cloud ou restauro em curso. Não guardar nem atualizar ainda.');return false
+  try{if(!backupSnapshotV19187||backupSnapshotV19187!==JSON.stringify(db)){forgetBackup();bannerMessage('Os dados mudaram depois do backup. Descarrega uma cópia atualizada antes de guardar.');return false}}catch(_){forgetBackup();bannerMessage('Não foi possível verificar o backup. Não atualizar.');return false}
+  if(operationBusy()){
+   bannerMessage('Operação ou restauro em curso. Aguarda antes de guardar e atualizar.');return false
   }
   if(!confirm('Confirma que guardaste o ficheiro JSON de recuperação fora da aplicação? Apenas depois vamos guardar o estado local e tentar atualizar.'))return false;
   try{
@@ -90,38 +118,43 @@
     return false;
    }
   }catch(error){bannerMessage('Falha de gravação local: '+String(error?.message||error)+'. Não atualizar.');return false}
-  backupRequestedV19187=false;backupSnapshotV19187='';
+  forgetBackup();
   reloadFresh();
   return true;
  }
 
  function reloadFresh(){
-  const pending=syncPending(),durable=pwaDurableSnapshotV19187();
-  if(pending||!durable){
-   // A atualização do código não exige que o conflito remoto seja resolvido.
-   // A cópia local permanece no armazenamento do dispositivo após a navegação.
-   if((typeof cloudBusy==='boolean'&&cloudBusy)||
-      (typeof cloudPushRunning==='boolean'&&cloudPushRunning)||
-      (typeof productSyncBusyV19104==='boolean'&&productSyncBusyV19104)||
-      (typeof cloudHydrating==='boolean'&&cloudHydrating)||
-      (typeof hasRestorePendingV12645==='function'&&hasRestorePendingV12645())){
-     bannerMessage('Operação Cloud ou restauro em curso. Não atualizar ainda.');return;
-   }
-   if(!durable){bannerMessage('A memória diverge do armazenamento local. Descarrega uma cópia de recuperação e guarda localmente antes de atualizar.');return}
-   if(pending&&!confirm('Existem dados locais ainda não confirmados na Cloud. A atualização mantém o armazenamento deste dispositivo, mas não resolve os conflitos. Guarda os campos que estás a editar. Atualizar agora?'))return;
-  }
   const button=updateBanner?.querySelector('button');
-  if(button){button.disabled=true;button.textContent='A atualizar…'}
+  if(!button||button.disabled)return;
+  const durable=pwaDurableSnapshotV19187();
+  refreshRecovery(durable);
+  if(operationBusy()){
+   bannerMessage('Operação ou restauro em curso. Aguarda antes de atualizar.');return;
+  }
+  if(!durable){
+   if(requireRecoveryAccess())bannerMessage('Há alterações por guardar neste dispositivo. Descarrega uma cópia de recuperação e guarda localmente antes de atualizar.');
+   return;
+  }
+  if(syncPending()&&!confirm('Existem dados locais ainda não confirmados na Cloud. A atualização mantém o armazenamento deste dispositivo, mas não resolve os conflitos. Guarda os campos que estás a editar. Atualizar agora?'))return;
+  button.disabled=true;button.textContent='A atualizar…';
   try{sessionStorage.setItem(EXPECTED_KEY,latestVersion)}catch(_){}
   const url=new URL(location.href);
   url.searchParams.set('ae_update',Date.now().toString());
   // sw.js fetches navigation network-first, including inside the installed PWA.
-  location.replace(url.href);
+  try{location.replace(url.href)}catch(_){retryUpdate()}
+ }
+
+ function retryUpdate(){
+  const button=updateBanner?.querySelector('button');
+  if(!button)return;
+  button.disabled=false;button.textContent='Tentar novamente';
+  bannerMessage('A atualização não foi concluída. A versão '+running+' continua instalada. Confirma a sincronização antes de voltar a tentar.');
  }
 
  function offerUpdate(version){
   latestVersion=version;
   if(document.getElementById('ae-update-available')){
+   refreshRecovery(pwaDurableSnapshotV19187());
    bannerMessage('Versão '+running+' instalada · versão '+version+' disponível.');
    return;
   }
@@ -140,9 +173,22 @@
   button.type='button';button.className='btn primary';button.textContent='Atualizar agora';
   button.onclick=reloadFresh;
   box.append(message,status,button);
+  box.style.maxHeight='60dvh';box.style.overflowY='auto';
+  document.body.append(box);
+  updateBanner=box;
+  refreshRecovery(pwaDurableSnapshotV19187());
+ }
+
+ function refreshRecovery(durable){
+  const box=updateBanner;
+  if(!box)return;
+  const existing=box.querySelector('[data-ae-update-recovery]');
+  if(durable||!canRecover()){
+   existing?.remove();forgetBackup();return;
+  }
   // O ecrã de recuperação é opcional: nunca guarda, substitui ou envia dados
   // sem a ação explícita da pessoa. Mantém-se disponível enquanto a memória diverge.
-  if(!pwaDurableSnapshotV19187()){
+  if(!existing){
    const recovery=document.createElement('div');
    recovery.setAttribute('data-ae-update-recovery','1');
    recovery.style.cssText='display:flex;flex-wrap:wrap;gap:8px;margin-top:12px';
@@ -155,8 +201,6 @@
    persist.onclick=pwaPersistBeforeUpdateV19187;
    recovery.append(backup,persist);box.append(recovery);
   }
-  document.body.append(box);
-  updateBanner=box;
  }
 
  function showInstalledNotice(){
@@ -192,11 +236,7 @@
    let attempted='';
    try{attempted=sessionStorage.getItem(EXPECTED_KEY)||''}catch(_){}
    offerUpdate(version.app);
-   if(attempted===version.app){
-    bannerMessage('A atualização anterior não foi concluída. Continua na versão '+running+'; tenta atualizar novamente após confirmar a sincronização Cloud.');
-    const retry=updateBanner?.querySelector('button');
-    if(retry)retry.textContent='Tentar novamente';
-   }
+   if(attempted===version.app)retryUpdate();
   }catch(error){console.warn('Verificação de atualização adiada:',error)}
   finally{checking=false}
  }
@@ -208,6 +248,13 @@
   navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).then(reg=>{registration=reg;check()}).catch(error=>{console.warn(error);check()});
  }else check();
  window.addEventListener('online',check);
+ // Se a pessoa escolheu ficar na página, o navegador retoma o ciclo de eventos.
+ // Nunca sair automaticamente nem guardar o rascunho por causa do aviso.
+ window.addEventListener('beforeunload',event=>{
+  const button=updateBanner?.querySelector('button');
+  if(!button?.disabled||!event.defaultPrevented)return;
+  setTimeout(()=>{if(button.disabled&&button===updateBanner?.querySelector('button'))retryUpdate()},0);
+ });
  window.addEventListener('pageshow',check);
  window.addEventListener('focus',check);
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});

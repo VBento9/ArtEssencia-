@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.260">
+<meta name="artessencia-version" content="1.9.261">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6582,7 +6582,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.260';
+const APP_VERSION='1.9.261';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9887,18 +9887,21 @@ async function deleteOrderPermanent(id){
  if(!u||!cloudClient)return toast('Sem sessão Cloud. Nada foi apagado.');
 
  try{
-   // Encontrar a row correta por UUID OU public_id.
+   // Conferir o número e a identidade antes de eliminar.
    const {data:rows,error:findErr}=await cloudClient
      .from(REL_TABLES.orders)
      .select('id,user_id,data,status')
      .eq('user_id',u.id);
    if(findErr)throw new Error('Pesquisa Cloud falhou | '+supabaseDetailedError(findErr));
 
-   const matches=(Array.isArray(rows)?rows:[]).filter(r=>{
+   if(!Array.isArray(rows))throw Error('A pesquisa de encomendas não foi confirmada.');
+   const matches=rows.filter(r=>{
      const pub=r?.data?.id;
      return (o._rid&&String(r.id)===String(o._rid)) ||
             (pub&&String(pub)===String(o.id))
    });
+   requireLocalAccountV1(u);
+   requireOrderIdentityV1(o,matches);
 
    for(const r of matches){
      const {error:itemErr}=await cloudClient
@@ -9986,8 +9989,7 @@ async function deleteOrder(id){
  }
 
  try{
-   // Procurar TODAS as linhas Cloud que correspondem a esta encomenda
-   // por UUID ou pelo public_id.
+   // Um número em conflito nunca permite apagar a outra encomenda.
    const {data:rows,error:findErr}=await cloudClient
      .from(REL_TABLES.orders)
      .select('id,user_id,data,status')
@@ -9995,17 +9997,21 @@ async function deleteOrder(id){
 
    if(findErr)throw new Error('Pesquisa Cloud falhou | '+supabaseDetailedError(findErr));
 
-   const matches=(Array.isArray(rows)?rows:[]).filter(r=>{
+   if(!Array.isArray(rows))throw Error('A pesquisa de encomendas não foi confirmada.');
+   const matches=rows.filter(r=>{
      const pub=r?.data?.id;
      return (o._rid&&String(r.id)===String(o._rid)) ||
             (pub&&String(pub)===String(o.id))
    });
+   requireLocalAccountV1(u);
+   requireOrderIdentityV1(o,matches);
 
    if(matches.length){
      for(const r of matches){
        const {error:itemErr}=await cloudClient
          .from('artessencia_v10_order_items')
          .delete()
+         .eq('user_id',u.id)
          .eq('order_id',r.id);
        if(itemErr)throw new Error('Falha ao apagar itens | '+supabaseDetailedError(itemErr));
 
@@ -18898,6 +18904,13 @@ function mergeOperationalCloudSnapshotV139(remoteData){
 }
 async function pushOperationalCloudStateV139(user,{force=false}={}){
  globalThis.requireLocalAccountV1?.(user);
+ // Um envio de outra encomenda não pode levar o sinal de um pedido por confirmar.
+ const pending=relOrderPendingSet();
+ if(pending.size){
+  const cashIds=new Set((db.cash||[]).map(c=>c.orderId).filter(Boolean));
+  if((db.orders||[]).some(o=>cashIds.has(o.id)&&relIsOrderPending(o,pending)))
+   throw Error('A Caixa aguarda a confirmação das encomendas pendentes.');
+ }
  const payload={...operationalCloudSnapshotV139(),_meta:{appVersion:APP_VERSION,schema:7,updatedAt:new Date().toISOString()}};
  return await saveCloudStateSimple(user,payload,{force})
 }
@@ -19465,13 +19478,13 @@ async function cloudPushNow(showToast=true){
    return false
  }
  if(u0.id!==cloudUser?.id||globalThis.localAccountMismatchV1?.(u0))return false;
- await syncPendingOrdersOnly(false);
+ if(!await syncPendingOrdersOnly(false))return false;
  if(u0.id!==cloudUser?.id||globalThis.localAccountMismatchV1?.(u0))return false;
  // Uma criação pendente já foi consultada acima. Evitar outra tentativa
  // no envio geral, ou enviar a Caixa antes da confirmação desta encomenda.
  if((db.orders||[]).some(o=>o.promoReconciliationPending?.newOrder))return false;
  const ok=await relationalSyncCore(false);
- if(!ok&&!cloudPushPending)sendFailureV1='O envio dos registos ficou incompleto.';
+ if(!ok&&!cloudPushPending&&!sendFailureV1)sendFailureV1='O envio dos registos ficou incompleto.';
  if(u0.id!==cloudUser?.id||globalThis.localAccountMismatchV1?.(u0))return false;
  if(ok){
    const u=cloudUser||await ensureCloudSession();
@@ -19826,8 +19839,9 @@ function relClientRid(appClientId,name){
 function relClone(x){return JSON.parse(JSON.stringify(x))}
 
 function manualOrderNumber(id,yr){
- const m=String(id||'').match(new RegExp('^AS-'+yr+'-(\\\\d+)$'));
- return m?Number(m[1])||0:0
+ const m=/^AS-([0-9]{4})-([0-9]+)$/.exec(String(id||''));
+ const n=m&&m[1]===String(yr)?Number(m[2]):0;
+ return Number.isSafeInteger(n)&&n<Number.MAX_SAFE_INTEGER?n:0
 }
 
 async function nextManualOrderId(){
@@ -19864,25 +19878,37 @@ async function nextManualOrderId(){
  return id
 }
 
-async function bindOrderRidFromCloud(order,u){
- if(!order||!order.id||!u||!cloudClient)return null;
- try{
-   const {data,error}=await cloudClient
-     .from(REL_TABLES.orders)
-     .select('id,data,status,updated_at')
-     .eq('user_id',u.id)
-     .contains('data',{id:order.id})
-     .limit(1);
-   if(error)throw error;
-   const row=Array.isArray(data)?data[0]:null;
-   if(row?.id){
-     order._rid=row.id;
-     return row
-   }
- }catch(e){
-   cloudLogMsg('Falha ao procurar UUID Cloud de '+order.id+': '+cloudErrText(e))
+// O número identifica a encomenda no ecrã. Nunca autoriza a troca de UUID entre dois pedidos.
+function orderNumberConflictV1(order){
+ return Object.assign(Error('Número '+order.id+' já utilizado ou referência por confirmar. Mantivemos os dados locais. Revê as duas encomendas antes de continuar.'),{code:'ORDER_NUMBER_TAKEN'});
+}
+function requireOrderIdentityV1(order,rows){
+ if(!Array.isArray(rows))throw Error('Não foi possível verificar a referência da encomenda.');
+ if(rows.length>1||rows.some(row=>!order._rid||row?.id!==order._rid||
+    (row.number??row.data?.id)!==order.id))throw orderNumberConflictV1(order);
+}
+function requireDistinctOrderRowsV1(rows){
+ const numbers=new Map(),ids=new Map();
+ for(const row of rows){
+   const number=row.data?.id;
+   if(!number)continue;
+   if(!row.id||(numbers.has(number)&&numbers.get(number)!==row.id)||
+      (ids.has(row.id)&&ids.get(row.id)!==number))throw orderNumberConflictV1({id:number});
+   numbers.set(number,row.id);ids.set(row.id,number);
  }
- return null
+}
+async function bindOrderRidFromCloud(order,u){
+ if(!order?.id||!u||!cloudClient)throw Error('Referência da encomenda por verificar.');
+ const number=order.id,rid=order._rid;
+ // Ler só os dois identificadores. Uma coincidência parcial também é um conflito.
+ let q=cloudClient.from(REL_TABLES.orders).select('id,number:data->>id').eq('user_id',u.id);
+ q=rid?q.or('id.eq.'+JSON.stringify(String(rid))+',data->>id.eq.'+JSON.stringify(String(number))):
+   q.contains('data',{id:number});
+ const {data,error}=await q.limit(2);
+ if(error)throw error;
+ if(cloudUser?.id!==u.id||order.id!==number||order._rid!==rid)throw Error('A conta ou a referência da encomenda mudou durante a verificação.');
+ requireOrderIdentityV1(order,data);
+ return data[0]||null;
 }
 
 async function reconcilePromoOrderBeforeWriteV1(order,user){
@@ -19960,8 +19986,6 @@ async function syncSingleOrderToCloud(order){
  if(!order)throw new Error('Encomenda inválida');
  if(order.promoReconciliationPending?.ownerId&&order.promoReconciliationPending.ownerId!==u.id)throw Error('Retoma a encomenda na conta de origem.');
 
- // Regra V12.3.0:
- // 1 public_id = 1 row_id. Antes de gerar UUID, procurar sempre o public_id na Cloud.
  // Um número público pode coincidir entre sessões. A criação com voucher
  // já tem um identificador fixo, que também identifica a reserva no servidor.
  if(order.promoReconciliationPending?.newOrder){
@@ -19969,7 +19993,10 @@ async function syncSingleOrderToCloud(order){
   if(!order._rid||order._rid!==order.promoReconciliationPending.orderId)throw Error('Confirma a referência original da encomenda antes de repetir.');
  }else if(order.id)await bindOrderRidFromCloud(order,u);
  globalThis.requireLocalAccountV1?.(u);
- relUuid(order);
+ if(!order._rid){
+   relUuid(order);
+   if(db.orders.includes(order))localStorage.setItem(KEY,JSON.stringify(db));
+ }
  if(await reconcilePromoOrderBeforeWriteV1(order,u))return true;
  globalThis.requireLocalAccountV1?.(u);
 
@@ -19998,22 +20025,15 @@ async function syncSingleOrderToCloud(order){
    }
  };
 
- let row=buildRow();
- let {error}=await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
+ const row=buildRow();
+ const {error}=await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
  globalThis.requireLocalAccountV1?.(u);
-
- // Proteção adicional: se a constraint de public_id bloquear um UUID antigo/local,
- // ligar a encomenda à row já existente e atualizar ESSA row em vez de criar outra.
- if(error&&String(error.code||'')==='23505'&&order.id){
-   const existing=await bindOrderRidFromCloud(order,u);
-   globalThis.requireLocalAccountV1?.(u);
-   if(existing?.id){
-     row=buildRow();
-     const retry=await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
-     error=retry.error
-   }
+ // Outro dispositivo pode ter gravado entre a leitura e o envio. Nunca repetir
+ // a escrita com a identidade encontrada pelo número, mesmo após um erro 23505.
+ if(error){
+   if(String(error.code)==='23505'&&order.id)await bindOrderRidFromCloud(order,u);
+   throw error;
  }
- if(error)throw error;
  // Uma resposta a um envio antigo não confirma as edições feitas durante o pedido.
  const current=db.orders.find(x=>x.id===order.id);
  if(current!==order||relOrderFingerprint(current)!==relOrderFingerprint(row.data)){
@@ -20053,7 +20073,7 @@ async function syncOrderBusinessStateV1757(order,reason='atualização'){
  }catch(e){
   localStorage.setItem(REL_DIRTY,'1');
   setCloudMeta({dirty:true,verified:false,conflict:false});
-  sendFailureV1='O envio da encomenda ficou incompleto.';
+  sendFailureV1=e?.code==='ORDER_NUMBER_TAKEN'?e.message:'O envio da encomenda ficou incompleto.';
   cloudLogMsg('Sincronização do ciclo da encomenda pendente · '+(order?.id||'')+' · '+cloudErrText(e));
   renderCloudUI();
   scheduleRelationalSync();
@@ -20116,7 +20136,8 @@ async function syncPendingOrdersOnly(showToast=false){
      }catch(e){
        if(cloudUser?.id!==u.id||globalThis.localAccountMismatchV1?.(u))return false;
        localStorage.setItem(REL_DIRTY,'1');
-       if(order.promoReconciliationPending?.newOrder)promoSyncFailureV1(e);
+       if(e?.code==='ORDER_NUMBER_TAKEN')sendFailureV1=e.message;
+       else if(order.promoReconciliationPending?.newOrder)promoSyncFailureV1(e);
        else sendFailureV1='Não foi possível confirmar as encomendas.';
        setCloudMeta({dirty:true,verified:false});
        cloudLogMsg('Falha ao sincronizar '+(order.id||'encomenda')+': '+cloudErrText(e));
@@ -20168,6 +20189,14 @@ async function pullOnlineOrders(showToast=false){
      return String(d.id||('WEB-'+String(r.id).replaceAll('-','').slice(0,10).toUpperCase()));
    }));
 
+   requireDistinctOrderRowsV1(rows);
+   // Validar antes de mexer na lista. O histórico não pode absorver uma encomenda manual.
+   for(const row of rows){
+     const number=row.data?.id||('WEB-'+String(row.id).replaceAll('-','').slice(0,10).toUpperCase());
+     const local=(db.orders||[]).find(o=>o.id===number||o._rid===row.id);
+     if(local&&(local.source!=='online_store'||local.id!==number||local._rid&&local._rid!==row.id))
+       throw orderNumberConflictV1(local);
+   }
    const before=(db.orders||[]).length;
    db.orders=(db.orders||[]).filter(o=>{
      if(o?.source!=='online_store')return true;
@@ -20199,7 +20228,7 @@ async function pullOnlineOrders(showToast=false){
      };
      ensureOnlineOrderCostSnapshotV12644(base);
      let target=(db.orders||[]).find(x=>x?._rid===r.id);
-     if(!target&&base.id)target=(db.orders||[]).find(x=>String(x?.id)===String(base.id));
+     if(!target&&base.id)target=(db.orders||[]).find(x=>x.source==='online_store'&&!x._rid&&x.id===base.id);
 
      if(target&&relIsOrderPending(target,pending)){
        skippedPending++;
@@ -20359,7 +20388,7 @@ async function relationalSyncCore(showToast=false){
  if(!navigator.onLine){localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false});if(showToast)operationWarning('Sem internet — dados guardados localmente');return false}
  cloudBusy=true;renderCloudUI();
  try{
-   (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);db.orders.forEach(relUuid);(db.quotes||[]).forEach(relUuid);
+   (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);(db.quotes||[]).forEach(relUuid);
    localStorage.setItem(KEY,JSON.stringify(db));
 
    // Products and pending orders have dedicated write paths. This comparison
@@ -20432,6 +20461,13 @@ async function relationalSyncCore(showToast=false){
      await syncSingleOrderToCloud(promoOrder);
    }
    const ordersToSync=db.orders.filter(o=>relIsOrderPending(o,relOrderPendingSet()));
+   // A resolução manual de conflitos também pode chegar diretamente ao envio em lote.
+   for(const order of ordersToSync)await bindOrderRidFromCloud(order,u);
+   if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
+   if(ordersToSync.some(o=>!o._rid)){
+     ordersToSync.forEach(relUuid);
+     localStorage.setItem(KEY,JSON.stringify(db));
+   }
    const orderRows=ordersToSync.map(o=>{
      const cc=calcOrder(o);
      return {
@@ -20495,6 +20531,7 @@ async function relationalSyncCore(showToast=false){
  }catch(e){
    localStorage.setItem(REL_DIRTY,'1');
    setCloudMeta({dirty:true,conflict:!!cloudConflict,verified:false});
+   if(e?.code==='ORDER_NUMBER_TAKEN')sendFailureV1=e.message;
    cloudLogMsg('Falha V10 ao guardar: '+cloudErrText(e));
    if(showToast)toast('Falha V10 — dados mantidos no dispositivo');
    return false
@@ -20601,6 +20638,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
        return rr
      });
 
+     requireDistinctOrderRowsV1(remoteOrdersAdjusted);
      let remoteHydratedOrders=mergeRows([],remoteOrdersAdjusted,'order');
 
      // V12.3.0 — defesa adicional: uma única encomenda lógica por public_id.
@@ -20623,12 +20661,21 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      // V12.1.0 — reconciliação segura:
      // Cloud = fonte de verdade; só preservamos localmente encomendas explicitamente pendentes.
      const pending=relOrderPendingSet();
+     const hadShadow=Object.keys(relOrderShadowMap()).length>0;
+     const legacyPending=!hadShadow&&localStorage.getItem(REL_DIRTY)==='1';
+     const remoteByNumber=new Map(remoteHydratedOrders.map(o=>[o.id,o]));
+     const remoteByUuid=new Map(remoteHydratedOrders.map(o=>[o._rid,o]));
+     for(const local of localOrders){
+       if(!relIsOrderPending(local,pending)&&!(legacyPending&&local.source!=='online_store'))continue;
+       const numbered=remoteByNumber.get(local.id),identified=local._rid&&remoteByUuid.get(local._rid);
+       if((numbered&&numbered._rid!==local._rid)||(identified&&identified.id!==local.id))
+         throw orderNumberConflictV1(local);
+     }
 
      // Migração única: se ainda não existe shadow e havia dirty da versão anterior,
      // preservar apenas encomendas MANUAIS locais ausentes da Cloud.
      // WEB antigas não são preservadas porque devem vir sempre da RPC/Cloud.
-     const hadShadow=Object.keys(relOrderShadowMap()).length>0;
-     if(!hadShadow&&localStorage.getItem(REL_DIRTY)==='1'){
+     if(legacyPending){
        const remoteRid=new Set(remoteHydratedOrders.filter(o=>o._rid).map(o=>String(o._rid)));
        const remoteId=new Set(remoteHydratedOrders.filter(o=>o.id).map(o=>String(o.id)));
        localOrders.forEach(o=>{
@@ -20647,8 +20694,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      // locais pendentes. O pending local tem prioridade até ser sincronizado.
      db.orders=remoteHydratedOrders.map(o=>relClone(o));
      pendingLocal.forEach(localOrder=>{
-       let target=(db.orders||[]).find(x=>localOrder._rid&&x?._rid===localOrder._rid);
-       if(!target&&localOrder.id)target=(db.orders||[]).find(x=>String(x?.id)===String(localOrder.id));
+       const target=(db.orders||[]).find(x=>localOrder._rid&&x?._rid===localOrder._rid);
        if(target)Object.assign(target,relClone(localOrder));
        else db.orders.push(relClone(localOrder));
      });
@@ -20684,7 +20730,8 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
    }
    return true
  }catch(e){
-   if(cloudUser?.id===u.id)noteCloudReadErrorV1(u,e);
+   if(cloudUser?.id===u.id&&e?.code==='ORDER_NUMBER_TAKEN')sendFailureV1=e.message;
+   else if(cloudUser?.id===u.id)noteCloudReadErrorV1(u,e);
    try{setCloudMeta({verified:false})}catch(err){if(err?.name!=='QuotaExceededError'&&err?.code!==22)throw err}
    cloudLogMsg('Falha ao restaurar Cloud: '+cloudErrText(e));
    return false
