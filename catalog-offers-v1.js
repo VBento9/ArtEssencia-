@@ -39,6 +39,51 @@
     parent.append(b);
   }
 
+  // O formato de intercâmbio contém apenas a ordem das referências. Nunca
+  // aceitar revisões, instruções de escrita, produtos ou alterações de categorias.
+  function readProposal(text, api, base) {
+    const invalid = 'Escolhe o ficheiro JSON criado em «Guardar referências» para as oito ocasiões.';
+    const fail = () => { throw Error(invalid); };
+    let data;
+    try { data = JSON.parse(text); } catch { fail(); }
+    const exact = (obj,keys) => obj && typeof obj === 'object' && !Array.isArray(obj) &&
+      Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj,k));
+    const expected = api.cards.map(c => (c.group === 'Lembrancinhas' ? 'Lembrancinhas · ' : '') + c.label);
+    if (expected.length !== 8 || !exact(data,['titulo','estado','data_catalogo','p_groups']) ||
+        data.titulo !== 'ArtEssencia · Ofertas e ocasiões' || data.estado !== 'proposta privada' ||
+        typeof data.data_catalogo !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(data.data_catalogo) ||
+        !Number.isFinite(Date.parse(data.data_catalogo)) ||
+        new Date(data.data_catalogo).toISOString().slice(0,10) !== data.data_catalogo ||
+        !exact(data.p_groups,expected)) fail();
+    // JSON.parse conservaria só a última ocorrência de uma chave repetida.
+    const keys = text.replace(/"(?:[^"\\]|\\.)*"/g,'').split(':').length-1;
+    if (keys !== 4 + expected.length) fail();
+    const groups = {}, index = new Map(), blocked = new Set(base.plaster);
+    for (const p of api.products) {
+      if (index.has(p.code)) blocked.add(p.code);
+      index.set(p.code,p);
+    }
+    const issues = [], all = [];
+    for (const [i,label] of expected.entries()) {
+      const codes = data.p_groups[label];
+      if (!Array.isArray(codes) || codes.some(c => typeof c !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(c))) fail();
+      if (new Set(codes).size !== codes.length) throw Error('Referência repetida em «' + label + '».');
+      for (const code of codes) {
+        const p = index.get(code);
+        const info = p && [p.name,p.category,p.material,p.materialAlt].filter(Boolean).join(' ');
+        if (!p || blocked.has(code) || /gesso|gypsum|plaster|estuque/i.test(info) || api.reason(code)) {
+          issues.push(code + ' em «' + label + '»');
+        }
+      }
+      all.push(...codes);
+      groups[api.cards[i].id] = codes;
+    }
+    if (issues.length) throw Error('Confirma as referências excluídas antes de voltar a importar. ' +
+      issues.slice(0,3).join(', ') + (issues.length > 3 ? ' e mais ' + (issues.length-3) : '') + '.');
+    if (!all.length) throw Error('O ficheiro está vazio. Mantive a seleção atual.');
+    return {groups, labels:expected, count:all.length, unique:new Set(all).size, date:data.data_catalogo};
+  }
+
   function initGiftIdeas(api) {
     const panel = E('catalogGiftEditor'), list = E('catalogGiftRows');
     const toggle = E('catalogGiftOpen'), plasterToggle = E('oe-plaster-open');
@@ -75,6 +120,7 @@
     let reviewing = false;
     function markConflict() {
       conflict = true;
+      showImport();
       saveButton.disabled = true;
       if (reviewable) {
         saveButton.hidden = true;
@@ -204,7 +250,145 @@
         if (dialog.open) lead.textContent = 'Não consegui ler a seleção. O teu rascunho mantém-se. Cancela e tenta de novo.';
       }
     };
+    // Na pré-visualização só existe o exemplo incorporado. No editor nativo,
+    // a leitura é local e apenas o botão de guardar pode enviar as referências.
+    const demo = !api.live && typeof api.sampleProposal === 'function';
+    const bar = node('div', undefined, 'oe-import-bar');
+    const start = node('button', demo ? 'Ensaiar as 8 ocasiões' : 'Importar proposta');
+    const undo = node('button','Anular importação');
+    const hint = node('p');
+    start.type = undo.type = 'button';
+    start.id = 'oe-import';
+    start.setAttribute('aria-haspopup','dialog');
+    undo.id = 'oe-import-undo';
+    bar.append(start,undo,hint);
+    let imported = null, reading = false;
+    const modified = () => !same(base,draft) || !!api.pending?.();
+    const available = () => !plasterMode && !reading && !conflict && !reviewing && !modified() &&
+      !api.loading?.() && panel.getAttribute('aria-busy') !== 'true' && api.active?.() !== false;
+    function showImport() {
+      if (imported && (!same(imported,draft) || !modified() || conflict || api.pending?.())) imported = null;
+      undo.hidden = !imported;
+      start.hidden = !!imported;
+      start.disabled = reading || modified() || conflict;
+      hint.textContent = imported ? 'Só neste rascunho. Revê a seleção antes de guardar.' :
+        start.disabled ? 'Conclui a revisão das alterações pendentes antes de importar.' :
+        demo ? 'Exemplo fictício. Não usa ficheiros pessoais.' : 'Revê as oito listas de um ficheiro JSON antes de guardar.';
+    }
+    undo.onclick = () => {
+      if (!imported || conflict || !same(imported,draft) || api.pending?.() || api.loading?.() ||
+          panel.getAttribute('aria-busy') === 'true' || api.active?.() === false) return;
+      draft = clone(base);
+      draw();
+      edit('Importação anulada.');
+      start.focus({preventScroll:true});
+    };
+    function inspectProposal(text) {
+      if (!available()) return;
+      const proposal = readProposal(text,api,base);
+      if (same(proposal.groups,base.groups)) return say('As oito listas já coincidem. Nada a guardar.','ok');
+      const original = base;
+      const dialog = node('dialog'), title = node('h2','Rever as 8 ocasiões');
+      dialog.id = 'oe-import-review';
+      title.id = 'oe-import-title';
+      dialog.setAttribute('aria-labelledby',title.id);
+      const body = node('div',undefined,'oe-review-content');
+      body.tabIndex = 0;
+      body.append(title,node('p',(demo ? 'Ensaio fictício' : proposal.date.split('-').reverse().join('/')) +
+        ' · ' + proposal.count + (proposal.count === 1 ? ' sugestão' : ' sugestões') +
+        ' · ' + proposal.unique + (proposal.unique === 1 ? ' produto' : ' produtos')));
+      const display = (field,caption,codes) => {
+        const area = node('div',undefined,'oe-static');
+        area.append(node('strong',caption));
+        if (codes.length) {
+          const ol = node('ol');
+          for (const code of codes) {
+            const name = products.get(code)?.name || 'Ficha indisponível';
+            ol.append(node('li',name + ' · ' + code + (api.reason(code) ? ' · Oculta' : '')));
+          }
+          area.append(ol);
+        } else area.append(node('p','Sem sugestões. O Catálogo apresenta «Pedir orçamento».'));
+        field.append(area);
+      };
+      for (const [i,c] of api.cards.entries()) {
+        const field = node('fieldset'), before = original.groups[c.id], after = proposal.groups[c.id];
+        field.append(node('legend',proposal.labels[i]));
+        const changed = !same(before,after);
+        if (changed && before.length) display(field,'Lista atual a substituir',before);
+        display(field,changed ? 'Proposta' : 'Sem alterações',after);
+        body.append(field);
+      }
+      const foot = node('div',undefined,'oe-review-footer'), msg = node('p');
+      const cancel = node('button','Cancelar'), apply = node('button','Preparar rascunho');
+      cancel.type = apply.type = 'button';
+      cancel.id = 'oe-import-cancel';
+      apply.id = 'oe-import-apply';
+      msg.setAttribute('role','status');
+      msg.textContent = 'Este passo só altera o rascunho. As fichas e as categorias mantêm-se.';
+      foot.append(msg,cancel,apply);
+      dialog.append(body,foot);
+      cancel.onclick = () => dialog.close();
+      dialog.onclose = () => dialog.remove();
+      apply.onclick = async () => {
+        if (apply.disabled || !dialog.open) return;
+        apply.disabled = true;
+        msg.textContent = 'A confirmar a versão guardada…';
+        try {
+          const latest = api.review ? await api.review() : api.load();
+          if (!dialog.open || api.active?.() === false) return;
+          if (!available() || base !== original || !same(latest,original) || !same(api.load(),original)) {
+            msg.textContent = 'A seleção mudou. Cancela e volta a abrir «Ofertas e ocasiões» para atualizar.';
+            return;
+          }
+          // O ficheiro nunca fornece a versão da Cloud nem a lista de gesso.
+          const checked = readProposal(text,api,original);
+          draft = {...clone(original),groups:checked.groups};
+          imported = clone(draft);
+          dialog.close();
+          draw();
+          edit('Rascunho preparado para as oito ocasiões.');
+          undo.focus({preventScroll:true});
+        } catch {
+          if (dialog.open) msg.textContent = 'Não foi possível confirmar a seleção. Cancela e tenta de novo. O rascunho mantém-se.';
+        }
+      };
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    if (demo || api.live === true) {
+      E('catalogGiftFields').querySelector('.oe-fields').before(bar);
+      if (demo) {
+        start.onclick = () => {
+          try { inspectProposal(JSON.stringify(api.sampleProposal())); }
+          catch (error) { say(error.message,'error'); }
+        };
+      } else {
+        const file = node('input');
+        file.id = 'oe-import-file';
+        file.type = 'file';
+        file.accept = '.json,application/json';
+        file.hidden = true;
+        bar.append(file);
+        start.onclick = () => { if (available()) file.click(); };
+        file.onchange = async () => {
+          const source = file.files?.[0], original = base;
+          file.value = '';
+          if (!source || !available()) return;
+          if (!source.size || source.size > 65536) return say('Escolhe um ficheiro JSON com conteúdo até 64 KB.','error');
+          reading = start.disabled = true;
+          let text;
+          try { text = await source.text(); }
+          catch { return say('Não foi possível abrir o ficheiro. Mantive a seleção atual.','error'); }
+          finally { reading = false; showImport(); }
+          if (base !== original || !available()) return say('A seleção mudou. Volta a verificar o rascunho.','error');
+          try { inspectProposal(text); }
+          catch (error) { say(error.message,'error'); }
+        };
+      }
+    }
+
     function edit(message) {
+      showImport();
       if (conflict) return markConflict();
       const changed = !same(draft, base) || !!api.pending?.();
       saveButton.disabled = !changed;
@@ -357,6 +541,7 @@
     }
 
     function draw() {
+      showImport();
       products = new Map(api.products.map(p => [p.code, p]));
       api.selected?.(activeId());
       if (plasterMode) return drawPlaster();
@@ -415,6 +600,7 @@
       } finally {
         panel.setAttribute('aria-busy', 'false');
         lock.inert = false;
+        showImport();
       }
     }
 

@@ -12,6 +12,21 @@ function startPreview(remote) {
   const version = n => { el('editorVersion').textContent = 'Versão ' + n; };
   const link = el('oe-saved');
   const active = () => !remote || remote.active();
+  // A pré-visualização não aceita ficheiros. Usa só referências da amostra.
+  function sampleProposal() {
+    const example = {
+      obrigado:[1,3,4,5], aniversario:[5,4,3,2], casa:[6,8,1,9],
+      casamento:[2,3,1], batizado:[3,2,9], comunhao:[9,1,2],
+      'lembranca-aniversario':[4,5,3], empresas:[8,4,6]
+    };
+    return {
+      titulo:'ArtEssencia · Ofertas e ocasiões',estado:'proposta privada',data_catalogo:'2026-12-21',
+      p_groups:Object.fromEntries(cards.map(({id,group,label})=>[
+        (group==='Lembrancinhas'?'Lembrancinhas · ':'')+label,
+        example[id].map(n=>'SIM-'+String(n).padStart(3,'0'))
+      ]))
+    };
+  }
   let selectedId, editor, uncertain, refreshing = false, local = demo.initial;
 
   function check(state) {
@@ -113,7 +128,8 @@ function startPreview(remote) {
     el('trialPanel').hidden = false;
     if (!editor) {
       editor = window.createOffersEditorV1({
-        cloud:!!remote, load, save, preview, selected, cards, products,
+        cloud:!!remote, load, save, preview, selected, cards, products, sampleProposal, active,
+        loading:()=>refreshing,
         reason:code => reasons[code] || '', pending:() => !!uncertain,
         ...(remote ? {review,adopt} : {})
       });

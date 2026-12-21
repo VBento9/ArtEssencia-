@@ -131,6 +131,19 @@ async function verify(browser, width, linked) {
     await links('obrigado');
     assert.equal((await list()).length,9);
     assert.equal(await p.locator('#catalogGiftRows li.oe-blocked').count(),3);
+    // O ensaio oferece um exemplo interno, sem seletor de ficheiros.
+    assert.equal(await p.locator('input[type=file]').count(),0);
+    await click('#oe-import');
+    await p.waitForSelector('#oe-import-review[open]');
+    assert.equal(await p.locator('#oe-import-review fieldset').count(),8);
+    assert.match(await p.innerText('#oe-import-review'),/27 sugestões/);
+    await click('#oe-import-apply'); await p.waitForSelector('#oe-import-undo');
+    assert.deepEqual(await list(),['SIM-001','SIM-003','SIM-004','SIM-005']);
+    await click('#oe-import-undo');
+    assert.equal((await list()).length,9);
+    assert.equal(await p.locator('#catalogGiftRows li.oe-blocked').count(),3);
+    assert(await p.isDisabled('#catalogGiftSave'));
+    assert.equal(writes(),0);
     await click('#oe-preview'); await p.waitForSelector('#oe-draft');
     assert.equal(await p.locator('#oe-draft li:visible').count(),4);
     await click('#oe-draft>button');

@@ -44,7 +44,8 @@
    if(typeof p.image==='string'&&p.image.startsWith(base+'/storage/v1/object/public/artessencia-shop/'))photo=p.image;
    const unavailable=verified&&!gesso?'A categoria Peças em gesso ainda não está configurada.':
      verified&&p.category&&p.category!=='gesso'?'A ficha já tem outra categoria.':null;
-   products.push({code:p.code,name:p.name||p.code,material:verified?'Gesso':v[0]||'Por confirmar',confirmed,photo,unavailable});
+   products.push({code:p.code,name:p.name||p.code,material:verified?'Gesso':v[0]||'Por confirmar',
+    materialAlt:p.materialAlt,category:p.category,confirmed,photo,unavailable});
    reasons.set(p.code,typeof p.reason==='string'?p.reason:'Disponibilidade por confirmar.');
   }
   const state={revision:JSON.stringify([data.revision.exists,data.revision.stamp,data.revision.ideas,data.navigation,gesso,
@@ -285,6 +286,7 @@
   if(!valid){
    E('oe-draft')?.close();
    E('oe-review')?.close();
+   E('oe-import-review')?.close();
   }
   return valid;
  }
@@ -312,7 +314,7 @@
     if(!session())return;
     editor=root.createOffersEditorV1({
      live:true,cloud:true,cards:api.cards,get products(){return api.products},
-     reason:api.reason,review:api.review,adopt:api.adopt,pending:api.pending,
+     reason:api.reason,review:api.review,adopt:api.adopt,pending:api.pending,active:session,
      load:api.load,save:api.save,preview:api.preview,loading:()=>opening,selected
     });
     E('oe-preview').disabled=false;
