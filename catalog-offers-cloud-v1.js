@@ -281,6 +281,10 @@
  const shell=region.querySelector('.oe-shell'),actions=region.querySelector('.oe-actions');
  const status=E('catalogGiftStatus'),link=E('oe-saved'),panel=E('catalogGiftEditor');
  let opening=false,owner=null,api,editor;
+ root.catalogOffersEditorV1=Object.freeze({
+  dirty:()=>!!editor?.dirty(),
+  saving:()=>panel.getAttribute('aria-busy')==='true'
+ });
  function session(){
   if(!owner)return true;
   const valid=unlocked&&cloudUser?.id===owner&&!localAccountMismatchV1();
@@ -336,7 +340,7 @@
  E('oe-plaster-open').onclick=()=>open(true);
  document.addEventListener('visibilitychange',session);
  root.addEventListener('beforeunload',event=>{
-  if(editor?.dirty()){event.preventDefault();event.returnValue=true}
+  if(root.catalogOffersEditorV1.dirty()||root.catalogOffersEditorV1.saving()){event.preventDefault();event.returnValue=true}
  });
  const guard=new MutationObserver(session);
  for(const gate of [E('authGateV1880'),E('lockScreen')]){

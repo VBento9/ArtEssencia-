@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.268">
+<meta name="artessencia-version" content="1.9.269">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6618,7 +6618,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.268';
+const APP_VERSION='1.9.269';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -18421,7 +18421,10 @@ async function cloudConnect(){
    if(cloudPushPending&&cloudStartupDone&&!cloudHydrating&&!cloudMeta().conflict&&!hasRestorePendingV12645()&&navigator.onLine!==false) scheduleCloudPushV1860(250)
  }
 }
-async function cloudDisconnect(){operationalReadV19248=null;try{if(cloudChannel&&cloudClient)await cloudClient.removeChannel(cloudChannel);cloudChannel=null;if(cloudClient)await cloudClient.auth.signOut()}catch(e){}window.suspendManualOrderV1?.();cloudUser=null;cloudConflict=null;cloudStartupDone=true;setCloudMeta({conflict:false,verified:false});cloudLogMsg('Sessão cloud terminada');renderCloudUI();configureLock();authGateShowV1880('Sessão terminada. Inicia sessão novamente.')}
+async function cloudDisconnect(){
+ const offers=window.catalogOffersEditorV1;
+ if((offers?.saving()||offers?.dirty())&&!confirm('Há alterações em «Ofertas e ocasiões» por confirmar. Se saíres agora, podes perder o rascunho. Terminar sessão mesmo assim?'))return;
+ operationalReadV19248=null;try{if(cloudChannel&&cloudClient)await cloudClient.removeChannel(cloudChannel);cloudChannel=null;if(cloudClient)await cloudClient.auth.signOut()}catch(e){}window.suspendManualOrderV1?.();cloudUser=null;cloudConflict=null;cloudStartupDone=true;setCloudMeta({conflict:false,verified:false});cloudLogMsg('Sessão cloud terminada');renderCloudUI();configureLock();authGateShowV1880('Sessão terminada. Inicia sessão novamente.')}
 async function ensureCloudSession(){const c=initCloudClient();if(!c)return null;try{const {data}=await c.auth.getSession();
  const next=data?.session?.user||null;
  if(cloudUser?.id!==next?.id)window.suspendManualOrderV1?.();
