@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.264">
+<meta name="artessencia-version" content="1.9.267">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6618,7 +6618,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.264';
+const APP_VERSION='1.9.267';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -19100,7 +19100,8 @@ async function trySafeOperationalRebaseV19102(remote,baseRevision){
    if(merged[k]!==undefined)candidate[k]=relClone(merged[k]);
   }
   if(localOperationalPending)localStorage.setItem(REL_DIRTY,'1');
-  localStorage.setItem(KEY,JSON.stringify(candidate));
+  const shared=globalThis.withSharedProductsV1?.(candidate,{keepSharedRelations:true})??candidate;
+  localStorage.setItem(KEY,JSON.stringify(shared));
   Object.assign(db,candidate);
  }catch(e){
   cloudValidationFailureV19131='Conciliação interrompida ('+phase+') · '+cloudErrText(e);
@@ -19288,7 +19289,7 @@ function applyOperationalCloudRowSafelyV1949(row,{force=false,verification=null}
  try{
    changed=mergeOperationalCloudSnapshotV139(row.data);
    if(changed){
-    const payload=JSON.stringify(globalThis.withSharedProductsV1?.(db)??db);
+    const payload=JSON.stringify(globalThis.withSharedProductsV1?.(db,{keepSharedRelations:true})??db);
     verification?.beforeWrite?.(row.revision);
     localStorage.setItem(KEY,payload);
    }
@@ -20059,7 +20060,7 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
     ok2=await relationalHydrateCore(true,force);
   }
   if(ok2&&!await pullOnlineOrders(false)){
-   if(!cloudValidationFailureV19131&&u&&client===cloudClient&&cloudUser?.id===u.id&&!operationalLocalPendingV1949())
+   if(!cloudValidationFailureV19131&&u&&client===cloudClient&&cloudUser?.id===u.id)
     noteCloudReadErrorV1(u,new Error('Histórico de vendas por confirmar. Consulta a atividade na Cloud.'));
    return false;
   }
@@ -20069,6 +20070,9 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
    retry.client===client&&retry.message===cloudValidationFailureV19131;
  if((force&&ok2)||retryConfirmed){
   cloudReadErrorV1=null;cloudValidationFailureV19131='';renderCloudUI()
+  // Um arranque interrompido pode ter terminado antes da subscrição.
+  if(retryConfirmed&&typeof cloudChannel!=='undefined'&&!cloudChannel)
+   void subscribeCloud().catch(error=>cloudLogMsg('Escuta Cloud adiada: '+cloudErrText(error)));
  }
  if(confirmed&&!cloudValidationFailureV19131)verification.finish?.();
  if(verifyStock&&(!confirmed||cloudValidationFailureV19131||aeStockReadPendingV1()))return false;
@@ -20229,8 +20233,12 @@ async function cloudStartup(){
    cloudValidationStageV19131='A receber stock, caixa e configuração';renderCloudUI();
    // Uma sessão recuperada exige a mesma prova de stock que o regresso ao separador.
    const startupClient=cloudClient,verification=stockCheckV1(u);
-   await hydrateOperationalCloudStartupV1755(u,'arranque',verification);
    const stillHere=()=>cloudClient===startupClient&&cloudUser?.id===u.id&&!globalThis.localAccountMismatchV1?.();
+   try{await hydrateOperationalCloudStartupV1755(u,'arranque',verification)}
+   catch(error){
+    if(stillHere()&&!cloudValidationFailureV19131)noteCloudReadErrorV1(u,error);
+    throw error;
+   }
    if(!stillHere())throw new Error('Sessão alterada ao receber stock');
    cloudValidationStageV19131='A receber clientes, produtos e encomendas';renderCloudUI();
    const relationalOk=await relationalHydrateCore(true);
@@ -20239,7 +20247,7 @@ async function cloudStartup(){
    if(!stillHere())throw new Error('Sessão alterada ao receber as fichas');
    if(!await pullOnlineOrders(false)){
     const error=new Error('Histórico comercial não confirmado');
-    if(stillHere()&&!operationalLocalPendingV1949())noteCloudReadErrorV1(u,error);
+    if(stillHere())noteCloudReadErrorV1(u,error);
     throw error;
    }
    if(!stillHere())throw new Error('Sessão alterada ao receber o histórico');
@@ -20367,7 +20375,7 @@ async function bindOrderRidFromCloud(order,u){
  return data[0]||null;
 }
 
-async function reconcilePromoOrderBeforeWriteV1(order,user){
+async function reconcilePromoOrderBeforeWriteV1(order,user,priorOrder){
  const pending=order.promoReconciliationPending;
  if(pending?.ownerId&&pending.ownerId!==user.id)throw Error('Retoma a encomenda na conta de origem.');
  if(!pending&&!(order.campaignPromo&&order.status==='Cancelado'))return false;
@@ -20405,7 +20413,7 @@ async function reconcilePromoOrderBeforeWriteV1(order,user){
  const next={...order};
  for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete next[key];
  Object.assign(next,remote);
- localStorage.setItem(KEY,JSON.stringify({...db,orders:db.orders.map(o=>o===order?next:o)}));
+ persistOrderConfirmationV1(order,next,priorOrder);
  for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete order[key];
  Object.assign(order,next);
  relShadowRememberOrder(order);relClearOrderPending(order);
@@ -20433,6 +20441,30 @@ function verifyManualPromoReplyV1(order,remote,code){
  for(const k of ['total','discountTotal'])if(!Number.isFinite(Number(remote[k]))||Math.round(Number(order[k])*100)!==Math.round(Number(remote[k])*100))fail();
 }
 
+// Confirmar uma encomenda não permite repor fichas, receitas ou movimentos
+// a partir da memória de um separador desatualizado.
+function storedOrderV1(order,shared){
+ const matches=(shared?.orders||[]).filter(o=>o.id===order.id||order._rid&&o._rid===order._rid);
+ const first=matches[0];
+ if(matches.length>1||first&&(first.id!==order.id||first._rid&&first._rid!==order._rid))throw orderNumberConflictV1(order);
+ return first;
+}
+function persistOrderConfirmationV1(order,next,priorOrder,client=null){
+ const shared=JSON.parse(localStorage.getItem(KEY)||'null');
+ const previous=storedOrderV1(order,shared);
+ if(JSON.stringify(previous)!==priorOrder&&JSON.stringify(previous)!==JSON.stringify(next))
+  throw Error('Encomenda editada noutro separador durante a confirmação. Fila preservada.');
+ const result=shared||{...db,orders:db.orders.slice()};
+ if(!shared)result.orders=result.orders.map(o=>o===order?next:o);
+ else if(previous)result.orders[result.orders.indexOf(previous)]=next;
+ else (result.orders??=[]).push(next);
+ if(client?._rid){
+  const stored=result.clients?.find(c=>c.id===client.id);
+  if(stored&&!stored._rid)stored._rid=client._rid;
+ }
+ localStorage.setItem(KEY,JSON.stringify(result));
+}
+
 async function syncSingleOrderToCloud(order){
  if(productionBlockedV1926())throw new Error("Conclusão de produção por confirmar");
  const u=cloudUser||await ensureCloudSession();
@@ -20442,6 +20474,7 @@ async function syncSingleOrderToCloud(order){
  if(!order)throw new Error('Encomenda inválida');
  if(order.promoReconciliationPending?.ownerId&&order.promoReconciliationPending.ownerId!==u.id)throw Error('Retoma a encomenda na conta de origem.');
 
+ let priorOrder=JSON.stringify(storedOrderV1(order,JSON.parse(localStorage.getItem(KEY)||'null')));
  // Um número público pode coincidir entre sessões. A criação com voucher
  // já tem um identificador fixo, que também identifica a reserva no servidor.
  if(order.promoReconciliationPending?.newOrder){
@@ -20451,9 +20484,9 @@ async function syncSingleOrderToCloud(order){
  globalThis.requireLocalAccountV1?.(u);
  if(!order._rid){
    relUuid(order);
-   if(db.orders.includes(order))localStorage.setItem(KEY,JSON.stringify(db));
+   if(db.orders.includes(order)){persistOrderConfirmationV1(order,order,priorOrder);priorOrder=JSON.stringify(order)}
  }
- if(await reconcilePromoOrderBeforeWriteV1(order,u))return true;
+ if(await reconcilePromoOrderBeforeWriteV1(order,u,priorOrder))return true;
  globalThis.requireLocalAccountV1?.(u);
 
  const client=order.source==='direct_sale'?null:((db.clients||[]).find(c=>c.id===order.clientId)||
@@ -20506,11 +20539,10 @@ async function syncSingleOrderToCloud(order){
  }
 
  globalThis.requireLocalAccountV1?.(u);
+ persistOrderConfirmationV1(order,order,priorOrder,client);
  relShadowRememberOrder(order);
  relClearOrderPending(order);
- // Esta função confirma apenas a encomenda atual. O dirty global é limpo
- // exclusivamente pelo ciclo Cloud completo, para não apagar Produtos/Stock pendentes.
- localStorage.setItem(KEY,JSON.stringify(db));
+ // O dirty global é limpo exclusivamente pelo ciclo Cloud completo.
  const globalDirty=localStorage.getItem(REL_DIRTY)==='1'||cloudMeta().dirty||relOrderPendingSet().size>0;
  setCloudMeta({dirty:globalDirty,verified:true,conflict:false,lastSync:new Date().toISOString()});
  return true
@@ -20628,6 +20660,7 @@ async function pullOnlineOrders(showToast=false){
  if(productionBlockedV1926())return false;
  const u=cloudUser||await ensureCloudSession();
  if(!u||!cloudClient)return false;
+ let previousHistory=null;
  try{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
    let data,error;
@@ -20672,12 +20705,9 @@ async function pullOnlineOrders(showToast=false){
    // Uma edição de outra janela pode já existir antes de começar o pedido.
    const savedHistory=JSON.parse(nowHistory||'null');
    if(savedHistory){
-    const unconfirmed=pending.size||cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1';
     for(const key of ['orders','clients']){
      const saved=savedHistory[key]??[],local=db[key]??[];
-     const ids=new Set(local.map(x=>x?.id)),rids=new Set(local.map(x=>x?._rid));
-     if(!Array.isArray(saved)||saved.some(x=>x?._rid?!rids.has(x._rid):!ids.has(x?.id))||
-        (unconfirmed&&stableStringify(saved)!==stableStringify(JSON.parse(JSON.stringify(local))))){
+     if(!Array.isArray(saved)||stableStringify(saved)!==stableStringify(JSON.parse(JSON.stringify(local)))){
       cloudLogMsg('Receção do histórico adiada. Há encomendas ou clientes diferentes neste dispositivo.');
       return false;
      }
@@ -20690,6 +20720,8 @@ async function pullOnlineOrders(showToast=false){
      if(local&&(local.source!=='online_store'||local.id!==number||local._rid&&local._rid!==row.id))
        throw orderNumberConflictV1(local);
    }
+   // Uma falha ao guardar também tem de preservar a cópia em memória.
+   previousHistory=relClone({orders:db.orders,clients:db.clients});
    const before=(db.orders||[]).length;
    db.orders=(db.orders||[]).filter(o=>{
      if(o?.source!=='online_store')return true;
@@ -20736,8 +20768,9 @@ async function pullOnlineOrders(showToast=false){
    try{
      // A leitura do histórico só reconcilia encomendas e clientes. Outra
      // janela pode ter guardado uma receita ou stock antes deste pedido.
-     const shared=JSON.parse(localStorage.getItem(KEY)||'null')??db;
-     localStorage.setItem(KEY,JSON.stringify({...shared,orders:db.orders,clients:db.clients}));
+     if(localStorage.getItem(KEY)!==nowHistory)throw Error('A cópia local mudou ao confirmar o histórico.');
+     localStorage.setItem(KEY,JSON.stringify({...(savedHistory??db),orders:db.orders,clients:db.clients}));
+     previousHistory=null;
      renderAll();
    }finally{
      cloudApplying=false;
@@ -20750,6 +20783,7 @@ async function pullOnlineOrders(showToast=false){
    }
    return true
  }catch(e){
+   if(previousHistory)Object.assign(db,previousHistory);
    cloudLogMsg('Falha ao receber encomendas online: '+cloudErrText(e));
    if(showToast)operationWarning('Falha ao receber encomendas online');
    return false
@@ -20887,7 +20921,7 @@ async function relationalSyncCore(showToast=false){
  cloudBusy=true;renderCloudUI();
  try{
    (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);(db.quotes||[]).forEach(relUuid);
-   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
+   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
 
    // Products and pending orders have dedicated write paths. This comparison
    // uses only customers, quotes and deletion records.
@@ -20896,7 +20930,7 @@ async function relationalSyncCore(showToast=false){
    ]);
    if(cloudUser?.id!==u.id)throw new Error('Sessão alterada antes do envio');
    db.quotes=quoteDeletionFilterV19189(db.quotes,deletedQuoteIds);
-   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
+   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
 
    const clientRows=(db.clients||[]).filter(c=>!isQuarantinedProductClient(c)).map(c=>({
      id:relUuid(c),user_id:u.id,name:c.name||'',phone:c.phone||null,email:c.email||null,notes:c.notes||null,
@@ -20964,7 +20998,7 @@ async function relationalSyncCore(showToast=false){
    if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
    if(ordersToSync.some(o=>!o._rid)){
      ordersToSync.forEach(relUuid);
-     localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
+     localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
    }
    const orderRows=ordersToSync.map(o=>{
      const cc=calcOrder(o);
@@ -21043,10 +21077,13 @@ async function relationalSyncCore(showToast=false){
 }
 // Os ciclos relacionais não são donos da fila de Produtos. Uma gravação
 // de outra tabela não pode repor a versão antiga desta lista.
-function withSharedProductsV1(data,{keepSharedStockAndRecipes=false}={}){
+function withSharedProductsV1(data,{keepSharedStockAndRecipes=false,keepSharedRelations=false}={}){
  const current=JSON.parse(localStorage.getItem(KEY)||'null');
  if(!Array.isArray(current?.products))return data;
  const result={...data,products:current.products};
+ if(keepSharedRelations){
+  for(const key of ['clients','orders','quotes'])if(Array.isArray(current[key]))result[key]=current[key];
+ }
  if(keepSharedStockAndRecipes){
   if(Array.isArray(current.stock))result.stock=current.stock;
   if(current.productRecipes)result.productRecipes=current.productRecipes;
@@ -21062,6 +21099,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
  }
  const u=cloudUser||await ensureCloudSession();
  if(!u)return false;
+ const hydrateClient=cloudClient;
  const hydrateStartedAtV19105=cloudLocalChangedMsV1739();
  const hydrateSnapshotV19105=localStorage.getItem(KEY);
  const ownBusy=!cloudBusy;
@@ -21071,7 +21109,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      relFetchAll(REL_TABLES.clients),readProductRowsV19231(u.id,{force:initial||allowLocalOverwriteV19102}),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
    ]);
 
-   if(productionBlockedV1926()||cloudUser?.id!==u.id)return false;
+   if(productionBlockedV1926()||cloudUser?.id!==u.id||cloudClient!==hydrateClient||globalThis.localAccountMismatchV1?.())return false;
    // Revalidar após a consulta: a edição local pode ter ocorrido em voo.
    if(!allowLocalOverwriteV19102&&(
      cloudLocalChangedMsV1739()>hydrateStartedAtV19105||
@@ -21086,11 +21124,11 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
    const previousRowsV19245={clients:db.clients,products:db.products,orders:db.orders,quotes:db.quotes};
    let rowsCommittedV19245=false;
    try{
-     const localClients=(db.clients||[]).slice();
      const durable=hydrateSnapshotV19105?JSON.parse(hydrateSnapshotV19105):null;
-     const localProducts=(durable?.products||db.products||[]).slice();
-     const localOrders=(db.orders||[]).slice();
-     const localQuotes=(db.quotes||[]).slice();
+     const localClients=(durable?.clients??db.clients??[]).slice();
+     const localProducts=(durable?.products??db.products??[]).slice();
+     const localOrders=(durable?.orders??db.orders??[]).slice();
+     const localQuotes=(durable?.quotes??db.quotes??[]).slice();
       const beforeHydrateV19100=stableStringify([localClients,localProducts,localOrders,localQuotes]);
 
      const mergeRows=(localRows,remoteRows,kind)=>{
@@ -21204,11 +21242,15 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
        relSaveOrderPending(pending)
      }
 
+     // A tabela relacional pode não conter o histórico. Só uma leitura válida
+     // desse histórico pode retirar vendas antigas da cópia deste dispositivo.
+     const retainedHistory=localOrders.filter(o=>o?.source==='online_store'&&!relIsOrderPending(o,pending)&&
+       !remoteByNumber.has(o.id)&&!(o._rid&&remoteByUuid.has(o._rid)));
      const pendingLocal=localOrders.filter(o=>relIsOrderPending(o,pending));
 
      // Começar pelo estado confirmado da Cloud e depois aplicar por cima as alterações
      // locais pendentes. O pending local tem prioridade até ser sincronizado.
-     db.orders=remoteHydratedOrders.map(o=>relClone(o));
+     db.orders=remoteHydratedOrders.map(o=>relClone(o)).concat(retainedHistory);
      pendingLocal.forEach(localOrder=>{
        const target=(db.orders||[]).find(x=>localOrder._rid&&x?._rid===localOrder._rid);
        if(target)Object.assign(target,relClone(localOrder));
@@ -21221,9 +21263,11 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
       if(hydrateChangedV19100){
        globalThis.requireLocalAccountV1?.(u);
        if(orders.length||clients.length||quotes.length)setCloudMeta({localOwnerV1:u.id});
-       localStorage.setItem(KEY,JSON.stringify(db));
+       const next={...(durable??db),clients:db.clients,products:db.products,orders:db.orders,quotes:db.quotes};
+       localStorage.setItem(KEY,JSON.stringify(next));
       }
-      if(typeof rememberTabProductsV1==='function')rememberTabProductsV1(db);
+      if(typeof rememberTabProductsV1==='function')
+       rememberTabProductsV1(durable?{...durable,products:db.products}:db);
       rowsCommittedV19245=true;
      localStorage.setItem(REL_MIGRATED,'1');
 
