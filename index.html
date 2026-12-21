@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.264">
+<meta name="artessencia-version" content="1.9.267">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6618,7 +6618,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.264';
+const APP_VERSION='1.9.267';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6654,6 +6654,7 @@ const REL_DIRTY='artessencia_v10_rel_dirty',
       REL_ORDER_PENDING='artessencia_v12_order_pending',
       REL_ORDER_SHADOW='artessencia_v12_order_shadow',
       REL_TABLES={clients:'artessencia_v1_clients',products:'artessencia_v1_products',orders:'artessencia_v1_orders',quotes:'artessencia_v1_quotes',sales:'artessencia_v1_sales'};
+const PRODUCT_PENDING_V19102='artessencia_product_edits_pending_v19102';
 let db=load(), cart=[], quoteCart=[], unlocked=true, deferredPrompt=null, idleTimer=null, editingPurchaseId=null, editingCashId=null, editingStockIndex=null;
 let cloudClient=null, cloudUser=null, cloudChannel=null, cloudPushTimer=null, cloudApplying=false, cloudBusy=false, cloudPushRunning=false, cloudPushPending=false, cloudConflict=null, cloudStartupDone=false, cloudHydrating=false, cloudValidationStartedV19129=0, cloudValidationStageV19131='', cloudValidationFailureV19131='';
 
@@ -7046,7 +7047,23 @@ function meaningfulState(s){return !!(s&&((s.orders||[]).length||(s.quotes||[]).
 function load(){
  try{
    const s=parseLocal(KEY);
-   if(s&&typeof s==='object')return normalizeImportedDb(s);
+   if(s&&typeof s==='object'){
+    // A ficha apresentada recebe valores por omissão. O envio usa o original
+    // apenas se a fila, a ficha guardada e a cópia apresentada continuarem iguais.
+    const queue=pendingProductEditsV19102(),snapshots=new Map();
+    if(Array.isArray(s.products))for(const p of s.products){
+     const edit=queue[p?.code];
+     if(edit?.storedDraftV1&&edit.recordedAt&&p&&typeof p==='object')
+      snapshots.set(p.code,{draft:stableStringify(p),edit:stableStringify(edit)});
+    }
+    const normalized=normalizeImportedDb(s);
+    for(const p of normalized.products){
+     const seen=snapshots.get(p?.code);
+     if(seen)seen.view=stableStringify(p);
+    }
+    load.openingDrafts=snapshots;
+    return normalized;
+   }
  }catch(e){console.error(e)}
  return normalizeImportedDb({settings:{yield:1,minMargin:.65,laborRate:8,laborMinutes:30,wasteRate:.10,electricityRate:.20,equipmentWearRate:0,consumablesHourlyRate:0,businessName:SEED.businessName,businessPhone:'',iban:'',paymentNote:''},products:[],orders:[],clients:[],quotes:[],stock:[
  {name:'Cera de soja APF',qty:0,unit:'g',min:1000,unitCost:0},
@@ -7083,7 +7100,6 @@ function renderAfterSaveV1800(scope='all'){
 
 /* V1.9.102 — edições de Produtos pendentes por registo.
    Nunca confundir uma cópia local não confirmada com dados já recebidos da Cloud. */
-const PRODUCT_PENDING_V19102='artessencia_product_edits_pending_v19102';
 function pendingProductEditsV19102(){
  try{
    const x=JSON.parse(localStorage.getItem(PRODUCT_PENDING_V19102)||'{}');
@@ -8593,7 +8609,14 @@ function integrateVisualCatalogCloudRowV1944(row,silent=true){
  const changed=visualCatalogTokenV1935(next)!==visualCatalogTokenV1935(local);
  if(changed){
    // Persist first; keep existing local memory untouched on quota/storage failure.
-   localStorage.setItem(KEY,JSON.stringify({...db,visualCatalogsV1935:next}));
+   // Uma leitura de catálogos não confirma nem substitui fichas noutro separador.
+   const shared=JSON.parse(localStorage.getItem(KEY)||'null')??db;
+   const disk=shared.visualCatalogsV1935??{rows:[],legacyImports:[]};
+   if(visualCatalogTokenV1935(disk)!==visualCatalogTokenV1935(local)){
+    cloudLogMsg('Receção de catálogos adiada. A cópia local mudou durante a leitura.');
+    return false;
+   }
+   localStorage.setItem(KEY,JSON.stringify({...shared,visualCatalogsV1935:next}));
    db.visualCatalogsV1935=next;
    renderVisualCatalogsV192();
  }
@@ -18156,9 +18179,13 @@ function cloudPresentationV1(m){
  const failed=msg=>result('Falha na sincronização','offline',msg,true);
  if(localSaveFailedV1926)return result('Falha ao guardar','offline','A edição está apenas em memória. Não feches a aplicação. Faz uma cópia e tenta guardar novamente.',true);
  if(cloudConflict||m.conflict)return failed('Conflito entre versões. Revê os dados na Cloud antes de os substituir.');
- if(typeof aeStockReadPendingV1==='function'&&aeStockReadPendingV1()&&!waiting&&!productionPendingV1926()){
-  if(cloudBusy||cloudHydrating)return result('A sincronizar','pending','A confirmar o stock e as vendas.');
-  return failed('Stock por confirmar. Em Produtos acabados, usa «Atualizar disponibilidade».');
+ if(!waiting&&!productionPendingV1926()&&typeof aeStockReadPendingV1==='function'){
+  const stock=aeStockReadPendingV1();
+  if(stockReadActiveV1()||stock&&(cloudBusy||cloudHydrating))
+   return result('A sincronizar','pending','A confirmar o stock e as vendas.');
+  if(stock&&cloudValidationFailureV19131)
+   return failed('Validação incompleta. Stock por confirmar. Consulta a atividade na Cloud.');
+  if(stock)return result('Stock por confirmar','pending','Em Produtos acabados, usa «Atualizar disponibilidade».',true);
  }
  if(cloudValidationFailureV19131)return failed('Validação incompleta. Consulta a atividade na Cloud.');
  if(productionPendingV1926()||hasRestorePendingV12645())return result('Sincronização suspensa','pending','Há uma operação por confirmar. Consulta a Cloud.',true);
@@ -19073,7 +19100,8 @@ async function trySafeOperationalRebaseV19102(remote,baseRevision){
    if(merged[k]!==undefined)candidate[k]=relClone(merged[k]);
   }
   if(localOperationalPending)localStorage.setItem(REL_DIRTY,'1');
-  localStorage.setItem(KEY,JSON.stringify(candidate));
+  const shared=globalThis.withSharedProductsV1?.(candidate,{keepSharedRelations:true})??candidate;
+  localStorage.setItem(KEY,JSON.stringify(shared));
   Object.assign(db,candidate);
  }catch(e){
   cloudValidationFailureV19131='Conciliação interrompida ('+phase+') · '+cloudErrText(e);
@@ -19261,7 +19289,7 @@ function applyOperationalCloudRowSafelyV1949(row,{force=false,verification=null}
  try{
    changed=mergeOperationalCloudSnapshotV139(row.data);
    if(changed){
-    const payload=JSON.stringify(globalThis.withSharedProductsV1?.(db)??db);
+    const payload=JSON.stringify(globalThis.withSharedProductsV1?.(db,{keepSharedRelations:true})??db);
     verification?.beforeWrite?.(row.revision);
     localStorage.setItem(KEY,payload);
    }
@@ -19314,7 +19342,7 @@ async function pullOperationalCloudStateV139(user,{force=false,foreground=false,
 
 // V1.7.55 — hidratação operacional segura no arranque/conexão.
 // Nunca substitui alterações locais pendentes nem um restauro ainda não reconciliado.
-async function hydrateOperationalCloudStartupV1755(user,source='arranque'){
+async function hydrateOperationalCloudStartupV1755(user,source='arranque',verification=null){
  if(!user)return false;
  if(hasRestorePendingV12645()){
    cloudLogMsg('Dados operacionais não recebidos no '+source+': existe um restauro local pendente');
@@ -19325,7 +19353,7 @@ async function hydrateOperationalCloudStartupV1755(user,source='arranque'){
    return false
  }
  try{
-   return await pullOperationalCloudStateV139(user)
+   return await pullOperationalCloudStateV139(user,{verification})
  }catch(e){
    cloudLogMsg('Falha ao receber dados operacionais no '+source+': '+cloudErrText(e));
    throw e
@@ -19540,7 +19568,11 @@ function applyProductMergeV19107(code,base,local,row,merged){
 function renderProductSyncV19107(){
  const el=document.getElementById('productSyncV19107');if(!el)return;
  const queue=pendingProductEditsV19102(),states=productSyncStatesV19107();
- const signature=JSON.stringify([queue,states,productSyncBusyV19104,cloudMeta().localChangedAt,cloudMeta().productLastConfirmedV19104]);
+ const owner=cloudUser?.id&&!globalThis.localAccountMismatchV1?.()?cloudUser.id:null;
+ const last=owner&&productReadCacheV19231?.userId===owner&&productReadCacheV19231.client===cloudClient
+  ?productReadCacheV19231.rows.size:null;
+ const total=(db.products||[]).length;
+ const signature=JSON.stringify([total,last,queue,states,productSyncBusyV19104,cloudMeta().localChangedAt,cloudMeta().productLastConfirmedV19104]);
  if(el._signature===signature)return;el._signature=signature;
  const preserved=new Map([...el.querySelectorAll('details')].map(card=>[card.dataset.code,{at:card.dataset.at,open:card.open,values:[...card.querySelectorAll('select')].map(s=>s.value)}]));
  const codes=Object.keys(queue),counts={pending:0,sending:0,conflict:0,failed:0};
@@ -19550,6 +19582,10 @@ function renderProductSyncV19107(){
  const summary=document.createElement('p');
  summary.textContent=`Produtos: ${counts.pending} pendentes · ${counts.sending} em envio · ${counts.conflict} com conflito · ${counts.failed} com falha. ${Object.values(states).filter(x=>x.status==='confirmed').length} confirmações registadas neste dispositivo.`;
  el.append(summary);
+ const origin=document.createElement('p');
+ origin.textContent='Fichas locais, incluindo arquivadas: '+total+' · Última lista lida da Cloud: '+(last??'por confirmar')+
+  ' · Fila de produtos: '+codes.length+(owner&&codes.length?' ('+codes.join(', ')+')':'')+'.';
+ el.append(origin);
  const exportButton=document.createElement('button');exportButton.className='btn';exportButton.textContent='Exportar cópias de recuperação de Produtos';
  exportButton.onclick=()=>{const copies=[];for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key?.startsWith('ae_product_recovery_19107_'))copies.push(JSON.parse(localStorage.getItem(key)))}const url=URL.createObjectURL(new Blob([JSON.stringify({copies,conflicts:productSyncStatesV19107()},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='ArtEssencia-recuperacao-produtos.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};el.append(exportButton);
  const times=document.createElement('p');times.textContent='Última gravação local: '+(meta.localChangedAt?new Date(meta.localChangedAt).toLocaleString('pt-PT'):'—')+' · Última confirmação Cloud: '+(meta.productLastConfirmedV19104?new Date(meta.productLastConfirmedV19104).toLocaleString('pt-PT'):'—');el.append(times);
@@ -19639,16 +19675,22 @@ async function sendPendingProductsV1(showToast){
      if(!Object.hasOwn(pendingProductEditsV19102(),code))continue;
      const attempt=Number(productSyncStatesV19107()[code]?.attempt||0)+1;
      let initial=(db.products||[]).find(p=>String(p?.code||'')===code);
-     if(!productDraftCurrentV1(initial)){
+     const edit=pendingProductEditsV19102()[code];
+     const stored=edit?.storedDraftV1?sharedProductV1(code):null;
+     const opening=typeof load==='function'&&load.openingDrafts?.get(code);
+     if(initial&&stored&&opening&&opening.edit===stableStringify(edit)&&
+        opening.draft===stableStringify(stored)&&opening.view===stableStringify(initial))initial=stored;
+     if(edit?.storedDraftV1&&!stored){
+       productSyncStateV19107(code,{status:'failed',error:'Ficha local ausente ou ambígua. Fila preservada.'});
+       deferred.add(code);conflicted++;continue;
+     }
+     if(!initial||!productDraftCurrentV1(initial)||stored&&!productDraftCurrentV1(stored)){
        deferred.add(code);conflicted++;
        cloudLogMsg('Envio adiado. A ficha '+code+' mudou noutro separador.');
        continue;
      }
-     // Um novo separador pode ter calculado valores por omissão ao abrir a
-     // lista. Enviar o rascunho efetivamente guardado, sem esses cálculos.
-     if(pendingProductEditsV19102()[code]?.storedDraftV1)initial=sharedProductV1(code);
+     if(stored)initial=stored;
      if(duplicates.has(code)){productSyncStateV19107(code,{status:'conflict',error:'Identidade duplicada na Cloud; nenhuma gravação efetuada'});conflicted++;continue}
-     if(!initial){productSyncStateV19107(code,{status:'failed',error:'Produto pendente sem ficha local'});conflicted++;continue}
      // A fila é comum aos separadores. Não enviar uma cópia anterior ao lote ou ao rascunho.
      if(typeof catalogDraftMatchesV191==='function'&&!catalogDraftMatchesV191(u.id,initial)){
        cloudLogMsg('Envio adiado para proteger alterações de '+code+' noutro separador.');
@@ -19735,6 +19777,7 @@ async function sendPendingProductsV1(showToast){
          if(!productDraftCurrentV1(db.products.find(p=>p.code===code)))deferred.add(code);
          continue;
        }
+       if(typeof load==='function')load.openingDrafts?.delete(code);
        const stillCurrent=()=>valid()&&!pendingProductEditsV19102()[code]&&
         JSON.parse(localStorage.getItem('ae_product_revisions_19107')||'{}')[code]===written.updated_at;
        // Resolver apenas conflitos já confirmados deste mesmo produto.
@@ -19937,7 +19980,11 @@ let cloudReadErrorV1=null;
 // e as vendas não pode reabrir a exportação ou a transferência por engano.
 function stockCheckKeyV1(owner){return CLOUD_META+'.stock-read.'+owner}
 // A confirmação noutro separador não atualiza os objetos em memória deste.
-const stockTabChecksV1=new Map();
+const stockTabChecksV1=new Map(),stockReadsV1=new Set();
+function stockReadActiveV1(){
+ for(const read of stockReadsV1)if(read.owner===cloudUser?.id&&read.client===cloudClient)return true;
+ return false;
+}
 function aeStockReadPendingV1(){
  if(!cloudUser?.id)return false;
  const key=stockCheckKeyV1(cloudUser.id);
@@ -19995,6 +20042,9 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
  if(cloudMeta().dirty&&!force){cloudLogMsg('Receção V10 adiada: existem alterações locais');return false}
  const u=cloudUser||await ensureCloudSession();
  const retry=cloudReadErrorV1,verification=stockCheckV1(u),client=cloudClient;
+ const read={owner:u?.id,client};
+ if(u)stockReadsV1.add(read);
+ try{
  if(u){try{await pullOperationalCloudStateV139(u,{force,foreground:!force,verification})}catch(e){
    cloudLogMsg('Não foi possível receber dados operacionais: '+cloudErrText(e));
    if(cloudUser?.id===u.id&&client===cloudClient)noteCloudReadErrorV1(u,e);
@@ -20009,13 +20059,20 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
     await cloudSleep(250);
     ok2=await relationalHydrateCore(true,force);
   }
-  if(ok2&&!await pullOnlineOrders(false))return false;
+  if(ok2&&!await pullOnlineOrders(false)){
+   if(!cloudValidationFailureV19131&&u&&client===cloudClient&&cloudUser?.id===u.id)
+    noteCloudReadErrorV1(u,new Error('Histórico de vendas por confirmar. Consulta a atividade na Cloud.'));
+   return false;
+  }
  const confirmed=ok2&&verification.checked&&client===cloudClient&&cloudUser?.id===u?.id&&
    cloudMeta().verified&&!operationalLocalPendingV1949()&&!productionBlockedV1926()&&!relOrderPendingSet().size;
  const retryConfirmed=confirmed&&retry&&retry===cloudReadErrorV1&&retry.owner===u.id&&
    retry.client===client&&retry.message===cloudValidationFailureV19131;
  if((force&&ok2)||retryConfirmed){
   cloudReadErrorV1=null;cloudValidationFailureV19131='';renderCloudUI()
+  // Um arranque interrompido pode ter terminado antes da subscrição.
+  if(retryConfirmed&&typeof cloudChannel!=='undefined'&&!cloudChannel)
+   void subscribeCloud().catch(error=>cloudLogMsg('Escuta Cloud adiada: '+cloudErrText(error)));
  }
  if(confirmed&&!cloudValidationFailureV19131)verification.finish?.();
  if(verifyStock&&(!confirmed||cloudValidationFailureV19131||aeStockReadPendingV1()))return false;
@@ -20024,6 +20081,10 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
    toast('Dados de gestão recebidos')
  }
  return ok2
+ }finally{
+  stockReadsV1.delete(read);
+  if(u&&u.id===cloudUser?.id&&client===cloudClient)renderCloudUI();
+ }
 }
 async function revalidateCloudConflictV19106(){
  if(productionBlockedV1926()||hasRestorePendingV12645()){
@@ -20170,13 +20231,30 @@ async function cloudStartup(){
    cloudPushPending=true;
   }else{
    cloudValidationStageV19131='A receber stock, caixa e configuração';renderCloudUI();
-   await hydrateOperationalCloudStartupV1755(u,'arranque');
+   // Uma sessão recuperada exige a mesma prova de stock que o regresso ao separador.
+   const startupClient=cloudClient,verification=stockCheckV1(u);
+   const stillHere=()=>cloudClient===startupClient&&cloudUser?.id===u.id&&!globalThis.localAccountMismatchV1?.();
+   try{await hydrateOperationalCloudStartupV1755(u,'arranque',verification)}
+   catch(error){
+    if(stillHere()&&!cloudValidationFailureV19131)noteCloudReadErrorV1(u,error);
+    throw error;
+   }
+   if(!stillHere())throw new Error('Sessão alterada ao receber stock');
    cloudValidationStageV19131='A receber clientes, produtos e encomendas';renderCloudUI();
    const relationalOk=await relationalHydrateCore(true);
    if(!relationalOk)throw new Error(cloudValidationFailureV19131||'Receção dos dados relacionais não confirmada');
    cloudValidationStageV19131='A reconciliar histórico comercial';renderCloudUI();
-   if(!await pullOnlineOrders(false))throw new Error('Histórico comercial não confirmado');
+   if(!stillHere())throw new Error('Sessão alterada ao receber as fichas');
+   if(!await pullOnlineOrders(false)){
+    const error=new Error('Histórico comercial não confirmado');
+    if(stillHere())noteCloudReadErrorV1(u,error);
+    throw error;
+   }
+   if(!stillHere())throw new Error('Sessão alterada ao receber o histórico');
    if(relOrderPendingSet().size)await syncPendingOrdersOnly(false);
+   if(stillHere()&&verification.checked&&cloudMeta().verified&&!cloudValidationFailureV19131&&
+      !operationalLocalPendingV1949()&&!productionBlockedV1926()&&!relOrderPendingSet().size)
+    verification.finish?.();
   }
   completed=true;
  }catch(e){
@@ -20297,7 +20375,7 @@ async function bindOrderRidFromCloud(order,u){
  return data[0]||null;
 }
 
-async function reconcilePromoOrderBeforeWriteV1(order,user){
+async function reconcilePromoOrderBeforeWriteV1(order,user,priorOrder){
  const pending=order.promoReconciliationPending;
  if(pending?.ownerId&&pending.ownerId!==user.id)throw Error('Retoma a encomenda na conta de origem.');
  if(!pending&&!(order.campaignPromo&&order.status==='Cancelado'))return false;
@@ -20335,7 +20413,7 @@ async function reconcilePromoOrderBeforeWriteV1(order,user){
  const next={...order};
  for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete next[key];
  Object.assign(next,remote);
- localStorage.setItem(KEY,JSON.stringify({...db,orders:db.orders.map(o=>o===order?next:o)}));
+ persistOrderConfirmationV1(order,next,priorOrder);
  for(const key of ['campaignPromo','promoCode','promoReconciliationPending'])delete order[key];
  Object.assign(order,next);
  relShadowRememberOrder(order);relClearOrderPending(order);
@@ -20363,6 +20441,30 @@ function verifyManualPromoReplyV1(order,remote,code){
  for(const k of ['total','discountTotal'])if(!Number.isFinite(Number(remote[k]))||Math.round(Number(order[k])*100)!==Math.round(Number(remote[k])*100))fail();
 }
 
+// Confirmar uma encomenda não permite repor fichas, receitas ou movimentos
+// a partir da memória de um separador desatualizado.
+function storedOrderV1(order,shared){
+ const matches=(shared?.orders||[]).filter(o=>o.id===order.id||order._rid&&o._rid===order._rid);
+ const first=matches[0];
+ if(matches.length>1||first&&(first.id!==order.id||first._rid&&first._rid!==order._rid))throw orderNumberConflictV1(order);
+ return first;
+}
+function persistOrderConfirmationV1(order,next,priorOrder,client=null){
+ const shared=JSON.parse(localStorage.getItem(KEY)||'null');
+ const previous=storedOrderV1(order,shared);
+ if(JSON.stringify(previous)!==priorOrder&&JSON.stringify(previous)!==JSON.stringify(next))
+  throw Error('Encomenda editada noutro separador durante a confirmação. Fila preservada.');
+ const result=shared||{...db,orders:db.orders.slice()};
+ if(!shared)result.orders=result.orders.map(o=>o===order?next:o);
+ else if(previous)result.orders[result.orders.indexOf(previous)]=next;
+ else (result.orders??=[]).push(next);
+ if(client?._rid){
+  const stored=result.clients?.find(c=>c.id===client.id);
+  if(stored&&!stored._rid)stored._rid=client._rid;
+ }
+ localStorage.setItem(KEY,JSON.stringify(result));
+}
+
 async function syncSingleOrderToCloud(order){
  if(productionBlockedV1926())throw new Error("Conclusão de produção por confirmar");
  const u=cloudUser||await ensureCloudSession();
@@ -20372,6 +20474,7 @@ async function syncSingleOrderToCloud(order){
  if(!order)throw new Error('Encomenda inválida');
  if(order.promoReconciliationPending?.ownerId&&order.promoReconciliationPending.ownerId!==u.id)throw Error('Retoma a encomenda na conta de origem.');
 
+ let priorOrder=JSON.stringify(storedOrderV1(order,JSON.parse(localStorage.getItem(KEY)||'null')));
  // Um número público pode coincidir entre sessões. A criação com voucher
  // já tem um identificador fixo, que também identifica a reserva no servidor.
  if(order.promoReconciliationPending?.newOrder){
@@ -20381,9 +20484,9 @@ async function syncSingleOrderToCloud(order){
  globalThis.requireLocalAccountV1?.(u);
  if(!order._rid){
    relUuid(order);
-   if(db.orders.includes(order))localStorage.setItem(KEY,JSON.stringify(db));
+   if(db.orders.includes(order)){persistOrderConfirmationV1(order,order,priorOrder);priorOrder=JSON.stringify(order)}
  }
- if(await reconcilePromoOrderBeforeWriteV1(order,u))return true;
+ if(await reconcilePromoOrderBeforeWriteV1(order,u,priorOrder))return true;
  globalThis.requireLocalAccountV1?.(u);
 
  const client=order.source==='direct_sale'?null:((db.clients||[]).find(c=>c.id===order.clientId)||
@@ -20436,11 +20539,10 @@ async function syncSingleOrderToCloud(order){
  }
 
  globalThis.requireLocalAccountV1?.(u);
+ persistOrderConfirmationV1(order,order,priorOrder,client);
  relShadowRememberOrder(order);
  relClearOrderPending(order);
- // Esta função confirma apenas a encomenda atual. O dirty global é limpo
- // exclusivamente pelo ciclo Cloud completo, para não apagar Produtos/Stock pendentes.
- localStorage.setItem(KEY,JSON.stringify(db));
+ // O dirty global é limpo exclusivamente pelo ciclo Cloud completo.
  const globalDirty=localStorage.getItem(REL_DIRTY)==='1'||cloudMeta().dirty||relOrderPendingSet().size>0;
  setCloudMeta({dirty:globalDirty,verified:true,conflict:false,lastSync:new Date().toISOString()});
  return true
@@ -20558,17 +20660,39 @@ async function pullOnlineOrders(showToast=false){
  if(productionBlockedV1926())return false;
  const u=cloudUser||await ensureCloudSession();
  if(!u||!cloudClient)return false;
+ let previousHistory=null;
  try{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
    let data,error;
+   const historyClient=cloudClient,beforeHistory=localStorage.getItem(KEY);
    try{({data,error}=await cloudClient.rpc('artessencia_get_online_orders_v1').abortSignal(controller.signal))}
    finally{clearTimeout(timer)}
    if(error)throw error;
    if(cloudUser?.id!==u.id)throw new Error('A sessão Cloud mudou durante a receção das encomendas');
    if(productionBlockedV1926())return false;
-   const rows=Array.isArray(data)?data:[];
+   if(historyClient!==cloudClient)throw new Error('A ligação à Cloud mudou durante a leitura do histórico.');
+   if(!Array.isArray(data))throw new Error('Histórico de vendas sem uma lista válida. Cópia local preservada.');
+   const rows=data;
    const pending=relOrderPendingSet();
 
+   const nowHistory=localStorage.getItem(KEY);
+   if(nowHistory!==beforeHistory&&nowHistory!==JSON.stringify(db)){
+    // Uma edição de produto durante o arranque não invalida a leitura de vendas.
+    // As fichas são relidas do armazenamento partilhado no momento da gravação.
+    const withoutProducts=raw=>{
+     const copy=JSON.parse(raw||'null');
+     if(copy)delete copy.products;
+     return stableStringify(copy);
+    };
+    if(!nowHistory||withoutProducts(nowHistory)!==withoutProducts(beforeHistory)){
+     cloudLogMsg('Receção do histórico adiada. Os dados locais mudaram durante a leitura.');
+     return false;
+    }
+   }
+   // Uma resposta malformada não prova que uma venda antiga desapareceu.
+   if(rows.some(r=>!(typeof r?.id==='string'&&r.id.trim()||Number.isSafeInteger(r?.id))||
+       (r.data!=null&&(typeof r.data!=='object'||Array.isArray(r.data)))))
+    throw new Error('Histórico com uma venda inválida. Cópia local preservada.');
    const remoteRids=new Set(rows.map(r=>String(r.id)));
    const remotePublicIds=new Set(rows.map(r=>{
      const d=(r.data&&typeof r.data==='object')?r.data:{};
@@ -20576,6 +20700,19 @@ async function pullOnlineOrders(showToast=false){
    }));
 
    requireDistinctOrderRowsV1(rows);
+   if(remoteRids.size!==rows.length||remotePublicIds.size!==rows.length)
+    throw new Error('Histórico com vendas repetidas. Cópia local preservada.');
+   // Uma edição de outra janela pode já existir antes de começar o pedido.
+   const savedHistory=JSON.parse(nowHistory||'null');
+   if(savedHistory){
+    for(const key of ['orders','clients']){
+     const saved=savedHistory[key]??[],local=db[key]??[];
+     if(!Array.isArray(saved)||stableStringify(saved)!==stableStringify(JSON.parse(JSON.stringify(local)))){
+      cloudLogMsg('Receção do histórico adiada. Há encomendas ou clientes diferentes neste dispositivo.');
+      return false;
+     }
+    }
+   }
    // Validar antes de mexer na lista. O histórico não pode absorver uma encomenda manual.
    for(const row of rows){
      const number=row.data?.id||('WEB-'+String(row.id).replaceAll('-','').slice(0,10).toUpperCase());
@@ -20583,6 +20720,8 @@ async function pullOnlineOrders(showToast=false){
      if(local&&(local.source!=='online_store'||local.id!==number||local._rid&&local._rid!==row.id))
        throw orderNumberConflictV1(local);
    }
+   // Uma falha ao guardar também tem de preservar a cópia em memória.
+   previousHistory=relClone({orders:db.orders,clients:db.clients});
    const before=(db.orders||[]).length;
    db.orders=(db.orders||[]).filter(o=>{
      if(o?.source!=='online_store')return true;
@@ -20627,7 +20766,11 @@ async function pullOnlineOrders(showToast=false){
    ensureClientsFromOrders();
    cloudApplying=true;
    try{
-     localStorage.setItem(KEY,JSON.stringify(db));
+     // A leitura do histórico só reconcilia encomendas e clientes. Outra
+     // janela pode ter guardado uma receita ou stock antes deste pedido.
+     if(localStorage.getItem(KEY)!==nowHistory)throw Error('A cópia local mudou ao confirmar o histórico.');
+     localStorage.setItem(KEY,JSON.stringify({...(savedHistory??db),orders:db.orders,clients:db.clients}));
+     previousHistory=null;
      renderAll();
    }finally{
      cloudApplying=false;
@@ -20640,6 +20783,7 @@ async function pullOnlineOrders(showToast=false){
    }
    return true
  }catch(e){
+   if(previousHistory)Object.assign(db,previousHistory);
    cloudLogMsg('Falha ao receber encomendas online: '+cloudErrText(e));
    if(showToast)operationWarning('Falha ao receber encomendas online');
    return false
@@ -20777,7 +20921,7 @@ async function relationalSyncCore(showToast=false){
  cloudBusy=true;renderCloudUI();
  try{
    (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);(db.quotes||[]).forEach(relUuid);
-   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
+   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
 
    // Products and pending orders have dedicated write paths. This comparison
    // uses only customers, quotes and deletion records.
@@ -20786,7 +20930,7 @@ async function relationalSyncCore(showToast=false){
    ]);
    if(cloudUser?.id!==u.id)throw new Error('Sessão alterada antes do envio');
    db.quotes=quoteDeletionFilterV19189(db.quotes,deletedQuoteIds);
-   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
+   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
 
    const clientRows=(db.clients||[]).filter(c=>!isQuarantinedProductClient(c)).map(c=>({
      id:relUuid(c),user_id:u.id,name:c.name||'',phone:c.phone||null,email:c.email||null,notes:c.notes||null,
@@ -20854,7 +20998,7 @@ async function relationalSyncCore(showToast=false){
    if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
    if(ordersToSync.some(o=>!o._rid)){
      ordersToSync.forEach(relUuid);
-     localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
+     localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
    }
    const orderRows=ordersToSync.map(o=>{
      const cc=calcOrder(o);
@@ -20933,10 +21077,13 @@ async function relationalSyncCore(showToast=false){
 }
 // Os ciclos relacionais não são donos da fila de Produtos. Uma gravação
 // de outra tabela não pode repor a versão antiga desta lista.
-function withSharedProductsV1(data,{keepSharedStockAndRecipes=false}={}){
+function withSharedProductsV1(data,{keepSharedStockAndRecipes=false,keepSharedRelations=false}={}){
  const current=JSON.parse(localStorage.getItem(KEY)||'null');
  if(!Array.isArray(current?.products))return data;
  const result={...data,products:current.products};
+ if(keepSharedRelations){
+  for(const key of ['clients','orders','quotes'])if(Array.isArray(current[key]))result[key]=current[key];
+ }
  if(keepSharedStockAndRecipes){
   if(Array.isArray(current.stock))result.stock=current.stock;
   if(current.productRecipes)result.productRecipes=current.productRecipes;
@@ -20952,6 +21099,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
  }
  const u=cloudUser||await ensureCloudSession();
  if(!u)return false;
+ const hydrateClient=cloudClient;
  const hydrateStartedAtV19105=cloudLocalChangedMsV1739();
  const hydrateSnapshotV19105=localStorage.getItem(KEY);
  const ownBusy=!cloudBusy;
@@ -20961,7 +21109,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      relFetchAll(REL_TABLES.clients),readProductRowsV19231(u.id,{force:initial||allowLocalOverwriteV19102}),relFetchAll(REL_TABLES.orders),relFetchAll(REL_TABLES.quotes),fetchQuoteDeletionIdsV19189(u.id)
    ]);
 
-   if(productionBlockedV1926()||cloudUser?.id!==u.id)return false;
+   if(productionBlockedV1926()||cloudUser?.id!==u.id||cloudClient!==hydrateClient||globalThis.localAccountMismatchV1?.())return false;
    // Revalidar após a consulta: a edição local pode ter ocorrido em voo.
    if(!allowLocalOverwriteV19102&&(
      cloudLocalChangedMsV1739()>hydrateStartedAtV19105||
@@ -20976,11 +21124,11 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
    const previousRowsV19245={clients:db.clients,products:db.products,orders:db.orders,quotes:db.quotes};
    let rowsCommittedV19245=false;
    try{
-     const localClients=(db.clients||[]).slice();
      const durable=hydrateSnapshotV19105?JSON.parse(hydrateSnapshotV19105):null;
-     const localProducts=(durable?.products||db.products||[]).slice();
-     const localOrders=(db.orders||[]).slice();
-     const localQuotes=(db.quotes||[]).slice();
+     const localClients=(durable?.clients??db.clients??[]).slice();
+     const localProducts=(durable?.products??db.products??[]).slice();
+     const localOrders=(durable?.orders??db.orders??[]).slice();
+     const localQuotes=(durable?.quotes??db.quotes??[]).slice();
       const beforeHydrateV19100=stableStringify([localClients,localProducts,localOrders,localQuotes]);
 
      const mergeRows=(localRows,remoteRows,kind)=>{
@@ -21094,11 +21242,15 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
        relSaveOrderPending(pending)
      }
 
+     // A tabela relacional pode não conter o histórico. Só uma leitura válida
+     // desse histórico pode retirar vendas antigas da cópia deste dispositivo.
+     const retainedHistory=localOrders.filter(o=>o?.source==='online_store'&&!relIsOrderPending(o,pending)&&
+       !remoteByNumber.has(o.id)&&!(o._rid&&remoteByUuid.has(o._rid)));
      const pendingLocal=localOrders.filter(o=>relIsOrderPending(o,pending));
 
      // Começar pelo estado confirmado da Cloud e depois aplicar por cima as alterações
      // locais pendentes. O pending local tem prioridade até ser sincronizado.
-     db.orders=remoteHydratedOrders.map(o=>relClone(o));
+     db.orders=remoteHydratedOrders.map(o=>relClone(o)).concat(retainedHistory);
      pendingLocal.forEach(localOrder=>{
        const target=(db.orders||[]).find(x=>localOrder._rid&&x?._rid===localOrder._rid);
        if(target)Object.assign(target,relClone(localOrder));
@@ -21111,9 +21263,11 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
       if(hydrateChangedV19100){
        globalThis.requireLocalAccountV1?.(u);
        if(orders.length||clients.length||quotes.length)setCloudMeta({localOwnerV1:u.id});
-       localStorage.setItem(KEY,JSON.stringify(db));
+       const next={...(durable??db),clients:db.clients,products:db.products,orders:db.orders,quotes:db.quotes};
+       localStorage.setItem(KEY,JSON.stringify(next));
       }
-      if(typeof rememberTabProductsV1==='function')rememberTabProductsV1(db);
+      if(typeof rememberTabProductsV1==='function')
+       rememberTabProductsV1(durable?{...durable,products:db.products}:db);
       rowsCommittedV19245=true;
      localStorage.setItem(REL_MIGRATED,'1');
 

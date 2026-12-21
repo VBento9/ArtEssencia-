@@ -48,11 +48,25 @@ function clean(s,locked=false){
  if(!s?.uid||cloudUser?.id!==s.uid||cloudClient!==s.client||!s.client||globalThis.localAccountMismatchV1?.())
   throw Error('Confirma a conta e volta a carregar a lista.');
  const meta=cloudMeta();
- if(navigator.onLine===false||(!locked&&cloudBusy)||cloudPushRunning||cloudPushPending||cloudHydrating||
-    !cloudStartupDone||cloudConflict||cloudValidationFailureV19131||meta.verified!==true||meta.dirty||meta.conflict||
-    productSyncBusyV19104||productionBlockedV1926()||hasRestorePendingV12645()||
-    localStorage.getItem(REL_DIRTY)==='1'||hasPendingProductEditsV19102())
+ const stock=typeof aeStockReadPendingV1==='function'&&aeStockReadPendingV1();
+ if(cloudConflict||meta.conflict)throw Error('Conflito de versões. Consulta «Recuperação & conflitos» na Cloud.');
+ if(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926)
+  throw Error('Falha ao guardar neste dispositivo. Mantém esta página aberta.');
+ if(navigator.onLine===false)throw Error('Sem ligação. A classificação aguarda a confirmação da Cloud.');
+ if(productionBlockedV1926()||hasRestorePendingV12645())
+  throw Error('Sincronização suspensa. Há uma operação por confirmar na Cloud.');
+ if((!locked&&cloudBusy)||cloudPushRunning||cloudHydrating||!cloudStartupDone||productSyncBusyV19104||
+    (typeof stockReadActiveV1==='function'&&stockReadActiveV1()))
+  throw Error('Sincronização em curso. Aguarda a confirmação e volta a carregar a lista.');
+ if(cloudValidationFailureV19131)
+  throw Error('Validação incompleta.'+(stock?' Stock por confirmar.':'')+' Consulta a atividade na Cloud.');
+ if(meta.dirty||localStorage.getItem(REL_DIRTY)==='1'||hasPendingProductEditsV19102()||
+    (typeof relOrderPendingSet==='function'&&relOrderPendingSet().size)||
+    (typeof db!=='undefined'&&db?.orders?.some(o=>o.promoReconciliationPending?.newOrder)))
   throw Error('Sincroniza as alterações pendentes antes de classificar.');
+ if(stock)throw Error('Stock por confirmar. Consulta «Produtos acabados» antes de classificar.');
+ if(cloudPushPending||meta.verified!==true)
+  throw Error('Confirmação da Cloud em falta. Consulta o estado em Cloud antes de classificar.');
  if(typeof editingProductCodeV147!=='undefined'&&editingProductCodeV147)
   throw Error('Conclui a edição da ficha antes de classificar em lote.');
 }
