@@ -6,6 +6,9 @@
     }
   },
   "buildCommand": "node scripts/build_backoffice_preview.cjs",
+  "functions": {
+    "api/delivery-estimates.js": { "maxDuration": 60 }
+  },
   "headers": [
     {
       "source": "/",

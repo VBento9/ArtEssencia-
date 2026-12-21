@@ -608,7 +608,7 @@ async function reloadPublicBoxesV1(){
  try{
   const {c}=await publicClient();
   const {data,error}=await c.from('artessencia_boxes_public_v1')
-     .select('id,visible_catalog,visible_shop,active');
+     .select('id,visible_catalog,active');
   if(error)throw error;
   publicRows=new Map((data||[]).map(row=>[String(row.id),row]));
   publicVerified=true;
@@ -631,15 +631,11 @@ function renderPublicationButtonsV1(){
   if(!ui){ui=document.createElement('div');ui.className='ae-box-publish-v1';parent.appendChild(ui);}
   const remote=publicRows.get(String(box.id))||{};
   const inCatalog=remote.active!==false && remote.visible_catalog===true;
-  const inShop=remote.active!==false && remote.visible_shop===true;
   if(!publicVerified){ui.innerHTML='<small>Estado da publicação não confirmado. Liga a Cloud e abre novamente esta secção.</small>';return;}
   ui.innerHTML='<small>'+(inCatalog?'Visível no Catálogo Digital':'Fora do Catálogo Digital')+'</small>'+
    '<div><button type="button" class="btn" data-ae-publish="catalog" data-ae-boxid="'+safe(box.id)+'">'+(inCatalog?'Retirar do Catálogo':'Publicar no Catálogo')+'</button>'+
    (inCatalog?'<button type="button" class="btn" data-ae-publish="link" data-ae-boxid="'+safe(box.id)+'">Copiar ligação</button>':'')+
-   ((inCatalog||inShop)?'<button type="button" class="btn" data-ae-publish="refresh" data-ae-boxid="'+safe(box.id)+'">Atualizar ficha pública</button>':'')+'</div>'+
-   '<details><summary>Compatibilidade com a antiga Loja Online</summary><small>Visibilidade registada nesta Box · '+(inShop?'ativa':'inativa')+'. Esta opção não abre o canal.</small>'+
-   '<button type="button" class="btn" data-ae-publish="shop" data-ae-boxid="'+safe(box.id)+'">'+(inShop?'Retirar da Loja':'Publicar na Loja')+'</button>'+
-   '</details>';
+   (inCatalog?'<button type="button" class="btn" data-ae-publish="refresh" data-ae-boxid="'+safe(box.id)+'">Atualizar ficha pública</button>':'')+'</div>';
  });
 }
 async function uploadBoxImageV1(c,u,box){
@@ -657,6 +653,7 @@ async function uploadBoxImageV1(c,u,box){
  return p;
 }
 async function aePublishBoxV1(id,channel){
+ if(!['catalog','link','refresh'].includes(channel))throw new Error('Canal indisponível');
  const box=(db.themedBoxes||[]).find(x=>String(x.id)===String(id));
  if(!box)throw new Error('Box não encontrada');
  if(channel==='link'){
@@ -664,20 +661,20 @@ async function aePublishBoxV1(id,channel){
   await copy(address);return;
  }
  const {c,u}=await publicClient();
- const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('*').eq('id',id).maybeSingle();
+ const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('active,visible_catalog,image_url').eq('id',id).maybeSingle();
  if(lookupError)throw lookupError;
  const refresh=channel==='refresh';
- const field=channel==='catalog'?'visible_catalog':'visible_shop';
- const next=refresh||!(prev?.active!==false&&prev?.[field]===true);
- if(refresh&&!(prev?.visible_catalog||prev?.visible_shop))throw new Error('Esta Box ainda não tem uma publicação a atualizar');
+ const published=prev?.active!==false&&prev?.visible_catalog===true;
+ const next=refresh||!published;
+ if(refresh&&!published)throw new Error('Esta Box ainda não tem uma publicação a atualizar');
  if(next){
   if(box.active===false)throw new Error('A Box está oculta no Backoffice');
   if(!Array.isArray(box.items)||!box.items.length)throw new Error('Guarda primeiro a composição da Box com os produtos incluídos');
   if(!text(box.name)||!text(box.image))throw new Error('A Box precisa de nome e imagem');
   if(Number(box.price)<=0)throw new Error('Define um PVP válido antes de publicar');
-  if(!confirm(refresh?'Atualizar os detalhes públicos da Box "'+box.name+'" nos canais já publicados?':'Publicar "'+box.name+'" em '+(field==='visible_catalog'?'Catálogo Digital':'Loja')+'? O público poderá consultar e pedir informações, mas não efetuar encomendas por este configurador.'))return;
+  if(!confirm(refresh?'Atualizar os detalhes públicos da Box "'+box.name+'" no Catálogo Digital?':'Publicar "'+box.name+'" no Catálogo Digital? O público poderá consultar e pedir informações, mas não efetuar encomendas por este configurador.'))return;
  }else{
-  if(!confirm('Retirar "'+box.name+'" de '+(field==='visible_catalog'?'Catálogo Digital':'Loja')+'?'))return;
+  if(!confirm('Retirar "'+box.name+'" do Catálogo Digital?'))return;
  }
  let img=prev?.image_url||'';
  if(next)img=await uploadBoxImageV1(c,u,box);
@@ -689,15 +686,13 @@ async function aePublishBoxV1(id,channel){
     const p=match(x.code);return {code:String(x.code),name:String(p?.name||x.code),qty:Number(x.qty)||1};
   }):[],
   active:box.active!==false,
-  visible_catalog:prev?.visible_catalog===true,
-  visible_shop:prev?.visible_shop===true,
+  visible_catalog:next,
   updated_at:new Date().toISOString()
  };
- if(!refresh)base[field]=next;
  const {error}=await c.from('artessencia_boxes_public_v1').upsert(base,{onConflict:'id'});
  if(error)throw error;
  await reloadPublicBoxesV1();
- toast(refresh?'Ficha pública atualizada':(next?'Box publicada com sucesso':'Box retirada do canal selecionado'));
+ toast(refresh?'Ficha pública atualizada':(next?'Box publicada com sucesso':'Box retirada do Catálogo Digital'));
 }
 window.aeBoxesRenderPublicV1=renderPublicationButtonsV1;
 

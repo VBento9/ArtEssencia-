@@ -33,8 +33,8 @@
   item.append(review);
   return item;
  }
- function planText(proposal,source,from,to){
-  const lines=['ArtEssencia — Consultor IA',source==='shop'?'Loja Online (histórico)':'Catálogo Digital','Período: '+from+' a '+to,'',proposal.diagnosis||''];
+ function planText(proposal,from,to){
+  const lines=['ArtEssencia — Consultor IA','Catálogo Digital','Período: '+from+' a '+to,'',proposal.diagnosis||''];
   for(const [i,a] of (proposal.actions||[]).entries())lines.push('',(i+1)+'. '+a.title+' ['+a.priority+' · '+a.area+']','Observação: '+a.evidence,'Ação: '+a.action,'Acompanhar: '+a.metric);
   if(proposal.limitations)lines.push('','Limitações: '+proposal.limitations);
   lines.push('','Sugestões sujeitas à aprovação humana.');
@@ -57,7 +57,7 @@
   const footer=el('div','ae-advisor-footer');
   const copy=el('button','btn','Copiar plano');copy.type='button';
   copy.addEventListener('click',async()=>{
-   const txt=planText(p,response.source,response.period?.from,response.period?.to);
+   const txt=planText(p,response.period?.from,response.period?.to);
    try{
     if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');
     await navigator.clipboard.writeText(txt);copy.textContent='Plano copiado ✓';
@@ -81,7 +81,7 @@
    if(typeof cloudClient==='undefined'||!cloudClient?.auth?.getSession)throw Error('Liga a sessão Cloud antes de gerar recomendações.');
    const {data:auth,error:authError}=await cloudClient.auth.getSession();
    if(authError||!auth?.session?.access_token)throw Error('É necessária uma sessão Cloud válida.');
-   const payload={source:st.source,range:{from:r.from,to:r.to},data:{
+   const payload={source:'catalog',range:{from:r.from,to:r.to},data:{
     totals:st.data.totals,
     top_products:(st.data.top_products||[]).slice(0,15),
     daily:(st.data.daily||[]).slice(-45)
