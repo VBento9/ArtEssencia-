@@ -6640,7 +6640,11 @@ function productionOverlayV1926(message,retry=false){
  box.replaceChildren();const title=document.createElement('h2');title.textContent=productionPendingV1926()?.kind==='ready_sale'?'Conclusão da venda direta':'Conclusão da produção';const text=document.createElement('p');text.textContent=message;box.append(title,text);
  if(retry){const btn=document.createElement('button');btn.className='btn';btn.textContent='Verificar e concluir';btn.onclick=()=>resumeProductionV1926();box.append(btn);btn.focus()}
 }
-function showLocalSaveRecoveryV1926(){
+function showLocalSaveRecoveryV1926(error){
+ if(error?.productTabConflict){
+  toast(error.message);
+  return;
+ }
  const textStatus=document.getElementById("cloudStatusText");if(textStatus)textStatus.textContent="Falha ao guardar";
  let box=document.getElementById('localSaveRecoveryV1926');if(box)return;
  box=document.createElement('div');box.id='localSaveRecoveryV1926';box.setAttribute('role','alertdialog');box.style.cssText='position:fixed;inset:0;z-index:99999;background:#fff8ef;display:grid;place-content:center;padding:24px;gap:16px;text-align:center';
@@ -7046,18 +7050,117 @@ function pendingProductEditsV19102(){
  }catch(e){return {}}
 }
 function hasPendingProductEditsV19102(){return Object.keys(pendingProductEditsV19102()).length>0}
-function trackLocalProductEditsV19102(beforeJson,editorIntent=null){
+// A última versão vista neste separador é independente da cópia partilhada.
+// Os eventos de storage podem chegar depois do clique em Guardar.
+function productTabSnapshotV1(data){
+ return JSON.parse(JSON.stringify({products:data?.products||[],productRecipes:data?.productRecipes,stock:data?.stock}));
+}
+let productTabV1=productTabSnapshotV1(typeof db==='undefined'?null:db);
+function productTabConflictV1(code,reason){
+ const message='A ficha '+code+' '+reason+' noutro separador. A tua edição continua aberta. Revê a versão guardada antes de voltar a gravar.';
+ throw Object.assign(new Error(message),{productTabConflict:true});
+}
+function productIndexTabV1(products){
+ const byCode=new Map(),ids=new Set();
+ for(const p of products){
+  const code=String(p?.code||'');
+  if(!code||byCode.has(code)||(p._rid&&ids.has(p._rid)))productTabConflictV1(code,'tem uma identidade ambígua');
+  byCode.set(code,p);
+  if(p._rid)ids.add(p._rid);
+ }
+ return byCode;
+}
+function planProductSaveV1(shared,intent){
+ if(!shared||!Array.isArray(db.products))return db;
+ if(!Array.isArray(shared.products))productTabConflictV1(intent?.code||'','não está disponível');
+ const same=(a,b)=>stableStringify(a)===stableStringify(b);
+ const drafts=productTabSnapshotV1(db);
+ const base=productIndexTabV1(productTabV1.products);
+ const local=productIndexTabV1(drafts.products);
+ const next=productIndexTabV1(shared.products);
+ const selected=intent?.code;
+ // No editor, limitar a gravação ao código escolhido. As restantes fichas
+ // podem ter recebido valores por omissão durante a apresentação da lista.
+ for(const code of selected?[selected]:new Set([...base.keys(),...local.keys()])){
+  const mine=local.get(code),other=next.get(code),seen=base.get(code);
+  const old=selected?intent.base:seen;
+  if(!selected&&same(mine,seen))continue;
+  if(!old){
+   if(!mine||other||[...next.keys()].some(k=>k.trim().toUpperCase()===code.trim().toUpperCase()))
+    productTabConflictV1(code,'já existe');
+   next.set(code,mine);
+   continue;
+  }
+  if(!mine&&!selected){
+   if(other&&!same(other,seen))productTabConflictV1(code,'mudou');
+   next.delete(code);continue;
+  }
+  if(!mine||!other||old.code!==code||old._rid&&(old._rid!==other._rid||old._rid!==mine._rid)||
+     mine._rid&&other._rid&&mine._rid!==other._rid)
+   productTabConflictV1(code,'foi removida ou substituída');
+  if(same(other,old)){next.set(code,mine);continue}
+  const result=productMergeV19107(old,mine,other);
+  if(result.conflicts.length)productTabConflictV1(code,'tem alterações incompatíveis');
+  next.set(code,result.merged);
+ }
+ const products=[...next.values()];
+ productIndexTabV1(products);
+ const candidate={...(selected?shared:db),products};
+ // O custo usa o stock em memória. Não conservar o custo anterior na
+ // próxima gravação, nem substituir um movimento local por outro.
+ if(!same(productTabV1.stock,shared.stock)&&!same(shared.stock,drafts.stock)){
+  if(!same(productTabV1.stock,drafts.stock))productTabConflictV1(selected||'de produto','tem uma alteração de stock em simultâneo');
+  candidate.stock=shared.stock;
+ }
+ if(selected){
+  // Só uma ficha nova leva uma nova receita. Abrir uma ficha existente
+  // também pode criar uma receita vazia em memória.
+  if(!intent.base&&Object.hasOwn(drafts.productRecipes||{},selected)){
+   if(Object.hasOwn(shared.productRecipes||{},selected))productTabConflictV1(selected,'já tem uma receita');
+   candidate.productRecipes={...shared.productRecipes,[selected]:drafts.productRecipes[selected]};
+  }
+ }else if(!same(productTabV1.productRecipes,shared.productRecipes)){
+  const recipes=mergeOperationalProductRecipesV19186(productTabV1.productRecipes,drafts.productRecipes,shared.productRecipes);
+  if(!recipes.ok)productTabConflictV1(recipes.code,'tem uma receita diferente');
+  candidate.productRecipes=recipes.merged;
+ }
+ return candidate;
+}
+function rememberTabProductsV1(candidate){
+ if(candidate!==db){
+  db.products=candidate.products;
+  if(candidate.productRecipes&&stableStringify(db.productRecipes)!==stableStringify(candidate.productRecipes))db.productRecipes=candidate.productRecipes;
+  if(candidate.stock&&stableStringify(db.stock)!==stableStringify(candidate.stock))db.stock=candidate.stock;
+ }
+ productTabV1=productTabSnapshotV1(candidate);
+}
+function sharedProductV1(code){
+ const shared=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(!Array.isArray(shared?.products))return null;
+ const matches=shared.products.filter(p=>p?.code===code);
+ return matches.length===1?matches[0]:null;
+}
+function productDraftCurrentV1(p){
+ if(!p||!Object.hasOwn(pendingProductEditsV19102(),p.code))return false;
+ const other=sharedProductV1(p.code);
+ if(!other)return false;
+ const seen=productTabV1.products.find(x=>x.code===p.code);
+ // Uma alteração ainda em memória é segura apenas se a cópia partilhada
+ // continuar exatamente na versão de que partiu este separador.
+ return [p,seen].some(x=>x&&stableStringify(other)===stableStringify(x));
+}
+function trackLocalProductEditsV19102(beforeJson,editorIntent=null,products=db.products,durable=false){
  let previous;
  if(!beforeJson){previous={products:[]}} else {
  try{previous=JSON.parse(beforeJson)}catch(e){return}
  }
- if(!Array.isArray(previous?.products)||!Array.isArray(db.products))return;
+ if(!Array.isArray(previous?.products)||!Array.isArray(products))return;
  const previousByCode=new Map(previous.products.filter(p=>p?.code).map(p=>[String(p.code),p]));
  const pending=pendingProductEditsV19102();
  let added=0;
- for(const p of db.products){
+ for(const p of products){
    const code=String(p?.code||'');
-   if(!code)continue;
+   if(!code||editorIntent?.code&&editorIntent.code!==code)continue;
    const base=previousByCode.get(code);
    if(stableStringify(base??null)===stableStringify(p))continue;
    productSyncStateV19107(code,{status:'pending'});
@@ -7067,6 +7170,7 @@ function trackLocalProductEditsV19102(beforeJson,editorIntent=null){
      added++;
    }
    if(editorIntent?.code===code&&!pending[code].editorSaveV1){pending[code].editorSaveV1=true;added++}
+   if(durable&&!pending[code].storedDraftV1){pending[code].storedDraftV1=true;added++}
  }
  if(added)localStorage.setItem(PRODUCT_PENDING_V19102,JSON.stringify(pending));
 }
@@ -7076,8 +7180,9 @@ function clearConfirmedProductEditsV19102(confirmedRows){
  for(const row of confirmedRows){
    const code=String(row?.data?.code||'');
    if(!Object.prototype.hasOwnProperty.call(pending,code))continue;
-   const current=(db.products||[]).find(p=>String(p?.code||'')===code);
-   if(current&&stableStringify(current)===stableStringify(row.data))delete pending[code];
+   const current=pending[code].storedDraftV1?sharedProductV1(code):(db.products||[]).find(p=>String(p?.code||'')===code);
+   if(current&&stableStringify(current)===stableStringify(row.data)&&
+      (typeof KEY==='undefined'||productDraftCurrentV1(current)))delete pending[code];
    else pending[code]={...pending[code],base:relClone(row.data),recordedAt:new Date().toISOString()};
  }
  if(Object.keys(pending).length)localStorage.setItem(PRODUCT_PENDING_V19102,JSON.stringify(pending));
@@ -7115,23 +7220,43 @@ function persistManualMovementV1(changes){
 function save(scope='all',editorIntent=null){
  if(globalThis.localAccountMismatchV1?.()){checkLocalAccountGateV1();return false}
  let persisted=false,hasChanges=false;
+ const undo=[];
  try{
-  if(!cloudApplying)relDetectChangedOrders();
-  const serialized=JSON.stringify(db);
+  save.productTabWarningV1='';
   const previousSerializedV19102=localStorage.getItem(KEY);
+  const before=previousSerializedV19102?JSON.parse(previousSerializedV19102):null;
+  const candidate=cloudApplying||!before?db:planProductSaveV1(before,editorIntent);
+  const serialized=JSON.stringify(candidate);
+  if(!cloudApplying&&!editorIntent)relDetectChangedOrders();
   hasChanges=previousSerializedV19102!==serialized;
-  if(hasChanges&&!cloudApplying&&typeof trackLocalProductEditsV19102==='function')trackLocalProductEditsV19102(previousSerializedV19102,editorIntent);
   if(hasChanges){
-   const before=previousSerializedV19102?JSON.parse(previousSerializedV19102):null;
    const omitProducts=x=>{const copy={...x};delete copy.products;return copy};
-   const onlyProducts=before&&stableStringify(omitProducts(before))===stableStringify(omitProducts(db));
+   const onlyProducts=before&&stableStringify(omitProducts(before))===stableStringify(omitProducts(candidate));
    const meta=cloudMeta();
+   if(localStorage.getItem(KEY)!==previousSerializedV19102)productTabConflictV1(editorIntent?.code||'','mudou durante a gravação');
+   // A proposta foi conciliada com a última ficha partilhada. A primeira
+   // base de um rascunho pendente, se existir, continua a ter prioridade.
+   const intent=editorIntent&&before?{...editorIntent,base:before.products.find(p=>p.code===editorIntent.code)??null}:editorIntent;
+   if(!cloudApplying&&typeof trackLocalProductEditsV19102==='function'){
+    for(const key of [PRODUCT_PENDING_V19102,'ae_product_sync_19107',CLOUD_META])undo.push([key,localStorage.getItem(key)]);
+    trackLocalProductEditsV19102(previousSerializedV19102,intent,candidate.products,true);
+   }
    localStorage.setItem(CLOUD_META,JSON.stringify({...meta,pendingOwnerV1:meta.pendingOwnerV1||(!cloudApplying&&typeof cloudUser!=='undefined'?cloudUser?.id:undefined),productOnlyV19107:!!onlyProducts&&(!meta.dirty||meta.productOnlyV19107===true)}));
    localStorage.setItem(KEY,serialized);
   }
   persisted=true;
+  if(typeof rememberTabProductsV1==='function')rememberTabProductsV1(candidate);
   localSaveFailedV1926=false;document.getElementById('localSaveRecoveryV1926')?.remove();
- }catch(error){localSaveFailedV1926=true;showLocalSaveRecoveryV1926(error)}
+ }catch(error){
+  if(!persisted)for(const [key,value] of undo.reverse()){
+   try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value)}catch{}
+  }
+  if(error?.productTabConflict)save.productTabWarningV1=error.message;
+  else localSaveFailedV1926=true;
+  showLocalSaveRecoveryV1926(error);
+  if(!error?.productTabConflict&&!cloudApplying&&hasChanges)scheduleCloudPushV1860(650);
+  return false;
+ }
  if(!cloudApplying&&hasChanges){
   try{localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false,productOnlyV19107:cloudMeta().productOnlyV19107===true,localChangedAt:new Date().toISOString()})}catch(error){localSaveFailedV1926=true;showLocalSaveRecoveryV1926(error)}
   scheduleCloudPushV1860(650);
@@ -7141,7 +7266,7 @@ function save(scope='all',editorIntent=null){
  renderAfterSaveV1800(scope);
  return persisted&&!localSaveFailedV1926;
 }
-function saveFromCloud(){localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+function saveFromCloud(){localStorage.setItem(KEY,JSON.stringify(db));rememberTabProductsV1(db);renderAll()}
 /* Only the confirmed comparison snapshot is movable. Never evict pending work,
    the working database or recovery copies. A missing base must fail closed. */
 let shadowCacheV19245=null,shadowGenerationV19245=0;
@@ -11460,6 +11585,7 @@ function normalizeImportedDb(d){d=d&&typeof d==='object'?d:{};d.settings=d.setti
  ensureOrderPaymentCashLedger(d);return d}
 function saveRestoredSnapshotPendingV12645(source='backup'){
  localStorage.setItem(KEY,JSON.stringify(db));
+ rememberTabProductsV1(db);
  localStorage.setItem(REL_RESTORE_PENDING,JSON.stringify({at:new Date().toISOString(),source}));
  localStorage.setItem(REL_DIRTY,'1');
  setCloudMeta({dirty:true,conflict:true,verified:false,localChangedAt:new Date().toISOString()});
@@ -12302,7 +12428,12 @@ async function deleteProduct(code){
  if(productCodeKeyV147(editingProductCodeV147)===productCodeKeyV147(p.code))resetProductEditorAfterSaveV1749();
 
  cloudApplying=true;
- try{localStorage.setItem(KEY,JSON.stringify(db));renderAll()}finally{cloudApplying=false}
+ try{
+  const cache=JSON.parse(localStorage.getItem(KEY)||'null')||relClone(db);
+  cache.products=cache.products.filter(x=>x.code!==p.code||x._rid!==p._rid);
+  if(cache.productRecipes&&!cache.products.some(x=>x.code===p.code))delete cache.productRecipes[p.code];
+  localStorage.setItem(KEY,JSON.stringify(cache));rememberTabProductsV1(cache);renderAll();
+ }finally{cloudApplying=false}
  localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false,localChangedAt:new Date().toISOString()});
 
  try{
@@ -14248,6 +14379,14 @@ function fillProductPersonalizationV1773(p){const x=p?.personalizationV1773||p?.
 function resetProductPersonalizationV1773(){const m=document.getElementById('prodColorMaxV1773');if(m)m.value='0';for(let i=1;i<=3;i++){const e=document.getElementById('prodColorLabel'+i+'V1773');if(e)e.value=''}const c=document.getElementById('prodColorsV1773');if(c)c.value='';const fe=document.getElementById('prodFragranceEnabledV1773');if(fe)fe.checked=false;const fr=document.getElementById('prodFragrancesV1773');productFragranceReferenceIdsV20261203=[];if(fr){fr.value='';fr.readOnly=true;fr.title='';}const req=document.getElementById('prodFragranceRequiredV1773');if(req)req.checked=false;syncProductPersonalizationUIV1773()}
 function productIsCustomizableV1773(p){const x=p?.personalizationV1773||p?.personalization||{},c=x.colors||{},f=x.fragrance||{};return Number(c.max)>0||!!f.enabled||!!p?.customizable||!!p?.allowCustomization}
 function saveProduct(){
+ // Serializar cliques simultâneos entre separadores da mesma origem.
+ if(!navigator.locks?.request)return saveProductDraftV1();
+ const session=productEditSessionV1798;
+ return navigator.locks.request('ae-product-editor-v1',()=>{
+  if(session===productEditSessionV1798)return saveProductDraftV1();
+ });
+}
+function saveProductDraftV1(){
  ensureProductSafetyEditorV1287();
  const name=prodName.value.trim();if(!name){setProductSaveStateV145('error','Produto não guardado','Indique o nome do produto.');return operationWarning('Indique o nome do produto')}
  const existing=editingProductCodeV147?findProductByCodeV147(editingProductCodeV147):null,wasEditing=!!existing;
@@ -14300,11 +14439,20 @@ function saveProduct(){
  // compares against the authoritative row before any cloud write.
  const draftResult=existing?productEditorDraftV1(opening,existing,obj):null;
  if(draftResult?.conflicts.length)productBackupV19107(code,opening,draftResult.merged,relClone(existing));
+ const original=existing?relClone(existing):null;
+ const hadRecipe=Object.hasOwn(db.productRecipes,code),originalRecipe=db.productRecipes[code];
  existing?Object.assign(existing,draftResult.merged):db.products.push(obj);
  if(!existing&&newProductRecipeDraftV1805.lines.length)db.productRecipes[code]=newProductRecipeDraftV1805.lines.map(x=>({item:x.item,qty:Number(x.qty)||0}));
  else if(!db.productRecipes[code])db.productRecipes[code]=[];
  const productSavedLocallyV19102=save('products',{code,base:opening});
  if(!productSavedLocallyV19102){
+   if(save.productTabWarningV1){
+    if(existing){for(const k of Object.keys(existing))delete existing[k];Object.assign(existing,original)}
+    else db.products=db.products.filter(p=>p!==obj);
+    if(hadRecipe)db.productRecipes[code]=originalRecipe;else delete db.productRecipes[code];
+    setProductSaveStateV145('error','Ficha alterada noutro separador',save.productTabWarningV1);
+    return;
+   }
    setProductSaveStateV145('error','Não foi possível guardar','A edição permanece neste dispositivo. Verifique o espaço de armazenamento antes de sair.');
    return operationWarning('Não foi possível guardar o produto neste dispositivo');
  }
@@ -15857,15 +16005,24 @@ function specialEditionProductSnapshot(){
 
 function reconcileProductEditionMembershipV138(){
  const editions=Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[];
+ const pending=pendingProductEditsV19102(),shared=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(!Array.isArray(shared?.products))return;
+ const stored=productIndexTabV1(shared.products),seen=productIndexTabV1(productTabV1.products);
  let changed=false;
  for(const p of db.products||[]){
   if(!p?._rid)continue;
+  const cached=stored.get(p.code),base=seen.get(p.code);
+  if(pending[p.code]||!cached||cached._rid!==p._rid||!base||
+     stableStringify(cached)!==stableStringify(base))continue;
   if(productArchivedV1803(p))continue;
   const ids=editions.filter(ed=>(ed?.data?.products||[]).some(x=>String(typeof x==='string'?x:(x?.id||''))===String(p._rid))).map(editionIdV1244);
   const prev=productEditionIdsV138(p).sort(),next=[...new Set(ids)].sort();
-  if(JSON.stringify(prev)!==JSON.stringify(next)){p.editionIds=next;p.editionId=next[0]||'';changed=true}
+  if(JSON.stringify(prev)!==JSON.stringify(next)){
+   for(const target of [p,base,cached]){target.editionIds=[...next];target.editionId=next[0]||''}
+   changed=true;
+  }
  }
- if(changed)localStorage.setItem(KEY,JSON.stringify(db));
+ if(changed)localStorage.setItem(KEY,JSON.stringify(shared));
 }
 
 
@@ -18208,7 +18365,7 @@ function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
    const next=arr.filter(x=>x?._rid!==rid);
    if(next.length!==arr.length){
      db[cfg.key]=next;
-     localStorage.setItem(KEY,JSON.stringify(db));
+     localStorage.setItem(KEY,JSON.stringify(kind==='products'?db:withSharedProductsV1(db)));
      renderAll();
      return true
    }
@@ -18243,7 +18400,7 @@ function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
   else arr.push(base);
 
   db[cfg.key]=arr;
- localStorage.setItem(KEY,JSON.stringify(db));
+ localStorage.setItem(KEY,JSON.stringify(kind==='products'?db:withSharedProductsV1(db)));
  if(!cloudMeta().dirty&&localStorage.getItem(REL_DIRTY)!=='1'&&!hasPendingProductEditsV19102())localStorage.setItem(REL_MIGRATED,'1');
  if(!cloudMeta().dirty&&!hasPendingProductEditsV19102()&&localStorage.getItem(REL_DIRTY)!=='1')
    setCloudMeta({dirty:false,verified:true,conflict:false,lastSync:new Date().toISOString()});
@@ -18934,7 +19091,7 @@ function applyOperationalCloudRowSafelyV1949(row,{force=false,verification=null}
  try{
    changed=mergeOperationalCloudSnapshotV139(row.data);
    if(changed){
-    const payload=JSON.stringify(db);
+    const payload=JSON.stringify(globalThis.withSharedProductsV1?.(db)??db);
     verification?.beforeWrite?.(row.revision);
     localStorage.setItem(KEY,payload);
    }
@@ -19107,20 +19264,40 @@ async function receiveProductsV19107(){
   if(changed)renderAll();return true;
  }catch(e){cloudLogMsg('Receção de Produtos adiada: '+cloudErrText(e));return false}
 }
+function productStampV1(value){
+ // PostgREST pode usar seis casas decimais. Não perder os microssegundos.
+ return String(value||'').replace(/(?:\.(\d{1,6}))?(?:Z|\+00:00)$/,(_,digits='')=>'.'+digits.padEnd(6,'0'));
+}
+function persistProductRowV1(value){
+ // Receber uma ficha, resolver um conflito ou atribuir uma identidade
+ // não autoriza gravar novamente o resto da base desatualizada.
+ const disk=JSON.parse(localStorage.getItem(KEY)||'null')||relClone(db);
+ const index=productIndexTabV1(disk.products);
+ const code=value.code,stored=index.get(code);
+ if(stored?._rid&&stored._rid!==value._rid)productTabConflictV1(code,'foi substituída');
+ if(!stored&&productTabV1.products.some(p=>p.code===code))productTabConflictV1(code,'foi removida');
+ index.set(code,value);
+ disk.products=[...index.values()];
+ localStorage.setItem(KEY,JSON.stringify(disk));
+ for(const list of [db.products,productTabV1.products]){
+  const i=list.findIndex(p=>p.code===code);
+  if(i<0)list.push(relClone(value));else list[i]=relClone(value);
+ }
+}
 function applyRemoteProductV19107(row){
  const code=String(row?.data?.code||'');if(!code||pendingProductEditsV19102()[code])return false;
  const current=(db.products||[]).find(p=>String(p.code)===code);
  if(current?._rid&&String(current._rid)!==String(row.id))return false;
  const revisions=JSON.parse(localStorage.getItem('ae_product_revisions_19107')||'{}');
  // ISO timestamps returned by PostgREST preserve fractional precision.
- const canonical=x=>String(x||'').replace('Z','+00:00');
- if(revisions[code]&&canonical(row.updated_at)<canonical(revisions[code]))return false;
+ if(revisions[code]&&productStampV1(row.updated_at)<productStampV1(revisions[code]))return false;
  const value={...relClone(row.data),_rid:row.id};
- if(productVersionMatchesV19104(current,value))return false;
- const next=relClone(db),index=next.products.findIndex(p=>String(p.code)===code);
- if(index<0)next.products.push(value);else next.products[index]=value;
- localStorage.setItem(KEY,JSON.stringify(next));db=next;
- revisions[code]=row.updated_at;localStorage.setItem('ae_product_revisions_19107',JSON.stringify(revisions));return true;
+ const changed=!productVersionMatchesV19104(current,value);
+ if(changed)persistProductRowV1(value);
+ if(revisions[code]!==row.updated_at){
+  revisions[code]=row.updated_at;localStorage.setItem('ae_product_revisions_19107',JSON.stringify(revisions));
+ }
+ return changed;
 }
 async function receiveProductEventV19107(row){
  if(!row?.id||!cloudUser||!cloudClient)return;
@@ -19177,13 +19354,11 @@ function productBackupV19107(code,base,local,remote){
  return id;
 }
 function applyProductMergeV19107(code,base,local,row,merged){
+ if(!productDraftCurrentV1(local))productTabConflictV1(code,'mudou');
  productBackupV19107(code,base,local,row);
- const next=relClone(db),target=next.products.find(p=>String(p.code)===code);
- if(!target)throw new Error('Ficha local indisponível');
- Object.keys(target).forEach(k=>delete target[k]);Object.assign(target,merged,{_rid:row.id});
  // Keep the old queue base until the merged local data is durable. A crash can
  // cause a conservative re-comparison, never acknowledgement of an unsent edit.
- localStorage.setItem(KEY,JSON.stringify(next));db=next;
+ persistProductRowV1({...merged,_rid:row.id});
  const queue=pendingProductEditsV19102();
  queue[code]={...queue[code],base:relClone(row.data),recordedAt:new Date().toISOString()};
  localStorage.setItem(PRODUCT_PENDING_V19102,JSON.stringify(queue));
@@ -19253,6 +19428,16 @@ function productVersionMatchesV19104(a,b){
  return stableStringify(x)===stableStringify(y);
 }
 async function syncPendingProductsIndependentV19104(showToast=false){
+ // Separar o bloqueio do envio do bloqueio curto do editor. Enquanto
+ // há rede em curso o segundo separador pode continuar a guardar.
+ const owner=cloudUser?.id;
+ if(owner&&navigator.locks?.request){
+  return navigator.locks.request('ae-products-sync-v1-'+owner,()=>
+   cloudUser?.id===owner?sendPendingProductsV1(showToast):false);
+ }
+ return sendPendingProductsV1(showToast);
+}
+async function sendPendingProductsV1(showToast){
  if(globalThis.localAccountMismatchV1?.())return false;
  if(productSyncBusyV19104||cloudBusy||cloudPushRunning||productionBlockedV1926()||
     hasRestorePendingV12645()||navigator.onLine===false)return false;
@@ -19265,6 +19450,9 @@ async function syncPendingProductsIndependentV19104(showToast=false){
  if(!u||!cloudClient){productSyncBusyV19104=false;return false}
  renderCloudUI();
  let confirmed=0,conflicted=0,publicPending=0;
+ const deferred=new Set();
+ const session=cloudClient;
+ const valid=()=>cloudClient===session&&cloudUser?.id===u.id&&!globalThis.localAccountMismatchV1?.();
  try{
    const byCode=new Map(),duplicates=new Set();
    for(let offset=0;offset<codes.length;offset+=50){
@@ -19273,8 +19461,18 @@ async function syncPendingProductsIndependentV19104(showToast=false){
     for(const row of rows||[]){const code=String(row.data?.code||'');if(byCode.has(code))duplicates.add(code);byCode.set(code,row)}
    }
    for(const code of codes){
+     if(!valid())return false;
+     if(!Object.hasOwn(pendingProductEditsV19102(),code))continue;
      const attempt=Number(productSyncStatesV19107()[code]?.attempt||0)+1;
      let initial=(db.products||[]).find(p=>String(p?.code||'')===code);
+     if(!productDraftCurrentV1(initial)){
+       deferred.add(code);conflicted++;
+       cloudLogMsg('Envio adiado. A ficha '+code+' mudou noutro separador.');
+       continue;
+     }
+     // Um novo separador pode ter calculado valores por omissão ao abrir a
+     // lista. Enviar o rascunho efetivamente guardado, sem esses cálculos.
+     if(pendingProductEditsV19102()[code]?.storedDraftV1)initial=sharedProductV1(code);
      if(duplicates.has(code)){productSyncStateV19107(code,{status:'conflict',error:'Identidade duplicada na Cloud; nenhuma gravação efetuada'});conflicted++;continue}
      if(!initial){productSyncStateV19107(code,{status:'failed',error:'Produto pendente sem ficha local'});conflicted++;continue}
      const old=byCode.get(code);
@@ -19303,8 +19501,8 @@ async function syncPendingProductsIndependentV19104(showToast=false){
      }
      if(!initial._rid){
        // Adotar a identidade remota conhecida apenas após comparação da base.
-       initial._rid=old?.id||relUuid(initial);
-       try{localStorage.setItem(KEY,JSON.stringify(db))}
+       initial={...initial,_rid:old?.id||relUuid({...initial})};
+       try{persistProductRowV1(initial)}
        catch(e){productSyncStateV19107(code,{status:'failed',error:'Falha de armazenamento local: '+cloudErrText(e)});cloudLogMsg('Sem espaço para guardar a identidade do produto '+code+': '+cloudErrText(e));conflicted++;continue}
      }
      const snapshot=relClone(initial);
@@ -19342,20 +19540,24 @@ async function syncPendingProductsIndependentV19104(showToast=false){
        }
        if(!written||!productVersionMatchesV19104(snapshot,written.data))
          throw new Error('A Cloud não confirmou o conteúdo do produto');
+       if(!valid())return false;
        // A confirmação só remove o registo pendente se não houve nova edição.
        const revisions=JSON.parse(localStorage.getItem('ae_product_revisions_19107')||'{}');
+       if(!Object.hasOwn(pendingProductEditsV19102(),code)||
+          productStampV1(revisions[code])>productStampV1(written.updated_at))continue;
        revisions[code]=written.updated_at;localStorage.setItem('ae_product_revisions_19107',JSON.stringify(revisions));
        // Persist deferred editor side effects before acknowledging the queue.
        const editionKey='ae_product_editions_pending_v1_'+u.id;
        const editionPending=new Set(JSON.parse(localStorage.getItem(editionKey)||'[]'));
        if(pendingProductEditsV19102()[code]?.editorSaveV1){editionPending.add(code);localStorage.setItem(editionKey,JSON.stringify([...editionPending]))}
        clearConfirmedProductEditsV19102([{data:snapshot}]);
-       if(hasPendingProductEditsV19102()){
-         const latest=pendingProductEditsV19102();
-         if(latest[code]&&productVersionMatchesV19104(latest[code].base,written.data)){
-           // Nova edição concorrente: o próximo envio parte da revisão confirmada.
-         }
+       if(pendingProductEditsV19102()[code]){
+         productSyncStateV19107(code,{status:'pending',revision:written.updated_at});
+         if(!productDraftCurrentV1(db.products.find(p=>p.code===code)))deferred.add(code);
+         continue;
        }
+       const stillCurrent=()=>valid()&&!pendingProductEditsV19102()[code]&&
+        JSON.parse(localStorage.getItem('ae_product_revisions_19107')||'{}')[code]===written.updated_at;
        // Resolver apenas conflitos já confirmados deste mesmo produto.
        if(cloudConflict?.type==='product'&&String(cloudConflict.code||'')===code&&
           !Object.prototype.hasOwnProperty.call(pendingProductEditsV19102(),code)&&
@@ -19369,9 +19571,13 @@ async function syncPendingProductsIndependentV19104(showToast=false){
        try{
          if(editionPending.has(code)&&!pendingProductEditsV19102()[code]){
            if(!await syncProductEditionAvailabilityV12618(snapshot))throw new Error('Associação às coleções pendente');
-           editionPending.delete(code);if(editionPending.size)localStorage.setItem(editionKey,JSON.stringify([...editionPending]));else localStorage.removeItem(editionKey);
+           if(!stillCurrent())continue;
+           const remaining=new Set(JSON.parse(localStorage.getItem(editionKey)||'[]'));
+           remaining.delete(code);if(remaining.size)localStorage.setItem(editionKey,JSON.stringify([...remaining]));else localStorage.removeItem(editionKey);
          }
-         await syncStoreCatalogV1421(u,new Set([code]),[snapshot]);
+         if(!stillCurrent())continue;
+         await syncStoreCatalogV1421(u,new Set([code]),[snapshot],stillCurrent);
+         if(!stillCurrent())continue;
          if(!await syncProductPublicCharacteristicsV1820(snapshot)){
            publicPending++;
            const qkey='artessencia_public_profiles_pending_v19100_'+u.id;
@@ -19385,6 +19591,7 @@ async function syncPendingProductsIndependentV19104(showToast=false){
          try{const q=new Set(JSON.parse(localStorage.getItem(qkey)||'[]'));q.add(code);localStorage.setItem(qkey,JSON.stringify([...q]))}catch(_){}
        }
      }catch(e){
+       if(!valid()||!productDraftCurrentV1(snapshot))continue;
        conflicted++;
        productSyncStateV19107(code,{status:'failed',attempt,error:cloudErrText(e)});
        cloudLogMsg('Produto '+code+' não sincronizado; dados locais protegidos: '+cloudErrText(e));
@@ -19411,8 +19618,8 @@ async function syncPendingProductsIndependentV19104(showToast=false){
    renderCloudUI();
    const remaining=pendingProductEditsV19102(),states=productSyncStatesV19107();
    if(!productionBlockedV1926()&&cloudStartupDone&&!cloudHydrating&&navigator.onLine!==false){
-    if(Object.keys(remaining).some(code=>states[code]?.status==='pending'))scheduleCloudPushV1860(650);
-    else if(Object.keys(remaining).some(code=>states[code]?.status==='failed'&&Number(states[code]?.attempt||3)<3))scheduleCloudPushV1860(10000);
+    if(Object.keys(remaining).some(code=>!deferred.has(code)&&states[code]?.status==='pending'))scheduleCloudPushV1860(650);
+    else if(Object.keys(remaining).some(code=>!deferred.has(code)&&states[code]?.status==='failed'&&Number(states[code]?.attempt||3)<3))scheduleCloudPushV1860(10000);
    }
  }
 }
@@ -20298,7 +20505,7 @@ function catalogScopedProductReadV1(query,products,onlyCodes){
  if(!codes.length||codes.length>50||codes.some(code=>!(/^[A-Za-z0-9-]{1,80}$/).test(code)))return query;
  return codes.length===1?query.ilike('code',codes[0]):query.or(codes.map(code=>'code.ilike.'+code).join(','));
 }
-async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedProductsV19107=null){
+async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedProductsV19107=null,stillCurrent=()=>true){
  if(!user||!cloudClient)return false;
  const sourceProductsV19107=confirmedProductsV19107||db.products;
  const products=Array.isArray(sourceProductsV19107)?sourceProductsV19107.filter(p=>!onlyProductCodesV19102||onlyProductCodesV19102.has(String(p?.code||''))):[];
@@ -20312,6 +20519,7 @@ async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedP
   for(const name of categories){
     const slug=storeSlugV1421(name),old=categoryBySlugV19100.get(slug);
     if(old&&old.name===name&&old.active===true){categoryMap.set(name,old.id);continue}
+    if(!stillCurrent())return false;
     const {data,error}=await cloudClient.from('store_categories').upsert({name,slug,active:true,updated_at:new Date().toISOString()},{onConflict:'slug'}).select('id,slug').maybeSingle();
     if(error)throw error;if(data?.id)categoryMap.set(name,data.id);
     catalogWritesV19100++;
@@ -20342,6 +20550,7 @@ async function syncStoreCatalogV1421(user,onlyProductCodesV19102=null,confirmedP
    const row={backoffice_product_id:p._rid||code,code,name:String(p.name||code),slug:storeSlugV1421(code+'-'+(p.name||'')),description:productPublicDescriptionV1762(p),category_id:categoryMap.get(category)||null,price_online:Math.max(0,price),image_url:p.shopImageUrl||null,active:online,available:online,customizable:effectiveCustomizableV1820,personalization:personalizationV1809,updated_at:new Date().toISOString()};
    const old=remoteProductsByCodeV19100.get(code.toLowerCase());
     if(old&&storeKeysV19100.every(k=>stableStringify(old[k]??null)===stableStringify(row[k]??null)))continue;
+    if(!stillCurrent())return false;
     const {error}=await cloudClient.from('store_products').upsert(row,{onConflict:'code'});
     if(error)throw error;
     catalogWritesV19100++;
@@ -20389,7 +20598,7 @@ async function relationalSyncCore(showToast=false){
  cloudBusy=true;renderCloudUI();
  try{
    (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);(db.quotes||[]).forEach(relUuid);
-   localStorage.setItem(KEY,JSON.stringify(db));
+   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
 
    // Products and pending orders have dedicated write paths. This comparison
    // uses only customers, quotes and deletion records.
@@ -20398,7 +20607,7 @@ async function relationalSyncCore(showToast=false){
    ]);
    if(cloudUser?.id!==u.id)throw new Error('Sessão alterada antes do envio');
    db.quotes=quoteDeletionFilterV19189(db.quotes,deletedQuoteIds);
-   localStorage.setItem(KEY,JSON.stringify(db));
+   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
 
    const clientRows=(db.clients||[]).filter(c=>!isQuarantinedProductClient(c)).map(c=>({
      id:relUuid(c),user_id:u.id,name:c.name||'',phone:c.phone||null,email:c.email||null,notes:c.notes||null,
@@ -20466,7 +20675,7 @@ async function relationalSyncCore(showToast=false){
    if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
    if(ordersToSync.some(o=>!o._rid)){
      ordersToSync.forEach(relUuid);
-     localStorage.setItem(KEY,JSON.stringify(db));
+     localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db)));
    }
    const orderRows=ordersToSync.map(o=>{
      const cc=calcOrder(o);
@@ -20543,6 +20752,13 @@ async function relationalSyncCore(showToast=false){
    }
  }
 }
+// Os ciclos relacionais não são donos da fila de Produtos. Uma gravação
+// de outra tabela não pode repor a versão antiga desta lista.
+function withSharedProductsV1(data){
+ const current=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(!Array.isArray(current?.products))return data;
+ return {...data,products:current.products};
+}
 async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=false){
  if(globalThis.localAccountMismatchV1?.())return false;
  if(productionBlockedV1926())return false;
@@ -20577,7 +20793,8 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
    let rowsCommittedV19245=false;
    try{
      const localClients=(db.clients||[]).slice();
-     const localProducts=(db.products||[]).slice();
+     const durable=hydrateSnapshotV19105?JSON.parse(hydrateSnapshotV19105):null;
+     const localProducts=(durable?.products||db.products||[]).slice();
      const localOrders=(db.orders||[]).slice();
      const localQuotes=(db.quotes||[]).slice();
       const beforeHydrateV19100=stableStringify([localClients,localProducts,localOrders,localQuotes]);
@@ -20707,6 +20924,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
        if(orders.length||clients.length||quotes.length)setCloudMeta({localOwnerV1:u.id});
        localStorage.setItem(KEY,JSON.stringify(db));
       }
+      if(typeof rememberTabProductsV1==='function')rememberTabProductsV1(db);
       rowsCommittedV19245=true;
      localStorage.setItem(REL_MIGRATED,'1');
 
