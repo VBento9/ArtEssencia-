@@ -63,7 +63,8 @@ function setup(code=adapter){
    const sources={
     store_public_content_v3:{homepage:{catalogGiftIdeasV1:state.revision.ideas}},
     store_public_navigation_v1:state.navigation,
-    store_public_catalog_v1:{products:[{code:'SIM-001',backoffice_product_id:'p1',price_validated:false,price_direct:30}]}
+    store_public_catalog_v1:{categories:controls.categories,products:[
+     {code:'SIM-001',backoffice_product_id:'p1',price_validated:false,price_direct:30,...controls.row}]}
    };
    const name=url.split('/').pop();
    assert(Object.hasOwn(sources,name));
@@ -187,4 +188,22 @@ test('Instalação · a cache do editor contém as duas revisões antes da prime
  assert.throws(()=>assemble.worker(source));
  assert.throws(()=>assemble.worker(original.replace('catalog-navigation-admin-v1.js','inexistente.js')));
  assert(read('scripts/build_backoffice_preview.cjs').includes("require('./ofertas-integracao.cjs').worker(worker)"));
+});
+
+test('Gesso · o material e a categoria são revistos na pré-visualização e na confirmação',async()=>{
+ for(const row of [{category_id:55},{category_id:98},{catalog_navigation:{subcategory_id:'pecas-gesso'}},
+   {characteristics:{material:'Gesso'}},{public_characteristics:{material_container:'Plaster'}},
+   {personalization:{public_info:{characteristics:{material:'Gypsum'}}}}]){
+  const t=setup();await t.open();
+  const api=t.controls.api,draft=api.load();draft.groups.obrigado=['SIM-001'];
+  t.controls.categories=[{id:'55',name:'Peças em gesso'}];t.controls.row=row;
+  await api.preview(draft,'obrigado');assert.equal(t.controls.draft.items.length,0);
+  assert.equal(t.writes(),0);
+  await assert.rejects(api.save(draft),/Catálogo/);
+  assert.equal(t.writes(),1);assert(api.pending());
+  t.controls.categories.push({id:56,name:'Cerâmica'});
+  t.controls.row={category_id:56,characteristics:{material:'Pó de cerâmica'}};
+  const verified=await api.save(draft);assert.equal(verified.groups.obrigado.join(),'SIM-001');
+  assert.equal(t.writes(),1);assert(!api.pending());
+ }
 });

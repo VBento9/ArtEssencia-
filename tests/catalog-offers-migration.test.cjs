@@ -16,7 +16,8 @@ test('Ofertas · as duas funções novas mantêm o controlo do titular e respeit
     const source=body(up,tag);
     assert(source.includes('auth.uid()'));
     assert(source.includes('artessencia_catalog_navigation_is_owner_v1()'));
-    assert.equal(source.match(/row_security_active/g)?.length,2);
+    assert.equal(source.match(/row_security_active/g)?.length,3);
+    assert(source.includes("row_security_active('public.store_categories'::regclass)"));
     assert(source.includes("errcode='42501'"));
     assert(down.includes(createHash('sha256').update(source).digest('hex')));
   }
@@ -43,11 +44,16 @@ test('Ofertas · o editor e a projeção pública usam o mesmo filtro, incluindo
   const filter=body(up,'extra').split('/* ae_offers_01 */\n')[1].split('\n/* ae_offers_02 */')[0];
   assert(body(up,'editor').includes(filter.slice(0,-1)));
   for (const k of ['shopVisible','publicReleasePendingV1803','archivedV1803','ae_exclusivos','sp.active and sp.available',
+    'left join public.store_categories sc on sc.id=sp.category_id','o.category_known','o.category_name',
+    "sp.personalization#>'{public_info,characteristics}'","f.data#>>'{publicCharacteristics,material}'",
     'ae_gesso as materialized','materialType','material_type','materialContainer','material_container',
     'category_id','subcategory_id','catalogGroupV191','catalogSubgroupV191','o.slug','o.description',
     'gessos?|gypsum|plaster|estuque','not exists(select from ae_gesso g where g.id=f.id)']){
     assert(filter.includes(k));
   }
+  assert(up.includes("has_table_privilege('authenticated','public.store_categories','SELECT')"));
+  for(const k of ['material','materialType','material_type','materialContainer','material_container'])
+    assert(filter.includes("o.attrs->>'"+k+"'"));
   assert(body(up,'editor').includes("when exists(select from ae_gesso g where g.id=f.id) then 'Peça em gesso oculta.'"));
   assert(body(up,'filtered').includes("join ae_elegiveis e on e.code=a->>'code'"));
   assert(body(up,'filtered').includes("jsonb_build_object('label',a->>'label','code',e.code,'enabled',true)"));

@@ -34,13 +34,14 @@ begin
    and tgtype & 19=19)
  then raise exception 'Proteção de revisão da ficha ausente.';end if;
  if (select count(*) from pg_class where oid in ('public.artessencia_shop_settings'::regclass,
-        'public.artessencia_v1_products'::regclass) and relrowsecurity)<>2
+        'public.artessencia_v1_products'::regclass,'public.store_categories'::regclass) and relrowsecurity)<>3
    or not has_table_privilege('authenticated','public.artessencia_shop_settings','SELECT')
    or not has_table_privilege('authenticated','public.artessencia_shop_settings','UPDATE')
    or not has_table_privilege('authenticated','public.artessencia_shop_settings','INSERT')
    or not has_table_privilege('authenticated','public.artessencia_v1_products','SELECT')
    or not has_table_privilege('authenticated','public.artessencia_shop_special_editions','SELECT')
    or not has_table_privilege('authenticated','public.store_products','SELECT')
+   or not has_table_privilege('authenticated','public.store_categories','SELECT')
    or not has_function_privilege('authenticated','public.artessencia_catalog_navigation_is_owner_v1()','EXECUTE')
    or not has_function_privilege('authenticated','public.store_public_navigation_v1()','EXECUTE')
    or not has_function_privilege('anon','public.store_public_catalog_v1()','EXECUTE')
@@ -66,8 +67,12 @@ ae_fichas as materialized (
 ),
 ae_online as materialized (
  select sp.code, sp.slug, sp.id, sp.backoffice_product_id,
-        sp.image_url,sp.name,sp.description, count(*) over (partition by lower(trim(sp.code))) as n
- from public.store_products sp where sp.active and sp.available
+        sp.image_url,sp.name,sp.description,sp.category_id,sc.name as category_name,
+        (sp.category_id is null or sc.active is true) as category_known,
+        sp.personalization#>'{public_info,characteristics}' as attrs, count(*) over (partition by lower(trim(sp.code))) as n
+ from public.store_products sp
+ left join public.store_categories sc on sc.id=sp.category_id
+ where sp.active and sp.available
 ),
 ae_exclusivos as (
  select x->>'id' as id,x->>'code' as code,x->>'backoffice_product_id' as bid,
@@ -85,7 +90,10 @@ ae_exclusivos as (
 ae_gesso as materialized (
  select distinct f.id from ae_fichas f
  left join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
- where concat_ws(' ',f.data->>'name',o.name,o.slug,o.description,
+ where concat_ws(' ',f.data->>'name',o.name,o.slug,o.description,o.category_id,o.category_name,
+   o.attrs->>'material',o.attrs->>'materialType',o.attrs->>'material_type',
+   o.attrs->>'materialContainer',o.attrs->>'material_container',
+   f.data#>>'{publicCharacteristics,material}',
    f.data#>>'{publicCharacteristics,materialType}',f.data#>>'{publicCharacteristics,material_type}',
    f.data#>>'{publicCharacteristics,materialContainer}',f.data#>>'{publicCharacteristics,material_container}',
    f.data#>>'{catalogNavigationV1,category_id}',f.data#>>'{catalogNavigationV1,subcategory_id}',
@@ -95,7 +103,7 @@ ae_gesso as materialized (
 ae_elegiveis as materialized (
  select f.code, f.id, o.image_url from ae_fichas f
  join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
- where f.n=1 and o.n=1 and jsonb_typeof(f.data->'code')='string' and f.data->'shopVisible'='true'::jsonb
+ where o.category_known and f.n=1 and o.n=1 and jsonb_typeof(f.data->'code')='string' and f.data->'shopVisible'='true'::jsonb
  and coalesce(f.data->>'publicReleasePendingV1803','false')='false'
  and coalesce(f.data->>'archivedV1803','false')='false'
  and nullif(trim(o.slug),'') is not null and nullif(trim(f.code),'') is not null
@@ -121,7 +129,7 @@ else jsonb_set((select data->'homepage' from settings),'{catalogGiftIdeasV1}',
     and jsonb_typeof(a->'code')='string' and nullif(trim(a->>'label'),'') is not null
  ),'[]'::jsonb)) end
 /* ae_offers_04 */$filtered$);
- if encode(sha256(convert_to(body,'UTF8')),'hex')<>'7dab95f9475381cae8ae5f83cf936372b80e37c225db05dfaa60d9e510f3e50b'
+ if encode(sha256(convert_to(body,'UTF8')),'hex')<>'283c803fbad3f52f76db7c34613ee3ae51005b7d8b94d869770b4769ee8dc6fa'
  then raise exception 'A transformação da leitura pública não coincide com a versão testada.';end if;
  execute format('create or replace function public.store_public_content_v3()
    returns jsonb language sql stable security definer set search_path to %L as %L', '',body);
@@ -134,6 +142,7 @@ begin
  if auth.uid() is null or not coalesce(public.artessencia_catalog_navigation_is_owner_v1(),false)
     or not row_security_active('public.artessencia_shop_settings'::regclass)
     or not row_security_active('public.artessencia_v1_products'::regclass)
+    or not row_security_active('public.store_categories'::regclass)
  then raise exception 'Sessão não autorizada.' using errcode='42501'; end if;
  navigation:=public.store_public_navigation_v1();
  with owner as (select auth.uid() as user_id),
@@ -147,8 +156,12 @@ ae_fichas as materialized (
 ),
 ae_online as materialized (
  select sp.code, sp.slug, sp.id, sp.backoffice_product_id,
-        sp.image_url,sp.name,sp.description, count(*) over (partition by lower(trim(sp.code))) as n
- from public.store_products sp where sp.active and sp.available
+        sp.image_url,sp.name,sp.description,sp.category_id,sc.name as category_name,
+        (sp.category_id is null or sc.active is true) as category_known,
+        sp.personalization#>'{public_info,characteristics}' as attrs, count(*) over (partition by lower(trim(sp.code))) as n
+ from public.store_products sp
+ left join public.store_categories sc on sc.id=sp.category_id
+ where sp.active and sp.available
 ),
 ae_exclusivos as (
  select x->>'id' as id,x->>'code' as code,x->>'backoffice_product_id' as bid,
@@ -166,7 +179,10 @@ ae_exclusivos as (
 ae_gesso as materialized (
  select distinct f.id from ae_fichas f
  left join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
- where concat_ws(' ',f.data->>'name',o.name,o.slug,o.description,
+ where concat_ws(' ',f.data->>'name',o.name,o.slug,o.description,o.category_id,o.category_name,
+   o.attrs->>'material',o.attrs->>'materialType',o.attrs->>'material_type',
+   o.attrs->>'materialContainer',o.attrs->>'material_container',
+   f.data#>>'{publicCharacteristics,material}',
    f.data#>>'{publicCharacteristics,materialType}',f.data#>>'{publicCharacteristics,material_type}',
    f.data#>>'{publicCharacteristics,materialContainer}',f.data#>>'{publicCharacteristics,material_container}',
    f.data#>>'{catalogNavigationV1,category_id}',f.data#>>'{catalogNavigationV1,subcategory_id}',
@@ -176,7 +192,7 @@ ae_gesso as materialized (
 ae_elegiveis as materialized (
  select f.code, f.id, o.image_url from ae_fichas f
  join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
- where f.n=1 and o.n=1 and jsonb_typeof(f.data->'code')='string' and f.data->'shopVisible'='true'::jsonb
+ where o.category_known and f.n=1 and o.n=1 and jsonb_typeof(f.data->'code')='string' and f.data->'shopVisible'='true'::jsonb
  and coalesce(f.data->>'publicReleasePendingV1803','false')='false'
  and coalesce(f.data->>'archivedV1803','false')='false'
  and nullif(trim(o.slug),'') is not null and nullif(trim(f.code),'') is not null
@@ -232,6 +248,7 @@ begin
  if holder is null or not coalesce(public.artessencia_catalog_navigation_is_owner_v1(),false)
     or not row_security_active('public.artessencia_shop_settings'::regclass)
     or not row_security_active('public.artessencia_v1_products'::regclass)
+    or not row_security_active('public.store_categories'::regclass)
  then raise exception 'Sessão não autorizada.' using errcode='42501'; end if;
  if jsonb_typeof(p_groups) is distinct from 'object' or jsonb_typeof(p_plaster) is distinct from 'array'
  then raise exception 'Formato de edição inválido.' using errcode='22023';end if;

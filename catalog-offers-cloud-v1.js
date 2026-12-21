@@ -108,6 +108,18 @@
   }
   return true;
  }
+ // A categoria ou o material podem mudar entre a abertura e a leitura pública.
+ function hiddenInCatalog(item,categories){
+  const nav=item.catalog_navigation;
+  if(plasterText([item.name,item.title,item.slug,item.description,item.category_id,item.category_name,item.category,
+   item.catalog_group,item.catalog_subgroup,nav?.category_id,nav?.subcategory_id]))return true;
+  for(const a of [item,item.characteristics,item.public_characteristics,item.personalization?.public_info?.characteristics]){
+   if(a&&plasterText([a.material,a.materialType,a.material_type,a.materialContainer,a.material_container]))return true;
+  }
+  if(item.category_id==null)return false;
+  const category=Array.isArray(categories)&&categories.find(c=>String(c?.id)===String(item.category_id));
+  return !category||category.active===false||plasterText([category.name]);
+ }
  function verify(current,view){
   const wanted=current.data.revision.ideas.filter(e=>e.enabled&&current.reason(e.code)===''&&e.label.trim()).map(e=>[e.label,e.code]);
   const actual=view.content?.homepage?.catalogGiftIdeasV1??[];
@@ -119,7 +131,7 @@
    if(current.reason(p.code))continue;
    const matches=online.filter(r=>r.code===p.code);
    if(matches.length!==1||matches[0].backoffice_product_id!==current.source.get(p.code).id)return false;
-   if(matches[0].catalog_navigation?.category_id==='gesso')return false;
+   if(hiddenInCatalog(matches[0],view.catalog.categories))return false;
   }
   return true;
  }
@@ -218,9 +230,7 @@
      const product=current.products.find(p=>p.code===code);
      const matches=view.catalog.products.filter(p=>p.code===code&&p.backoffice_product_id===current.source.get(code)?.id);
      if(!product||matches.length!==1)continue;
-     const item=matches[0],attrs=item.characteristics;
-     if(plasterText([item.name,item.description,item.slug,item.catalog_group,item.catalog_subgroup,item.catalog_navigation?.category_id,
-       attrs?.materialType,attrs?.material_type,attrs?.materialContainer]))continue;
+     if(hiddenInCatalog(matches[0],view.catalog.categories))continue;
      const row=matches[0],mode=String(row.personalization?.pricing?.mode||'fixed').toLowerCase();
      const amount=Number(row.price_direct);
      const priceLabel=row.price_validated===false?'Preço a confirmar':mode==='quote'?'Preço sob consulta':
