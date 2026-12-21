@@ -99,6 +99,7 @@ function read(){
 }
 // A lista vive em homepage, junto da aparência pública. Só os códigos são referências de produtos.
 function initGiftIdeas(){
+ if(E('oe-editor'))return; // Apenas um editor pode controlar estes campos.
  const panel=E('catalogGiftEditor'),list=E('catalogGiftRows');
  if(!panel||!list)return;
  const toggle=E('catalogGiftOpen'),saveButton=E('catalogGiftSave'),add=E('catalogGiftAdd'),reload=E('catalogGiftReload');

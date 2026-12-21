@@ -1,0 +1,61 @@
+<section id="oe-editor">
+  <!-- Adaptação de index.html, secção catalogGiftCard do Backoffice. -->
+  <div class="oe-shell">
+    <div class="oe-title">
+      <h2>Catálogo Digital</h2>
+      <a id="oe-saved" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" hidden>Ver guardado <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3H3v10h10v-3M8 8l6-6m-5 0h5v5"/></svg></a>
+    </div>
+    <div class="oe-modes" role="group" aria-label="Gerir o Catálogo Digital">
+      <button type="button" aria-pressed="true" aria-controls="catalogGiftCard" id="catalogGiftOpen">Ofertas e ocasiões</button>
+      <button type="button" aria-pressed="false" aria-controls="oe-plaster" id="oe-plaster-open">Peças em gesso</button>
+    </div>
+    <section id="catalogGiftCard" aria-labelledby="catalogGiftOpen">
+      <div id="catalogGiftEditor">
+        <fieldset id="catalogGiftFields">
+          <legend class="oe-sr-only">Escolher sugestões</legend>
+          <div class="oe-fields">
+            <label>Cartão
+              <select id="oe-card"></select>
+            </label>
+            <label id="oe-occasion-field" hidden>Ocasião
+              <select id="oe-occasion"></select>
+            </label>
+          </div>
+          <div class="oe-panes">
+            <section class="oe-pane" aria-labelledby="oe-find">
+              <h2 id="oe-find">Adicionar sugestões</h2>
+              <label class="oe-search">
+                <span class="oe-sr-only">Pesquisar por nome ou referência</span>
+                <input type="search" id="oe-search" placeholder="Nome ou referência" autocomplete="off">
+              </label>
+              <p id="oe-matches" aria-live="polite"></p>
+              <ul id="oe-results" class="oe-list" aria-describedby="oe-matches"></ul>
+            </section>
+            <section class="oe-pane" aria-labelledby="oe-order">
+              <h2 id="oe-order">Ordem no catálogo</h2>
+              <p id="oe-count"></p>
+              <ol id="catalogGiftRows" class="oe-list"></ol>
+              <p>Retirar uma sugestão mantém a ficha do produto e as restantes associações.</p>
+            </section>
+          </div>
+        </fieldset>
+      </div>
+    </section>
+    <section id="oe-plaster" aria-labelledby="oe-plaster-open" hidden>
+      <div class="oe-pane">
+        <h2>Categoria da ficha</h2>
+        <p>Só podes atribuir «Peças em gesso» a fichas com gesso confirmado. A atribuição mantém os produtos ocultos fora do catálogo.</p>
+        <label class="oe-search">
+          <span class="oe-sr-only">Pesquisar fichas por nome ou referência</span>
+          <input type="search" id="oe-plaster-search" placeholder="Nome ou referência" autocomplete="off">
+        </label>
+        <ul class="oe-list" id="oe-plaster-list"></ul>
+      </div>
+    </section>
+    <div class="oe-actions">
+      <p id="catalogGiftStatus" role="status" aria-live="polite"></p>
+      <button type="button" id="oe-preview">Ver rascunho</button>
+      <button type="button" id="catalogGiftSave" disabled>Guardar no ensaio</button>
+    </div>
+  </div>
+</section>

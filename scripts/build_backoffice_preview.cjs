@@ -16,6 +16,17 @@ async function checkQuoteAccess({url,key}) {
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+const offersBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/ofertas-e-ocasioes-20261221';
+if (offersBranch) {
+  if (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production')
+    throw Error('Este ramo só admite pré-visualização.');
+  require('./ofertas-ensaio/build.cjs')();
+  return;
+}
+// A proposta da migração é manual. O editor existente permanece por omissão.
+const useOffersV1 = process.env.VERCEL_ENV === 'production' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'main' && process.env.AE_CATALOG_OFFERS_V1 === '1';
+if (useOffersV1) html = require('./ofertas-integracao.cjs')(html);
 const coverBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/capa-catalogo-20261220';
 if (coverBranch && process.env.VERCEL_ENV === 'production') throw Error('A capa está em ensaio.');
 if (coverBranch && process.env.VERCEL_ENV === 'preview') {
@@ -127,8 +138,13 @@ for (const directory of ['.', 'security', 'promotions']) {
     if (!entry.isFile()) continue;
     if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && entry.name !== 'ramo-artessencia.webp') continue;
     if (directory === '.' && entry.name === 'index.html') continue;
+    if (directory === '.' && entry.name.startsWith('catalog-offers-')) continue;
     fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
   }
+}
+if (useOffersV1) {
+  const worker = fs.readFileSync('public/sw.js','utf8');
+  fs.writeFileSync('public/sw.js',require('./ofertas-integracao.cjs').worker(worker));
 }
 // For the authorised isolated promotion preview, serve the pinned browser SDK
 // from the same origin. npm verifies the package integrity during npm pack.

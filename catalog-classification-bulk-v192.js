@@ -13,8 +13,8 @@ const fieldState=d=>session.groups?groupState(d):{present:Object.hasOwn(d,'catal
 const status=s=>{E('bulkStatus192').textContent=s;E('bulkDialog192').scrollTop=0};
 const key=uid=>(session.groups?'ae_catalog_groups_recovery_v191_':'ae_catalog_bulk_recovery_v192_')+uid;
 const store=entry=>sessionStorage.setItem(key(session.uid),JSON.stringify(entry));
-function field(p,state){
- if(session.groups){
+function field(p,state,groups=session.groups){
+ if(groups){
   for(const k of groupKeys){
    if(Object.hasOwn(state,k))p[k]=state[k];else delete p[k];
   }
@@ -193,42 +193,74 @@ function checkRevision(revisions,code,version){
  const utc=v=>String(v).replace(/(?:\.(\d{1,6}))?(?:Z|\+00:00)$/,(_,digits='')=>'.'+digits.padEnd(6,'0'));
  if(revisions[code]&&utc(revisions[code])>utc(version))throw Error('Há uma versão mais recente. Sincroniza antes de continuar.');
 }
-function reflect(changed){
+function reflect(changed,context=session){
+ const lookup=id=>context.rows.get(id);
+ const stateOf=p=>context.groups?groupState(p):{present:Object.hasOwn(p,'catalogNavigationV1'),value:p.catalogNavigationV1??null};
  const raw=localStorage.getItem(KEY),cache=raw?JSON.parse(raw):null;
  const revisions=JSON.parse(localStorage.getItem('ae_product_revisions_19107')||'{}');
  const updates=[];
  for(const x of changed){
-  const code=rowById(x.id).data.code;
+  const code=lookup(x.id).data.code;
   checkRevision(revisions,code,x.updated_at);
   for(const copy of cache?[db,cache]:[db]){
    const matches=copy.products.filter(p=>p.code===code);
    const p=matches[0];
-   if(matches.length!==1||p._rid!==x.id||(!same(fieldState(p),x.before)&&!same(fieldState(p),x.after)))
+   if(matches.length!==1||p._rid!==x.id||(!same(stateOf(p),x.before)&&!same(stateOf(p),x.after)))
     throw Error('A cópia local mudou. Sincroniza antes de continuar.');
    updates.push({copy,p,state:x.after});
   }
   revisions[code]=x.updated_at;
  }
- for(const u of updates)if(u.copy===cache)field(u.p,u.state);
+ for(const u of updates)if(u.copy===cache)field(u.p,u.state,context.groups);
  if(cache){
   // Um segundo separador pode guardar antes de receber o evento de sincronização.
   // Guardar apenas os campos confirmados, separados por conta, produto e modo.
-  const marker='ae_catalog_confirmed_191_'+session.uid;
+  const marker='ae_catalog_confirmed_191_'+context.uid;
   const marks=JSON.parse(localStorage.getItem(marker)||'{}');
   const ids=new Set(cache.products.map(p=>p._rid));
   for(const id of Object.keys(marks))if(!ids.has(id))delete marks[id];
   for(const x of changed){
-   const code=rowById(x.id).data.code;
+   const code=lookup(x.id).data.code;
    const entry=marks[x.id]?.code===code?marks[x.id]:{code};
-   const fields={};field(fields,x.after);
-   entry[session.groups?'groups':'navigation']=fields;
+   const fields={};field(fields,x.after,context.groups);
+   entry[context.groups?'groups':'navigation']=fields;
    marks[x.id]=entry;
   }
   localStorage.setItem(marker,JSON.stringify(marks));
   localStorage.setItem(KEY,JSON.stringify(cache));
  }
- for(const u of updates)if(u.copy===db)field(u.p,u.state);
+ for(const u of updates)if(u.copy===db)field(u.p,u.state,context.groups);
  localStorage.setItem('ae_product_revisions_19107',JSON.stringify(revisions));
+}
+// Reutilizar apenas a validação de sincronização e a atualização da cache.
+// Não abrir um lote, alterar a respetiva sessão ou enviar a ficha completa.
+if(document.getElementById('oe-editor')){
+ window.catalogOffersCacheV1 = function({uid,client,items}){
+  if(busy||!items.length||items.length>LIMIT)throw Error('Confirma as fichas a classificar antes de guardar.');
+  const context={uid,client,groups:false,rows:new Map()};
+  clean(context);
+  const versions=JSON.parse(localStorage.getItem('ae_product_revisions_19107')||'{}');
+  for(const item of items){
+   const rows=db.products.filter(p=>p.code===item.code);
+   const p=rows[0],value=p?.catalogNavigationV1;
+   if(rows.length!==1||p._rid!==item.id||!!item.assigned=== (value?.category_id==='gesso')||
+      (value?.category_id && value.category_id!=='gesso')||value?.subcategory_id)
+    throw Error('A categoria local diverge da Cloud. Confirma a ficha antes de continuar.');
+   checkRevision(versions,p.code,item.stamp);
+   context.rows.set(item.id,{data:{code:item.code},before:{present:Object.hasOwn(p,'catalogNavigationV1'),value:value??null}});
+  }
+  return function confirm(products){
+   clean(context);
+   const changes=items.map(item=>{
+    const row=products.find(p=>p.id===item.id&&p.code===item.code);
+    if(!row?.stamp||row.stamp===item.stamp||row.category!==(item.assigned?'gesso':null))
+     throw Error('A revisão da categoria ficou por confirmar.');
+    return {id:item.id,updated_at:row.stamp,before:context.rows.get(item.id).before,
+     after:{present:item.assigned,value:item.assigned?{category_id:'gesso',subcategory_id:null}:null}};
+   });
+   reflect(changes,context);
+  };
+ };
 }
 function validate(items){
  if(!admin.batchReady(session.groups)||!items.length||items.length>LIMIT||new Set(items.map(x=>x.id)).size!==items.length)

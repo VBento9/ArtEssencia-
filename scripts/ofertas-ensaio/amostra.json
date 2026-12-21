@@ -1,0 +1,185 @@
+{
+  "cards": [
+    {
+      "id": "obrigado",
+      "label": "Para agradecer",
+      "group": "Ofertas e ocasiões"
+    },
+    {
+      "id": "aniversario",
+      "label": "Aniversário",
+      "group": "Ofertas e ocasiões"
+    },
+    {
+      "id": "casa",
+      "label": "Casa nova",
+      "group": "Ofertas e ocasiões"
+    },
+    {
+      "id": "casamento",
+      "label": "Casamento",
+      "group": "Lembrancinhas"
+    },
+    {
+      "id": "batizado",
+      "label": "Batizado",
+      "group": "Lembrancinhas"
+    },
+    {
+      "id": "comunhao",
+      "label": "Comunhão e profissão de fé",
+      "group": "Lembrancinhas"
+    },
+    {
+      "id": "lembranca-aniversario",
+      "label": "Aniversário",
+      "group": "Lembrancinhas"
+    },
+    {
+      "id": "empresas",
+      "label": "Empresas",
+      "group": "Lembrancinhas"
+    }
+  ],
+  "products": [
+    {
+      "code": "SIM-001",
+      "name": "Mini vela de linho",
+      "photo": 1,
+      "material": "Cera"
+    },
+    {
+      "code": "SIM-002",
+      "name": "Corações de cera",
+      "photo": 2,
+      "material": "Cera"
+    },
+    {
+      "code": "SIM-003",
+      "name": "Vela de margaridas",
+      "photo": 3,
+      "material": "Cera"
+    },
+    {
+      "code": "SIM-004",
+      "name": "Vela dourada",
+      "photo": 4,
+      "material": "Cera"
+    },
+    {
+      "code": "SIM-005",
+      "name": "Caixa de flores e luz",
+      "photo": 5,
+      "material": "Cera e flores secas"
+    },
+    {
+      "code": "SIM-006",
+      "name": "Queimador Areia",
+      "photo": 6,
+      "material": "Cerâmica"
+    },
+    {
+      "code": "SIM-007",
+      "name": "Anjo de asas abertas",
+      "photo": 7,
+      "material": "Gesso",
+      "confirmed": true
+    },
+    {
+      "code": "SIM-008",
+      "name": "Base Salpicos",
+      "photo": 8,
+      "material": "Resina acrílica",
+      "confirmed": true
+    },
+    {
+      "code": "SIM-009",
+      "name": "Concha Rosa",
+      "photo": 9,
+      "material": "Pó de cerâmica",
+      "confirmed": true
+    },
+    {
+      "code": "SIM-010",
+      "name": "Anjo de inverno",
+      "photo": 7,
+      "material": "Gesso",
+      "confirmed": true
+    },
+    {
+      "code": "SIM-011",
+      "name": "Vela de verão",
+      "photo": 4,
+      "material": "Cera"
+    },
+    {
+      "code": "SIM-012",
+      "name": "Margaridas de inverno",
+      "photo": 3,
+      "material": "Cera"
+    },
+    {
+      "code": "SIM-013",
+      "name": "Concha em tom de gesso",
+      "photo": 9,
+      "material": "Por confirmar"
+    }
+  ],
+  "initial": {
+    "revision": 2,
+    "plaster": [
+      "SIM-007"
+    ],
+    "groups": {
+      "obrigado": [
+        "SIM-001",
+        "SIM-002",
+        "SIM-005",
+        "SIM-009",
+        "SIM-003",
+        "SIM-004",
+        "SIM-010",
+        "SIM-011",
+        "SIM-012",
+        "SIM-006",
+        "SIM-008",
+        "SIM-007"
+      ],
+      "aniversario": [
+        "SIM-005",
+        "SIM-003",
+        "SIM-008",
+        "SIM-001",
+        "SIM-002",
+        "SIM-004"
+      ],
+      "casa": [
+        "SIM-006"
+      ],
+      "casamento": [
+        "SIM-002",
+        "SIM-001",
+        "SIM-009"
+      ],
+      "batizado": [
+        "SIM-007"
+      ],
+      "comunhao": [
+        "SIM-007",
+        "SIM-001"
+      ],
+      "lembranca-aniversario": [
+        "SIM-001",
+        "SIM-002",
+        "SIM-003"
+      ],
+      "empresas": []
+    }
+  },
+  "reasons": {
+    "SIM-010": "Ficha oculta no Catálogo.",
+    "SIM-011": "Fora de época.",
+    "SIM-012": "Reservada à edição de inverno.",
+    "SIM-013": "Ficha oculta e material por confirmar."
+  }
+}
