@@ -6,6 +6,9 @@ function fixture(){
  <div id="productsSummary"></div>
  <div class="products-form-card"><input id="prodName" value="Rascunho"><button id="productCancelEditBtnV145" class="hidden" onclick="cancelProductEditV145()">Cancelar edição</button><div class="product-editor-nav-v1762"><button data-product-panel-btn="identity">Essencial</button><button data-product-panel-btn="pricing">Preço</button><button data-product-panel-btn="production">Produção</button><button data-product-panel-btn="public">Publicação</button></div></div>
  <div class="products-list-card"><button onclick="window.editProduct(5)">Editar</button></div></section>`,{runScripts:'dangerously',url:'https://example.test'});
+ // O jsdom não implementa estas duas APIs usadas ao abrir e fechar o editor.
+ dom.window.matchMedia=()=>({matches:false});
+ dom.window.HTMLElement.prototype.scrollIntoView=function(){dom.window.scrolled=this};
  dom.window.editProduct=(n)=>{dom.window.edited=n};
  dom.window.cancelProductEditV145=()=>{dom.window.cancelled=true};
  dom.window.eval(code);dom.window.document.dispatchEvent(new dom.window.Event('DOMContentLoaded'));return {dom,d:dom.window.document};

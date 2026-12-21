@@ -1,19 +1,54 @@
 /* A fotografia da entrada geral é independente dos campos do Hero e das edições. */
 (() => {
   'use strict';
+  const table = 'artessencia_shop_settings';
+  function checkOwner(userId) {
+    if (!userId || (typeof cloudUser !== 'undefined' && cloudUser?.id !== userId))
+      throw Error('A conta mudou. Confirma a sessão e atualiza a página inicial.');
+  }
+  // A capa, as definições e o fundo partilham a mesma linha. Uma leitura anterior
+  // a outra gravação nunca deve repor a versão antiga dessa linha.
+  async function saveSettings(client, userId, row, data) {
+    checkOwner(userId);
+    const previous = Date.parse(row?.updated_at);
+    const next = new Date(Math.max(Date.now(), Number.isFinite(previous) ? previous + 1 : 0));
+    const payload = {data, updated_at:next.toISOString()};
+    const settings = client.from(table);
+    let query;
+    if (row) {
+      if (!Object.hasOwn(row,'updated_at')) throw Error('Falta a versão das definições. Volta a carregar a página.');
+      query = settings.update(payload).eq('user_id',userId);
+      query = row.updated_at === null ? query.is('updated_at',null) : query.eq('updated_at',row.updated_at);
+    } else {
+      query = settings.insert({...payload, user_id:userId});
+    }
+    const result = await query.select('user_id').maybeSingle();
+    checkOwner(userId);
+    if (result.error && result.error.code !== '23505')
+      throw Error('Não foi possível confirmar a gravação. A edição continua disponível.');
+    if (result.error || result.data?.user_id !== userId)
+      throw Error('As definições mudaram noutro separador. Confere a versão atual antes de voltar a guardar.');
+  }
+  window.saveShopSettingsV1 = saveSettings;
   const root = document.getElementById('catalogCoverEditor');
   if (!root) return;
   const flowers = './ramo-artessencia.webp';
   const flowersAlt = 'Ramo de flores em cera da ArtEssencia sobre uma base de madeira';
   const field = 'catalogCoverImageV1';
-  const table = 'artessencia_shop_settings';
   const bucket = 'artessencia-shop';
   const demo = root.hasAttribute('data-ensaio');
   const reloadMessage = 'A capa mudou noutro dispositivo. Cancela a edição e toca em «Atualizar» antes de voltar a escolher.';
   const id = name => root.querySelector('[data-cover="'+name+'"]');
   const file = id('file'), preview = id('preview'), alt = id('alt'), status = id('status');
   let saved = null, owner = '', ready = false, busy = false, pending = null, revision = 0;
-  let demoPhoto = null;
+  let demoPhoto = null, savedRaw;
+  const snapshot = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  function same(a,b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b,k) && same(a[k],b[k]));
+  }
   const dirty = () => !!pending || !!saved && saved.alt !== alt.value.trim();
   const current = () => pending ? pending.config : saved;
   const notify = (text, error = false) => {
@@ -49,12 +84,13 @@
     pending = null;
     file.value = '';
   }
-  function loaded(config, userId) {
+  function loaded(config, userId, raw) {
     if (busy || (owner === userId && dirty())) return;
     discard();
     owner = userId;
     ready = true;
     saved = config;
+    savedRaw = snapshot(raw);
     render();
     notify(demo ? 'Ensaio local. Nada será enviado.' : config ? 'Fotografia guardada.' : 'Está a ser usado o ramo de flores original.');
   }
@@ -73,9 +109,10 @@
   // Reutiliza a leitura da página inicial. Uma resposta antiga não descarta uma edição.
   window.catalogCoverEditorV1 = {
     begin() { return ++revision; },
+    accepts(token) { return token === revision && !demo && !busy; },
     load(token, homepage, userId) {
-      if (token !== revision || demo) return;
-      loaded(readConfig(homepage, userId), userId);
+      if (token !== revision || demo || busy) return;
+      loaded(readConfig(homepage, userId), userId, homepage?.[field]);
     },
     fail(token) {
       if (token !== revision || demo || busy) return;
@@ -152,10 +189,16 @@
     const {data:row, error} = await client.from(table).select('data,updated_at').eq('user_id', owner).maybeSingle();
     if (error) throw Error('Não foi possível consultar a capa. Volta a tentar.');
     const settings = row?.data || {}, homepage = {...settings.homepage};
-    const remote = readConfig(homepage, owner);
+    const remote = homepage[field];
+    checkOwner(owner);
+    // Uma alteração de texto não deve remover metadados introduzidos por outra versão.
+    if (config && !pending && saved) config = {...savedRaw, ...config};
     if (pending?.uploaded && config) config.url = pending.uploaded;
-    if (JSON.stringify(remote) === JSON.stringify(config)) return config;
-    if (JSON.stringify(remote) !== JSON.stringify(saved)) throw Error(reloadMessage);
+    if (same(remote,config ?? undefined)) {
+      homepageAdminV12637 = {...homepageAdminV12637, [field]:config};
+      return config;
+    }
+    if (!same(remote,savedRaw)) throw Error(reloadMessage);
     if (pending?.blob) {
       const store = client.storage.from(bucket);
       if (!pending.uploaded) {
@@ -171,16 +214,7 @@
     }
     if (config) homepage[field] = config;
     else delete homepage[field];
-    const payload = {data:{...settings, homepage}, updated_at:new Date().toISOString()};
-    // Uma alteração concorrente às definições não pode ser substituída por esta cópia.
-    let query;
-    if (row) {
-      query = client.from(table).update(payload).eq('user_id',owner);
-      query = row.updated_at == null ? query.is('updated_at',null) : query.eq('updated_at',row.updated_at);
-    } else query = client.from(table).insert({...payload, user_id:owner});
-    const result = await query.select('user_id').maybeSingle();
-    if (result.error) throw Error('Não foi possível confirmar a gravação. A edição continua disponível.');
-    if (result.data?.user_id !== owner) throw Error('As definições mudaram. Tenta guardar de novo.');
+    await saveSettings(client,owner,row,{...settings, homepage});
     homepageAdminV12637 = {...homepageAdminV12637, [field]:config};
     return config;
   }
@@ -199,12 +233,15 @@
           pending = null;
         }
         saved = config;
-      } else saved = await writeCover(config);
+      } else {
+        saved = await writeCover(config);
+        savedRaw = snapshot(saved ?? undefined);
+      }
       discard();
       render();
       notify(demo ? 'Simulação concluída neste separador. Nada foi enviado.' : saved ? 'Capa guardada na Cloud.' : 'Ramo de flores reposto na Cloud.');
     } catch (e) { notify(e instanceof TypeError ? 'Falha de ligação. A edição continua disponível.' : e.message, true); }
-    finally { busy = false; controls(); }
+    finally { ++revision; busy = false; controls(); }
   };
   if (demo) {
     id('save').textContent = 'Simular gravação';

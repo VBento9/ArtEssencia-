@@ -105,6 +105,25 @@ async function openUpdate(){
   message:()=>box.querySelector('[data-ae-update-status]').textContent,
   tick:()=>timers.splice(0).forEach(fn=>fn())};
 }
+test('a atualização aguarda pela capa, mesmo depois de preparar uma cópia local',async()=>{
+ const f=await openUpdate();
+ let dirty=true,busy=false;
+ f.c.catalogCoverEditorV1={dirty:()=>dirty,saving:()=>busy};
+ f.button.onclick();
+ assert.match(f.message(),/Guarda a capa/);
+ assert.equal(f.stats.navigations,0);
+ f.c.db.note='Nova edição';f.button.onclick();
+ const [backup,persist]=f.recovery().children;
+ backup.onclick();persist.onclick();
+ assert.equal(f.stats.saves,0);
+ dirty=false;busy=true;persist.onclick();
+ assert.match(f.message(),/a ser guardada/);
+ assert.equal(f.stats.navigations,0);
+ busy=false;f.c.homepageWritesV1=1;persist.onclick();
+ assert.equal(f.stats.saves,0);
+ f.c.homepageWritesV1=0;persist.onclick();
+ assert.equal(f.stats.navigations,1);
+});
 test('Cloud ocupada bloqueia a atualização mesmo com cópia local idêntica',async()=>{
  const f=await openUpdate();
  f.c.cloudBusy=true;f.button.onclick();assert.equal(f.stats.navigations,0);
