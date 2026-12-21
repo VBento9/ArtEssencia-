@@ -1,0 +1,27 @@
+'use strict';
+// Compor o painel na posição original. Cada recurso tem de corresponder à revisão.
+const fs=require('node:fs'),path=require('node:path');
+const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
+module.exports=function assemble(html){
+ const once=(a,b)=>{
+  if(html.split(a).length!==2)throw Error('Estrutura incompatível no Backoffice.');
+  html=html.replace(a,()=>b);
+ };
+ const current=html.match(/<section class="card" id="catalogGiftCard"[^>]*>[\s\S]*?<\/section>/g);
+ if(current?.length!==1)throw Error('Editor de ofertas ausente ou ambíguo.');
+ const fragment=read('ofertas-editor.html')
+   .replace('id="catalogGiftCard"','id="catalogGiftCard" hidden')
+   .replace('class="oe-actions"','class="oe-actions" hidden')
+   .replace('Guardar no ensaio','Guardar alterações');
+ once(current[0],fragment);
+ once('catalog-navigation-admin-v1.js?rev=lote191-1','catalog-navigation-admin-v1.js?rev=ofertas-1');
+ once('catalog-classification-bulk-v192.js?rev=lote191-1','catalog-classification-bulk-v192.js?rev=ofertas-1');
+ const scripts=['catalog-offers-v1','catalog-offers-draft-v1','catalog-offers-cloud-v1'].map(name=>{
+  const code=read('../'+name+'.js');
+  if(/<\/script/i.test(code))throw Error('Código incompatível com a página.');
+  return '<script>'+code+'</script>';
+ });
+ once('\n</head>\n<body>', '\n<style>'+read('../catalog-offers-v1.css')+'</style>\n</head>\n<body>');
+ once('\n</body></html>', '\n'+scripts.join('\n')+'\n</body></html>');
+ return html;
+};

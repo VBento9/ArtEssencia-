@@ -1,0 +1,114 @@
+'use strict';
+// O teste cria um cliente efémero e interceta todas as leituras públicas.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+const assemble=require('../scripts/ofertas-integracao.cjs');
+const adapter=read('catalog-offers-cloud-v1.js');
+
+test('Integração · um editor na posição original, sem elementos do ensaio',()=>{
+ const original=read('index.html');
+ const html=assemble(original);
+ for(const id of ['oe-editor','catalogGiftCard','catalogGiftOpen','catalogGiftSave','oe-plaster-open','oe-saved'])
+  assert.equal(html.split('id="'+id+'"').length,2,id);
+ assert(!html.includes('id="catalogGiftAdd"'));
+ assert(html.includes('catalog-navigation-admin-v1.js?rev=ofertas-1'));
+ assert(html.includes('catalog-classification-bulk-v192.js?rev=ofertas-1'));
+ assert(!/ae_ofertas_ensaio_|offerFixture|id="trialPanel"/.test(html));
+ assert.throws(()=>assemble(html));
+ assert.throws(()=>assemble(original.replace('id="catalogGiftCard"','id="outro"')));
+ assert(!/supabase\.co|sb_publishable_|\.vercel\.app/.test(adapter));
+ const build=read('scripts/build_backoffice_preview.cjs');
+ assert(build.includes("process.env.VERCEL_GIT_COMMIT_REF === 'main' && process.env.AE_CATALOG_OFFERS_V1 === '1'"));
+});
+
+function setup(){
+ const cfg={url:'https://cloud.example.invalid',key:'ficticia'};
+ const owner='editor',nodes={},calls=[],controls={};
+ const el=id=>nodes[id]??={dataset:{},getAttribute(){},setAttribute(){},querySelector:el};
+ const state={owner,revision:{exists:true,stamp:'v1',ideas:[]},navigation:null,products:[
+  {id:'p1',code:'SIM-001',name:'Amostra',stamp:'e1',category:null,material:'Gesso',unique:true,reason:''},
+  {id:'p2',code:'SIM-002',name:'Oculto',stamp:'e2',category:null,material:'Resina',unique:true,reason:'Inativo'}
+ ]};
+ const client={
+  auth:{getUser:async()=>({data:{user:{id:owner}}})},
+  rpc:async(name,args)=>{
+   calls.push(name);
+   if(name==='artessencia_save_offers_v1'){
+    if(controls.conflict)return {error:{code:'40001'}};
+    assert.deepEqual(Object.keys(args.p_groups),['Para agradecer']);
+    assert.equal(args.p_groups['Para agradecer'].join(),'SIM-001');
+    assert.equal(args.p_plaster.length,0);
+    state.revision={exists:true,stamp:'v2',ideas:[{code:'SIM-001',label:'Para agradecer',enabled:true}]};
+    if(controls.lost)throw Error('Resposta perdida');
+   }else assert.equal(name,'artessencia_offers_editor_v1');
+   return {data:structuredClone(state)};
+  }
+ };
+ const context={
+  document:{getElementById:el,addEventListener(){}},addEventListener(){},
+  MutationObserver:class{observe(){}},structuredClone,AbortSignal,
+  cloudCfg:()=>cfg,ARTESSENCIA_SUPABASE_V1421:cfg,initCloudClient:()=>client,
+  cloudUser:{id:owner},unlocked:true,isolatedPreviewConfig:null,localAccountMismatchV1:()=>false,
+  createOffersEditorV1(api){controls.api=api;return {setMode(){},applyLatest(){}}},
+  previewOfferDraftV1(data){controls.draft=data},
+  fetch:async(url,options)=>{
+   assert.equal(options.credentials,'omit');
+   assert.equal(options.headers.apikey,cfg.key);
+   assert(!options.headers.authorization);
+   assert(url.startsWith(cfg.url+'/rest/v1/rpc/'));
+   const sources={
+    store_public_content_v3:{homepage:{catalogGiftIdeasV1:state.revision.ideas}},
+    store_public_navigation_v1:null,
+    store_public_catalog_v1:{products:[{code:'SIM-001',backoffice_product_id:'p1',price_validated:false,price_direct:30}]}
+   };
+   const name=url.split('/').pop();
+   assert(Object.hasOwn(sources,name));
+   return {ok:true,json:async()=>structuredClone(sources[name])};
+  }
+ };
+ context.window=context;
+ vm.runInNewContext(adapter,context);
+ return {controls,context,calls,open:()=>el('catalogGiftOpen').onclick(),writes:()=>calls.filter(x=>x.startsWith('artessencia_save')).length};
+}
+test('Sessão · abrir exige a conta correta e o destino configurado',async()=>{
+ for(const denied of [{unlocked:false},{cloudUser:{id:'outro'}},{isolatedPreviewConfig:{}},{localAccountMismatchV1:()=>true}]){
+  const t=setup();Object.assign(t.context,denied);
+  await t.open();assert.equal(t.controls.api,undefined);assert.equal(t.calls.length,0);
+ }
+});
+test('Rascunho · exclui ocultos e preserva o preço por confirmar',async()=>{
+ const t=setup();assert.equal(t.calls.length,0);await t.open();
+ const api=t.controls.api,draft=api.load();
+ assert.equal(api.products[0].confirmed,false);
+ draft.groups.obrigado=['SIM-001'];
+ await api.preview(draft,'obrigado');
+ assert.equal(t.controls.draft.items[0].priceLabel,'Preço a confirmar');
+ draft.groups.obrigado.push('SIM-002');
+ await assert.rejects(api.save(draft),/sugestões/);
+ draft.groups.obrigado=[];
+ draft.plaster=['SIM-001'];
+ await assert.rejects(api.save(draft),/gesso/);
+ t.context.cloudUser=null;
+ await assert.rejects(api.save(draft),/sessão/);
+ assert.equal(t.writes(),0);
+});
+test('Gravação · uma resposta perdida não duplica o pedido',async()=>{
+ const t=setup();await t.open();const api=t.controls.api,draft=api.load();
+ draft.groups.obrigado=['SIM-001'];t.controls.lost=true;
+ await assert.rejects(api.save(draft),/perdida/);
+ assert(api.pending());
+ const result=await api.save(draft);
+ assert.equal(result.groups.obrigado.join(),'SIM-001');
+ assert(!api.pending());assert.equal(t.writes(),1);
+});
+test('Concorrência · um conflito exige revisão antes de outra gravação',async()=>{
+ const t=setup();await t.open();const api=t.controls.api,draft=api.load();
+ draft.groups.obrigado=['SIM-001'];t.controls.conflict=true;
+ await assert.rejects(api.save(draft),{code:'40001'});
+ await assert.rejects(api.save(draft),{code:'40001'});
+ assert.equal(t.writes(),1);
+ const latest=await api.review();await api.adopt(latest);
+ assert(!api.pending());assert.equal(t.writes(),1);
+});
