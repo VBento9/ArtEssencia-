@@ -19,7 +19,13 @@ vm.runInContext(html.slice(statsStart,statsEnd),c);
 field('digitalStatsPeriodV1795').value='30';
 const state=()=>vm.runInContext('digitalStatsStateV1795',c);
 (async()=>{
- const old=c.loadDigitalStatsV1795();state().source='catalog';const latest=c.loadDigitalStatsV1795();assert.equal(pending[0].args.p_source,'shop');assert.equal(pending[1].args.p_source,'catalog');
+ assert.equal(state().source,'catalog');
+ const old=c.loadDigitalStatsV1795();
+ field('digitalStatsPeriodV1795').value='7';
+ const latest=c.loadDigitalStatsV1795();
+ assert.notEqual(pending[0].args.p_from,pending[1].args.p_from);
+ assert.equal(pending[0].args.p_source,'catalog');
+ assert.equal(pending[1].args.p_source,'catalog');
  pending[1].resolve({data:{totals:{visitors:7}}});await latest;pending[0].resolve({data:{totals:{visitors:99}}});await old;assert.equal(state().data.totals.visitors,7);
  const older=c.loadDigitalStatsV1795(),newer=c.loadDigitalStatsV1795();pending[2].resolve({error:{message:'stale failure'}});await older;assert.equal(state().loading,true);pending[3].resolve({data:{totals:{visitors:8}}});await newer;assert.equal(state().error,'');assert.equal(state().data.totals.visitors,8);
  const inFlight=c.loadDigitalStatsV1795();field('digitalStatsPeriodV1795').value='custom';c.digitalStatsPeriodChangedV1795();pending[4].resolve({data:{totals:{visitors:66}}});await inFlight;assert.equal(state().data,null);assert.equal(state().loading,false);

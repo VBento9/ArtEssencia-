@@ -20530,9 +20530,9 @@ async function pullOnlineOrders(showToast=false){
    if(error)throw error;
    if(cloudUser?.id!==u.id)throw new Error('A sessão Cloud mudou durante a receção das encomendas');
    if(productionBlockedV1926())return false;
-   // A consulta do histórico devolve apenas registos com esta origem.
    // Uma resposta inválida não pode ser interpretada como remoção de encomendas.
-   if(!Array.isArray(data)||data.some(row=>!row?.id||row.data?.source!=='online_store'))
+   if(!Array.isArray(data)||data.some(row=>!row?.id||!row.data||typeof row.data!=='object'||
+       Array.isArray(row.data)||(!row.data.id&&row.data.source!=='online_store')))
      throw new Error('O histórico de encomendas não foi confirmado.');
    const rows=data;
    const pending=relOrderPendingSet();
@@ -20550,6 +20550,9 @@ async function pullOnlineOrders(showToast=false){
      const local=(db.orders||[]).find(o=>o.id===number||o._rid===row.id);
      if(local&&(local.source!=='online_store'||local.id!==number||local._rid&&local._rid!==row.id))
        throw orderNumberConflictV1(local);
+     // Uma ficha antiga pode trazer outra etiqueta. Nesse caso, exigir os dois identificadores.
+     if(row.data.source&&row.data.source!=='online_store'&&local?._rid!==row.id)
+       throw new Error('A origem da encomenda não foi confirmada.');
    }
    const before=(db.orders||[]).length;
    db.orders=(db.orders||[]).filter(o=>{
