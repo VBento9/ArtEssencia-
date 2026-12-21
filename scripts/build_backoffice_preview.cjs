@@ -16,6 +16,42 @@ async function checkQuoteAccess({url,key}) {
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+const coverBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/capa-catalogo-20261220';
+if (coverBranch && process.env.VERCEL_ENV === 'production') throw Error('A capa está em ensaio.');
+if (coverBranch && process.env.VERCEL_ENV === 'preview') {
+  // O ensaio contém apenas o editor. Os ficheiros escolhidos ficam na memória do separador.
+  const cards = html.match(/<section id="catalogCoverEditor"[^>]*>[\s\S]*?<\/section>/g);
+  if (cards?.length !== 1) throw Error('Missing cover editor');
+  const card = cards[0].replace('<section ', '<section data-ensaio ');
+  const page = `<!doctype html>
+<html lang="pt-PT"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ensaio da fotografia de capa · ArtEssencia</title>
+<link rel="stylesheet" href="./catalog-cover-admin.css">
+<style>
+body{margin:0;color:#422c22;background:#f6f1e9;font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:clamp(12px,4vw,48px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #d6c6b3;padding-bottom:14px}
+header b{font:normal 24px Georgia,serif}header span{font-size:13px;font-weight:600;color:#315340}
+h1{font:normal clamp(27px,4vw,36px)/1.2 Georgia,serif;margin:24px 0 8px}
+p{margin:0 0 18px;font-size:14px}
+</style>
+<script src="./catalog-cover-admin.js" defer></script></head>
+<body><main><header><b>ArtEssencia</b><span>Ensaio local</span></header>
+<h1>Catálogo Digital · Página inicial</h1>
+<p>Experimenta uma fotografia do teu dispositivo. A imagem fica neste separador e desaparece ao recarregar a página.</p>
+${card}</main></body></html>`;
+  fs.mkdirSync('public', {recursive:true});
+  for (const asset of ['catalog-cover-admin.js','catalog-cover-admin.css','ramo-artessencia.webp']) {
+    fs.copyFileSync(asset, 'public/'+asset);
+  }
+  fs.writeFileSync('public/index.html', page);
+  return;
+}
+
 const quoteReview = process.env.VERCEL_ENV === 'preview'
   && process.env.VERCEL_GIT_COMMIT_REF === 'fix/quote-personalization-display-20261218';
 if (process.env.VERCEL_ENV === 'preview') {
@@ -89,7 +125,7 @@ for (const directory of ['.', 'security', 'promotions']) {
   fs.mkdirSync(out, {recursive:true});
   for (const entry of fs.readdirSync(directory, {withFileTypes:true})) {
     if (!entry.isFile()) continue;
-    if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json') continue;
+    if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && entry.name !== 'ramo-artessencia.webp') continue;
     if (directory === '.' && entry.name === 'index.html') continue;
     fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
   }

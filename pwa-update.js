@@ -72,6 +72,19 @@
      (typeof localAccountMismatchV1!=='function'||!localAccountMismatchV1());
   }catch(_){return false}
  }
+ // O JSON de recuperação não contém o ficheiro que ainda está no editor.
+ function coverPending(){
+  const editor=globalThis.catalogCoverEditorV1;
+  if(editor?.saving() || (typeof homepageWritesV1==='number' && homepageWritesV1>0)){
+   bannerMessage('A página inicial está a ser guardada. Aguarda antes de atualizar.');
+   return true;
+  }
+  if(editor?.dirty()){
+   bannerMessage('Guarda a capa ou cancela a edição da fotografia antes de atualizar.');
+   return true;
+  }
+  return false;
+ }
  function operationBusy(){
   try{
    return (typeof cloudBusy==='boolean'&&cloudBusy)||
@@ -105,6 +118,7 @@
   }catch(error){forgetBackup();bannerMessage('Não foi possível criar o backup: '+String(error?.message||error));return false}
  }
  function pwaPersistBeforeUpdateV19187(){
+  if(coverPending())return false;
   if(!requireRecoveryAccess())return false;
   if(!backupRequestedV19187){bannerMessage('Primeiro descarrega uma cópia dos dados em memória.');return false}
   try{if(!backupSnapshotV19187||backupSnapshotV19187!==JSON.stringify(db)){forgetBackup();bannerMessage('Os dados mudaram depois do backup. Descarrega uma cópia atualizada antes de guardar.');return false}}catch(_){forgetBackup();bannerMessage('Não foi possível verificar o backup. Não atualizar.');return false}
@@ -128,6 +142,7 @@
   if(!button||button.disabled)return;
   const durable=pwaDurableSnapshotV19187();
   refreshRecovery(durable);
+  if(coverPending())return;
   if(operationBusy()){
    bannerMessage('Operação ou restauro em curso. Aguarda antes de atualizar.');return;
   }
