@@ -20,9 +20,9 @@ begin
  if encode(sha256(convert_to(body,'UTF8')),'hex')<>'5c753a69b39c851167eb074dc7873eb5dbf5e86758656afe7bbaef9045384c14'
  then raise exception 'A definição do conteúdo público mudou. Rever antes de continuar.';end if;
  if not exists(select from pg_proc where oid='public.artessencia_offers_editor_v1()'::regprocedure
-    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='6913b1c3ac0196aa55afb289b89959624a5d1554b9ad07fc972296aa3915bcea')
+    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='f5c9faf23df0e5ff3717645d5f345075faa6c705bfd8c3441dde16c85312a99c')
  or not exists(select from pg_proc where oid='public.artessencia_save_offers_v1(jsonb,jsonb,jsonb,jsonb)'::regprocedure
-    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='015e442ab04cfdaa54071ba999da6d2fe55924dcc6aa4607ee31815a2e76dcd9')
+    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='de9b55035223650a9c611c15e4e390e1fdb1fc9c7d68f50176f325275d56c8c9')
  then raise exception 'O editor já foi alterado. Rever a reversão.';end if;
  lock table public.artessencia_shop_settings in share mode;
  select data#>'{homepage,catalogGiftIdeasV1}' into raw_ideas from public.artessencia_shop_settings where

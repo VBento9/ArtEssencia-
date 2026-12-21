@@ -48,6 +48,20 @@ test('Ofertas · projeção filtrada e alterações limitadas às opções de of
   assert(body(up,'filtered').includes("jsonb_build_object('label',a->>'label','code',e.code,'enabled',true)"));
   const write=body(up,'save');
   assert(write.includes("p_revision is distinct from before_state->'revision'"));
-  assert(write.includes('public.artessencia_save_catalog_classifications_v1(p_navigation,null,updates)'));
+  assert(write.includes('public.artessencia_save_catalog_classifications_v1(p_navigation,null::jsonb,updates)'));
   assert.doesNotMatch(write,/\b(update|insert into|delete from) public\.(?!artessencia_shop_settings\b)/i);
+});
+
+test('Ofertas · a classificação é opcional e um pedido misto inválido é recusado por inteiro',()=>{
+ const install=body(up,'install'),editorBody=body(up,'editor'),write=body(up,'save');
+ assert(install.includes('8770f82544a54f43e04f42223969a836a44095518af295d6146b114caa4ea194'));
+ assert(!install.includes('artessencia_save_catalog_classifications_v1'));
+ assert(editorBody.includes("to_regprocedure('public.artessencia_save_catalog_classifications_v1(jsonb,jsonb,jsonb)')"));
+ assert(editorBody.includes("has_function_privilege(current_user,p.oid,'EXECUTE')"));
+ assert(editorBody.includes('bead5050d2dd071cc70d34e4f7ef0e269950362bed648f0ab3677e7253e39c94'));
+ assert(editorBody.includes(`'{taxonomy,categories}' @> '[{"id":"gesso","enabled":true}]'`));
+ const gate=write.indexOf("jsonb_array_length(p_plaster)>0 and before_state->'canClassifyPlaster' is distinct from 'true'::jsonb");
+ assert(gate>0&&gate<write.indexOf('update public.artessencia_shop_settings'));
+ assert(gate<write.indexOf('insert into public.artessencia_shop_settings'));
+ assert(!/execute\s+format/i.test(write));
 });

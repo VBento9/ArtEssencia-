@@ -19,9 +19,9 @@ begin
                and prorettype='uuid'::regtype and not proretset)
  then raise exception 'É necessário verificar a autenticação e o titular.';end if;
  for dependency in select * from (values
-   ('public.store_public_catalog_v1()','49d5711245ea7e8c690be96e064c0f8deff0d3af67a0f06edc4d8625df60b89c'),
+   -- O Catálogo exige uma ficha válida para cada referência de Backoffice.
+   ('public.store_public_catalog_v1()','8770f82544a54f43e04f42223969a836a44095518af295d6146b114caa4ea194'),
    ('public.store_public_navigation_v1()','c2df4d7cc8cb213f4f5ced78ac9714a7a3240e3336849769196ff991b7d20f35'),
-   ('public.artessencia_save_catalog_classifications_v1(jsonb,jsonb,jsonb)','bead5050d2dd071cc70d34e4f7ef0e269950362bed648f0ab3677e7253e39c94'),
    ('public.artessencia_catalog_navigation_valid_v1(jsonb)','a205704ab2af635b3f6d50949e1e8e6f0e4dd54673979098fe4ac7c39a1e4994'),
    ('public.artessencia_product_revision_guard_v1()','89698760e3ec7597a93e0d7a4d048f1c88bf1aa6d8ddbcb623ebcb9ae02420f9')
  ) d(signature, fingerprint) loop
@@ -43,8 +43,9 @@ begin
    or not has_table_privilege('authenticated','public.artessencia_shop_special_editions','SELECT')
    or not has_table_privilege('authenticated','public.store_products','SELECT')
    or not has_function_privilege('authenticated','public.artessencia_catalog_navigation_is_owner_v1()','EXECUTE')
-   or not has_function_privilege('authenticated','public.artessencia_save_catalog_classifications_v1(jsonb,jsonb,jsonb)','EXECUTE')
    or not has_function_privilege('authenticated','public.store_public_navigation_v1()','EXECUTE')
+   or not has_function_privilege('anon','public.store_public_catalog_v1()','EXECUTE')
+   or not has_function_privilege('anon','public.store_public_navigation_v1()','EXECUTE')
    or not has_function_privilege('anon','public.store_public_content_v3()','EXECUTE')
  then raise exception 'Falta um pré-requisito de acesso. Não alterar permissões automaticamente.';end if;
  select prosrc into strict body from pg_proc where oid='public.store_public_content_v3()'::regprocedure
@@ -116,12 +117,13 @@ end $install$;
 
 create function public.artessencia_offers_editor_v1() returns jsonb
 language plpgsql stable security invoker set search_path='' as $editor$
-declare result jsonb;
+declare result jsonb; navigation jsonb;
 begin
  if auth.uid() is null or not coalesce(public.artessencia_catalog_navigation_is_owner_v1(),false)
     or not row_security_active('public.artessencia_shop_settings'::regclass)
     or not row_security_active('public.artessencia_v1_products'::regclass)
  then raise exception 'Sessão não autorizada.' using errcode='42501'; end if;
+ navigation:=public.store_public_navigation_v1();
  with owner as (select auth.uid() as user_id),
  -- O mesmo critério alimenta as sugestões públicas e o editor privado.
 -- Evita uma segunda execução da projeção de stock e fragrâncias.
@@ -165,7 +167,16 @@ ae_elegiveis as materialized (
  'owner',auth.uid(),
  'revision',jsonb_build_object('exists',exists(select from conf),'stamp',(select updated_at from conf),
    'ideas',coalesce((select ideas from conf),'[]'::jsonb)),
- 'navigation',public.store_public_navigation_v1(),
+ 'navigation',navigation,
+ -- Esta capacidade depende da configuração e da função de classificação.
+ -- A ausência de qualquer uma delas não impede a edição das ocasiões.
+ 'canClassifyPlaster',coalesce(navigation#>'{taxonomy,categories}' @> '[{"id":"gesso","enabled":true}]'::jsonb,false)
+    and exists(select from pg_proc p
+      where p.oid=to_regprocedure('public.artessencia_save_catalog_classifications_v1(jsonb,jsonb,jsonb)')
+        and not p.prosecdef and not p.proretset and p.prorettype='jsonb'::regtype
+        and p.proconfig=array['search_path=""']
+        and has_function_privilege(current_user,p.oid,'EXECUTE')
+        and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='bead5050d2dd071cc70d34e4f7ef0e269950362bed648f0ab3677e7253e39c94'),
  'products',coalesce((select jsonb_agg(jsonb_build_object(
    'id',f.id,'code',f.code,'name',f.data->>'name','stamp',f.updated_at,
    'category',f.data#>>'{catalogNavigationV1,category_id}',
@@ -213,6 +224,10 @@ begin
  before_state:=public.artessencia_offers_editor_v1();
  if p_revision is distinct from before_state->'revision' or (jsonb_array_length(p_plaster)>0 and p_navigation is distinct from before_state->'navigation')
  then raise exception 'A seleção ou a categoria mudou.' using errcode='40001'; end if;
+ -- Recusar todo o pedido, antes de qualquer escrita, se incluir uma
+ -- classificação sem a categoria ativa e a função verificada.
+ if jsonb_array_length(p_plaster)>0 and before_state->'canClassifyPlaster' is distinct from 'true'::jsonb
+ then raise exception 'A classificação de peças em gesso não está disponível.' using errcode='22023';end if;
  ideas:=p_revision->'ideas';
  if (p_revision->'exists'='true'::jsonb and jsonb_typeof(config) is distinct from 'object') or jsonb_typeof(ideas) is distinct from 'array' or (config ? 'homepage' and jsonb_typeof(config->'homepage') is distinct from 'object') then
   raise exception 'Confirma o formato das definições.' using errcode='22023'; end if;
@@ -284,7 +299,7 @@ begin
   if after_config is distinct from config then raise exception 'As definições não correspondem à edição.' using errcode='23514';end if;
  end if;
  if jsonb_array_length(updates)>0 then
-  if jsonb_array_length(public.artessencia_save_catalog_classifications_v1(p_navigation,null,updates)) is distinct from jsonb_array_length(updates)
+  if jsonb_array_length(public.artessencia_save_catalog_classifications_v1(p_navigation,null::jsonb,updates)) is distinct from jsonb_array_length(updates)
   then raise exception 'Classificação por confirmar.' using errcode='40001'; end if;
  end if;
  return public.artessencia_offers_editor_v1();

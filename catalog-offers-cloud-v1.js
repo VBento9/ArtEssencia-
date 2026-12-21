@@ -31,7 +31,8 @@
  function snapshot(data,user,base){
   if(data?.owner!==user||!Array.isArray(data.products)||typeof data.revision?.exists!=='boolean')throw Error('Não consegui confirmar a sessão e a lista de produtos.');
   const source=new Map(),products=[],reasons=new Map(),plaster=[];
-  const gesso=data.navigation?.taxonomy?.categories?.some(x=>x.id==='gesso'&&x.enabled===true);
+  const gesso=data.canClassifyPlaster===true&&
+    data.navigation?.taxonomy?.categories?.some(x=>x.id==='gesso'&&x.enabled===true)===true;
   for(const p of data.products){
    if(!p.code||source.has(p.code))throw Error('Há uma referência repetida. Confirma as fichas antes de editar.');
    source.set(p.code,p);
@@ -46,9 +47,9 @@
    products.push({code:p.code,name:p.name||p.code,material:verified?'Gesso':v[0]||'Por confirmar',confirmed,photo,unavailable});
    reasons.set(p.code,typeof p.reason==='string'?p.reason:'Disponibilidade por confirmar.');
   }
-  const state={revision:JSON.stringify([data.revision.exists,data.revision.stamp,data.revision.ideas,data.navigation,
+  const state={revision:JSON.stringify([data.revision.exists,data.revision.stamp,data.revision.ideas,data.navigation,gesso,
      data.products.map(p=>[p.id,p.code,p.stamp,p.reason,p.category])]),groups:groups(data.revision.ideas),plaster:plaster.sort()};
-  return {state,products,source,data,reason:code=>reasons.get(code)??'Ficha indisponível.'};
+  return {state,products,source,data,canClassifyPlaster:gesso,reason:code=>reasons.get(code)??'Ficha indisponível.'};
  }
  function delta(current,draft){
   if(draft.revision!==current.state.revision)throw conflict();
@@ -170,6 +171,7 @@
   return Object.freeze({
    cloud:true,cards,pending:()=>!!uncertain,
    get products(){return current.products},
+   get canClassifyPlaster(){return current.canClassifyPlaster},
    reason:code=>current.reason(code),load:()=>clone(current.state),
    // Rever é só leitura. Só a escolha explícita do utilizador altera a
    // base, depois de conferir que a versão mostrada ainda é a mais recente.
@@ -203,6 +205,7 @@
    },
    preview:async(draft,id)=>{
     check();delta(current,draft);
+    if(id==='gesso'&&!current.canClassifyPlaster)throw Error('A categoria de gesso está indisponível.');
     const view=await readPublic();
     check();
     const ordered=id==='gesso'?draft.plaster:draft.groups[id];
@@ -211,7 +214,7 @@
      if(current.reason(code))continue;
      const product=current.products.find(p=>p.code===code);
      const matches=view.catalog.products.filter(p=>p.code===code&&p.backoffice_product_id===current.source.get(code)?.id);
-     if(!product||matches.length!==1)continue;
+     if(!product||matches.length!==1||(id==='gesso'&&!product.confirmed))continue;
      const row=matches[0],mode=String(row.personalization?.pricing?.mode||'fixed').toLowerCase();
      const amount=Number(row.price_direct);
      const priceLabel=row.price_validated===false?'Preço a confirmar':mode==='quote'?'Preço sob consulta':
@@ -286,6 +289,8 @@
   return valid;
  }
  function selected(id){
+  E('oe-plaster-open').hidden=!api.canClassifyPlaster;
+  if(id==='gesso'&&!api.canClassifyPlaster){link.hidden=true;return}
   link.href='https://catalogo.artessenciatlier.pt/?ocasiao='+encodeURIComponent(id);
   const label=cards.find(card=>card.id===id)?.name||'Peças em gesso';
   link.setAttribute('aria-label','Abrir a seleção guardada de «'+label+'» noutro separador');
@@ -316,7 +321,8 @@
     if(!session())return;
     editor.applyLatest();
    }
-   editor.setMode(plaster);
+   E('oe-plaster-open').hidden=!api.canClassifyPlaster;
+   editor.setMode(plaster&&api.canClassifyPlaster);
   }catch(err){
    status.textContent=err.message||'Não foi possível confirmar a seleção.';
    status.dataset.state='error';

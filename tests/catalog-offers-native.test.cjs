@@ -13,6 +13,7 @@ test('Integração · um editor na posição original, sem elementos do ensaio',
  for(const id of ['oe-editor','catalogGiftCard','catalogGiftOpen','catalogGiftSave','oe-plaster-open','oe-saved'])
   assert.equal(html.split('id="'+id+'"').length,2,id);
  assert(!html.includes('id="catalogGiftAdd"'));
+ assert(html.includes('id="oe-plaster-open" hidden'));
  assert(html.includes('catalog-navigation-admin-v1.js?rev=ofertas-1'));
  assert(html.includes('catalog-classification-bulk-v192.js?rev=ofertas-1'));
  assert(!/ae_ofertas_ensaio_|offerFixture|id="trialPanel"/.test(html));
@@ -60,7 +61,7 @@ function setup(){
    assert(url.startsWith(cfg.url+'/rest/v1/rpc/'));
    const sources={
     store_public_content_v3:{homepage:{catalogGiftIdeasV1:state.revision.ideas}},
-    store_public_navigation_v1:null,
+    store_public_navigation_v1:state.navigation,
     store_public_catalog_v1:{products:[{code:'SIM-001',backoffice_product_id:'p1',price_validated:false,price_direct:30}]}
    };
    const name=url.split('/').pop();
@@ -70,7 +71,7 @@ function setup(){
  };
  context.window=context;
  vm.runInNewContext(adapter,context);
- return {controls,context,calls,open:()=>el('catalogGiftOpen').onclick(),writes:()=>calls.filter(x=>x.startsWith('artessencia_save')).length};
+ return {controls,context,calls,state,nodes,open:()=>el('catalogGiftOpen').onclick(),writes:()=>calls.filter(x=>x.startsWith('artessencia_save')).length};
 }
 test('Sessão · abrir exige a conta correta e o destino configurado',async()=>{
  for(const denied of [{unlocked:false},{cloudUser:{id:'outro'}},{isolatedPreviewConfig:{}},{localAccountMismatchV1:()=>true}]){
@@ -111,4 +112,27 @@ test('Concorrência · um conflito exige revisão antes de outra gravação',asy
  assert.equal(t.writes(),1);
  const latest=await api.review();await api.adopt(latest);
  assert(!api.pending());assert.equal(t.writes(),1);
+});
+
+test('Gesso · exige categoria ativa e permissão explícita da base, sem bloquear as restantes ocasiões',async()=>{
+ for(const [enabled,capability] of [[false,true],[true,false],[true,undefined],[true,true]]){
+  const t=setup();
+  t.state.navigation={taxonomy:{categories:[{id:'gesso',enabled}]}};
+  t.state.canClassifyPlaster=capability;
+  await t.open();
+  const api=t.controls.api;
+  const expected=enabled&&capability===true;
+  assert.equal(t.nodes['oe-plaster-open'].hidden,!expected);
+  assert.equal(api.products[0].confirmed,expected);
+  if(!expected){
+   const draft=api.load();
+   await assert.rejects(api.preview(draft,'gesso'),/indisponível/);
+   draft.plaster=['SIM-001'];
+   await assert.rejects(api.save(draft),/gesso/);
+   assert.equal(t.writes(),0);
+   draft.plaster=[];draft.groups.obrigado=['SIM-001'];
+   await api.save(draft);
+   assert.equal(t.writes(),1);
+  }
+ }
 });

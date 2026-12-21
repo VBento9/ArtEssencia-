@@ -7,8 +7,16 @@ Os dois ficheiros em `supabase/sql` são propostas de revisão manual, fora das 
 - A consulta privada `artessencia_offers_editor_v1()` fornece fichas, causas de exclusão e a revisão da seleção ao titular autenticado. A função `artessencia_save_offers_v1(p_revision, p_groups, p_plaster, p_navigation)` verifica a revisão, preserva os itens inativos e grava só os cartões alterados. Ambas exigem a identidade do titular e respeitam as políticas de acesso por linha.
 - O filtro de `store_public_content_v3()` passa a devolver apenas a designação, a referência e a indicação de atividade de cada sugestão elegível. O corpo da função existente é ajustado apenas se corresponder à versão de referência. Os restantes campos da página, o identificador da função e os seus privilégios são conservados.
 - A prioridade de uma edição exclusiva decorre da configuração da edição. As janelas de atividade distinguem uma edição futura, em curso ou já terminada. Uma etiqueta sazonal isolada nunca define uma data. A disponibilidade e visibilidade continuam a depender das fichas e do Catálogo.
-- A atribuição de gesso usa a função de classificação existente e a revisão da ficha. Exige material confirmado e a categoria ativa com identificador `gesso`. Sem essa categoria, o ensaio de gravação de uma nova atribuição falha e a transação inteira é revertida. A edição independente de ocasiões funciona mesmo sem uma taxonomia configurada. O SQL não cria categorias nem substitui classificações existentes por dedução.
-- Uma gravação posterior do mesmo conteúdo por outra sessão pode ser indistinguível após perda de resposta. A releitura confirma o estado guardado, sem atribuir autoria.
+- A possibilidade de classificar gesso é calculada em cada leitura do editor. Exige a categoria ativa com identificador `gesso`, a assinatura e a definição conhecidas de `artessencia_save_catalog_classifications_v1` e permissão para a executar. Sem essa capacidade o painel nativo oculta o controlo. Um pedido que inclua uma alteração a gesso é recusado por inteiro antes de escrever. A gravação das oito ocasiões é independente desta capacidade.
+- A instalação não cria categorias, funções de classificação ou atribuições de produtos. Também não substitui os filtros comerciais atuais.
+
+## Compatibilidade verificada em 21 de dezembro de 2026
+
+A consulta técnica em leitura confirmou uma diferença na função de Catálogo face ao primeiro ensaio. A versão de referência atual exclui entradas associadas a fichas de Backoffice inexistentes. O instalador exige essa definição e não a substitui. A função de conteúdo e os restantes contratos obrigatórios foram conferidos separadamente.
+
+Para validar o arranque sem configuração anterior foram ensaiadas a ausência de sugestões, a ausência da estrutura de categorias e a indisponibilidade da função de classificação. A pré-visualização isolada continua a permitir o ensaio de gesso com uma configuração fictícia completa. A sua existência não significa que a atribuição esteja disponível no destino.
+
+Uma gravação posterior do mesmo conteúdo por outra sessão pode ser indistinguível após perda de resposta. A releitura confirma o estado guardado, sem atribuir autoria.
 
 ## Antes de qualquer aplicação futura
 
@@ -23,7 +31,9 @@ Suspender as gravações desta funcionalidade e confirmar a compatibilidade das 
 
 ## Evidência e limites
 
-O comando `node --test tests/catalog-offers-migration.test.cjs` verifica os contratos estáticos, incluindo os corpos das duas funções privadas esperados na reversão. O ensaio adicional em PostgreSQL local com PGlite e dados fictícios validou a instalação, as recusas por divergência, a reversão protegida, a reinstalação e as gravações. Foi possível repetir os doze cenários de regressão na base local. A simulação usa políticas e permissões de teste. A compatibilidade com as políticas em produção e os efeitos de sessões físicas simultâneas continuam por confirmar.
+O comando `node --test tests/catalog-offers-migration.test.cjs` verifica os contratos estáticos, incluindo os corpos das duas funções privadas esperados na reversão. O ensaio adicional em PostgreSQL local com PGlite e dados fictícios validou a instalação, as recusas por divergência, a reversão protegida, a reinstalação e as gravações. Foi possível repetir os doze cenários de regressão na base local. As permissões e as condições de acesso por linha foram consultadas em leitura. Os testes de escrita usaram exclusivamente políticas e sessões fictícias em memória. Falta a confirmação funcional no destino após autorização, incluindo duas sessões físicas simultâneas.
+
+Os ensaios adicionais cobriram a primeira gravação das oito ocasiões, a releitura anónima na ordem pedida, a recusa integral de pedidos mistos, a reversão com preservação das seleções e a reinstalação. Sem a função de classificação, também foram testadas uma categoria ativa e a ausência da linha de definições. Com a função presente, a falta de privilégios, a categoria inativa e uma definição divergente impediram a classificação.
 
 ## Comportamento das compilações
 

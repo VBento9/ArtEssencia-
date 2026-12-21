@@ -11,6 +11,7 @@ module.exports=function assemble(html){
  if(current?.length!==1)throw Error('Editor de ofertas ausente ou ambíguo.');
  const fragment=read('ofertas-editor.html')
    .replace('id="catalogGiftCard"','id="catalogGiftCard" hidden')
+   .replace('id="oe-plaster-open"','id="oe-plaster-open" hidden')
    .replace('class="oe-actions"','class="oe-actions" hidden')
    .replace('Guardar no ensaio','Guardar alterações');
  once(current[0],fragment);
