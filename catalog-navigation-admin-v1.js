@@ -34,12 +34,35 @@ function render(){
 }
 function validated(value){return {taxonomy:api().normalize(value.taxonomy),legacy_rules:Array.isArray(value.legacy_rules)?clone(value.legacy_rules):[]}}
 async function client(){const c=initCloudClient();if(!c||!(cloudUser||await ensureCloudSession()))throw Error('Inicia sessão na Cloud');return c}
-async function load(){
- if(loading||dirty)return;loading=true;
+let groupsOwner=null;
+function isGroupsMode(){return !!groupsOwner&&cloudUser?.id===groupsOwner&&saved===null}
+async function load(forBatch=false){
+ if(loading||dirty){
+  if(forBatch)throw Error('Conclui a edição ou o carregamento das categorias antes de classificar.');
+  return;
+ }
+ loading=true;
+ const owner=cloudUser?.id;
+ let confirmed=false;
+ groupsOwner=null;
  try{const c=await client();const {data,error}=await c.rpc('artessencia_catalog_navigation_admin_v1');if(error)throw error;
+ if(data!==null&&!data?.taxonomy)throw Error('Não foi possível confirmar a estrutura do Catálogo.');
+ if(data===null){
+  // Uma falha numa leitura nunca autoriza o regresso às famílias V191.
+  try{
+   const check=await c.rpc('store_public_navigation_v1');
+   confirmed=!check?.error&&check?.data===null;
+  }catch{confirmed=false}
+  if(forBatch&&!confirmed)throw Error('O Catálogo e o Backoffice não confirmaram a mesma estrutura. Recarrega a lista.');
+ }
+ if(owner&&cloudUser?.id!==owner)throw Error('A conta mudou. Volta a carregar as categorias.');
+ if(dirty)throw Error('Há alterações à estrutura por guardar.');
  saved=data?validated(data):null;draft=saved?clone(saved):{taxonomy:seed().initialTaxonomy(),legacy_rules:seed().initialRules()};
+ if(confirmed)groupsOwner=owner;
  render();refreshEditor();status(saved?'Estrutura sincronizada':'Proposta inicial — ainda não publicada');
- }catch(e){status('Não foi possível carregar a estrutura. '+String(e.message||e));}
+ // O servidor compara o JSON original. A normalização pode reordenar as listas.
+ if(forBatch)return data?clone(data):null;
+ }catch(e){groupsOwner=null;status('Não foi possível carregar a estrutura. '+String(e.message||e));if(forBatch)throw e}
  finally{loading=false}
 }
 async function save(){
@@ -52,6 +75,13 @@ async function save(){
 }
 function options(el,rows,value,placeholder){if(!el)return;el.replaceChildren();const blank=node('option',placeholder);blank.value='';el.append(blank);for(const r of rows){const o=node('option',r.label);o.value=r.id;el.append(o)}el.value=rows.some(r=>r.id===value)?value:''}
 function refreshEditor(){
+ const current=isGroupsMode(),hint=E('prodNavigationHintV1');
+ if(hint)hint.textContent=current?'Os filtros usam a família comercial e a respetiva subcategoria. A estrutura alternativa está inativa.':
+  saved?'A estrutura confirmada define as categorias do Catálogo Digital.':'Atualiza as categorias para confirmar a estrutura do Catálogo.';
+ for(const [id,title] of [['prodCatalogGroupV191','Família comercial'],['prodCatalogSubgroupV191','Subcategoria']]){
+  const label=document.querySelector?.('label[for="'+id+'"]');
+  if(label)label.textContent=title+(current?' do Catálogo Digital':saved?' anterior (compatibilidade)':'');
+ }
  const cat=E('prodNavigationCategoryV1'),sub=E('prodNavigationSubcategoryV1');if(!cat||!sub)return;
  const prior=editorDirty?{category_id:cat.value,subcategory_id:sub.value}:originalAssignment;
  const config=saved?.taxonomy;
@@ -350,6 +380,7 @@ function browseAssignment(p){
  if(!saved)return null;
  return api().publicAssignment(saved.taxonomy,{catalog_navigation:p?.catalogNavigationV1,catalog_group:p?.catalogGroupV191,catalog_subgroup:p?.catalogSubgroupV191},saved.legacy_rules);
 }
-root.ArtEssenciaNavigationAdminV1={load,fill,read,init,browseFamilies,browseAssignment};
+root.ArtEssenciaNavigationAdminV1={load:()=>load(),loadForBatch:()=>load(true),
+ isGroupsMode,batchReady:(groups=false)=>(groups?isGroupsMode():!!saved)&&!dirty&&!loading,fill,read,init,browseFamilies,browseAssignment};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })(window);

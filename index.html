@@ -38,14 +38,14 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 @media(max-width:320px){#cash #receivablesTotalsV19223{grid-template-columns:1fr}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="catalog-classification-bulk-v192.css">
-<script src="catalog-classification-bulk-v192.js" defer></script>
+<link rel="stylesheet" href="catalog-classification-bulk-v192.css?rev=lote191-1">
+<script src="catalog-classification-bulk-v192.js?rev=lote191-1" defer></script>
 <script src="material-margin-impact.js"></script>
 <script src="order-pickup-notice-v1.js"></script>
 <script src="order-pickup-notice-ui-v1.js"></script>
 <script src="catalog-navigation-v1.js"></script>
 <script src="catalog-navigation-seed-v1.js"></script>
-<script src="catalog-navigation-admin-v1.js"></script>
+<script src="catalog-navigation-admin-v1.js?rev=lote191-1"></script>
 <script src="catalog-capacity.js"></script>
 <script src="catalog-capacity-admin.js"></script>
 <link rel="icon" href="icon-192.png">
@@ -7046,6 +7046,57 @@ function pendingProductEditsV19102(){
  }catch(e){return {}}
 }
 function hasPendingProductEditsV19102(){return Object.keys(pendingProductEditsV19102()).length>0}
+// Evitar que uma gravação noutro separador transforme a classificação anterior
+// numa edição local. Uma escolha explícita continua sujeita ao conflito da ficha.
+function reconcileCatalogBatchV191(previousSerialized,editorIntent){
+ if(!previousSerialized||typeof cloudUser==='undefined'||!cloudUser?.id||!Array.isArray(db.products))return;
+ const raw=localStorage.getItem('ae_catalog_confirmed_191_'+cloudUser.id);
+ if(!raw)return;
+ let marks;
+ try{marks=JSON.parse(raw)}catch{return}
+ if(!marks||typeof marks!=='object')return;
+ const shared=JSON.parse(previousSerialized)?.products;
+ if(!Array.isArray(shared))return;
+ const byId=new Map(shared.filter(p=>p?._rid).map(p=>[p._rid,p]));
+ const pending=pendingProductEditsV19102(),updates=[];
+ const modes={groups:['catalogGroupV191','catalogSubgroupV191'],navigation:['catalogNavigationV1']};
+ for(const p of db.products){
+  const m=marks[p?._rid],cached=byId.get(p?._rid);
+  if(!p?._rid||!m||m.code!==p.code||cached?.code!==p.code)continue;
+  let next;
+  for(const [mode,keys] of Object.entries(modes)){
+   const confirmed=m[mode];
+   if(!confirmed||typeof confirmed!=='object')continue;
+   const matches=obj=>keys.every(k=>Object.hasOwn(obj,k)===Object.hasOwn(confirmed,k)&&stableStringify(obj[k])===stableStringify(confirmed[k]));
+   if(!matches(cached)||matches(p))continue;
+   next??={...p};
+   if(editorIntent?.code===p.code&&keys.some(k=>stableStringify(p[k]??'')!==stableStringify(editorIntent.base?.[k]??'')))continue;
+   for(const k of keys){
+    if(Object.hasOwn(cached,k))next[k]=cached[k];else delete next[k];
+   }
+  }
+  if(!next)continue;
+  // Se outro separador já editou esta ficha após o lote, conservar o rascunho.
+  if(pending[p.code]&&!productVersionMatchesV19104(next,cached)){
+   const merged=productMergeV19107(pending[p.code].base??null,next,cached);
+   if(merged.conflicts.length)throw Error('Há uma alteração pendente da mesma ficha noutro separador. Sincroniza primeiro nesse separador.');
+   next=merged.merged;
+  }
+  updates.push({p,next});
+ }
+ for(const {p,next} of updates){
+  for(const key of Object.keys(p))if(!Object.hasOwn(next,key))delete p[key];
+  Object.assign(p,next);
+ }
+}
+function catalogDraftMatchesV191(uid,p){
+ const raw=localStorage.getItem('ae_catalog_confirmed_191_'+uid);
+ if(!raw||!p?._rid)return true;
+ const mark=JSON.parse(raw)?.[p._rid];
+ if(!mark||mark.code!==p.code)return true;
+ const shared=JSON.parse(localStorage.getItem(KEY)||'null')?.products?.find(x=>x?._rid===p._rid);
+ return !!pendingProductEditsV19102()[p.code]&&productVersionMatchesV19104(p,shared);
+}
 function trackLocalProductEditsV19102(beforeJson,editorIntent=null){
  let previous;
  if(!beforeJson){previous={products:[]}} else {
@@ -7077,7 +7128,8 @@ function clearConfirmedProductEditsV19102(confirmedRows){
    const code=String(row?.data?.code||'');
    if(!Object.prototype.hasOwnProperty.call(pending,code))continue;
    const current=(db.products||[]).find(p=>String(p?.code||'')===code);
-   if(current&&stableStringify(current)===stableStringify(row.data))delete pending[code];
+   const durable=typeof cloudUser==='undefined'||!cloudUser?.id||typeof catalogDraftMatchesV191!=='function'||catalogDraftMatchesV191(cloudUser.id,current);
+   if(durable&&current&&stableStringify(current)===stableStringify(row.data))delete pending[code];
    else pending[code]={...pending[code],base:relClone(row.data),recordedAt:new Date().toISOString()};
  }
  if(Object.keys(pending).length)localStorage.setItem(PRODUCT_PENDING_V19102,JSON.stringify(pending));
@@ -7117,8 +7169,9 @@ function save(scope='all',editorIntent=null){
  let persisted=false,hasChanges=false;
  try{
   if(!cloudApplying)relDetectChangedOrders();
-  const serialized=JSON.stringify(db);
   const previousSerializedV19102=localStorage.getItem(KEY);
+  if(!cloudApplying&&typeof reconcileCatalogBatchV191==='function')reconcileCatalogBatchV191(previousSerializedV19102,editorIntent);
+  const serialized=JSON.stringify(db);
   hasChanges=previousSerializedV19102!==serialized;
   if(hasChanges&&!cloudApplying&&typeof trackLocalProductEditsV19102==='function')trackLocalProductEditsV19102(previousSerializedV19102,editorIntent);
   if(hasChanges){
@@ -12882,6 +12935,12 @@ let productEditorOpeningBaseV1=null;
 function productEditorDraftV1(base,current,fields){
  if(!base||!current||String(base.code)!==String(current.code)||(base._rid&&String(base._rid)!==String(current._rid)))throw new Error('A identidade da ficha mudou. A edição não foi guardada.');
  const draft=relClone({...base,...fields,_rid:current._rid||base._rid});
+ // Abrir uma ficha apresenta campos ausentes ou nulos como opções vazias.
+ // Guardar outro detalhe não deve transformar essa representação numa edição.
+ const pair=['catalogGroupV191','catalogSubgroupV191'];
+ if(pair.every(k=>(draft[k]??'')===(base[k]??''))){
+  for(const k of pair){if(Object.hasOwn(base,k))draft[k]=base[k];else delete draft[k]}
+ }
  return productMergeV19107(base,draft,current);
 }
 function productCodeKeyV147(v){return String(v||'').trim().toUpperCase()}
@@ -14384,7 +14443,7 @@ function catalogBrowseFamiliesV1(){return window.ArtEssenciaNavigationAdminV1?.b
 function catalogBrowseAssignmentV1(p){
  const admin=window.ArtEssenciaNavigationAdminV1;
  if(admin?.browseFamilies?.()!==null&&admin?.browseFamilies?.()!==undefined)return admin.browseAssignment(p);
- if(p?.catalogNavigationV1!=null)return null;
+ if(p?.catalogNavigationV1!=null&&!admin?.isGroupsMode?.())return null;
  const f=catalogFamilyV191(p?.catalogGroupV191);
  return f?{category_id:f.id,subcategory_id:f.subs.some(s=>s[0]===p?.catalogSubgroupV191)?p.catalogSubgroupV191:null}:null;
 }
@@ -14393,7 +14452,8 @@ function catalogBreadcrumbV191(p){
  return f?[f.name,f.subs.find(s=>s[0]===a.subcategory_id)?.[1]].filter(Boolean).join(' · '):'';
 }
 function catalogBrowseCardLabelV1(p){
- if(p?.catalogNavigationV1?.category_id&&!window.ArtEssenciaNavigationAdminV1?.browseFamilies?.())return 'Classificação comercial por sincronizar';
+ const admin=window.ArtEssenciaNavigationAdminV1;
+ if(p?.catalogNavigationV1?.category_id&&!admin?.browseFamilies?.()&&!admin?.isGroupsMode?.())return 'Classificação comercial por sincronizar';
  return catalogBreadcrumbV191(p)||'Categoria comercial por definir';
 }
 function updateCatalogSubgroupsV191(preferred){
@@ -14412,7 +14472,8 @@ function fillCatalogEditorV191(p){
  window.ArtEssenciaNavigationAdminV1?.fill(p);
  updateCatalogEditorV191(p?.catalogGroupV191||'');updateCatalogSubgroupsV191(p?.catalogSubgroupV191||'');
  const hint=document.getElementById('catalogClassificationHintV191');
- if(hint)hint.textContent=p?.catalogGroupV191?'Classificação anterior mantida para compatibilidade.':'Sem classificação anterior. Utiliza os novos campos do Catálogo Digital.';
+ if(hint&&window.ArtEssenciaNavigationAdminV1?.isGroupsMode?.())hint.textContent='A família e a subcategoria determinam os filtros atuais do Catálogo Digital.';
+ else if(hint)hint.textContent=window.ArtEssenciaNavigationAdminV1?.browseFamilies?.()?'Classificação anterior mantida para compatibilidade.':'Atualiza as categorias para confirmar os filtros atuais.';
 }
 function catalogFromEditorV191(){
  const id=document.getElementById('prodCatalogGroupV191')?.value||'',sub=document.getElementById('prodCatalogSubgroupV191')?.value||'',family=catalogFamilyV191(id);
@@ -18238,7 +18299,11 @@ function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
  let target=arr.find(x=>x?._rid===row.id);
  if(!target&&cfg.table==='product'&&base.code)target=arr.find(x=>String(x?.code)===String(base.code));
  if(!target&&base.id)target=arr.find(x=>String(x?.id)===String(base.id));
- if(target&&Object.keys(base).every(k=>stableStringify(target[k])===stableStringify(base[k])))return false;
+ // Desfazer uma classificação pode remover uma chave que Object.assign conservaria.
+ const removed=cfg.table==='product'&&target?
+  ['catalogNavigationV1','catalogGroupV191','catalogSubgroupV191'].filter(k=>Object.hasOwn(target,k)&&!Object.hasOwn(base,k)):[];
+ if(target&&!removed.length&&Object.keys(base).every(k=>stableStringify(target[k])===stableStringify(base[k])))return false;
+ for(const k of removed)delete target[k];
   if(target)Object.assign(target,base);
   else arr.push(base);
 
@@ -19140,16 +19205,20 @@ function productMergeV19107(base,local,remote,choices={}){
  const equal=(a,b)=>stableStringify(a)===stableStringify(b);
  const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
  const conflicts=[];
- function walk(b,l,r,path){
+ const pair=['catalogGroupV191','catalogSubgroupV191'];
+ const groups=x=>Object.fromEntries(pair.filter(k=>x&&Object.hasOwn(x,k)).map(k=>[k,x[k]]));
+ function walk(b,l,r,path,atomic=false){
   if(equal(l,r))return relCloneValueV19107(l);
   if(base!==null&&equal(l,b))return relCloneValueV19107(r);
   if(base!==null&&equal(r,b))return relCloneValueV19107(l);
-  if(object(l)&&object(r)&&(object(b)||b===undefined)){
+  if(!atomic&&object(l)&&object(r)&&(object(b)||b===undefined)){
    const out={};
+   // A categoria e a subcategoria de uma escolha têm de vir da mesma versão.
+   if(!path.length)Object.assign(out,walk(groups(b),groups(l),groups(r),pair,true));
    for(const key of new Set([...Object.keys(b||{}),...Object.keys(l),...Object.keys(r)])){
     if(['__proto__','constructor','prototype'].includes(key))continue;
-    if(!path.length&&key==='_rid')continue;
-    const value=walk(b?.[key],l[key],r[key],[...path,key]);
+    if(!path.length&&(key==='_rid'||pair.includes(key)))continue;
+    const value=walk(b?.[key],l[key],r[key],[...path,key],!path.length&&key==='catalogNavigationV1');
     if(value!==undefined)out[key]=value;
    }
    return out;
@@ -19277,6 +19346,11 @@ async function syncPendingProductsIndependentV19104(showToast=false){
      let initial=(db.products||[]).find(p=>String(p?.code||'')===code);
      if(duplicates.has(code)){productSyncStateV19107(code,{status:'conflict',error:'Identidade duplicada na Cloud; nenhuma gravação efetuada'});conflicted++;continue}
      if(!initial){productSyncStateV19107(code,{status:'failed',error:'Produto pendente sem ficha local'});conflicted++;continue}
+     // A fila é comum aos separadores. Não enviar uma cópia anterior ao lote ou ao rascunho.
+     if(typeof catalogDraftMatchesV191==='function'&&!catalogDraftMatchesV191(u.id,initial)){
+       cloudLogMsg('Envio adiado para proteger alterações de '+code+' noutro separador.');
+       conflicted++;continue;
+     }
      const old=byCode.get(code);
      if(old&&initial._rid&&String(initial._rid)!==String(old.id)){
        productSyncStateV19107(code,{status:'conflict',error:'Identidade local diferente da Cloud; nenhuma gravação efetuada'});
@@ -20608,6 +20682,11 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
                : {...d,_rid:r.id,id:d.id||('ORC-'+r.id.slice(0,8)),status:d.status||r.status||'Rascunho',created:d.created||(r.quote_date||todayISO())};
 
          if(target){
+           if(kind==='product'){
+            for(const k of ['catalogNavigationV1','catalogGroupV191','catalogSubgroupV191']){
+             if(!Object.hasOwn(base,k))delete target[k];
+            }
+           }
            Object.assign(target,base)
          }else{
            merged.push(base);
