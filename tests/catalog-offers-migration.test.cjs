@@ -39,28 +39,35 @@ test('Ofertas · aplicar e reverter dependem da versão exata do conteúdo',()=>
   assert(down.includes('drop function '+save+';'));
   assert.doesNotMatch(down,/\b(update |insert into |delete from )/i);
 });
-test('Ofertas · projeção filtrada e alterações limitadas às opções de ofertas e classificação',()=>{
+test('Ofertas · o editor e a projeção pública usam o mesmo filtro, incluindo gesso',()=>{
   const filter=body(up,'extra').split('/* ae_offers_01 */\n')[1].split('\n/* ae_offers_02 */')[0];
   assert(body(up,'editor').includes(filter.slice(0,-1)));
-  for (const k of ['shopVisible','publicReleasePendingV1803','archivedV1803','ae_exclusivos','sp.active and sp.available']){
+  for (const k of ['shopVisible','publicReleasePendingV1803','archivedV1803','ae_exclusivos','sp.active and sp.available',
+    'ae_gesso as materialized','materialType','material_type','materialContainer','material_container',
+    'category_id','subcategory_id','catalogGroupV191','catalogSubgroupV191','o.slug','o.description',
+    'gessos?|gypsum|plaster|estuque','not exists(select from ae_gesso g where g.id=f.id)']){
     assert(filter.includes(k));
   }
+  assert(body(up,'editor').includes("when exists(select from ae_gesso g where g.id=f.id) then 'Peça em gesso oculta.'"));
+  assert(body(up,'filtered').includes("join ae_elegiveis e on e.code=a->>'code'"));
   assert(body(up,'filtered').includes("jsonb_build_object('label',a->>'label','code',e.code,'enabled',true)"));
   const write=body(up,'save');
   assert(write.includes("p_revision is distinct from before_state->'revision'"));
-  assert(write.includes('public.artessencia_save_catalog_classifications_v1(p_navigation,null::jsonb,updates)'));
+  assert(write.includes("if item is null then"));
+  assert(write.includes("x->>'code'=code and x->>'reason'=''"));
+  assert(write.includes('carried:=carried||jsonb_build_array(item)'));
   assert.doesNotMatch(write,/\b(update|insert into|delete from) public\.(?!artessencia_shop_settings\b)/i);
 });
 
-test('Ofertas · a classificação é opcional e um pedido misto inválido é recusado por inteiro',()=>{
+test('Ofertas · o gesso permanece suspenso mesmo com a categoria ativa e a função instalada',()=>{
  const install=body(up,'install'),editorBody=body(up,'editor'),write=body(up,'save');
  assert(install.includes('8770f82544a54f43e04f42223969a836a44095518af295d6146b114caa4ea194'));
- assert(!install.includes('artessencia_save_catalog_classifications_v1'));
- assert(editorBody.includes("to_regprocedure('public.artessencia_save_catalog_classifications_v1(jsonb,jsonb,jsonb)')"));
- assert(editorBody.includes("has_function_privilege(current_user,p.oid,'EXECUTE')"));
- assert(editorBody.includes('bead5050d2dd071cc70d34e4f7ef0e269950362bed648f0ab3677e7253e39c94'));
- assert(editorBody.includes(`'{taxonomy,categories}' @> '[{"id":"gesso","enabled":true}]'`));
- const gate=write.indexOf("jsonb_array_length(p_plaster)>0 and before_state->'canClassifyPlaster' is distinct from 'true'::jsonb");
+ assert(!up.includes('artessencia_save_catalog_classifications_v1'));
+ assert(!install.includes("'public.artessencia_v1_products','UPDATE'"));
+ assert(editorBody.includes("'canClassifyPlaster',false"));
+ assert(write.includes("jsonb_typeof(p_plaster) is distinct from 'array'"));
+ const gate=write.indexOf("if jsonb_array_length(p_plaster)>0");
+ assert.match(write.slice(gate),/^if jsonb_array_length\(p_plaster\)>0\s+then raise exception [^;]*errcode='22023';end if;/);
  assert(gate>0&&gate<write.indexOf('update public.artessencia_shop_settings'));
  assert(gate<write.indexOf('insert into public.artessencia_shop_settings'));
  assert(!/execute\s+format/i.test(write));

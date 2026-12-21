@@ -17,12 +17,12 @@ begin
     and prosecdef and provolatile='s' and not proretset and prorettype='jsonb'::regtype
     and proconfig=array['search_path=""']
     and not proisstrict and not proleakproof and proparallel='u';
- if encode(sha256(convert_to(body,'UTF8')),'hex')<>'5c753a69b39c851167eb074dc7873eb5dbf5e86758656afe7bbaef9045384c14'
+ if encode(sha256(convert_to(body,'UTF8')),'hex')<>'7dab95f9475381cae8ae5f83cf936372b80e37c225db05dfaa60d9e510f3e50b'
  then raise exception 'A definição do conteúdo público mudou. Rever antes de continuar.';end if;
  if not exists(select from pg_proc where oid='public.artessencia_offers_editor_v1()'::regprocedure
-    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='f5c9faf23df0e5ff3717645d5f345075faa6c705bfd8c3441dde16c85312a99c')
+    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='f492c7c50b0b523f6c975d1f5adddab08a25d9b7d827c63f48f313e76c08dead')
  or not exists(select from pg_proc where oid='public.artessencia_save_offers_v1(jsonb,jsonb,jsonb,jsonb)'::regprocedure
-    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='de9b55035223650a9c611c15e4e390e1fdb1fc9c7d68f50176f325275d56c8c9')
+    and not prosecdef and encode(sha256(convert_to(prosrc,'UTF8')),'hex')='ed656edc4f2332f7b3f9d91c6ac923980f64f8f2c99a819179c4c96b1e545127')
  then raise exception 'O editor já foi alterado. Rever a reversão.';end if;
  lock table public.artessencia_shop_settings in share mode;
  select data#>'{homepage,catalogGiftIdeasV1}' into raw_ideas from public.artessencia_shop_settings where

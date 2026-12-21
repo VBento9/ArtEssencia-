@@ -39,7 +39,6 @@ begin
    or not has_table_privilege('authenticated','public.artessencia_shop_settings','UPDATE')
    or not has_table_privilege('authenticated','public.artessencia_shop_settings','INSERT')
    or not has_table_privilege('authenticated','public.artessencia_v1_products','SELECT')
-   or not has_table_privilege('authenticated','public.artessencia_v1_products','UPDATE')
    or not has_table_privilege('authenticated','public.artessencia_shop_special_editions','SELECT')
    or not has_table_privilege('authenticated','public.store_products','SELECT')
    or not has_function_privilege('authenticated','public.artessencia_catalog_navigation_is_owner_v1()','EXECUTE')
@@ -67,7 +66,7 @@ ae_fichas as materialized (
 ),
 ae_online as materialized (
  select sp.code, sp.slug, sp.id, sp.backoffice_product_id,
-        sp.image_url,sp.name, count(*) over (partition by lower(trim(sp.code))) as n
+        sp.image_url,sp.name,sp.description, count(*) over (partition by lower(trim(sp.code))) as n
  from public.store_products sp where sp.active and sp.available
 ),
 ae_exclusivos as (
@@ -81,6 +80,18 @@ ae_exclusivos as (
    then e.data->'products' else '[]'::jsonb end) x
  where e.user_id=(select user_id from owner) and lower(trim(x->>'exclusive')) in ('true','t','yes','y','on','1')
 ),
+-- O gesso continua oculto mesmo que a taxonomia o permita. A regra
+-- inclui fichas antigas sem categoria, sem equiparar resina ou pó de cerâmica.
+ae_gesso as materialized (
+ select distinct f.id from ae_fichas f
+ left join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
+ where concat_ws(' ',f.data->>'name',o.name,o.slug,o.description,
+   f.data#>>'{publicCharacteristics,materialType}',f.data#>>'{publicCharacteristics,material_type}',
+   f.data#>>'{publicCharacteristics,materialContainer}',f.data#>>'{publicCharacteristics,material_container}',
+   f.data#>>'{catalogNavigationV1,category_id}',f.data#>>'{catalogNavigationV1,subcategory_id}',
+   f.data->>'catalogGroupV191',f.data->>'catalogSubgroupV191')
+   ~* '(^|[^[:alnum:]])(gessos?|gypsum|plaster|estuque)([^[:alnum:]]|$)'
+),
 ae_elegiveis as materialized (
  select f.code, f.id, o.image_url from ae_fichas f
  join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
@@ -89,6 +100,7 @@ ae_elegiveis as materialized (
  and coalesce(f.data->>'archivedV1803','false')='false'
  and nullif(trim(o.slug),'') is not null and nullif(trim(f.code),'') is not null
  and (coalesce(f.data->>'name','')||' '||coalesce(o.name,'')) !~* '(^|[^[:alnum:]])teste([^[:alnum:]]|$)'
+ and not exists(select from ae_gesso g where g.id=f.id)
  and not exists(select from ae_online q where q.id<>o.id and o.slug in (q.slug,q.id::text,q.code,q.backoffice_product_id::text))
  and not exists(select from ae_exclusivos e where
         e.id in (f.id::text,o.id::text,o.code) or e.bid=f.id::text or e.code=o.code)
@@ -109,7 +121,7 @@ else jsonb_set((select data->'homepage' from settings),'{catalogGiftIdeasV1}',
     and jsonb_typeof(a->'code')='string' and nullif(trim(a->>'label'),'') is not null
  ),'[]'::jsonb)) end
 /* ae_offers_04 */$filtered$);
- if encode(sha256(convert_to(body,'UTF8')),'hex')<>'5c753a69b39c851167eb074dc7873eb5dbf5e86758656afe7bbaef9045384c14'
+ if encode(sha256(convert_to(body,'UTF8')),'hex')<>'7dab95f9475381cae8ae5f83cf936372b80e37c225db05dfaa60d9e510f3e50b'
  then raise exception 'A transformação da leitura pública não coincide com a versão testada.';end if;
  execute format('create or replace function public.store_public_content_v3()
    returns jsonb language sql stable security definer set search_path to %L as %L', '',body);
@@ -135,7 +147,7 @@ ae_fichas as materialized (
 ),
 ae_online as materialized (
  select sp.code, sp.slug, sp.id, sp.backoffice_product_id,
-        sp.image_url,sp.name, count(*) over (partition by lower(trim(sp.code))) as n
+        sp.image_url,sp.name,sp.description, count(*) over (partition by lower(trim(sp.code))) as n
  from public.store_products sp where sp.active and sp.available
 ),
 ae_exclusivos as (
@@ -149,6 +161,18 @@ ae_exclusivos as (
    then e.data->'products' else '[]'::jsonb end) x
  where e.user_id=(select user_id from owner) and lower(trim(x->>'exclusive')) in ('true','t','yes','y','on','1')
 ),
+-- O gesso continua oculto mesmo que a taxonomia o permita. A regra
+-- inclui fichas antigas sem categoria, sem equiparar resina ou pó de cerâmica.
+ae_gesso as materialized (
+ select distinct f.id from ae_fichas f
+ left join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
+ where concat_ws(' ',f.data->>'name',o.name,o.slug,o.description,
+   f.data#>>'{publicCharacteristics,materialType}',f.data#>>'{publicCharacteristics,material_type}',
+   f.data#>>'{publicCharacteristics,materialContainer}',f.data#>>'{publicCharacteristics,material_container}',
+   f.data#>>'{catalogNavigationV1,category_id}',f.data#>>'{catalogNavigationV1,subcategory_id}',
+   f.data->>'catalogGroupV191',f.data->>'catalogSubgroupV191')
+   ~* '(^|[^[:alnum:]])(gessos?|gypsum|plaster|estuque)([^[:alnum:]]|$)'
+),
 ae_elegiveis as materialized (
  select f.code, f.id, o.image_url from ae_fichas f
  join ae_online o on o.backoffice_product_id::text=f.id::text and o.code=f.code
@@ -157,6 +181,7 @@ ae_elegiveis as materialized (
  and coalesce(f.data->>'archivedV1803','false')='false'
  and nullif(trim(o.slug),'') is not null and nullif(trim(f.code),'') is not null
  and (coalesce(f.data->>'name','')||' '||coalesce(o.name,'')) !~* '(^|[^[:alnum:]])teste([^[:alnum:]]|$)'
+ and not exists(select from ae_gesso g where g.id=f.id)
  and not exists(select from ae_online q where q.id<>o.id and o.slug in (q.slug,q.id::text,q.code,q.backoffice_product_id::text))
  and not exists(select from ae_exclusivos e where
         e.id in (f.id::text,o.id::text,o.code) or e.bid=f.id::text or e.code=o.code)
@@ -168,15 +193,8 @@ ae_elegiveis as materialized (
  'revision',jsonb_build_object('exists',exists(select from conf),'stamp',(select updated_at from conf),
    'ideas',coalesce((select ideas from conf),'[]'::jsonb)),
  'navigation',navigation,
- -- Esta capacidade depende da configuração e da função de classificação.
- -- A ausência de qualquer uma delas não impede a edição das ocasiões.
- 'canClassifyPlaster',coalesce(navigation#>'{taxonomy,categories}' @> '[{"id":"gesso","enabled":true}]'::jsonb,false)
-    and exists(select from pg_proc p
-      where p.oid=to_regprocedure('public.artessencia_save_catalog_classifications_v1(jsonb,jsonb,jsonb)')
-        and not p.prosecdef and not p.proretset and p.prorettype='jsonb'::regtype
-        and p.proconfig=array['search_path=""']
-        and has_function_privilege(current_user,p.oid,'EXECUTE')
-        and encode(sha256(convert_to(p.prosrc,'UTF8')),'hex')='bead5050d2dd071cc70d34e4f7ef0e269950362bed648f0ab3677e7253e39c94'),
+ -- A edição de categorias permanece suspensa, inclusive com suporte prévio.
+ 'canClassifyPlaster',false,
  'products',coalesce((select jsonb_agg(jsonb_build_object(
    'id',f.id,'code',f.code,'name',f.data->>'name','stamp',f.updated_at,
    'category',f.data#>>'{catalogNavigationV1,category_id}',
@@ -184,6 +202,7 @@ ae_elegiveis as materialized (
    'materialAlt',f.data#>'{publicCharacteristics,material_type}',
    'image',e.image_url,'unique',f.n=1,
    'reason',case when f.n<>1 then 'Referência ambígua.'
+    when exists(select from ae_gesso g where g.id=f.id) then 'Peça em gesso oculta.'
     when f.data->>'shopVisible'='false' then 'Oculta no Catálogo Digital.'
     when stage.phase=3 then 'Exclusiva de uma edição em curso.'
     when stage.phase=2 then 'Exclusiva de uma edição futura.'
@@ -208,8 +227,7 @@ declare
  holder uuid:=auth.uid(); before_state jsonb; config jsonb; ideas jsonb;
  label text; normalized text; requested jsonb; entry jsonb; item jsonb; code text;
  carried jsonb; next_list jsonb; old jsonb; inserted boolean; group_label text;
- row_before public.artessencia_v1_products%rowtype; actual jsonb; gesso jsonb;
- after_config jsonb; updates jsonb:='[]'; stamp timestamptz; allowed text[];
+ after_config jsonb; stamp timestamptz; allowed text[];
 begin
  if holder is null or not coalesce(public.artessencia_catalog_navigation_is_owner_v1(),false)
     or not row_security_active('public.artessencia_shop_settings'::regclass)
@@ -217,17 +235,17 @@ begin
  then raise exception 'Sessão não autorizada.' using errcode='42501'; end if;
  if jsonb_typeof(p_groups) is distinct from 'object' or jsonb_typeof(p_plaster) is distinct from 'array'
  then raise exception 'Formato de edição inválido.' using errcode='22023';end if;
- if octet_length(p_groups::text)>100000 or jsonb_array_length(p_plaster)>25 or octet_length(p_plaster::text)>20000
+ -- A assinatura continua compatível. Recusar qualquer pedido de
+ -- classificação, mesmo misto, sem invocar outras funções de escrita.
+ if jsonb_array_length(p_plaster)>0
+ then raise exception 'A classificação de peças em gesso não está disponível.' using errcode='22023';end if;
+ if octet_length(p_groups::text)>100000
  then raise exception 'Pedido de edição inválido.' using errcode='22023'; end if;
  perform pg_catalog.pg_advisory_xact_lock(281207,1);
  select data,updated_at into config,stamp from public.artessencia_shop_settings where user_id=holder for update;
  before_state:=public.artessencia_offers_editor_v1();
- if p_revision is distinct from before_state->'revision' or (jsonb_array_length(p_plaster)>0 and p_navigation is distinct from before_state->'navigation')
- then raise exception 'A seleção ou a categoria mudou.' using errcode='40001'; end if;
- -- Recusar todo o pedido, antes de qualquer escrita, se incluir uma
- -- classificação sem a categoria ativa e a função verificada.
- if jsonb_array_length(p_plaster)>0 and before_state->'canClassifyPlaster' is distinct from 'true'::jsonb
- then raise exception 'A classificação de peças em gesso não está disponível.' using errcode='22023';end if;
+ if p_revision is distinct from before_state->'revision'
+ then raise exception 'A seleção mudou.' using errcode='40001'; end if;
  ideas:=p_revision->'ideas';
  if (p_revision->'exists'='true'::jsonb and jsonb_typeof(config) is distinct from 'object') or jsonb_typeof(ideas) is distinct from 'array' or (config ? 'homepage' and jsonb_typeof(config->'homepage') is distinct from 'object') then
   raise exception 'Confirma o formato das definições.' using errcode='22023'; end if;
@@ -248,6 +266,8 @@ begin
    code:=entry#>>'{}';
    if jsonb_typeof(entry)<>'string' or nullif(trim(code),'') is null then raise exception 'Referência inválida.' using errcode='22023'; end if;
    select t into item from jsonb_array_elements(old) t where t->>'code'=code;
+   -- A edição da ordem não apaga uma associação anterior agora oculta.
+   -- A projeção filtra-a em cada leitura. Qualquer associação nova exige elegibilidade.
    if item is null then
     if not exists(select from jsonb_array_elements(before_state->'products') x where x->>'code'=code and x->>'reason'='')
       then raise exception 'Referência indisponível para esta ocasião.' using errcode='22023'; end if;
@@ -264,27 +284,6 @@ begin
   end loop;
   ideas:=case when inserted then next_list else next_list||carried end;
  end loop;
- for item in select value from jsonb_array_elements(p_plaster) order by value->>'id' loop
-  if jsonb_typeof(item) is distinct from 'object' or (item-'id'-'code'-'stamp'-'assigned')<>'{}'::jsonb
-   or jsonb_typeof(item->'id') is distinct from 'string' or jsonb_typeof(item->'code') is distinct from 'string'
-   or jsonb_typeof(item->'assigned') is distinct from 'boolean' or jsonb_typeof(item->'stamp') is distinct from 'string'
-   then raise exception 'Falta a versão da ficha.' using errcode='22023'; end if;
-  select * into row_before from public.artessencia_v1_products where id=(item->>'id')::uuid and user_id=holder for update;
-  if not found or row_before.updated_at is distinct from (item->>'stamp')::timestamptz
-   or row_before.data->>'code' is distinct from item->>'code' or not exists(
-    select from jsonb_array_elements(before_state->'products') x where x->>'id'=item->>'id' and x->'unique'='true'::jsonb)
-   then raise exception 'A ficha mudou.' using errcode='40001'; end if;
-  gesso:=row_before.data->'publicCharacteristics';actual:=row_before.data->'catalogNavigationV1';
-  if coalesce(lower(trim(gesso->>'materialType')),lower(trim(gesso->>'material_type')),'')<>'gesso'
-   or coalesce(lower(trim(gesso->>'material_type')),'gesso')<>'gesso'
-   or (actual is not null and actual<>'null'::jsonb and actual not in ('{"category_id":"gesso","subcategory_id":null}'::jsonb,'{"category_id":null,"subcategory_id":null}'::jsonb))
-   or coalesce(actual->>'category_id'='gesso',false)=(item->'assigned'='true'::jsonb)
-   then raise exception 'Confirma o material e a categoria existente.' using errcode='22023'; end if;
-  updates:=updates||jsonb_build_array(jsonb_build_object('id',row_before.id,'expected_updated_at',row_before.updated_at,
-   'before',jsonb_build_object('present',row_before.data?'catalogNavigationV1','value',actual),
-   'after',jsonb_build_object('present',item->'assigned','value',case when item->'assigned'='true'::jsonb
-    then '{"category_id":"gesso","subcategory_id":null}'::jsonb else null end)));
- end loop;
  if p_groups<>'{}'::jsonb and ideas is distinct from p_revision->'ideas' then
   config:=coalesce(config,'{}'::jsonb);
   config:=jsonb_set(config,'{homepage}',coalesce(config->'homepage','{}'::jsonb)||jsonb_build_object('catalogGiftIdeasV1',ideas));
@@ -297,10 +296,6 @@ begin
   if not found then raise exception 'As definições mudaram.' using errcode='40001'; end if;
   select data into after_config from public.artessencia_shop_settings where user_id=holder;
   if after_config is distinct from config then raise exception 'As definições não correspondem à edição.' using errcode='23514';end if;
- end if;
- if jsonb_array_length(updates)>0 then
-  if jsonb_array_length(public.artessencia_save_catalog_classifications_v1(p_navigation,null::jsonb,updates)) is distinct from jsonb_array_length(updates)
-  then raise exception 'Classificação por confirmar.' using errcode='40001'; end if;
  end if;
  return public.artessencia_offers_editor_v1();
 end $save$;

@@ -50,7 +50,7 @@
       Object.keys(obj).length === keys.length && keys.every(k => Object.hasOwn(obj,k));
     const expected = api.cards.map(c => (c.group === 'Lembrancinhas' ? 'Lembrancinhas · ' : '') + c.label);
     if (expected.length !== 8 || !exact(data,['titulo','estado','data_catalogo','p_groups']) ||
-        data.titulo !== 'ArtEssencia · Ofertas e ocasiões' || data.estado !== 'proposta privada' ||
+        data.titulo !== 'ArtEssencia · Ofertas e ocasiões' || !['proposta privada','seleção aprovada'].includes(data.estado) ||
         typeof data.data_catalogo !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(data.data_catalogo) ||
         !Number.isFinite(Date.parse(data.data_catalogo)) ||
         new Date(data.data_catalogo).toISOString().slice(0,10) !== data.data_catalogo ||
@@ -81,7 +81,7 @@
     if (issues.length) throw Error('Confirma as referências excluídas antes de voltar a importar. ' +
       issues.slice(0,3).join(', ') + (issues.length > 3 ? ' e mais ' + (issues.length-3) : '') + '.');
     if (!all.length) throw Error('O ficheiro está vazio. Mantive a seleção atual.');
-    return {groups, labels:expected, count:all.length, unique:new Set(all).size, date:data.data_catalogo};
+    return {groups, approved:data.estado === 'seleção aprovada', labels:expected, count:all.length, unique:new Set(all).size, date:data.data_catalogo};
   }
 
   function initGiftIdeas(api) {
@@ -167,7 +167,7 @@
         const saved = clone(await api.review());
         if (!dialog.open) return;
         const proposal = clone(saved);
-        const versions = [{ name:'Peças em gesso', id:'gesso' },
+        const versions = [
           ...api.cards.map(c => ({ name:(c.group === group ? group + ' · ' : '') + c.label, id:c.id }))];
         const fields = [];
         const get = (s,id) => id === 'gesso' ? s.plaster : s.groups[id];
@@ -283,11 +283,21 @@
       edit('Importação anulada.');
       start.focus({preventScroll:true});
     };
-    function inspectProposal(text) {
+    async function inspectProposal(text) {
       if (!available()) return;
       const proposal = readProposal(text,api,base);
-      if (same(proposal.groups,base.groups)) return say('As oito listas já coincidem. Nada a guardar.','ok');
       const original = base;
+      if (proposal.approved) {
+        let matches = false;
+        try { matches = !demo && await api.approved?.(proposal.date,proposal.groups); }
+        catch { throw Error('Não foi possível verificar a seleção aprovada neste navegador.'); }
+        if (!matches) throw Error('O ficheiro não coincide com as oito listas aprovadas. Mantive a seleção atual.');
+        if (original !== base || !available()) return;
+      }
+      if (same(proposal.groups,base.groups)) {
+        return say(proposal.approved ? 'A seleção aprovada já está guardada nas oito ocasiões.' :
+          'As oito listas já coincidem. Nada a guardar.','ok');
+      }
       const dialog = node('dialog'), title = node('h2','Rever as 8 ocasiões');
       dialog.id = 'oe-import-review';
       title.id = 'oe-import-title';
@@ -297,6 +307,7 @@
       body.append(title,node('p',(demo ? 'Ensaio fictício' : proposal.date.split('-').reverse().join('/')) +
         ' · ' + proposal.count + (proposal.count === 1 ? ' sugestão' : ' sugestões') +
         ' · ' + proposal.unique + (proposal.unique === 1 ? ' produto' : ' produtos')));
+      if (proposal.approved) body.append(node('p','Seleção aprovada · referências e ordem confirmadas.'));
       const display = (field,caption,codes) => {
         const area = node('div',undefined,'oe-static');
         area.append(node('strong',caption));
@@ -346,7 +357,7 @@
           imported = clone(draft);
           dialog.close();
           draw();
-          edit('Rascunho preparado para as oito ocasiões.');
+          edit(checked.approved ? 'Seleção aprovada em rascunho.' : 'Rascunho preparado para as oito ocasiões.');
           undo.focus({preventScroll:true});
         } catch {
           if (dialog.open) msg.textContent = 'Não foi possível confirmar a seleção. Cancela e tenta de novo. O rascunho mantém-se.';
@@ -358,8 +369,8 @@
     if (demo || api.live === true) {
       E('catalogGiftFields').querySelector('.oe-fields').before(bar);
       if (demo) {
-        start.onclick = () => {
-          try { inspectProposal(JSON.stringify(api.sampleProposal())); }
+        start.onclick = async () => {
+          try { await inspectProposal(JSON.stringify(api.sampleProposal())); }
           catch (error) { say(error.message,'error'); }
         };
       } else {
@@ -381,7 +392,7 @@
           catch { return say('Não foi possível abrir o ficheiro. Mantive a seleção atual.','error'); }
           finally { reading = false; showImport(); }
           if (base !== original || !available()) return say('A seleção mudou. Volta a verificar o rascunho.','error');
-          try { inspectProposal(text); }
+          try { await inspectProposal(text); }
           catch (error) { say(error.message,'error'); }
         };
       }
@@ -551,6 +562,7 @@
     }
 
     function setMode(plaster) {
+      plaster = !!plaster && !plasterToggle.hidden;
       plasterMode = plaster;
       toggle.setAttribute('aria-pressed', String(!plaster));
       plasterToggle.setAttribute('aria-pressed', String(plaster));

@@ -16,6 +16,15 @@
   return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));
  };
  const conflict=()=>Object.assign(Error('Outra versão já foi gravada.'),{code:'40001'});
+ // Comparação editorial local. Nem o ficheiro nem os códigos constam da compilação.
+ // A aprovação atesta apenas a seleção e a ordem. A validade das fichas é conferida à parte.
+ async function approved(date,selection){
+  const payload=JSON.stringify([date,cards.map(c=>[c.name,selection[c.id]])]);
+  const digest=await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode(payload));
+  return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')===
+    'c833cca8ac01f45c6502572691b067669c77ad91369e5d6026fef102026c5a92';
+ }
+ const plasterText=values=>/(^|[^\p{L}\p{N}])(gessos?|gypsum|plaster|estuque)([^\p{L}\p{N}]|$)/iu.test(values.join(' '));
  function groups(entries) {
   const output=Object.fromEntries(cards.map(c=>[c.id,[]]));
   if(!Array.isArray(entries))throw Error('Falta a seleção de ocasiões.');
@@ -30,47 +39,44 @@
  }
  function snapshot(data,user,base){
   if(data?.owner!==user||!Array.isArray(data.products)||typeof data.revision?.exists!=='boolean')throw Error('Não consegui confirmar a sessão e a lista de produtos.');
-  const source=new Map(),products=[],reasons=new Map(),plaster=[];
-  const gesso=data.canClassifyPlaster===true&&
-    data.navigation?.taxonomy?.categories?.some(x=>x.id==='gesso'&&x.enabled===true)===true;
+  const source=new Map(),products=[],reasons=new Map(),hidden=new Set();
   for(const p of data.products){
    if(!p.code||source.has(p.code))throw Error('Há uma referência repetida. Confirma as fichas antes de editar.');
    source.set(p.code,p);
-   if(p.category==='gesso')plaster.push(p.code);
-   const v=[p.material,p.materialAlt].filter(z=>z!=null);
-   const verified=v.length>0&&v.every(z=>typeof z==='string'&&norm(z)==='gesso');
-   const confirmed=!!gesso&&verified&&p.unique===true&&(!p.category||p.category==='gesso');
+   if(p.reason==='Peça em gesso oculta.'||plasterText([p.category,p.material,p.materialAlt,p.name])){
+    hidden.add(p.code);
+    reasons.set(p.code,'Peça em gesso oculta.');
+    continue;
+   }
    let photo='';
    if(typeof p.image==='string'&&p.image.startsWith(base+'/storage/v1/object/public/artessencia-shop/'))photo=p.image;
-   const unavailable=verified&&!gesso?'A categoria Peças em gesso ainda não está configurada.':
-     verified&&p.category&&p.category!=='gesso'?'A ficha já tem outra categoria.':null;
-   products.push({code:p.code,name:p.name||p.code,material:verified?'Gesso':v[0]||'Por confirmar',
-    materialAlt:p.materialAlt,category:p.category,confirmed,photo,unavailable});
+   products.push({code:p.code,name:p.name||p.code,material:p.material||p.materialAlt||'Por confirmar',
+    materialAlt:p.materialAlt,category:p.category,confirmed:false,photo});
    reasons.set(p.code,typeof p.reason==='string'?p.reason:'Disponibilidade por confirmar.');
   }
-  const state={revision:JSON.stringify([data.revision.exists,data.revision.stamp,data.revision.ideas,data.navigation,gesso,
-     data.products.map(p=>[p.id,p.code,p.stamp,p.reason,p.category])]),groups:groups(data.revision.ideas),plaster:plaster.sort()};
-  return {state,products,source,data,canClassifyPlaster:gesso,reason:code=>reasons.get(code)??'Ficha indisponível.'};
+  const prior=groups(data.revision.ideas),visible={},reserved={};
+  for(const {id} of cards){
+   visible[id]=prior[id].filter(code=>!hidden.has(code));
+   reserved[id]=prior[id].filter(code=>hidden.has(code));
+  }
+  const state={revision:JSON.stringify([data.revision.exists,data.revision.stamp,data.revision.ideas,data.navigation,
+     data.products.map(p=>[p.id,p.code,p.stamp,p.reason,p.category,hidden.has(p.code)])]),groups:visible,plaster:[]};
+  return {state,products,source,data,reserved,canClassifyPlaster:false,reason:code=>reasons.get(code)??'Ficha indisponível.'};
  }
  function delta(current,draft){
   if(draft.revision!==current.state.revision)throw conflict();
-  const updates={},changes=[];
+  if(!same(draft.plaster,[]))throw Error('A categoria de gesso está indisponível.');
+  const updates={};
   for(const c of cards){
    const requested=draft.groups[c.id],before=current.state.groups[c.id];
    if(!same(requested,before)){
     if(!Array.isArray(requested)||new Set(requested).size!==requested.length||
        requested.some(x=>!before.includes(x)&&current.reason(x)))throw Error('Confirma as sugestões desta ocasião.');
-    updates[c.name]=requested;
+    // Ocultar não apaga uma associação anterior, nem permite acrescentá-la noutra lista.
+    updates[c.name]=requested.concat(current.reserved[c.id]);
    }
   }
-  for(const code of new Set([...draft.plaster,...current.state.plaster])){
-   const assigned=draft.plaster.includes(code);
-   if(assigned===current.state.plaster.includes(code))continue;
-   const source=current.source.get(code);
-   if(!current.products.find(x=>x.code===code)?.confirmed||!source.stamp)throw Error('Falta confirmar o gesso ou a versão da ficha.');
-   changes.push({id:source.id,code,stamp:source.stamp,assigned});
-  }
-  return {p_revision:current.data.revision,p_navigation:current.data.navigation,p_groups:updates,p_plaster:changes};
+  return {p_revision:current.data.revision,p_navigation:current.data.navigation,p_groups:updates,p_plaster:[]};
  }
  function sameSelection(state,draft){
   return cards.every(c=>same(state.groups[c.id],draft.groups[c.id]))&&same([...state.plaster].sort(),[...draft.plaster].sort());
@@ -98,11 +104,7 @@
    }
   }
   for(const [code,prior] of base.source){
-   const now=next.source.get(code),edit=change.p_plaster.find(x=>x.code===code);
-   if(!now)return false;
-   if(!edit){if(!same(prior,now))return false;continue}
-   if(!now.stamp||now.stamp===prior.stamp||
-      !same({...prior,stamp:now.stamp,category:edit.assigned?'gesso':null},now))return false;
+   if(!same(prior,next.source.get(code)))return false;
   }
   return true;
  }
@@ -117,7 +119,7 @@
    if(current.reason(p.code))continue;
    const matches=online.filter(r=>r.code===p.code);
    if(matches.length!==1||matches[0].backoffice_product_id!==current.source.get(p.code).id)return false;
-   if((matches[0].catalog_navigation?.category_id==='gesso')!==current.state.plaster.includes(p.code))return false;
+   if(matches[0].catalog_navigation?.category_id==='gesso')return false;
   }
   return true;
  }
@@ -206,16 +208,19 @@
    },
    preview:async(draft,id)=>{
     check();delta(current,draft);
-    if(id==='gesso'&&!current.canClassifyPlaster)throw Error('A categoria de gesso está indisponível.');
+    if(id==='gesso')throw Error('A categoria de gesso está indisponível.');
     const view=await readPublic();
     check();
-    const ordered=id==='gesso'?draft.plaster:draft.groups[id];
+    const ordered=draft.groups[id];
     const items=[],euro=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
     for(const code of ordered){
      if(current.reason(code))continue;
      const product=current.products.find(p=>p.code===code);
      const matches=view.catalog.products.filter(p=>p.code===code&&p.backoffice_product_id===current.source.get(code)?.id);
-     if(!product||matches.length!==1||(id==='gesso'&&!product.confirmed))continue;
+     if(!product||matches.length!==1)continue;
+     const item=matches[0],attrs=item.characteristics;
+     if(plasterText([item.name,item.description,item.slug,item.catalog_group,item.catalog_subgroup,item.catalog_navigation?.category_id,
+       attrs?.materialType,attrs?.material_type,attrs?.materialContainer]))continue;
      const row=matches[0],mode=String(row.personalization?.pricing?.mode||'fixed').toLowerCase();
      const amount=Number(row.price_direct);
      const priceLabel=row.price_validated===false?'Preço a confirmar':mode==='quote'?'Preço sob consulta':
@@ -243,15 +248,13 @@
        if(!expectedWrite(uncertain,latest))throw conflict();
        uncertain.receipt=latest.state.revision;
        base=await confirm(latest);
-       uncertain.reflect?.(base.data.products);
        confirmed=true;
       }
      }
      if(!sameSelection(base.state,draft)){
       draft.revision=base.state.revision;
       const change=delta(base,draft);
-      const reflect=change.p_plaster.length?root.catalogOffersCacheV1({uid,client,items:change.p_plaster}):null;
-      uncertain={base,draft,change,receipt:null,reflect};
+      uncertain={base,draft,change,receipt:null};
       let saved;
       try{saved=await rpc('artessencia_save_offers_v1',change)}
       catch(err){
@@ -261,7 +264,6 @@
       if(!expectedWrite(uncertain,saved))throw conflict();
       uncertain.receipt=saved.state.revision;
       base=await confirm(saved);
-      uncertain.reflect?.(base.data.products);
      }else if(!confirmed)base=await confirm(base);
      current=base;uncertain=null;
      return clone(current.state);
@@ -313,7 +315,7 @@
     owner=uid;
     if(!session())return;
     editor=root.createOffersEditorV1({
-     live:true,cloud:true,cards:api.cards,get products(){return api.products},
+     live:true,cloud:true,approved,cards:api.cards,get products(){return api.products},
      reason:api.reason,review:api.review,adopt:api.adopt,pending:api.pending,active:session,
      load:api.load,save:api.save,preview:api.preview,loading:()=>opening,selected
     });

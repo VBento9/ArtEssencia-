@@ -8,6 +8,13 @@ function startPreview(remote) {
     ...p, photo: 'data:image/webp;base64,' + demo.images[p.photo]
   }));
   const byCode = new Map(products.map(p => [p.code,p]));
+  // O cenário antigo conserva as referências privadas. Não as apresentar ou
+  // apagar ao reorganizar artigos visíveis. A ligação continua a usar só a amostra.
+  const excluded = new Set(products.filter(p=>/gesso|plaster|gypsum|estuque/i.test([p.name,p.material].join(' '))).map(p=>p.code));
+  const display = state => ({
+    revision:state.revision, plaster:[],
+    groups:Object.fromEntries(cards.map(({id})=>[id,state.groups[id].filter(code=>!excluded.has(code))]))
+  });
   const busy = () => el('catalogGiftEditor').getAttribute('aria-busy') === 'true';
   const version = n => { el('editorVersion').textContent = 'Versão ' + n; };
   const link = el('oe-saved');
@@ -45,7 +52,7 @@ function startPreview(remote) {
   const review = async () => check(await remote.fresh());
   const conflict = () => Object.assign(Error('Outra sessão alterou a seleção.'),{code:'40001'});
   const dataOf = x => JSON.stringify([x.plaster, ...cards.map(c => x.groups[c.id])]);
-  const visible = codes => codes.filter(code => !reasons[code]);
+  const visible = codes => codes.filter(code => !excluded.has(code) && !reasons[code]);
   const publicView = d => ({
     plaster:visible(d.plaster),
     groups:Object.fromEntries(cards.map(c => [c.id,visible(d.groups[c.id])]))
@@ -55,7 +62,7 @@ function startPreview(remote) {
     let current;
     try { current = check(await remote.read()); } catch { throw Error(message); }
     if (current.revision > saved.revision) throw conflict();
-    if (current.revision !== saved.revision || dataOf(current) !== dataOf(publicView(saved))) throw Error(message);
+    if (current.revision !== saved.revision || dataOf(display(current)) !== dataOf(publicView(saved))) throw Error(message);
   }
   function accept(state) {
     if (remote) remote.accept(state);
@@ -102,7 +109,7 @@ function startPreview(remote) {
   }
   function selected(id) {
     const card = cards.find(c => c.id === id);
-    if (id !== 'gesso' && !card) throw Error('Esta ocasião não está disponível.');
+    if (!card) throw Error('Esta ocasião não está disponível.');
     selectedId = id;
     link.hidden = !config.target;
     link.removeAttribute('href');
@@ -116,7 +123,8 @@ function startPreview(remote) {
   function preview(draft,id) {
     if (!active()) return;
     const d = check(draft);
-    const items = visible(id === 'gesso' ? d.plaster : d.groups[id]).map(code => {
+    if (!cards.some(card=>card.id===id)) throw Error('Esta ocasião não está disponível.');
+    const items = visible(d.groups[id]).map(code => {
       const {name,photo} = byCode.get(code);
       return {code,name,photo,priceLabel:'Preço a confirmar'};
     });
@@ -127,14 +135,33 @@ function startPreview(remote) {
     version(load().revision);
     el('trialPanel').hidden = false;
     if (!editor) {
+      const restore = async draft => {
+        const previous = load(), d = check(draft);
+        if (d.plaster.length) throw Error('Não é possível alterar categorias.');
+        d.plaster = previous.plaster;
+        for (const {id} of cards) {
+          if (d.groups[id].some(code=>excluded.has(code))) throw Error('Sugestão indisponível.');
+          const old = previous.groups[id];
+          // Guardar outras listas não deve reordenar uma lista intacta.
+          d.groups[id] = JSON.stringify(d.groups[id]) === JSON.stringify(old.filter(code=>!excluded.has(code))) ?
+            old : d.groups[id].concat(old.filter(code=>excluded.has(code)));
+        }
+        return display(await save(d));
+      };
+      const use = async shown => {
+        const previous = await review();
+        if (previous.revision!==shown.revision || dataOf(display(previous))!==dataOf(shown)) throw conflict();
+        return display(await adopt(previous));
+      };
+      el('oe-plaster-open').hidden = true;
       editor = window.createOffersEditorV1({
-        cloud:!!remote, load, save, preview, selected, cards, products, sampleProposal, active,
+        cloud:!!remote, load:()=>display(load()), save:restore, preview, selected, cards, sampleProposal, active,
+        products:products.filter(p=>!excluded.has(p.code)),
         loading:()=>refreshing,
-        reason:code => reasons[code] || '', pending:() => !!uncertain,
-        ...(remote ? {review,adopt} : {})
+        reason:code => excluded.has(code) ? 'Peça oculta.' : reasons[code] || '', pending:() => !!uncertain,
+        ...(remote ? {review:async()=>display(await review()),adopt:use} : {})
       });
       el('catalogGiftOpen').onclick = () => editor.setMode(false);
-      el('oe-plaster-open').onclick = () => editor.setMode(true);
       editor.setMode(false);
     } else editor.applyLatest();
   }

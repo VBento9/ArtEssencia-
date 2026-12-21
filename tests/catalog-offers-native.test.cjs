@@ -24,12 +24,12 @@ test('Integração · um editor na posição original, sem elementos do ensaio',
  assert(build.includes("process.env.VERCEL_GIT_COMMIT_REF === 'main' && process.env.AE_CATALOG_OFFERS_V1 === '1'"));
 });
 
-function setup(){
+function setup(code=adapter){
  const cfg={url:'https://cloud.example.invalid',key:'ficticia'};
  const owner='editor',nodes={},calls=[],controls={};
  const el=id=>nodes[id]??={dataset:{},getAttribute(){},setAttribute(){},querySelector:el};
  const state={owner,revision:{exists:true,stamp:'v1',ideas:[]},navigation:null,products:[
-  {id:'p1',code:'SIM-001',name:'Amostra',stamp:'e1',category:null,material:'Gesso',unique:true,reason:''},
+  {id:'p1',code:'SIM-001',name:'Amostra',stamp:'e1',category:null,material:'Cera',unique:true,reason:''},
   {id:'p2',code:'SIM-002',name:'Oculto',stamp:'e2',category:null,material:'Resina',unique:true,reason:'Inativo'}
  ]};
  const client={
@@ -49,6 +49,7 @@ function setup(){
  };
  const context={
   document:{getElementById:el,addEventListener(){}},addEventListener(){},
+  TextEncoder,crypto:require("node:crypto").webcrypto,
   MutationObserver:class{observe(){}},structuredClone,AbortSignal,
   cloudCfg:()=>cfg,ARTESSENCIA_SUPABASE_V1421:cfg,initCloudClient:()=>client,
   cloudUser:{id:owner},unlocked:true,isolatedPreviewConfig:null,localAccountMismatchV1:()=>false,
@@ -70,7 +71,7 @@ function setup(){
   }
  };
  context.window=context;
- vm.runInNewContext(adapter,context);
+ vm.runInNewContext(code,context);
  return {controls,context,calls,state,nodes,open:()=>el('catalogGiftOpen').onclick(),writes:()=>calls.filter(x=>x.startsWith('artessencia_save')).length};
 }
 test('Sessão · abrir exige a conta correta e o destino configurado',async()=>{
@@ -114,27 +115,44 @@ test('Concorrência · um conflito exige revisão antes de outra gravação',asy
  assert(!api.pending());assert.equal(t.writes(),1);
 });
 
-test('Gesso · exige categoria ativa e permissão explícita da base, sem bloquear as restantes ocasiões',async()=>{
+test('Gesso · oculto com ou sem taxonomia e sem alterar associações anteriores',async()=>{
  for(const [enabled,capability] of [[false,true],[true,false],[true,undefined],[true,true]]){
   const t=setup();
   t.state.navigation={taxonomy:{categories:[{id:'gesso',enabled}]}};
   t.state.canClassifyPlaster=capability;
+  t.state.products.push({id:'p3',code:'SIM-003',name:'Antiga',stamp:'e3',category:null,materialAlt:'Gesso',unique:true,reason:''});
+  t.state.revision.ideas=[{label:'Casa nova',code:'SIM-003',enabled:true}];
   await t.open();
-  const api=t.controls.api;
-  const expected=enabled&&capability===true;
-  assert.equal(t.nodes['oe-plaster-open'].hidden,!expected);
-  assert.equal(api.products[0].confirmed,expected);
-  if(!expected){
-   const draft=api.load();
-   await assert.rejects(api.preview(draft,'gesso'),/indisponível/);
-   draft.plaster=['SIM-001'];
-   await assert.rejects(api.save(draft),/gesso/);
-   assert.equal(t.writes(),0);
-   draft.plaster=[];draft.groups.obrigado=['SIM-001'];
-   await api.save(draft);
-   assert.equal(t.writes(),1);
-  }
+  const api=t.controls.api,draft=api.load();
+  assert(t.nodes['oe-plaster-open'].hidden);
+  assert(!api.products.some(p=>p.code==='SIM-003'));
+  assert.equal(draft.groups.casa.length,0);
+  await assert.rejects(api.preview(draft,'gesso'),/indisponível/);
+  draft.plaster=['SIM-003'];
+  await assert.rejects(api.save(draft),/gesso/);
+  draft.plaster=[];draft.groups.obrigado=['SIM-003'];
+  await assert.rejects(api.save(draft),/sugestões/);
+  assert.equal(t.writes(),0);
  }
+});
+test('Aprovação · oito listas fictícias, ordem, referência e data',async()=>{
+ const cards=require('../scripts/ofertas-ensaio/amostra.json').cards;
+ const ids=cards.map(c=>c.id);
+ const mock=Object.fromEntries(ids.map((id,i)=>[id,['TST-'+i,'TST-'+(i+8)]]));
+ const date='2026-12-21';
+ const body=JSON.stringify([date,cards.map(c=>[(c.group==='Lembrancinhas'?'Lembrancinhas · ':'')+c.label,mock[c.id]])]);
+ const digest=require('node:crypto').createHash('sha256').update(body).digest('hex');
+ const t=setup(adapter.replace(/'[0-9a-f]{64}'/,"'"+digest+"'"));
+ await t.open();
+ const approved=t.controls.api.approved;
+ assert(await approved(date,mock));
+ assert(!await approved('2026-12-20',mock));
+ mock.casa.reverse();
+ assert(!await approved(date,mock));
+ mock.casa.reverse();
+ mock.aniversario[0]='OUTRA';
+ assert(!await approved(date,mock));
+ assert.equal(t.writes(),0);
 });
 
 test('Instalação · a cache do editor contém as duas revisões antes da primeira abertura',async()=>{

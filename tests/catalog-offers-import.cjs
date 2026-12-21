@@ -15,7 +15,7 @@ const cards=[
  ['lembranca-aniversario','Aniversário'],['empresas','Empresas']
 ].map(([id,label],i)=>({id,label,group:i<3?'Ofertas e ocasiões':'Lembrancinhas',name:(i<3?'':'Lembrancinhas · ')+label}));
 const ref=i=>'TST-'+String(i).padStart(4,'0');
-const lists=[[1,2,3,4],[8,7,5,6],[12,11,10,9],[13,14,15],[16,17,18],[14,12,13],[15,11,9],[18,2,4]].map(g=>g.map(ref));
+const lists=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15],[15,16,17],[14,1,13],[16,17,18],[18,2,3]].map(g=>g.map(ref));
 const groups=Object.fromEntries(cards.map((c,i)=>[c.id,lists[i]]));
 const file={titulo:'ArtEssencia · Ofertas e ocasiões',estado:'proposta privada',data_catalogo:'2026-12-21',
  p_groups:Object.fromEntries(cards.map((c,i)=>[c.name,lists[i]]).reverse())};
@@ -36,10 +36,11 @@ async function exercise(browser,width){
  const boot=async()=>{
   await p.setContent(html);
   await p.evaluate(({cards,products,initial})=>{
-   const state=window.qa={saved:initial,previews:[],writes:[],current:structuredClone(initial)};
+   const state=window.qa={saved:initial,previews:[],writes:[],current:structuredClone(initial),matches:false};
    const copy=structuredClone;
    state.editor=window.createOffersEditorV1({
     cards,products,live:true,cloud:true,loading:()=>false,pending:()=>false,active:()=>true,
+    approved:async()=>state.matches,
     reason:code=>code==='TST-0019'?'Indisponível.':products.some(p=>p.code===code)?'':'Ficha indisponível.',
     load:()=>copy(state.current),review:async()=>copy(state.saved),adopt:async s=>copy(s),
     preview:async(d,id)=>state.previews.push({d,id}),
@@ -82,6 +83,7 @@ async function exercise(browser,width){
   assert(await p.isDisabled('#catalogGiftSave'));
   await clean();
   const invalid=[
+   ['aprovação sem confirmação',a=>a.estado='seleção aprovada'],
    ['incompleto',a=>delete a.p_groups['Lembrancinhas · Empresas']],
    ['repetido',a=>a.p_groups['Lembrancinhas · Empresas'].push(ref(18))],
    ['desconhecido',a=>a.p_groups['Lembrancinhas · Empresas'].push(ref(9999))],
@@ -127,6 +129,13 @@ async function exercise(browser,width){
   await p.evaluate(()=>qa.saved.revision='sessao-1');
   await clean();
   await boot();
+  await p.evaluate(()=>qa.matches=true);
+  await send({...file,estado:'seleção aprovada'});
+  await p.waitForSelector('#oe-import-review[open] #oe-import-apply:enabled');
+  assert.match(await p.innerText('#oe-import-review'),/Seleção aprovada/);
+  await p.click('#oe-import-cancel');
+  assert.deepEqual((await preview()).d,initial);
+  await clean();
   await open();await p.click('#oe-import-apply');
   await p.waitForSelector('#oe-import-undo:enabled');
   assert.deepEqual((await preview()).d.groups,groups);
@@ -149,7 +158,7 @@ async function exercise(browser,width){
    await layout();
   }
   await p.click('#catalogGiftRows [data-action=down]:enabled');
-  expected.groups.empresas=[ref(2),ref(18),ref(4)];
+  expected.groups.empresas=[ref(2),ref(18),ref(3)];
   assert(await p.isHidden('#oe-import')||await p.isDisabled('#oe-import'));
   assert.deepEqual((await preview()).d,expected);
   await p.click('#catalogGiftRows [data-action=remove]');

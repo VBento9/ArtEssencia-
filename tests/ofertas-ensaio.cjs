@@ -129,8 +129,8 @@ async function verify(browser, width, linked) {
     await p.waitForSelector('#oe-card');
     assert(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1));
     await links('obrigado');
-    assert.equal((await list()).length,9);
-    assert.equal(await p.locator('#catalogGiftRows li.oe-blocked').count(),3);
+    assert.equal((await list()).length,8);
+    assert.equal(await p.locator('#catalogGiftRows li.oe-blocked').count(),2);
     // O ensaio oferece um exemplo interno, sem seletor de ficheiros.
     assert.equal(await p.locator('input[type=file]').count(),0);
     await click('#oe-import');
@@ -140,25 +140,26 @@ async function verify(browser, width, linked) {
     await click('#oe-import-apply'); await p.waitForSelector('#oe-import-undo');
     assert.deepEqual(await list(),['SIM-001','SIM-003','SIM-004','SIM-005']);
     await click('#oe-import-undo');
-    assert.equal((await list()).length,9);
-    assert.equal(await p.locator('#catalogGiftRows li.oe-blocked').count(),3);
+    assert.equal((await list()).length,8);
+    assert.equal(await p.locator('#catalogGiftRows li.oe-blocked').count(),2);
     assert(await p.isDisabled('#catalogGiftSave'));
     assert.equal(writes(),0);
     await click('#oe-preview'); await p.waitForSelector('#oe-draft');
     assert.equal(await p.locator('#oe-draft li:visible').count(),4);
     await click('#oe-draft>button');
-    assert.equal(await p.locator('#oe-draft li:visible').count(),9);
+    assert.equal(await p.locator('#oe-draft li:visible').count(),8);
     await click('#oe-return');
     await p.selectOption('#oe-card','lembrancinhas');
     await p.selectOption('#oe-occasion','empresas'); await links('empresas');
     await click('#oe-preview'); await p.waitForSelector('#oe-draft');
     assert((await p.innerText('#oe-draft')).includes('Pedir orçamento'));
     await click('#oe-return');
-    await click('#oe-plaster-open'); await links('gesso');
-    await click('#oe-plaster-list [data-code=SIM-010] button');
+    assert(await p.isHidden('#oe-plaster-open'));
+    await p.selectOption('#oe-occasion','batizado');
     await click('#oe-preview'); await p.waitForSelector('#oe-draft');
-    assert.equal(await p.locator('#oe-draft li').count(),1);
-    await click('#oe-return'); await click('#catalogGiftOpen');
+    assert((await p.innerText('#oe-draft')).includes('Pedir orçamento'));
+    await click('#oe-return');
+    assert.equal(await p.locator('#oe-editor [data-code="SIM-007"],#oe-editor [data-code="SIM-010"],#oe-editor [data-code="SIM-013"]').count(),0);
     await p.selectOption('#oe-card','casa'); await links('casa');
     await p.fill('#oe-search','SIM-001'); await click('#oe-results [data-code=SIM-001] button');
     await click('#catalogGiftRows [data-code=SIM-001] [data-action=up]');
@@ -177,6 +178,9 @@ async function verify(browser, width, linked) {
     if (linked) {
       assert.equal(writes(),1);
       assert.deepEqual(db.groups.casa,['SIM-001','SIM-006']);
+      assert.deepEqual(db.groups.obrigado,sample.initial.groups.obrigado);
+      assert.deepEqual(db.groups.batizado,sample.initial.groups.batizado);
+      assert.deepEqual(db.plaster,sample.initial.plaster);
       db.revision++; db.groups.casa = ['SIM-004'];
       await click('#catalogGiftRows [data-code=SIM-006] [data-action=remove]');
       await click('#catalogGiftSave'); await p.waitForSelector('#oe-compare');
