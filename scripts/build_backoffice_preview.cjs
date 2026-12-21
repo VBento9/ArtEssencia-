@@ -142,6 +142,10 @@ for (const directory of ['.', 'security', 'promotions']) {
     fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
   }
 }
+if (useOffersV1) {
+  const worker = fs.readFileSync('public/sw.js','utf8');
+  fs.writeFileSync('public/sw.js',require('./ofertas-integracao.cjs').worker(worker));
+}
 // For the authorised isolated promotion preview, serve the pinned browser SDK
 // from the same origin. npm verifies the package integrity during npm pack.
 // Keep the official production artifact and other previews unchanged.

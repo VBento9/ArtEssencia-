@@ -136,3 +136,37 @@ test('Gesso · exige categoria ativa e permissão explícita da base, sem bloque
   }
  }
 });
+
+test('Instalação · a cache do editor contém as duas revisões antes da primeira abertura',async()=>{
+ const original=read('sw.js'),source=assemble.worker(original);
+ const html=assemble(read('index.html'));
+ const scripts=html.match(/(?:catalog-navigation-admin-v1|catalog-classification-bulk-v192)\.js\?rev=ofertas-1/g);
+ assert.equal(scripts.length,2);
+ const origin='https://app.example.invalid',events={},keys=new Set(),names=new Set();
+ const url=r=>new URL(typeof r==='string'?r:r.url,origin).href;
+ const cache={
+  addAll:async paths=>paths.forEach(p=>keys.add(url(p))),
+  match:async r=>keys.has(url(r))?new Response('local'):undefined
+ };
+ const env={
+  self:{location:{origin},skipWaiting(){},addEventListener:(name,fn)=>{events[name]=fn}},
+  URL,Response,caches:{open:async name=>{names.add(name);return cache}},
+  fetch:async()=>{throw Error('Sem rede')}
+ };
+ vm.runInNewContext(source,env);
+ let task;
+ events.install({waitUntil:p=>{task=p}});
+ await task;
+ for(const file of scripts){
+  assert(keys.has(url(file)));
+  const response=await new Promise(resolve=>events.fetch({
+   request:{mode:'cors',method:'GET',url:url(file)},respondWith:resolve
+  }));
+  assert.equal(await response.text(),'local');
+ }
+ assert.deepEqual([...names],[original.match(/const CACHE='([^']+)'/)[1]+'-ofertas-1']);
+ assert.equal(read('sw.js'),original);
+ assert.throws(()=>assemble.worker(source));
+ assert.throws(()=>assemble.worker(original.replace('catalog-navigation-admin-v1.js','inexistente.js')));
+ assert(read('scripts/build_backoffice_preview.cjs').includes("require('./ofertas-integracao.cjs').worker(worker)"));
+});
