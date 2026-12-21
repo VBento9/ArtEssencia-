@@ -23,9 +23,26 @@ scheduleCloudPushV1860=()=>{};
  }
  await page.setViewportSize({width:800,height:1100});
  await page.locator('#reportPeriodModeV1927').selectOption('year');await page.locator('#reportYearV1927').fill('2024');await page.getByRole('button',{name:'Aplicar período',exact:true}).click();assert.equal(await page.evaluate(()=>reportPeriodData().d.total),200);
- assert.ok((await page.evaluate(()=>makeManagementPDF().text())).includes('Periodo: 2024'));
+ assert.ok((await page.evaluate(()=>makeManagementPDF().text())).includes('01/01/2024 a 31/12/2024'));
  await page.locator('#reportPeriodModeV1927').selectOption('custom');await page.locator('#reportStartV1927').fill('2024-12-31');await page.locator('#reportEndV1927').fill('2025-01-01');await page.getByRole('button',{name:'Aplicar período',exact:true}).click();assert.equal(await page.evaluate(()=>reportPeriodData().d.total),200);
- const pdf=await page.evaluate(()=>makeManagementPDF().text());assert.ok(pdf.includes('2024-12-31 a 2025-01-01'));assert.ok(pdf.includes('NEXT'));assert.ok(!pdf.includes('LEAP'));
+ const pdf=await page.evaluate(()=>makeManagementPDF().text());assert.ok(pdf.includes('31/12/2024 a 01/01/2025'));assert.ok(pdf.includes('NEXT'));assert.ok(!pdf.includes('LEAP'));
+ // Capture the preview blob before the browser opens its internal PDF viewer.
+ await page.evaluate(()=>{
+   const original=window.open;
+   window.open=(url,target)=>{
+     window.open=original;
+     if(target!=='_blank'||!url.startsWith('blob:'))throw Error('Invalid PDF preview');
+     window.previewText=fetch(url).then(response=>response.text());
+     return null;
+   };
+ });
+ await page.locator('#reports button[onclick="previewManagementReport()"]').click();
+ assert.equal(await page.evaluate(()=>window.previewText),pdf);
+ const downloadPromise=page.waitForEvent('download');
+ await page.locator('#reports button[onclick="exportManagementPDF()"]').click();
+ const download=await downloadPromise;
+ assert.equal(download.suggestedFilename(),'ArtEssencia_Relatorio_2024-12-31 a 2025-01-01.pdf');
+ assert.equal(require('node:fs').readFileSync(await download.path(),'utf8'),pdf);
  await page.locator('#reportStartV1927').fill('2025-02-01');await page.getByRole('button',{name:'Aplicar período',exact:true}).click();assert.ok(await page.locator('#reportPeriodErrorV1927').isVisible());assert.equal(await page.evaluate(()=>reportPeriodData().pref),'2024-12-31 a 2025-01-01');
  await page.locator('#reportStartV1927').fill('2024-12-31');
  assert.equal(await page.locator('#reportPeriodErrorV1927').isVisible(),false);
@@ -37,7 +54,7 @@ scheduleCloudPushV1860=()=>{};
  await page.getByRole('tab',{name:'Produtos',exact:true}).click();assert.equal(await page.locator('#costProductsBody tr').count(),10);assert.equal(await page.locator('#costPanelproducts th:visible').count(),5);
  await page.locator('#costNextproducts').click();assert.match(await page.locator('#costProductsBody tr').first().innerText(),/Produto 10/);
  await page.locator('#costSearchproducts').fill('P036');assert.equal(await page.locator('#costProductsBody tr').count(),1);assert.match(await page.locator('#costProductsBody').innerText(),/Produto 36/);
- await page.getByLabel('Ver composição do custo e preços da Loja').check();assert.equal(await page.locator('#costPanelproducts th:visible').count(),13);
+ await page.getByLabel('Ver composição do custo',{exact:true}).check();assert.equal(await page.locator('#costPanelproducts th:visible').count(),11);
  await page.getByRole('tab',{name:'Matérias-primas',exact:true}).click();await page.locator('#costSearchmaterials').fill('materia 36');assert.match(await page.locator('#costMaterialsBody').innerText(),/Matéria 36/);assert.equal(await page.locator('#costMaterialsBody tr').count(),1);
  await page.locator('#costSearchmaterials').fill('zzzz');assert.match(await page.locator('#costMaterialsBody').innerText(),/Sem resultados/);
  await page.getByRole('tab',{name:'Embalagens',exact:true}).click();await page.locator('#costSizepackaging').selectOption('20');assert.equal(await page.locator('#costPackagingBody tr').count(),20);await page.locator('#costNextpackaging').click();assert.equal(await page.locator('#costPackagingBody tr').count(),3);

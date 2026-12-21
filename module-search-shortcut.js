@@ -7,58 +7,14 @@
   if(location.pathname.match(/^\/conta\/?$/)||document.getElementById('commercialHub'))return;
   const nav=document.getElementById('nav'),anchor=document.getElementById('catalogDigital');
   if(!nav||!anchor||typeof go!=='function'||typeof pages==='undefined'||!Array.isArray(pages))return;
-  const routes=[
-   ['catalogDigital','Catálogo Digital','Estado público, aparência e configuração.'],
-   ['publication','Publicação','Rever produtos e a respetiva visibilidade.'],
-   ['specialEditions','Edições Especiais','Coleções e ocasiões sazonais.'],
-   ['homepage','Homepage pública','Conteúdo permanente dos canais públicos.'],
-   ['visualCatalogs','Catálogos Visuais','Criar e gerir documentos visuais.'],
-   ['catalogs','Catálogos PDF','Gerir os catálogos imprimíveis.'],
-   ['delivery','Entregas e capacidade','Preparar as entregas da futura Loja.'],
-   ['legal','Informação legal pública','Informação de conformidade dos canais.']
-  ];
-  const entries=routes.map(([id,label,description])=>({id,label,description,screen:document.getElementById(id),button:nav.querySelector('button[data-page="'+id+'"]')}));
-  if(entries.some(entry=>!entry.screen||!entry.button))return;
+  const routes=['publication','homepage','specialEditions'];
+  if(routes.some(id=>!document.getElementById(id)||!nav.querySelector('button[data-page="'+id+'"]')))return;
   const make=(tag,cls,value)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(value)el.textContent=value;return el};
   const action=(id,label)=>{const b=make('button','btn',label);b.type='button';b.addEventListener('click',()=>go(id));return b};
-  const hub=make('section','screen');hub.id='commercialHub';
-  const hero=make('div','catalog-center-hero'),intro=make('div');
-  intro.append(make('div','dashboard-kicker','GESTÃO COMERCIAL'),make('h2','','Catálogo & Loja'),make('p','','Gerir os canais públicos num único local. A disponibilidade do Catálogo e da Loja continua independente.'));
-  hero.append(intro);hub.append(hero);
-  // A read-only view of the existing Cloud states. Never infer availability
-  // from unsaved form values or write a public-channel status here.
-  const statusCard=make('section','card'),statusGrid=make('div','form-grid');
-  statusCard.append(make('div','section-title','Disponibilidade dos canais'),make('p','muted','Estados confirmados pela Cloud. A consulta não abre a Loja nem altera formulários.'),statusGrid);
-  const channelStates=[['catalog','Catálogo Digital','catalogDigital'],['store','Loja Online','delivery']].map(([channel,label,route])=>{
-   const item=make('div','card'),value=make('p','muted','Por consultar');
-   value.setAttribute('role','status');value.dataset.channelStatus=channel;
-   item.append(make('h3','',label),value,action(route,'Gerir '+label));
-   statusGrid.append(item);
-   return {channel,value};
-  });
-  const refreshStatus=make('button','btn','Consultar estados na Cloud');
-  refreshStatus.type='button';
-  refreshStatus.addEventListener('click',async()=>{
-   if(refreshStatus.disabled)return;
-   refreshStatus.disabled=true;
-   for(const {value} of channelStates)value.textContent='A consultar…';
-   try{
-    const client=typeof initCloudClient==='function'?initCloudClient():null;
-    const user=typeof cloudUser!=='undefined'&&cloudUser?cloudUser:typeof ensureCloudSession==='function'?await ensureCloudSession():null;
-    if(!client||!user)throw Error('Cloud indisponível');
-    await Promise.all(channelStates.map(async({channel,value})=>{
-     try{
-      const {data,error}=await client.rpc('artessencia_public_channel_status_admin_v1',{p_channel:channel});
-      if(error)throw error;
-      const labels={open:'Aberto',updating:'Em atualização',closed:'Fechado'};
-      const mode=data?.mode;
-      value.textContent=Object.prototype.hasOwnProperty.call(labels,mode)?labels[mode]+' · confirmado pela Cloud':'Estado não confirmado';
-     }catch(e){value.textContent='Estado não confirmado';}
-    }));
-   }catch(e){for(const {value} of channelStates)value.textContent='Estado não confirmado';}
-   finally{refreshStatus.disabled=false;}
-  });
-  statusCard.append(refreshStatus);hub.append(statusCard);
+  // Os diagnósticos existentes ficam junto dos controlos do Catálogo.
+  // O antigo atalho de gestão da Loja encaminhava apenas para Entregas.
+  const hub=make('details','card ae-catalog-checks');hub.id='commercialHub';
+  hub.append(make('summary','','Verificações e organização do Catálogo'));
   // Reuse the canonical publication reconciliation. Do not recalculate
   // visibility, seasonal rules or product readiness in a second module.
   const publicationTitle=document.getElementById('publicationSyncTitleV1812');
@@ -79,8 +35,8 @@
     }catch(error){result.textContent='Estado não confirmado';detail.textContent='Não foi possível verificar a publicação.';}
     finally{verify.disabled=false;}
    });
-   controls.append(verify,action('publication','Rever produtos'),action('commercialCalendar','Planear coleções'),action('specialEditions','Gerir edições'),action('homepage','Gerir homepage'));
-   overview.append(headline,make('p','muted','Consulta o diagnóstico do Centro de Publicação. Nenhum produto ou coleção é publicado por esta ação.'),result,detail,controls);
+   controls.append(verify,action('publication','Consultar publicação'));
+   overview.append(headline,make('p','muted','Compara os dados sem mudar a visibilidade dos produtos.'),result,detail,controls);
    overview.id='commercialPublicationOverview';
    hub.append(overview);
   }
@@ -118,19 +74,11 @@
    collections.append(make('div','section-title','Planeamento de coleções'),make('p','muted','Consulta o planeamento guardado. Uma edição a decorrer não implica visibilidade pública.'),summary,controls,list);
    hub.append(collections);
   }
-  const card=make('section','card'),grid=make('div','form-grid');
-  card.append(make('div','section-title','Canais públicos'),grid);
-  for(const entry of entries){
-   const item=make('div','card');
-   item.append(make('h3','',entry.label),make('p','muted',entry.description),action(entry.id,'Abrir '+entry.label));
-   grid.append(item);
-  }
-  hub.append(card);
   // One canonical editor per configuration. These shortcuts open the existing
   // controls rather than cloning inputs, saving settings or copying data.
   const shortcuts=[
    ['catalogFamiliesCardV1823','Famílias públicas','Organizar os filtros e famílias sem modificar as categorias técnicas.'],
-   ['catalogAppearanceCardV1864','Aparência do Catálogo','Personalizar o fundo geral, independentemente da homepage.']
+   ['catalogAppearanceCardV1864','Aparência do Catálogo','Personalizar o fundo geral, independentemente da página inicial.']
   ].filter(([id])=>document.getElementById(id));
   if(shortcuts.length){
    const config=make('section','card'),configGrid=make('div','form-grid');
@@ -149,62 +97,13 @@
    }
    hub.append(config);
   }
-  const related=make('section','card'),buttons=make('div','btnrow');
-  related.append(make('div','section-title','Módulos relacionados'),buttons);
-  for(const [id,label] of [['products','Produtos'],['orders','Encomendas'],['commercialCalendar','Calendário Comercial']]){
-   if(document.getElementById(id))buttons.append(action(id,label));
-  }
-  hub.append(related);
-  anchor.before(hub);
-  pages.push(['commercialHub','Catálogo & Loja']);
-  // Move original buttons rather than cloning them: all direct routes still work.
-  const sourceGroups=new Set(entries.map(entry=>entry.button.closest('details')).filter(Boolean));
-  const group=make('details','ae-ux-nav-group'),summary=make('summary','','Catálogo & Loja');
-  const navButton=make('button');navButton.type='button';navButton.dataset.page='commercialHub';
-  navButton.append(make('span','nav-icon','🌐'),make('span','nav-label','Catálogo & Loja'),make('span','nav-active-dot'));
-  navButton.addEventListener('click',()=>go('commercialHub'));
-  group.append(summary,navButton);
-  const firstGroup=entries[0].button.closest('details');
-  if(firstGroup)firstGroup.after(group);else nav.append(group);
-  for(const entry of entries){
-   group.append(entry.button);
+  const gifts=document.getElementById('catalogGiftCard');
+  if(gifts)gifts.after(hub);else anchor.append(hub);
+  for(const id of routes){
    const back=make('div','btnrow');
-   back.append(action('commercialHub','‹ Catálogo & Loja'));
-   entry.screen.prepend(back);
+   back.append(action('catalogDigital','‹ Catálogo Digital'));
+   document.getElementById(id).prepend(back);
   }
-  for(const old of sourceGroups)if(!old.querySelector('button[data-page]'))old.remove();
-  // The existing mobile picker captures its destinations before this script runs.
-  // Extend its results after the original render, without changing its layout.
-  const quickbar=document.querySelector('.ae-ux-quickbar');
-  const panel=document.querySelector('.ae-ux-module-panel');
-  const search=panel?.querySelector('input'),list=panel?.querySelector('.ae-ux-module-list');
-  const close=panel?.querySelector('[data-close]');
-  if(quickbar&&search&&list&&close){
-   const refresh=()=>{
-    list.querySelector('[data-commercial-hub-link]')?.remove();
-    const label='Catálogo & Loja';
-    if(!label.toLocaleLowerCase('pt-PT').includes(search.value.trim().toLocaleLowerCase('pt-PT')))return;
-    const link=make('button','',label);
-    link.type='button';link.dataset.commercialHubLink='true';
-    if(hub.classList.contains('active'))link.setAttribute('aria-current','page');
-    link.addEventListener('click',()=>{close.click();go('commercialHub')});
-    list.prepend(link);
-   };
-   quickbar.lastElementChild?.addEventListener('click',refresh);
-   search.addEventListener('input',refresh);
-  }
-  // Keep the new group accessible through the original sidebar and palette.
-  group.open=window.matchMedia('(max-width:650px)').matches||entries.some(e=>e.screen.classList.contains('active'));
-  document.addEventListener('ae-intelligence-navigation',event=>{
-   if(event.detail?.page==='commercialHub'){
-    // go() sets the context after dispatching the navigation event.
-    queueMicrotask(()=>{
-     if(!hub.classList.contains('active'))return;
-     const context=document.getElementById('pageContext');
-     if(context)context.textContent='CATÁLOGO & LOJA';
-    });
-   }
-  });
  }
 
  function init(){
@@ -270,9 +169,10 @@
    closePalette();
    target.click();
   }
+  const term=s=>String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT');
   function renderPalette(){
-   const query=search.value.trim().toLocaleLowerCase('pt-PT');
-   const matches=items().filter(x=>x.label.toLocaleLowerCase('pt-PT').includes(query)).slice(0,30);
+   const query=term(search.value);
+   const matches=items().filter(x=>term(x.label).includes(query)).slice(0,30);
    results.replaceChildren();
    if(!matches.length){
     const empty=document.createElement('p');empty.className='ae-palette-empty';

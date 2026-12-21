@@ -4,12 +4,12 @@ const el=id=>document.getElementById(id);
 const num=v=>Number.isFinite(Number(v))?Math.max(0,Number(v)):0;
 const fmt=v=>num(v).toLocaleString('pt-PT');
 const iso=d=>d.toISOString().slice(0,10);
-let seq=0,source='',range=null;
+let seq=0;
 function render(st,prior){
  const box=el('digitalCompareResultV1967');if(!box)return;
  const a=st?.data?.totals,b=prior?.totals;
  if(!a||!b){box.textContent='Não existem totais suficientes para uma comparação válida.';return}
- const metrics=source==='shop'?[['Sessões','sessions'],['Produtos vistos','product_views'],['Carrinhos','add_to_cart'],['Pedidos enviados','order_submitted']]:[['Sessões','sessions'],['Produtos vistos','product_views'],['Favoritos','favorite_adds'],['Contactos','contact_clicks']];
+ const metrics=[['Sessões','sessions'],['Produtos vistos','product_views'],['Favoritos','favorite_adds'],['Contactos','contact_clicks']];
  box.replaceChildren();
  for(const [label,key] of metrics){
    const current=num(a[key]),old=num(b[key]),card=document.createElement('div');
@@ -28,7 +28,7 @@ async function update(){
  const box=el('digitalCompareResultV1967');if(!box)return;
  const id=++seq;
  if(!st?.data||typeof digitalStatsRangeV1795!=='function'){box.textContent='Seleciona um período com dados válidos para comparar.';return}
- range=digitalStatsRangeV1795();source=st.source;
+ const range=digitalStatsRangeV1795();
  const from=new Date(range.from+'T00:00:00Z'),to=new Date(range.to+'T00:00:00Z');
  const len=Math.round((to-from)/86400000)+1;
  if(!Number.isFinite(len)||len<1||len>366){box.textContent='Intervalo não comparável.';return}
@@ -36,7 +36,7 @@ async function update(){
  box.textContent='A consultar o período anterior ('+iso(previousStart)+' a '+iso(previousEnd)+')…';
  try{
   if(typeof cloudClient==='undefined'||!cloudClient)throw Error('Cloud indisponível');
-  const {data,error}=await cloudClient.rpc('artessencia_analytics_summary_v1',{p_source:source,p_from:iso(previousStart),p_to:iso(previousEnd)});
+  const {data,error}=await cloudClient.rpc('artessencia_analytics_summary_v1',{p_source:'catalog',p_from:iso(previousStart),p_to:iso(previousEnd)});
   if(id!==seq)return;
   if(error)throw Error('Consulta ao período anterior sem sucesso');
   render(st,data);

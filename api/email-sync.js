@@ -1148,6 +1148,11 @@ export default async function handler(
   req,
   res
 ) {
+  // Prevent external services from being used by non-production Vercel deployments.
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(503).json({ok:false,error:'ISOLATED_PREVIEW_EXTERNAL_SERVICE_DISABLED'});
+  }
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (

@@ -251,3 +251,37 @@ function init(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+/* Consistência financeira: o resumo da ficha no editor acompanha o rascunho.
+ * A ficha guardada, os PVP e os históricos continuam intactos até guardar. */
+(function installEditorCostConsistency(){
+ 'use strict';
+ if(typeof productDraftV110!=='function'||typeof refreshProductChannelPricingV12620!=='function'||typeof refreshProductTechSheetBridgeV1250!=='function')return;
+ const draftOriginal=productDraftV110, pricingOriginal=refreshProductChannelPricingV12620, bridgeOriginal=refreshProductTechSheetBridgeV1250;
+ productDraftV110=function(){
+  const p=draftOriginal();
+  const requested=String(document.getElementById('prodCode')?.value||'').trim();
+  const saved=requested?findProductByCodeV147(requested):null;
+  if(!editingProductCodeV147&&!saved){
+   newProductRecipeDraftV1805.code=requested||'__NEW_PRODUCT_DRAFT__';
+  }
+  const code=saved?.code||requested||(!editingProductCodeV147?newProductRecipeDraftV1805.code:'');
+  const availability=document.getElementById('prodAvailability');
+  const mode=availability?(availability.value==='edition'?'edition':'regular'):normalizeProductAvailabilityV1244(p);
+  return {...p,code,availabilityType:mode,editionExclusive:mode==='edition',otherCost:Math.max(0,Number(document.getElementById('prodOtherCostV110')?.value)||0)};
+ };
+ pricingBaseCostV1744=function(p){return productCostBreakdownV110(p).total};
+ refreshProductChannelPricingV12620=function(){
+  pricingOriginal();
+  const tech=productTechSheetProductV1250();
+  if(!tech)return;
+  const cost=document.getElementById('prodTechSheetCost'),recommended=document.getElementById('prodTechSheetRecommended');
+  const currentCost=document.getElementById('pricingQuickCostV1762'),currentRecommendation=document.getElementById('pricingQuickRecV1762');
+  if(cost&&currentCost)cost.textContent=currentCost.textContent;
+  if(recommended&&currentRecommendation)recommended.textContent=productTechSheetStateV146(tech).ok?currentRecommendation.textContent:'Configura a ficha';
+ };
+ refreshProductTechSheetBridgeV1250=function(){
+  bridgeOriginal();
+  refreshProductChannelPricingV12620();
+ };
+})();

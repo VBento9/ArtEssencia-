@@ -8,7 +8,7 @@ const CLOUD='https://ihtsonqnnlrxvorfrarl.supabase.co';
 const routes=new Map(),buckets=new Map();let minute=0,total=0,inflight=0;
 module.exports=async(req,res)=>{
  res.setHeader('Cache-Control','private, no-store');res.setHeader('Vary','Origin');
- if(process.env.ARTESSENCIA_DELIVERY_ESTIMATES_ENABLED!=='true')return res.status(404).json({ok:false,error:'unavailable'});
+ if(process.env.VERCEL_ENV==='preview'||process.env.ARTESSENCIA_DELIVERY_ESTIMATES_ENABLED!=='true')return res.status(404).json({ok:false,error:'unavailable'});
  const origin=req.headers?.origin;
  if(origin){try{const u=new URL(origin);if(u.protocol!=='https:'||u.host!==req.headers?.host)return res.status(403).json({ok:false,error:'origin_denied'})}catch{return res.status(403).json({ok:false,error:'origin_denied'})}}
  if(origin)res.setHeader('Access-Control-Allow-Origin',origin);
@@ -17,7 +17,7 @@ module.exports=async(req,res)=>{
  const auth=req.headers?.authorization;
  if(typeof auth!=='string'||!/^Bearer [A-Za-z0-9_.-]{20,4096}$/.test(auth))return res.status(401).json({ok:false,error:'owner_session_required'});
  if(!String(req.headers?.['content-type']||'').startsWith('application/json'))return res.status(415).json({ok:false,error:'json_required'});
- let body=req.body;try{if(typeof body==='string')body=JSON.parse(body)}catch{return res.status(400).json({ok:false,error:'invalid_request'})}
+ let body=req.body;try{if(typeof body==='string'){if(Buffer.byteLength(body)>4096)return res.status(413).json({ok:false,error:'invalid_request'});body=JSON.parse(body)}}catch{return res.status(400).json({ok:false,error:'invalid_request'})}
  if(!body||Array.isArray(body)||JSON.stringify(body).length>4096||typeof body.locality!=='string'||body.locality.trim().length<2||body.locality.length>100)return res.status(400).json({ok:false,error:'invalid_request'});
  const m=Math.floor(Date.now()/60000);if(m!==minute){minute=m;total=0;buckets.clear()}
  const id=createHash('sha256').update(auth).digest('hex'),n=buckets.get(id)||0;

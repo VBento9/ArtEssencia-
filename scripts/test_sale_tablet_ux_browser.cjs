@@ -70,6 +70,43 @@ const assert=require('node:assert/strict');
     });
     assert.equal(layout.cartBelow,true,JSON.stringify(layout));
    }
+   // Use the real fragrance picker and check both full and keyboard-height viewports.
+   await page.evaluate(()=>{
+    db.productRecipes['VELA-000'].push({item:'Fragrância de teste',qty:2,unit:'ml'});
+    db.settings.manualFragranceLibraryV1=[{id:'teste',name:'Fragrância de teste'}];
+    renderCart();
+   });
+   const row=page.locator('#cart .sale-cart-row-v1754').first();
+   await row.getByRole('combobox').selectOption('teste');
+   for(const height of [920,430]){
+    await page.setViewportSize({width,height});
+    for(const size of [250,300,360]){
+     const layout=await row.evaluate((el,size)=>{
+      el.style.width=size+'px';
+      el.style.maxWidth='100%';
+      const box=selector=>el.querySelector(selector).getBoundingClientRect();
+      const name=box('.sale-cart-product-v1754');
+      const total=box('.sale-cart-line-total-v1754');
+      const [qty,price]=Array.from(el.querySelectorAll('.sale-cart-mini-field-v1754 input'),input=>input.getBoundingClientRect());
+      const remove=box('.sale-cart-remove-v1754');
+      const field=box('fieldset');
+      return {nameWidth:name.width,nameHeight:name.height,nameRight:name.right,totalLeft:total.left,
+       nameBottom:name.bottom,qtyTop:qty.top,priceTop:price.top,qtyRight:qty.right,priceLeft:price.left,
+       removeWidth:remove.width,removeHeight:remove.height,fieldWidth:field.width,
+       gridWidth:el.clientWidth-parseFloat(getComputedStyle(el).paddingLeft)-parseFloat(getComputedStyle(el).paddingRight),
+       cardWidth:el.getBoundingClientRect().width,overflow:el.scrollWidth-el.clientWidth};
+     },size);
+     const evidence=JSON.stringify({width,height,size,...layout});
+     assert.ok(layout.cardWidth<=size+1&&layout.nameWidth>=120&&layout.nameHeight<95,evidence);
+     assert.ok(layout.totalLeft>=layout.nameRight&&layout.qtyTop>=layout.nameBottom,evidence);
+     assert.ok(Math.abs(layout.qtyTop-layout.priceTop)<=1&&layout.priceLeft>=layout.qtyRight,evidence);
+     assert.ok(layout.removeWidth>=44&&layout.removeHeight>=44,evidence);
+     assert.ok(Math.abs(layout.fieldWidth-layout.gridWidth)<=2&&layout.overflow<=2,evidence);
+     console.log('PASS carrinho',evidence);
+    }
+   }
+   await row.evaluate(el=>{el.style.removeProperty('width');el.style.removeProperty('max-width')});
+   await page.setViewportSize({width,height:920});
    await page.evaluate(()=>saveOrder());
    await page.waitForFunction(()=>db.orders.some(o=>o.id==='AS-2026-6500'));
    const saved=await page.evaluate(()=>{

@@ -20,7 +20,18 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    cloudClient={rpc:async(name,args)=>{rpcCalls.push({name,args:relClone(args)});if(failRPC)throw new Error('Simulated lost connection');const data=operationalCloudSnapshotV139();data.stock[0].qty=80;data.productionRuns.push(args.p_run);data.stockMoves.push({item:'Fixture wax',type:'production',qty:20,productionRunId:args.p_run.id});return {data:{state:{user_id:'fixture-owner',revision:8,data},orders:[{id:'fixture-order',status:'Pronta',data:{...db.orders[0],status:'Pronta'}}]}}}};
    go('production');
   });
-  await page.evaluate(()=>consumeProduction());
+  await page.locator('#production button[onclick="consumeProduction()"]').click();
+  const confirmation=page.getByRole('dialog',{name:'Confirmar produção realizada'});
+  assert.equal(await confirmation.locator('[data-delivery]').innerText(),'25/10/2026');
+  await confirmation.getByLabel('Data real de produção').fill('2026-10-24');
+  assert.equal(await page.evaluate(()=>rpcCalls.length),0);
+  await confirmation.getByRole('button',{name:'Confirmar produção',exact:true}).click();
+  await page.waitForFunction(()=>rpcCalls.length>0);
+  const dates=await page.evaluate(()=>{
+   const run=rpcCalls[0].args.p_run;
+   return [run.date,run.actualProductionDateV1,run.deliveryDateV1,db.orders[0].delivery];
+  });
+  assert.deepEqual(dates,['2026-10-24','2026-10-24','2026-10-25','2026-10-25']);
   assert.equal(await page.evaluate(()=>rpcCalls.length),1);
   assert.deepEqual(await page.evaluate(()=>[db.stock[0].qty,db.orders[0].status]),[100,'Em produção']);
   await page.locator('#productionTransactionV1926 button').waitFor();
@@ -40,5 +51,115 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const offline=await page.evaluate(async()=>Promise.all(['/stock-compact-ui.js','/stock-compact-ui.css','/pwa-update.js'].map(async url=>{const r=await fetch(url);return r.ok&&(await r.text()).length>20})));
   assert.deepEqual(offline,[true,true,true]);assert.deepEqual(errors,[]);
   console.log('PASS Chromium: real production button flow, lost-response retry with same id, hostile notes, quota recovery and offline code/CSS reload.');await context.close();
+  await verifyCloudStorage(browser);
+  await verifyRebaseQuota(browser);
+  await verifyShopInventory(browser);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+async function verifyCloudStorage(browser){
+ const ctx=await browser.newContext({serviceWorkers:'block'}),p=await ctx.newPage();
+ await ctx.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));
+ const html=require('node:fs').readFileSync('index.html','utf8');
+ const boot=async()=>{
+  await p.goto('http://127.0.0.1:8765/');
+  await p.addScriptTag({content:"const CLOUD_SHADOW='shadow',parseLocal=k=>JSON.parse(localStorage.getItem(k)),dataFingerprint=()=>1;"+html.slice(html.indexOf('let shadowCacheV19245'),html.indexOf('function sec(){'))});
+ };
+ try{
+  await boot();
+  const result=await p.evaluate(async()=>{
+   const snapshot={revision:10,data:{items:'x'.repeat(1800000),description:'Cera 🌿'}};
+   localStorage.shadow=JSON.stringify(snapshot);
+   localStorage.pending='pendente';localStorage.backup='preservar';
+   localStorage.db='A'.repeat(3000000);
+   let code;try{localStorage.db='B'.repeat(3600000)}catch(e){code=e.code}
+   await archiveShadowV19245();
+   const matches=JSON.stringify(readShadowV19245())===JSON.stringify(snapshot);
+   localStorage.db='B'.repeat(3600000);
+   return [code,matches,localStorage.shadow.length<150,localStorage.db.length]
+  });
+  assert.deepEqual(result,[22,true,true,3600000]);
+  await boot();
+  assert.deepEqual(await p.evaluate(async()=>{
+   await archiveShadowV19245();
+   const n=readShadowV19245().data.items.length;
+   await Promise.all([saveConfirmedShadow({data:{x:1},revision:11}),saveConfirmedShadow({data:{x:2},revision:12})]);
+   const rev=readShadowV19245().revision;
+   const migrating=saveConfirmedShadow({data:{x:3},revision:13});
+   localStorage.shadow=JSON.stringify({data:{x:4},revision:14});
+   await migrating;
+   const other=readShadowV19245().revision;
+   snapshotStoreV19245=async()=>{throw new Error('unavailable')};
+   await archiveShadowV19245();
+   return [n,rev,other,readShadowV19245().revision,localStorage.pending,localStorage.backup]
+  }),[1800000,12,14,14,'pendente','preservar']);
+  console.log('PASS Chromium: quota 22, verified IndexedDB migration, reload, competing writes and unavailable IndexedDB.');
+ }finally{await ctx.close()}
+}
+
+async function verifyRebaseQuota(browser){
+ const ctx=await browser.newContext({serviceWorkers:'block'}),p=await ctx.newPage();
+ try{
+  await ctx.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));
+  await p.goto('http://127.0.0.1:8765/');
+  const html=require('node:fs').readFileSync('index.html','utf8');
+  await p.addScriptTag({content:html.slice(html.indexOf('let shadowCacheV19245'),html.indexOf('function sec(){'))+
+   html.slice(html.indexOf('async function trySafeOperationalRebaseV19102'),html.indexOf('/* V1.9.103:'))});
+  const result=await p.evaluate(async()=>{
+   const ops={stock:['X'.repeat(2100000)],settings:{v:1}};
+   const original={...ops,orders:['A'.repeat(1300000)]};
+   const remote={revision:2529,data:{...ops,settings:{v:2}}};
+   Object.assign(window,{db:original,KEY:'work',REL_DIRTY:'dirty',CLOUD_SHADOW:'shadow',cloudUser:{id:'demo'},cloudConflict:null,
+    CLOUD_OPERATIONAL_KEYS_V139:['stock','settings'],stableStringify:JSON.stringify,relClone:x=>structuredClone(x),
+    operationalCloudSnapshotV139:()=>({stock:db.stock,settings:db.settings}),operationalCloudRowSnapshotV1858:r=>r.data,
+    parseLocal:()=>({revision:2301,data:ops}),cloudMeta:()=>({baseRevision:2301}),setCloudMeta:()=>{},
+    hasRestorePendingV12645:()=>false,productionBlockedV1926:()=>false,assertManualFragranceHistoryV1:()=>{},
+    cloudLogMsg:()=>{},cloudErrText:String,dataFingerprint:()=>1});
+   localStorage.work=JSON.stringify(original);
+   let code;try{localStorage.duplicate=JSON.stringify(ops)}catch(e){code=e.code}
+   const ok=await trySafeOperationalRebaseV19102(remote,2301);
+   const id=JSON.parse(localStorage.artessencia_v9_pre_operational_rebase_v19186).indexedSnapshot;
+   const copy=JSON.parse(await snapshotStoreV19245('get',id));
+   return [code,ok,copy.baseRevision,copy.remoteRevision,copy.operations.settings.v,JSON.parse(localStorage.work).settings.v,db.orders[0].length]
+  });
+  assert.deepEqual(result,[22,true,2301,2529,1,2,1300000]);
+  console.log('PASS Chromium: rebase after quota 22 with verified prior state and preserved order.');
+ }finally{await ctx.close()}
+}
+
+async function verifyShopInventory(browser){
+ const ctx=await browser.newContext({viewport:{width:375,height:820},serviceWorkers:'block'}),p=await ctx.newPage(),errors=[];
+ try{
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7000);
+  await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
+  await p.goto('http://127.0.0.1:8765');await p.waitForFunction(()=>typeof openReadyStock==='function');
+  await p.evaluate(()=>{
+   document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
+   scheduleCloudPushV1860=()=>{};cloudHydrating=false;cloudConflict=null;cloudValidationFailureV19131='';
+   db.settings=db.settings||{};db.settings.readyShopsV1=[];
+   db.products=[{name:'Peça teste',code:'DEMO',price:9.2}];db.orders=[];
+   db.productionRuns=[{kind:'ready_stock',mode:'already',date:'2026-12-16',products:[{code:'DEMO',qty:10}]}];
+   localStorage.setItem(KEY,JSON.stringify(db));
+   openReadyStock(true);
+  });
+  await p.click('#rsTab');
+  for(const [name,n] of [['Estúdio',4],['Loja B',3]]){
+   await p.click('#rsNew');await p.fill('#rsName',name);await p.check('#rsConsign');
+   await p.fill('#rsRows input',String(n));await p.click('#rsSave');
+   assert.match(await p.innerText('#rsMessage'),/guardada/);
+  }
+  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem(KEY)).settings.readyShopsV1.length),2);
+  assert.ok(await p.evaluate(()=>{const d=document.querySelector('#readyStockDialog');return d.scrollWidth<=d.clientWidth+1}));
+  await p.selectOption('#rsLocation','free');assert.match(await p.innerText('#rsTotal'),/3 unidades/);
+  await p.selectOption('#rsLocation',{label:'Estúdio'});assert.match(await p.innerText('#rsTotal'),/4 unidades/);
+  for(const prices of [true,false]){
+   await p.setChecked('#rsPrices',prices);
+   const [file]=await Promise.all([p.waitForEvent('download'),p.click('#rsPdf')]);
+   assert.match(file.suggestedFilename(),/Estudio/);
+   const text=require('node:fs').readFileSync(await file.path(),'ascii');
+   assert.ok(text.includes('DEMO'));assert.ok(!text.includes('Loja B'));assert.equal(text.includes('36,80'),prices);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS Chromium: two shops on mobile, saved allocations, remaining pieces, PDF with and without prices.');
+ }finally{await ctx.close()}
+}

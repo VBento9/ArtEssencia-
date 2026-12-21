@@ -339,7 +339,7 @@ function install(){
  hub.querySelector('.ae-hub-tabs').after(summaryFold||summary);
  summary.style.marginTop='12px';
  const ready=document.createElement('div');ready.id='aeHubPanel_ready';ready.className='ae-hub-panel';
- ready.innerHTML='<div class="ae-hub-heading"><h3>Boxes pré-definidas</h3><p>Define a composição, embalagem, fotografia e preço. Depois de guardar, utiliza os botões de publicação de cada Box para escolher Catálogo Digital, Loja ou ambos.</p><button type="button" class="btn" id="aeNewBoxV1">+ Nova Box</button></div>';
+ ready.innerHTML='<div class="ae-hub-heading"><h3>Boxes pré-definidas</h3><p>Define a composição, embalagem, fotografia e preço. Depois de guardar, escolhe a visibilidade de cada Box no Catálogo Digital.</p><button type="button" class="btn" id="aeNewBoxV1">+ Nova Box</button></div>';
  ready.append(editorFold||editor);
  if(savedFold){savedFold.open=true;ready.append(savedFold)}else ready.append(heading,list);
  const customPane=document.createElement('div');customPane.id='aeHubPanel_custom';customPane.className='ae-hub-panel';
@@ -361,12 +361,12 @@ function install(){
  docs.innerHTML='<div class="ae-hub-heading"><h3>Catálogos para clientes</h3><p>Escolhe entre produtos gerais e boxes existentes. PDFs são gerados a partir dos dados do Backoffice.</p></div>';
  docs.append(pdf);
  const advanced=document.createElement('div');advanced.id='aeHubPanel_advanced';advanced.className='ae-hub-panel';
- advanced.innerHTML='<div class="ae-hub-heading"><h3>Regras e opções de personalização</h3><p>Opções técnicas do criador atual, preservadas para compatibilidade com a Loja. A ativação não reabre a Loja.</p></div>';
+ advanced.innerHTML='<div class="ae-hub-heading"><h3>Regras e opções de personalização</h3><p>Define as opções do criador de Boxes. A visibilidade de cada Box é definida separadamente.</p></div>';
  const legacy=document.createElement('details');legacy.className='ae-creator-legacy-v1';
  legacy.innerHTML='<summary style="padding:15px;cursor:pointer;font-weight:700;background:#fff;border:1px solid #dfd2c6;border-radius:12px">Mostrar configuração técnica antiga (compatibilidade)</summary>';
  if(creatorFold){advanced.append(creatorFold)}else{legacy.append(creator);advanced.append(legacy);}
  const requestsPane=document.createElement('div');requestsPane.id='aeHubPanel_requests';requestsPane.className='ae-hub-panel';
- requestsPane.innerHTML='<div class="ae-hub-heading"><h3>Pedidos de Boxes personalizadas</h3><p>Pedidos recebidos no Catálogo Digital e na Loja. Define custos, envia uma ligação privada com validade e aguarda a resposta. A aceitação não cria automaticamente encomendas nem altera stock.</p><button class="btn" type="button" id="aeRefreshBoxRequests">Atualizar pedidos</button></div><div id="aeBoxRequestList" class="ae-box-items">A consultar Cloud…</div>';
+ requestsPane.innerHTML='<div class="ae-hub-heading"><h3>Pedidos de Boxes personalizadas</h3><p>Consulta os pedidos do Catálogo Digital e o histórico de pedidos. Define custos, envia uma ligação privada com validade e aguarda a resposta. A aceitação não cria automaticamente encomendas nem altera stock.</p><button class="btn" type="button" id="aeRefreshBoxRequests">Atualizar pedidos</button></div><div id="aeBoxRequestList" class="ae-box-items">A consultar Cloud…</div>';
  hub.append(ready,customPane,requestsPane,docs,advanced);
  $('aeRefreshBoxRequests').addEventListener('click',loadBoxRequestsV2);
  installSavedBoxList();
@@ -608,7 +608,7 @@ async function reloadPublicBoxesV1(){
  try{
   const {c}=await publicClient();
   const {data,error}=await c.from('artessencia_boxes_public_v1')
-     .select('id,visible_catalog,visible_shop,active');
+     .select('id,visible_catalog,active');
   if(error)throw error;
   publicRows=new Map((data||[]).map(row=>[String(row.id),row]));
   publicVerified=true;
@@ -631,13 +631,11 @@ function renderPublicationButtonsV1(){
   if(!ui){ui=document.createElement('div');ui.className='ae-box-publish-v1';parent.appendChild(ui);}
   const remote=publicRows.get(String(box.id))||{};
   const inCatalog=remote.active!==false && remote.visible_catalog===true;
-  const inShop=remote.active!==false && remote.visible_shop===true;
   if(!publicVerified){ui.innerHTML='<small>Estado da publicação não confirmado. Liga a Cloud e abre novamente esta secção.</small>';return;}
-  ui.innerHTML='<small>Publicação independente: '+(inCatalog?'Catálogo ativo':'Catálogo não publicado')+' · '+(inShop?'Loja ativa':'Loja não publicada')+'</small>'+
+  ui.innerHTML='<small>'+(inCatalog?'Visível no Catálogo Digital':'Fora do Catálogo Digital')+'</small>'+
    '<div><button type="button" class="btn" data-ae-publish="catalog" data-ae-boxid="'+safe(box.id)+'">'+(inCatalog?'Retirar do Catálogo':'Publicar no Catálogo')+'</button>'+
-   '<button type="button" class="btn" data-ae-publish="shop" data-ae-boxid="'+safe(box.id)+'">'+(inShop?'Retirar da Loja':'Publicar na Loja')+'</button>'+
    (inCatalog?'<button type="button" class="btn" data-ae-publish="link" data-ae-boxid="'+safe(box.id)+'">Copiar ligação</button>':'')+
-   ((inCatalog||inShop)?'<button type="button" class="btn" data-ae-publish="refresh" data-ae-boxid="'+safe(box.id)+'">Atualizar ficha pública</button>':'')+'</div>';
+   (inCatalog?'<button type="button" class="btn" data-ae-publish="refresh" data-ae-boxid="'+safe(box.id)+'">Atualizar ficha pública</button>':'')+'</div>';
  });
 }
 async function uploadBoxImageV1(c,u,box){
@@ -655,6 +653,7 @@ async function uploadBoxImageV1(c,u,box){
  return p;
 }
 async function aePublishBoxV1(id,channel){
+ if(!['catalog','link','refresh'].includes(channel))throw new Error('Canal indisponível');
  const box=(db.themedBoxes||[]).find(x=>String(x.id)===String(id));
  if(!box)throw new Error('Box não encontrada');
  if(channel==='link'){
@@ -662,20 +661,20 @@ async function aePublishBoxV1(id,channel){
   await copy(address);return;
  }
  const {c,u}=await publicClient();
- const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('*').eq('id',id).maybeSingle();
+ const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('active,visible_catalog,image_url').eq('id',id).maybeSingle();
  if(lookupError)throw lookupError;
  const refresh=channel==='refresh';
- const field=channel==='catalog'?'visible_catalog':'visible_shop';
- const next=refresh||!(prev?.active!==false&&prev?.[field]===true);
- if(refresh&&!(prev?.visible_catalog||prev?.visible_shop))throw new Error('Esta Box ainda não tem uma publicação a atualizar');
+ const published=prev?.active!==false&&prev?.visible_catalog===true;
+ const next=refresh||!published;
+ if(refresh&&!published)throw new Error('Esta Box ainda não tem uma publicação a atualizar');
  if(next){
   if(box.active===false)throw new Error('A Box está oculta no Backoffice');
   if(!Array.isArray(box.items)||!box.items.length)throw new Error('Guarda primeiro a composição da Box com os produtos incluídos');
   if(!text(box.name)||!text(box.image))throw new Error('A Box precisa de nome e imagem');
   if(Number(box.price)<=0)throw new Error('Define um PVP válido antes de publicar');
-  if(!confirm(refresh?'Atualizar os detalhes públicos da Box "'+box.name+'" nos canais já publicados?':'Publicar "'+box.name+'" em '+(field==='visible_catalog'?'Catálogo Digital':'Loja')+'? O público poderá consultar e pedir informações, mas não efetuar encomendas por este configurador.'))return;
+  if(!confirm(refresh?'Atualizar os detalhes públicos da Box "'+box.name+'" no Catálogo Digital?':'Publicar "'+box.name+'" no Catálogo Digital? O público poderá consultar e pedir informações, mas não efetuar encomendas por este configurador.'))return;
  }else{
-  if(!confirm('Retirar "'+box.name+'" de '+(field==='visible_catalog'?'Catálogo Digital':'Loja')+'?'))return;
+  if(!confirm('Retirar "'+box.name+'" do Catálogo Digital?'))return;
  }
  let img=prev?.image_url||'';
  if(next)img=await uploadBoxImageV1(c,u,box);
@@ -687,15 +686,13 @@ async function aePublishBoxV1(id,channel){
     const p=match(x.code);return {code:String(x.code),name:String(p?.name||x.code),qty:Number(x.qty)||1};
   }):[],
   active:box.active!==false,
-  visible_catalog:prev?.visible_catalog===true,
-  visible_shop:prev?.visible_shop===true,
+  visible_catalog:next,
   updated_at:new Date().toISOString()
  };
- if(!refresh)base[field]=next;
  const {error}=await c.from('artessencia_boxes_public_v1').upsert(base,{onConflict:'id'});
  if(error)throw error;
  await reloadPublicBoxesV1();
- toast(refresh?'Ficha pública atualizada':(next?'Box publicada com sucesso':'Box retirada do canal selecionado'));
+ toast(refresh?'Ficha pública atualizada':(next?'Box publicada com sucesso':'Box retirada do Catálogo Digital'));
 }
 window.aeBoxesRenderPublicV1=renderPublicationButtonsV1;
 

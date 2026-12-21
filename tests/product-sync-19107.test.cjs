@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 function between(a,b){return html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)))}
 const source=between('function stableStringify(v){','function dataFingerprint(')+"function relClone(x){return JSON.parse(JSON.stringify(x))}\n"+between('function pendingProductEditsV19102(){','function save(scope=')+
- between('async function receiveProductsV19107(){','async function cloudPushNow(');
+ between('let productReadCacheV19231=null;','async function cloudPushNow(');
 function setup(products,remote=[]){
  const store=new Map(),server=new Map(remote.map(r=>[r.data.code,structuredClone(r)]));let writes=0,queries=0,hook=null,failStore=false;
  const c={console,Date,Math,JSON,Map,Set,Object,Array,String,Number,Promise,structuredClone,

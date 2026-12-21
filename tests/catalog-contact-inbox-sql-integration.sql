@@ -317,3 +317,5 @@ SELECT public.catalog_submit_contact_request_v1(jsonb_build_object('kind','gener
 RESET ROLE;
 ROLLBACK;
 \echo 'PASS: 30 channel combinations, retries after closure and independent information contact'
+
+\i tests/catalog-requested-delivery-ci.sql

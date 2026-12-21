@@ -249,3 +249,27 @@
 @media print{
  #products .ae-editor-section-jump,#products #aeProductEditorGuide{display:none!important}
 }
+
+/* Consolidação UI/UX: acesso à ficha técnica e indicadores pela largura disponível. */
+@media screen {
+ #products #prodTechSheetBridge {container-type:inline-size}
+ #products #prodTechSheetBridge .product-techsheet-head-v1250>div {min-width:0;overflow-wrap:anywhere}
+ #products #prodTechSheetBridge .product-techsheet-head-v1250 span {font-size:12px;line-height:1.45}
+ #products #prodTechSheetBridge .product-techsheet-stats-v1250>div {min-width:0;padding:10px}
+ #products #prodTechSheetBridge .product-techsheet-stats-v1250 span {font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+ #products #prodTechSheetBridge .product-techsheet-stats-v1250 strong {font-size:15px;line-height:1.4;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+ #products #prodTechSheetBtn {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ #products #prodTechSheetBridge .product-composition-head-v144 {flex-wrap:wrap;gap:8px;min-width:0}
+ #products .ae-editor-step-help summary {min-height:44px;box-sizing:border-box;padding-block:12px}
+ #products .product-actions-v147 .btnrow {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));align-items:stretch;gap:8px}
+ #products .product-actions-v147 .btnrow>.btn {width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:0}
+ #products .product-actions-v147 .btnrow>.btn.primary {min-height:48px}
+ @container (max-width: 500px) {
+  #products #prodTechSheetBridge .product-techsheet-head-v1250 {flex-direction:column;align-items:stretch}
+  #products #prodTechSheetBtn {width:100%;min-width:0}
+  #products #prodTechSheetBridge .product-techsheet-stats-v1250 {grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+ @container (max-width: 300px) {
+  #products #prodTechSheetBridge .product-techsheet-stats-v1250 {grid-template-columns:minmax(0,1fr)}
+ }
+}

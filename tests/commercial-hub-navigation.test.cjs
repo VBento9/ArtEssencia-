@@ -10,11 +10,11 @@ async function setup(account=false,missing=false){
  const virtualConsole=new VirtualConsole();
  virtualConsole.on('jsdomError',error=>errors.push(error));
  const pages=['dashboard','products','orders','commercialCalendar',...ids];
- const buttons=pages.filter(id=>!missing||id!=='legal').map(id=>'<button data-page="'+id+'"><span class="nav-label">'+id+'</span></button>').join('');
+ const buttons=pages.filter(id=>!missing||id!=='homepage').map(id=>'<button data-page="'+id+'"><span class="nav-label">'+(id==='catalogDigital'?'Catálogo Digital':id)+'</span></button>').join('');
  const dom=new JSDOM('<div class="sidebar"><nav class="nav" id="nav"><details><summary>Original</summary>'+buttons+'</details></nav><div class="ae-ux-quickbar"><button>Início</button><button>Voltar</button><button>Módulos</button></div></div><div class="page-heading"></div><div id="pageContext"></div><div class="ae-ux-module-panel" hidden><input><button data-close>Fechar</button><div class="ae-ux-module-list"></div></div>'+pages.map(id=>'<section class="screen" id="'+id+'"><input value="preservar"></section>').join(''),{virtualConsole,runScripts:'outside-only',url:'https://example.test/'+(account?'conta':'')});
  const w=dom.window,d=w.document;
  w.pages=pages.map(id=>[id,id]);
- w.matchMedia=()=>({matches:false});
+ w.matchMedia=()=>Object.assign(new w.EventTarget(),{matches:false});
  w.go=id=>{d.querySelectorAll('.screen').forEach(el=>el.classList.toggle('active',el.id===id));d.dispatchEvent(new w.CustomEvent('ae-intelligence-navigation',{detail:{page:id}}));d.getElementById('pageContext').textContent='GESTÃO';};
  for(const btn of d.querySelectorAll('#nav button'))btn.addEventListener('click',()=>w.go(btn.dataset.page));
  const panel=d.querySelector('.ae-ux-module-panel'),list=panel.querySelector('.ae-ux-module-list');
@@ -40,60 +40,48 @@ async function setup(account=false,missing=false){
  if(d.readyState==='loading')await new Promise(resolve=>d.addEventListener('DOMContentLoaded',resolve,{once:true}));
  return {dom,w,d,original,panel,list,errors};
 }
-test('centraliza oito módulos e preserva os botões e formulários originais',async()=>{
+test('mantém os destinos e formulários originais e concentra as verificações no Catálogo Digital',async()=>{
  const {dom,d,original,w,errors}=await setup();
  try{
-  const group=d.querySelector('#nav button[data-page="commercialHub"]').closest('details');
-  assert.equal(group.querySelectorAll('button[data-page]').length,9);
+  assert.equal(d.querySelectorAll('#nav button[data-page="catalogDigital"]').length,1);
+  assert.equal(d.querySelectorAll('#nav [data-page="commercialHub"],.screen#commercialHub').length,0);
+  assert.equal(w.pages.filter(p=>p[0]==='commercialHub').length,0);
+  const checks=d.querySelector('#catalogDigital > details#commercialHub');
+  assert.ok(checks);
+  assert.doesNotMatch(checks.textContent,/Loja Online|Consultar estados na Cloud/i);
+  assert.equal(checks.querySelector('[data-channel-status="store"]'),null);
   for(const [i,id] of ids.entries()){
-   assert.equal(group.querySelector('button[data-page="'+id+'"]'),original[i]);
+   assert.equal(d.querySelector('#nav button[data-page="'+id+'"]'),original[i]);
    original[i].click();
    assert.equal(d.querySelector('.screen.active').id,id);
    assert.equal(d.querySelector('#'+id+' input').value,'preservar');
-   d.querySelector('#'+id+' .btnrow button').click();
-   assert.equal(d.querySelector('.screen.active').id,'commercialHub');
+   if(['publication','homepage','specialEditions'].includes(id)){
+    d.querySelector('#'+id+' .btnrow button').click();
+    assert.equal(d.querySelector('.screen.active').id,'catalogDigital');
+   }
   }
-  assert.equal(w.pages.filter(p=>p[0]==='commercialHub').length,1);
  }finally{
   await new Promise(resolve=>setImmediate(resolve));
   dom.window.close();
-  assert.deepEqual(errors,[],'Não devem ocorrer erros de execução no DOM');
+  assert.deepEqual(errors,[]);
  }
 });
-test('abre o centro pela pesquisa de módulos do telemóvel',async()=>{
- const {dom,d,w,panel,list,errors}=await setup();
- try{
-  d.querySelector('.ae-ux-quickbar').lastElementChild.click();
-  const search=panel.querySelector('input');
-  search.value='loja';search.dispatchEvent(new w.Event('input'));
-  assert.equal(list.querySelectorAll('[data-commercial-hub-link]').length,1);
-  search.value='stock';search.dispatchEvent(new w.Event('input'));
-  assert.equal(list.querySelector('[data-commercial-hub-link]'),null);
-  search.value='';search.dispatchEvent(new w.Event('input'));
-  list.querySelector('[data-commercial-hub-link]').click();
-  assert.equal(panel.hidden,true);
-  assert.equal(d.querySelector('.screen.active').id,'commercialHub');
-  await Promise.resolve();
-  assert.equal(d.getElementById('pageContext').textContent,'CATÁLOGO & LOJA');
- }finally{
-  await new Promise(resolve=>setImmediate(resolve));
-  dom.window.close();
-  assert.deepEqual(errors,[],'Não devem ocorrer erros de execução no DOM');
- }
-});
-test('pesquisa global encontra Catálogo & Loja',async()=>{
+test('pesquisa sem acentos encontra uma entrada do Catálogo Digital e exclui a antiga Loja',async()=>{
  const {dom,d,w,errors}=await setup();
  try{
   d.getElementById('aeJumpModule').click();
   const search=d.getElementById('aeModulePaletteInput');
-  search.value='catálogo & loja';search.dispatchEvent(new w.Event('input'));
-  const row=d.querySelector('.ae-palette-result');
-  assert.equal(row.textContent,'Catálogo & Loja');
-  row.click();assert.equal(d.querySelector('.screen.active').id,'commercialHub');
+  search.value='loja';search.dispatchEvent(new w.Event('input'));
+  assert.equal(d.querySelectorAll('.ae-palette-result').length,0);
+  search.value='catalogo digital';search.dispatchEvent(new w.Event('input'));
+  const rows=d.querySelectorAll('.ae-palette-result');
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].textContent,'Catálogo Digital');
+  rows[0].click();assert.equal(d.querySelector('.screen.active').id,'catalogDigital');
  }finally{
   await new Promise(resolve=>setImmediate(resolve));
   dom.window.close();
-  assert.deepEqual(errors,[],'Não devem ocorrer erros de execução no DOM');
+  assert.deepEqual(errors,[]);
  }
 });
 test('não altera Conta nem configurações incompletas',async()=>{
@@ -104,35 +92,6 @@ test('não altera Conta nem configurações incompletas',async()=>{
   dom.window.close();
   assert.deepEqual(errors,[],'Não devem ocorrer erros de execução no DOM');
  }
- }
-});
-
-test('consulta estados independentes sem gravar dados ou modificar formulários',async()=>{
- const {dom,w,d,errors}=await setup();
- try{
-  const calls=[];
-  w.cloudUser={id:'isolated-test-user'};
-  w.initCloudClient=()=>({rpc:async(name,args)=>{
-   calls.push({name,args});
-   return {data:{mode:args.p_channel==='catalog'?'open':'closed'}};
-  }});
-  const refresh=[...d.querySelectorAll('#commercialHub button')].find(b=>b.textContent==='Consultar estados na Cloud');
-  refresh.click();
-  await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(d.querySelector('[data-channel-status="catalog"]').textContent,'Aberto · confirmado pela Cloud');
-  assert.equal(d.querySelector('[data-channel-status="store"]').textContent,'Fechado · confirmado pela Cloud');
-  assert.deepEqual(calls.map(c=>c.name),['artessencia_public_channel_status_admin_v1','artessencia_public_channel_status_admin_v1']);
-  assert.equal(d.querySelector('#catalogDigital input').value,'preservar');
-  assert.equal(d.querySelector('#delivery input').value,'preservar');
-  w.initCloudClient=()=>({rpc:async()=>({error:new Error('offline')})});
-  refresh.click();
-  await new Promise(resolve=>setTimeout(resolve,0));
-  assert.equal(d.querySelector('[data-channel-status="store"]').textContent,'Estado não confirmado');
-  assert.equal(refresh.disabled,false);
- }finally{
-  await new Promise(resolve=>setImmediate(resolve));
-  dom.window.close();
-  assert.deepEqual(errors,[],'Não devem ocorrer erros de execução no DOM');
  }
 });
 
@@ -179,7 +138,7 @@ test('diagnóstico central reutiliza a verificação de publicação e não publ
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(host.querySelector('[role="status"]').textContent,'Estado não confirmado');
   assert.equal(verify.disabled,false);
-  const review=[...host.querySelectorAll('button')].find(b=>b.textContent==='Rever produtos');
+  const review=[...host.querySelectorAll('button')].find(b=>b.textContent==='Consultar publicação');
   review.click();
   assert.equal(d.querySelector('.screen.active').id,'publication');
  }finally{
@@ -229,7 +188,7 @@ test('consulta coleções pela RPC existente e mantém a distinção entre plane
 
 test('integra o menu e o seletor móvel reais do index.html',async()=>{
  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
- const start=html.indexOf("const pages=[['dashboard','Dashboard']");
+ const start=html.indexOf('function moduleTermV1(');
  const end=html.indexOf('function updateTopDateTimeV1906()',start);
  const goStart=html.indexOf('function go(id){');
  const goEnd=html.indexOf('// Owner RPCs already used by the delivery module',goStart);
@@ -239,7 +198,10 @@ test('integra o menu e o seletor móvel reais do index.html',async()=>{
  const all=['dashboard','products','orders','commercialCalendar',...ids];
  const dom=new JSDOM('<div class="sidebar"><nav class="nav" id="nav"></nav></div><div class="page-heading"><span id="pageTitle"></span><span id="pageContext"></span></div>'+all.map(id=>'<section class="screen" id="'+id+'"></section>').join(''),{virtualConsole,runScripts:'dangerously',url:'https://example.test/'});
  const w=dom.window,d=w.document;
- w.matchMedia=()=>({matches:false});
+ w.matchMedia=()=>Object.assign(new w.EventTarget(),{matches:false});
+ // jsdom 26 não implementa os métodos nativos de <dialog>.
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false};
  w.scrollTo=()=>{};
  w.HTMLElement.prototype.scrollIntoView=()=>{};
  w.requestAnimationFrame=callback=>callback();
@@ -254,22 +216,26 @@ test('integra o menu e o seletor móvel reais do index.html',async()=>{
   const external=d.createElement('script');external.textContent=source;d.body.append(external);
   if(d.readyState==='loading')await new Promise(resolve=>d.addEventListener('DOMContentLoaded',resolve,{once:true}));
   const nav=d.getElementById('nav');
-  const hubButton=nav.querySelector('[data-page="commercialHub"]');
+  const hubButton=nav.querySelector('[data-page="catalogDigital"]');
   assert.ok(hubButton);
   hubButton.click();
   await Promise.resolve();
-  assert.equal(d.getElementById('pageTitle').textContent,'Catálogo & Loja');
-  assert.equal(d.getElementById('pageContext').textContent,'CATÁLOGO & LOJA');
+  assert.equal(d.getElementById('pageTitle').textContent,'Catálogo Digital');
+  assert.equal(d.getElementById('pageContext').textContent,'GESTÃO');
   assert.ok(hubButton.closest('details').open);
   nav.querySelector('[data-page="publication"]').click();
   assert.equal(d.querySelector('.screen.active').id,'publication');
   const quick=d.querySelector('.ae-ux-quickbar');
   quick.lastElementChild.click();
   const panel=d.querySelector('.ae-ux-module-panel');
+  assert.equal(panel.open,true);
   const input=panel.querySelector('input');input.value='loja';input.dispatchEvent(new w.Event('input'));
-  panel.querySelector('[data-commercial-hub-link]').click();
-  assert.equal(d.querySelector('.screen.active').id,'commercialHub');
-  assert.equal(panel.hidden,true);
+  assert.equal(panel.querySelectorAll('.ae-ux-module-list button').length,0);
+  input.value='catalogo digital';input.dispatchEvent(new w.Event('input'));
+  assert.equal(panel.querySelectorAll('.ae-ux-module-list button').length,1);
+  panel.querySelector('.ae-ux-module-list button').click();
+  assert.equal(d.querySelector('.screen.active').id,'catalogDigital');
+  assert.equal(panel.open,false);
   quick.children[1].click();
   assert.equal(d.querySelector('.screen.active').id,'publication');
  }finally{

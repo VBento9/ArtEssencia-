@@ -1,0 +1,23 @@
+name: Public product photo optimization
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/backoffice-image-egress-20261207
+permissions:
+  contents: read
+jobs:
+  synthetic-compression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: node --version
+      - run: node --test tests/public-product-photo-optimization.test.cjs
+      - run: node --test tests/public-product-thumbnail-generation.test.cjs
+      - run: node tests/public-product-photo-browser.cjs
+      - run: node scripts/plan-public-photo-thumbnails.cjs --self-test
+      - run: node scripts/convert-public-photo-thumbnails.cjs --self-test
+      - run: node scripts/prepare-public-thumbnail-registration.cjs --self-test
+      - run: node scripts/execute-public-photo-batch.cjs --self-test
+      - run: node scripts/prepare-thumbnail-association-sql.cjs --self-test
+      - run: node tests/public-product-photo-offline-e2e.cjs

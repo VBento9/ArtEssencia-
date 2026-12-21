@@ -1,0 +1,176 @@
+'use strict';
+const fs = require('node:fs');
+const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
+
+// Shared by the protected preview and its build. No login, session cookies or order data.
+async function checkQuoteAccess({url,key}) {
+  const options = () => ({headers:{apikey:key},credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+  const settings = await fetch(url+'/auth/v1/settings',options());
+  if (!settings.ok) throw Error();
+  const path = '/rest/v1/artessencia_shop_event_requests?select=request_id&request_id=eq.00000000-0000-4000-8000-000000000350&limit=0';
+  const orders = await fetch(url+path,options());
+  if (![401,403].includes(orders.status) || (await orders.json()).code !== '42501') throw Error();
+  return [settings.status,orders.status];
+}
+
+// The static preview receives only the public client configuration. Unknown
+// previews get an empty configuration, including on a custom-domain alias.
+let html = fs.readFileSync('index.html', 'utf8');
+const coverBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/capa-catalogo-20261220';
+if (coverBranch && process.env.VERCEL_ENV === 'production') throw Error('A capa está em ensaio.');
+if (coverBranch && process.env.VERCEL_ENV === 'preview') {
+  // O ensaio contém apenas o editor. Os ficheiros escolhidos ficam na memória do separador.
+  const cards = html.match(/<section id="catalogCoverEditor"[^>]*>[\s\S]*?<\/section>/g);
+  if (cards?.length !== 1) throw Error('Missing cover editor');
+  const card = cards[0].replace('<section ', '<section data-ensaio ');
+  const page = `<!doctype html>
+<html lang="pt-PT"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ensaio da fotografia de capa · ArtEssencia</title>
+<link rel="stylesheet" href="./catalog-cover-admin.css">
+<style>
+body{margin:0;color:#422c22;background:#f6f1e9;font:15px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:clamp(12px,4vw,48px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #d6c6b3;padding-bottom:14px}
+header b{font:normal 24px Georgia,serif}header span{font-size:13px;font-weight:600;color:#315340}
+h1{font:normal clamp(27px,4vw,36px)/1.2 Georgia,serif;margin:24px 0 8px}
+p{margin:0 0 18px;font-size:14px}
+</style>
+<script src="./catalog-cover-admin.js" defer></script></head>
+<body><main><header><b>ArtEssencia</b><span>Ensaio local</span></header>
+<h1>Catálogo Digital · Página inicial</h1>
+<p>Experimenta uma fotografia do teu dispositivo. A imagem fica neste separador e desaparece ao recarregar a página.</p>
+${card}</main></body></html>`;
+  fs.mkdirSync('public', {recursive:true});
+  for (const asset of ['catalog-cover-admin.js','catalog-cover-admin.css','ramo-artessencia.webp']) {
+    fs.copyFileSync(asset, 'public/'+asset);
+  }
+  fs.writeFileSync('public/index.html', page);
+  return;
+}
+
+const quoteReview = process.env.VERCEL_ENV === 'preview'
+  && process.env.VERCEL_GIT_COMMIT_REF === 'fix/quote-personalization-display-20261218';
+if (process.env.VERCEL_ENV === 'preview') {
+  const env = process.env;
+  const promoPermitted = env.VERCEL_GIT_COMMIT_REF === 'feature/promo-campaigns-20261129'
+    && env.PROMO_ISOLATED_SUPABASE_URL === isolatedProjectUrl
+    && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
+  const orderPromoPermitted = (quoteReview || ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211','fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(env.VERCEL_GIT_COMMIT_REF))
+    && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
+    && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
+  const permitted = promoPermitted || orderPromoPermitted;
+  const config = permitted
+    ? {url: isolatedProjectUrl, key: orderPromoPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
+    : {url: '', key: ''};
+  const marker = 'const isolatedPreviewConfig=null;';
+  if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
+  html = html.replace(marker, 'const isolatedPreviewConfig=' + JSON.stringify(config) + ';');
+  const replaceOnce = (source, replacement) => {
+    if (html.split(source).length !== 2) throw Error('Missing unique preview login marker');
+    html = html.replace(source, replacement);
+  };
+  if (quoteReview) {
+    // Limit this connectivity check to the test project. Do not accept credentials or sync.
+    const host = new URL(isolatedProjectUrl);
+    const policy = permitted
+      ? 'connect-src '+host.origin+'/auth/v1/settings '+host.origin+'/rest/v1/artessencia_shop_event_requests'
+      : "connect-src 'none'";
+    const fallback = /const ARTESSENCIA_SUPABASE_V1421=\{[^\n]*?\};/;
+    if (!fallback.test(html)) throw Error('Missing Cloud defaults');
+    html = html.replace(fallback,'const ARTESSENCIA_SUPABASE_V1421='+JSON.stringify({...config,projectRef:host.hostname.split('.')[0]})+';')
+      .replaceAll('ihtsonqnnlrxvorfrarl.supabase.co',host.hostname)
+      .replace(/<head\b[^>]*>/i, tag=>tag+'<meta http-equiv="Content-Security-Policy" content="'+policy+
+        "; form-action 'none'; img-src 'self' data: blob: "+host.origin+'/storage/v1/object/public/">'+
+        '<meta name="artessencia-environment" content="'+(permitted?'isolated':'blocked')+'">')
+      .replace('<div class="auth-card-v1880">','<div class="auth-card-v1880"><style>#authGateV1880 :is(.field,button){display:none!important}</style>');
+    if (html.includes('ihtsonqnnlrxvorfrarl')) throw Error('Production reference in preview');
+    // No SDK or persisted session in this connectivity-only preview.
+    replaceOnce('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>','');
+    replaceOnce('setTimeout(authGateStartupV1880,250);', 'authGateShowV1880();');
+    replaceOnce('class="auth-gate-v1880 hidden"','class="auth-gate-v1880"');
+    if (permitted) {
+      replaceOnce('</head>\n<body>',`<script>
+        document.addEventListener('DOMContentLoaded',async function(){
+          const label=document.getElementById('quotePreviewStatus');
+          try{
+            await (${checkQuoteAccess.toString()})(isolatedPreviewConfig);
+            label.textContent='Ligação ao ambiente de ensaio confirmada. O acesso anónimo aos pedidos foi recusado.';
+          }catch{ label.textContent='Não foi possível confirmar a ligação e as permissões de ensaio.'; }
+        },{once:true});
+      </script></head>\n<body>`);
+      if (env.VERCEL === '1') checkQuoteAccess(config).then(([auth,orders])=>{
+        console.log('PR350 PASS: isolated settings HTTP '+auth+', anonymous requests HTTP '+orders+' (42501)');
+      }).catch(()=>{console.error('PR350 isolated read check failed');process.exitCode=1;});
+    }
+  }
+  // Change only the preview artefact. Do not change the production login flow.
+  replaceOnce('<h1>Iniciar sessão</h1>','<h1>Ambiente de ensaio</h1>');
+  replaceOnce('<p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p>', permitted
+    ? quoteReview ? '<p>Ensaio de leitura. O início de sessão e os envios estão desativados.</p><p id="quotePreviewStatus" role="status">A verificar a ligação…</p>'
+      : '<p>Utiliza a conta de teste ArtEssencia, independente da aplicação instalada. A palavra-passe de produção não é aceite automaticamente neste ambiente.</p>'
+    : '<p>Configuração de ensaio indisponível. Não introduzas credenciais da aplicação instalada.</p>');
+  replaceOnce("cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');",
+    "cloudUser=null;authGateShowV1880(error?.code==='invalid_credentials'?'Credenciais da conta de ensaio recusadas. Confirma a conta de teste.':navigator.onLine===false?'Sem ligação à internet.':error?.status===429?'Demasiadas tentativas. Tenta novamente mais tarde.':'Não foi possível validar a conta de ensaio. Confirma a ligação e a configuração.');");
+}
+
+// Only ship browser assets. Vercel packages the API functions separately.
+const path = require('node:path');
+for (const directory of ['.', 'security', 'promotions']) {
+  if (!fs.existsSync(directory)) continue;
+  const out = path.join('public', directory);
+  fs.mkdirSync(out, {recursive:true});
+  for (const entry of fs.readdirSync(directory, {withFileTypes:true})) {
+    if (!entry.isFile()) continue;
+    if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && entry.name !== 'ramo-artessencia.webp') continue;
+    if (directory === '.' && entry.name === 'index.html') continue;
+    fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
+  }
+}
+// For the authorised isolated promotion preview, serve the pinned browser SDK
+// from the same origin. npm verifies the package integrity during npm pack.
+// Keep the official production artifact and other previews unchanged.
+if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
+  const {execFileSync} = require('node:child_process');
+  const os = require('node:os');
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-preview-sdk-'));
+  try {
+    const packed = JSON.parse(execFileSync('npm', ['pack','@supabase/supabase-js@2.105.0','--json','--ignore-scripts','--pack-destination',temp], {encoding:'utf8',timeout:120000}));
+    if (packed.length !== 1 || packed[0].name !== '@supabase/supabase-js' || packed[0].version !== '2.105.0') throw Error('Unexpected SDK package');
+    execFileSync('tar',['-xzf',path.join(temp,packed[0].filename),'-C',temp],{timeout:30000});
+    const manifest = JSON.parse(fs.readFileSync(path.join(temp,'package','package.json'),'utf8'));
+    const entry = manifest.jsdelivr || manifest.unpkg;
+    if (typeof entry !== 'string' || path.posix.dirname(entry) !== 'dist/umd' && path.posix.dirname(entry) !== './dist/umd' || !/^[a-zA-Z0-9._-]+[.]js$/.test(path.posix.basename(entry))) throw Error('Unexpected SDK browser entry');
+    const sdk = fs.readFileSync(path.join(temp,'package',entry),'utf8');
+    if (sdk.length < 10000 || !sdk.includes('createClient')) throw Error('Invalid browser SDK');
+    fs.writeFileSync('public/supabase-preview-2.105.0.js',sdk);
+    const external = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0';
+    if (html.split(external).length !== 2) throw Error('Missing SDK script');
+    html = html.replace(external,'/supabase-preview-2.105.0.js');
+    const worker = fs.readFileSync('public/sw.js','utf8');
+    fs.writeFileSync('public/sw.js',worker.replace('const SUPABASE_SDK="'+external+'";','const SUPABASE_SDK=self.location.origin+"/supabase-preview-2.105.0.js";'));
+    html = html.replace("authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');","authGateShowV1880(!isolatedPreviewConfig?.url||!isolatedPreviewConfig?.key?'Configuração de ensaio indisponível.':!window.supabase?.createClient?'Biblioteca de autenticação não carregada.':'Não foi possível inicializar o cliente Cloud.');");
+  } finally { fs.rmSync(temp,{recursive:true,force:true}); }
+}
+// Serve the matching fund calculator with the report even if the asset request fails.
+const fundsTag='<script defer src="./funds-ledger-v1.js"></script>';
+const fundsSource=fs.readFileSync('funds-ledger-v1.js','utf8');
+if(html.split(fundsTag).length!==2||!fundsSource.includes('window.aeReportFunds=')||/<\/script/i.test(fundsSource))throw Error('Missing or invalid funds module');
+html=html.replace(fundsTag,()=>'<script>\n'+fundsSource+'\n</script>');
+// The campaign validator must load with the form. Otherwise validation falls back to legacy codes.
+for(const name of ['core','campaigns','order-integration']){
+ const tag='<script src="promotions/'+name+'.js" defer></script>';
+ if(!html.includes(tag))continue;
+ const source=fs.readFileSync('promotions/'+name+'.js','utf8');
+ if(html.split(tag).length!==2||!source.trim()||/<\/script/i.test(source))throw Error('Invalid promotion module: '+name);
+ html=html.replace(tag,()=>'<script>\n'+source+'\n</script>');
+}
+if (quoteReview) {
+  fs.writeFileSync('public/sw.js', "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\n"+
+    "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n");
+}
+fs.writeFileSync('public/index.html', html);
+

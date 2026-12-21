@@ -54,20 +54,15 @@ function render(){
    trend.innerHTML='<p class="ds-state-v1966">Sem dados diários disponíveis.</p>';
    return;
  }
- const shop=st.source==='shop',t=st.data.totals||{};
+ const t=st.data.totals||{};
  const views=number(t.product_views),sessions=number(t.sessions),visitors=number(t.visitors);
- const contacts=number(t.contact_clicks),cart=number(t.add_to_cart),orders=number(t.order_submitted);
+ const contacts=number(t.contact_clicks);
  const favorites=number(t.favorite_adds),shares=number(t.share_clicks),collections=number(t.campaign_clicks);
  const products=Array.isArray(st.data.top_products)?st.data.top_products:[];
  const daily=Array.isArray(st.data.daily)?st.data.daily.slice().sort((a,b)=>String(a.day||'').localeCompare(String(b.day||''))):[];
- const signals=shop?cart:contacts+favorites+shares;
- const signalName=shop?'Adições ao carrinho':'Contactos, favoritos e partilhas';
- const metrics=shop?[
-   ['Sessões',n(sessions),'Sessões anónimas registadas'],
-   ['Detalhes de produtos',n(views),'Aberturas de produtos'],
-   ['Adições ao carrinho',n(cart),'Ações, não compras confirmadas'],
-   ['Pedidos registados',n(orders),'Não confundir com pagamentos']
- ]:[
+ const signals=contacts+favorites+shares;
+ const signalName='Contactos, favoritos e partilhas';
+ const metrics=[
    ['Visitantes',n(visitors),'Identificadores anónimos distintos'],
    ['Produtos abertos',n(views),'Aberturas de detalhe'],
    ['Ações de interesse',n(signals),'Contactos + favoritos + partilhas'],
@@ -77,8 +72,8 @@ function render(){
  const rows=products.map(x=>({
    name:String(x.name||x.product_id||'Produto sem nome'),
    views:number(x.views),
-   signals:shop?number(x.cart_adds):number(x.contacts),
-   actionLabel:shop?'adições ao carrinho':'contactos'
+   signals:number(x.contacts),
+   actionLabel:'contactos'
  }));
  const attention=rows.slice().sort((a,b)=>b.views-a.views)[0];
  const credible=rows.filter(x=>x.views>=20);
@@ -93,9 +88,8 @@ function render(){
  else if(views)conclusions.push(['Ainda sem sinal sólido de intenção','Não há produtos com pelo menos 20 visualizações e uma ação de interesse nos dados devolvidos. Mantém a recolha antes de tirar conclusões.']);
  if(review)conclusions.push(['Produto a rever antes de promover',review.name+' acumulou '+n(review.views)+' visualizações sem '+review.actionLabel+' registados. Experimenta melhorar a descrição ou a fotografia e volta a medir.']);
  if(peak)conclusions.push(['Pico diário observado',safeDate(peak.day)+' teve '+n(peak.product_views)+' aberturas de produtos. Isto não determina o melhor horário para lançar novidades.']);
- if(shop)conclusions.push(['Atenção à disponibilidade da loja','Os eventos de carrinho ou checkout não provam encomendas pagas. Se a loja estiver fechada, usa estes dados apenas como interesse exploratório.']);
  summary.innerHTML=kpis+
-   '<div class="ds-summary-v1966"><div class="ds-summary-head-v1966"><strong>O que estes números sugerem</strong><small>'+safe(shop?'Loja':'Catálogo Digital')+' · período selecionado</small></div>'+
+   '<div class="ds-summary-v1966"><div class="ds-summary-head-v1966"><strong>O que estes números sugerem</strong><small>'+safe('Catálogo Digital')+' · período selecionado</small></div>'+
    '<div class="ds-summary-list-v1966">'+conclusions.map(x=>row(...x)).join('')+'</div>'+
    '<p class="ds-method-v1966">Os sinais são eventos agregados e podem repetir-se para a mesma pessoa. A classificação de candidato usa um mínimo exploratório de 20 visualizações; não representa uma previsão estatística.</p></div>';
  const maxViews=Math.max(1,...rows.map(x=>x.views));

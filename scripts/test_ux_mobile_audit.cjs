@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync('index.html', 'utf8');
 const section = html.slice(html.indexOf('const pages='), html.indexOf('const pageIcons='));
 const pages = [...section.matchAll(/\['([^']+)','([^']+)'\]/g)].map(m=>m[1]);
-assert.deepEqual([...pages].sort(),["backup","campaigns","cash","catalogDigital","catalogs","clients","cloud","commercialCalendar","costs","dashboard","delivery","digitalStats","email","funds","homepage","intelligence","legal","orders","production","products","publication","purchases","quantityPricing","quotes","reports","sale","settings","socialAI","specialEditions","stock","technicalLibrary","visualCatalogs"],'Preserve all 31 original routes and add Intelligence exactly once');
+assert.deepEqual([...pages].sort(),["backup","campaigns","cash","catalogDigital","catalogs","clients","cloud","commercialCalendar","costs","dashboard","delivery","digitalStats","email","funds","homepage","legal","orders","production","products","publication","purchases","quantityPricing","quotes","reports","sale","settings","socialAI","specialEditions","stock","technicalLibrary","visualCatalogs"],'Preserve all 31 original routes without Intelligence');
 assert.ok(pages.includes('funds'),'Mapa de Fundos deve estar presente na navegação móvel');
 assert.match(html, /groupNavigationVUX20261019/, 'Navigation grouping must be present');
 assert.match(html, /aeUXOpenNavGroup/, 'Navigation must reopen the selected group');
@@ -34,3 +34,5 @@ console.log('Selected-module auto-visibility: '+(hasActiveVisibility?'static imp
 console.log('Required device checks: Honor Pad 9, Honor Magic 8 Pro, navigation to last module, print/PDF, passkey, page overlays, PWA update.');
 
 assert.ok(pages.includes('technicalLibrary'), 'Manual fragrance library is reachable');
+
+assert.ok(!pages.includes('intelligence'), 'Retired Intelligence must not be a navigation route');

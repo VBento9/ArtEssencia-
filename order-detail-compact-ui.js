@@ -4,7 +4,10 @@
 async function customerOrderPdf(order){
  const items=(order.items||[]).filter(item=>!['quote_discount','quote_adjustment'].includes(item.type));
  if(!items.length)throw new Error('A encomenda não tem produtos.');
- const total=calcOrder(order).total,paid=Number(order.paid)||0;
+ const calculated=calcOrder(order),total=calculated.total,paid=Number(order.paid)||0;
+ const discount=Math.round(Math.max(0,Number(calculated.discountTotal)||0)*100)/100;
+ const gross=Math.round((total+discount)*100)/100;
+ const discountLabel=order.campaignPromo&&!order.promoPreviousCode?'Desconto promocional':'Desconto';
  const due=Math.max(0,total-paid);
  const method=order.paymentRequested==='pay_later'?'No levantamento ou entrega':
   order.paymentRequested?onlineRequestedPaymentLabel(order):order.payment;
@@ -36,7 +39,7 @@ async function customerOrderPdf(order){
    }
    headingY+=35;
   }
-  ctx.font='bold 24px Arial';ctx.fillText('Produto',70,headingY);ctx.textAlign='right';ctx.fillText('Quantidade',1170,headingY);ctx.textAlign='left';
+  ctx.font='bold 24px Arial';ctx.fillText('Produto',70,headingY);ctx.textAlign='right';ctx.fillText('Qtd.',760,headingY);ctx.fillText('Preço unitário',960,headingY);ctx.fillText('Total',1170,headingY);ctx.textAlign='left';
   ctx.font='26px Arial';y=headingY+70;
  }
  async function finishPage(){
@@ -46,24 +49,25 @@ async function customerOrderPdf(order){
   pages.push(image);
  }
  await startPage();
- async function writeEntry(name,quantity,options){
+ async function writeEntry(name,quantity,options,unitPrice=null){
   const rows=[];
   for(const [text,font,x] of [[name,'bold 26px Arial',70],...options.map(option=>[option,'23px Arial',92])]){
    ctx.font=font;
-   for(const line of wrapCanvasText(ctx,text,970-x))rows.push({line,font,x});
+   for(const line of wrapCanvasText(ctx,text,650-x))rows.push({line,font,x});
   }
   if(y+Math.min(rows.length,35)*36>1590&&y>320){await finishPage();await startPage()}
   for(const [index,row] of rows.entries()){
    if(y>1590){await finishPage();await startPage()}
-   ctx.font=row.font;ctx.fillText(row.line,row.x,y,970-row.x);
-   if(index===0){ctx.textAlign='right';ctx.fillText(String(quantity),1170,y,150);ctx.textAlign='left'}
+   ctx.font=row.font;ctx.fillText(row.line,row.x,y,650-row.x);
+   if(index===0){ctx.textAlign='right';ctx.fillText(String(quantity),760,y,100);if(unitPrice!==null){ctx.fillText(euro(unitPrice),960,y,180);ctx.fillText(euro(Math.round(unitPrice*Number(quantity)*100)/100),1170,y,200);}else{ctx.fillText('—',960,y);ctx.fillText('—',1170,y);}ctx.textAlign='left'}
    y+=36;
   }
   y+=18;
  }
  for(const item of items){
-  const options=directOrderLineInstructionsV19158(item.directSaleOptionsV19158?item:{...item,directSaleOptionsV19158:{}});
-  await writeEntry(item.name||'Produto',item.qty,options);
+  const options=directOrderLineInstructionsV19158(item);
+  const price=item.price===null||item.price===undefined||String(item.price).trim()===''?null:Number(item.price);
+  await writeEntry(item.name||'Produto',item.qty,options,Number.isFinite(price)&&Number.isFinite(Number(item.qty))?price:null);
  }
  for(const [index,box] of (order.thematicBoxes||[]).entries()){
   const options=[box.occasion&&'Ocasião: '+box.occasion,box.style&&'Tema: '+box.style,box.color&&'Cor: '+box.color].filter(Boolean);
@@ -72,8 +76,17 @@ async function customerOrderPdf(order){
   for(const entry of personalization)options.push(entry.slice(entry.indexOf(' — ')+3));
   await writeEntry(box.box||box.name||('Conjunto '+(index+1)),box.qty||1,options);
  }
- if(y+125>1590){await finishPage();await startPage()}
+ const discountHeight=discount>0?84:0;
+ if(y+125+discountHeight>1590){await finishPage();await startPage()}
  ctx.fillStyle='#5a240b';ctx.fillRect(70,y,1100,2);
+ if(discount>0){
+  ctx.font='26px Arial';
+  ctx.fillText('Subtotal antes do desconto',70,y+38);
+  ctx.textAlign='right';ctx.fillText(euro(gross),1170,y+38);ctx.textAlign='left';
+  ctx.fillText(discountLabel,70,y+76);
+  ctx.textAlign='right';ctx.fillText('−'+euro(discount),1170,y+76);ctx.textAlign='left';
+  y+=discountHeight;
+ }
  ctx.font='bold 32px Arial';ctx.fillText('Valor final',70,y+55);
  ctx.textAlign='right';ctx.fillText(euro(total),1170,y+55);ctx.textAlign='left';
  ctx.font='22px Arial';ctx.fillText('Confirme os artigos, as quantidades e as personalizações antes da produção.',70,y+115,1100);
@@ -101,7 +114,7 @@ function materialPreview(orderId,expanded,onToggle){
     const st=stockByName(name),rawStock=st?.qty,stock=Number(rawStock),reserved=Number(commitments[name]||0);
     const valid=!!st&&rawStock!==null&&rawStock!==undefined&&String(rawStock).trim()!==''&&Number.isFinite(stock)&&stock>=0&&Number.isFinite(reserved)&&reserved>=0;
     const available=valid?Math.max(0,stock-reserved):null,shortage=valid?Math.max(0,qty-available):null;
-    const unit=String(st?.unit||''),fmt=n=>productionFmtQtyV12632(n)+(unit?' '+unit:' · unidade por confirmar');
+    const unit=displayUnitV1(st?.unit),fmt=n=>productionFmtQtyV12632(n)+(unit?' '+unit:' · unidade por confirmar');
     const row=node('section','','ae-material-row');row.append(node('strong',name));
     const values=node('dl','','ae-material-values');
     for(const [label,value] of [['Necessário',fmt(qty)],['Em stock',valid?fmt(stock):'Não confirmado'],['Outros compromissos',valid?fmt(reserved):'—'],['Disponível',valid?fmt(available):'—']]){
@@ -134,15 +147,17 @@ function init(){
   if(title)title.textContent=id?'Encomenda '+id:'Detalhe da encomenda';
   const groups=[],intro=[];let group=null;
   for(const node of [...root.children]){
+   if(node.dataset.orderPromotions==='v1'){groups.push({label:'Códigos promocionais e vouchers',heading:null,nodes:[node]});group=null;continue;}
+   if(node.dataset.pickupNotice==='v1'){groups.push({label:'Aviso de levantamento',heading:null,nodes:[node]});group=null;continue;}
    if(node.classList.contains('section-title')){group={label:node.textContent.trim(),heading:node,nodes:[]};groups.push(group)}
    else if(group)group.nodes.push(node);else intro.push(node);
   }
-  const customer=document.createElement('div');customer.className='ae-order-detail-customer';
-  const name=document.createElement('strong'),date=document.createElement('span');name.textContent=root.querySelector('#detailClient')?.value||'Cliente';date.textContent='Entrega: '+(root.querySelector('#detailDelivery')?.value||'Por definir');customer.append(name,date);
-  layout.append(...intro,customer);
+  const order=typeof db!=='undefined'?(db.orders||[]).find(o=>String(o.id)===id):null;
+  const pending=!!order?.promoReconciliationPending?.newOrder;
+  layout.append(...intro);
   const totals=root.querySelector('.totalbox');if(totals){layout.append(totals);for(const g of groups)g.nodes=g.nodes.filter(n=>n!==totals)}
   const print=root.querySelector('button[onclick*="printOrderCompleteV12634"]');
-  if(print){
+  if(print&&!pending){
    const toolbar=document.createElement('div');toolbar.className='ae-order-detail-tools';const customerPdf=document.createElement('button');customerPdf.type='button';customerPdf.className='btn primary';
    customerPdf.textContent='PDF para o cliente';
    const hint=document.createElement('small');hint.className='muted';
@@ -188,24 +203,32 @@ function init(){
    }
    layout.append(toolbar,hint);
   }
-  const priority=['Fluxo da encomenda','Produtos','Conjuntos Temáticos','Entrega e pagamento','Saldo após entrega','Conclusão'];
+  const priority=['Fluxo da encomenda','Produtos','Conjuntos Temáticos','Aviso de levantamento','Códigos promocionais e vouchers','Entrega e pagamento','Saldo após entrega','Conclusão'];
   const ordered=[...priority.map(label=>groups.find(g=>g.label===label)).filter(Boolean),...groups.filter(g=>!priority.includes(g.label))];
   for(const g of ordered){
+   if(pending&&['Fluxo da encomenda','Anulação / eliminação','Códigos promocionais e vouchers'].includes(g.label))continue;
    if(priority.includes(g.label)){
-    const section=document.createElement('section');section.className='ae-order-detail-primary';section.dataset.section=g.label;section.append(g.heading,...g.nodes);layout.append(section);
+    const section=document.createElement('section');section.className='ae-order-detail-primary';section.dataset.section=g.label;section.append(...(g.heading?[g.heading]:[]),...g.nodes);layout.append(section);
    }else{
     const details=document.createElement('details'),summary=document.createElement('summary');details.className='ae-order-detail-section';details.dataset.section=g.label;
-    const label=g.label==='Dados da encomenda'?'Editar dados e notas':g.label;
+    const label=g.label==='Dados da encomenda'?(pending?'Dados e notas':'Editar dados e notas'):g.label;
     summary.textContent=label;details.append(summary,...g.nodes);details.open=expanded.has(g.label);
     details.addEventListener('toggle',()=>{const current=remembered.get(id)||new Set();if(details.open)current.add(g.label);else current.delete(g.label);remembered.set(id,current)});layout.append(details);
    }
   }
-  const order=typeof db!=='undefined'?(db.orders||[]).find(o=>String(o.id)===id):null;
   if(order&&['Pedido','Confirmada','Em produção','Produção'].includes(order.status)&&!isOrderProduced(order.id)){
    const materials=materialPreview(id,expanded.has('Materiais previstos'),open=>{const current=remembered.get(id)||new Set();if(open)current.add('Materiais previstos');else current.delete('Materiais previstos');remembered.set(id,current)});
    const products=[...layout.children].find(el=>el.dataset.section==='Produtos');if(products)products.after(materials);else layout.append(materials);
   }
   // Histórico de estados and Anulação / eliminação remain available, collapsed by default.
+  if(pending){
+   // Os valores ainda são provisórios. Manter a consulta, sem lançar outra
+   // entrada, alterar o pedido enviado ou gerar um PDF para o cliente.
+   for(const el of layout.querySelectorAll('input,textarea,select,button')){
+    if(el.closest('.order-sync-notice'))continue;
+    el.disabled=true;if(el.tagName==='BUTTON')el.hidden=true;
+   }
+  }
   root.replaceChildren(layout);observer.observe(root,{childList:true});
  }
  const observer=new MutationObserver(decorate);observer.observe(root,{childList:true});decorate();

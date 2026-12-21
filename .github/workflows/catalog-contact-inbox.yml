@@ -7,6 +7,12 @@ on:
       - 'version.json'
       - 'catalog-contact-inbox-v1.js'
       - 'tests/catalog-contact-inbox-v1.test.cjs'
+      - 'tests/catalog-order-communications.test.mjs'
+      - 'supabase/functions/_shared/catalog-*.mjs'
+      - 'supabase/functions/artessencia-catalog-receipt-worker/**'
+      - 'supabase/sql/catalog-order-communication-*.draft.sql'
+      - 'supabase/sql/catalog-order-receipt-*.draft.sql'
+      - 'supabase/sql/catalog-order-confirmation-*.draft.sql'
       - 'migrations/catalog_contact_requests_v1.sql'
       - 'sql/catalog_order_confirmation_once_v1.sql'
       - 'sql/catalog_submit_order_v2.sql'
@@ -39,6 +45,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/catalog-contact-inbox-v1.test.cjs
+      - name: Validar comunicações automáticas com transporte simulado
+        run: node --test tests/catalog-order-communications.test.mjs
       - run: node scripts/check_pwa_release_versions.cjs
 
       - name: Validar RPC e RLS em Postgres efémero

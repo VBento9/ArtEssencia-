@@ -4,4 +4,26 @@ test('PWA inclui os ficheiros novos na cache',()=>{const sw=fs.readFileSync('sw.
 test('mapa de fundos preserva recebimento e devolução em rubricas opostas',()=>{const vm=require('node:vm');const f=fs.readFileSync('funds-ledger-v1.js','utf8');const a=f.indexOf('const HISTORY_KEY='),b=f.indexOf('function movements(){',a);const line={code:'V1',name:'Vela',qty:2,price:3.35,cost:1,type:'product',costBreakdownSnapshotV1769:{materials:.5,labor:.25,fixed:.15,other:.1,total:1,estimated:false}};const o=buildOrder([line],...args.slice(1));const r=refundOrder(o,'2026-11-25T12:00:00Z','PAY-2');const ctx={db:{orders:[r],products:[],costMeta:{}},calcOrder:o=>({total:o.total,cost:o.items.reduce((n,l)=>n+l.qty*l.cost,0)}),cents:n=>Math.round(Number(n)*100)};vm.createContext(ctx);vm.runInContext(f.slice(a,b),ctx);const one=ctx.paymentBreakdown({orderId:o.id,paymentId:'PAY-1',type:'Entrada',value:6.7}).amounts;const two=ctx.paymentBreakdown({orderId:o.id,paymentId:'PAY-2',type:'Saída',value:6.7}).amounts;assert.equal(Object.hasOwn(one,'unclassified'),false);assert.equal(Object.keys(one).every(k=>one[k]+two[k]===0),true);});
 
 test('reconstrução de Caixa em dois dispositivos usa o mesmo ID, data local e valores',()=>{const vm=require('node:vm'),html=fs.readFileSync('index.html','utf8'),a=html.indexOf('function directSaleCashRecordV19190('),b=html.indexOf('function addQuotePaymentCash(',a);const ctx={todayISO:()=> '2026-11-25'};vm.createContext(ctx);vm.runInContext(html.slice(a,b),ctx);const o=buildOrder(...args),r=refundOrder(o,'2026-11-25T00:30:00Z','PAY-2','2026-11-25');const a1={orders:[r],cash:[]},a2={orders:[r],cash:[]};assert.equal(ctx.ensureOrderPaymentCashLedger(a1),2);assert.equal(ctx.ensureOrderPaymentCashLedger(a2),2);assert.equal(JSON.stringify(a1.cash),JSON.stringify(a2.cash));assert.equal(ctx.ensureOrderPaymentCashLedger(a1),0);assert.deepEqual(Array.from(a1.cash,c=>c.id),['CASH-PAY-1','CASH-PAY-2']);assert.equal(a1.cash[1].date,'2026-11-25');});
-test('rebase de Caixa une apenas movimentos novos de vendas diretas e preserva conflitos',()=>{const vm=require('node:vm'),html=fs.readFileSync('index.html','utf8'),a=html.indexOf('function mergeDirectSaleCashV19190('),b=html.indexOf('function trySafeOperationalRebaseV19102(',a);const ctx={stableStringify:JSON.stringify};vm.createContext(ctx);vm.runInContext(html.slice(a,b),ctx);const old={id:'MANUAL',value:3};const mk=(n)=>({id:'CASH-PAY-'+n,paymentId:'PAY-'+n,orderId:'VD-'+n,date:'2026-11-24',source:'order_payment',type:'Entrada',value:5});const l=mk(1),r=mk(2);const f=ctx.mergeDirectSaleCashV19190;assert.equal(f([old],[old,l],[old,r]).ok,true);assert.equal(f([old],[old,l],[old,r]).merged.length,3);assert.equal(f([old],[old,l],[old,l,r]).merged.length,3);assert.equal(f([old],[old,l],[{...old,value:4},r]).ok,false);assert.equal(f([old],[old,l],[old,{...l,value:8}]).ok,false);assert.equal(f([old],[old,l],[old,{id:'OTHER',value:4}]).ok,false);});
+test('rebase de Caixa une apenas movimentos novos de vendas diretas e preserva conflitos',()=>{const vm=require('node:vm'),html=fs.readFileSync('index.html','utf8'),a=html.indexOf('function mergeDirectSaleCashV19190('),b=html.indexOf('async function trySafeOperationalRebaseV19102(',a);const ctx={stableStringify:JSON.stringify};vm.createContext(ctx);vm.runInContext(html.slice(a,b),ctx);const old={id:'MANUAL',value:3};const mk=(n)=>({id:'CASH-PAY-'+n,paymentId:'PAY-'+n,orderId:'VD-'+n,date:'2026-11-24',source:'order_payment',type:'Entrada',value:5});const l=mk(1),r=mk(2);const f=ctx.mergeDirectSaleCashV19190;assert.equal(f([old],[old,l],[old,r]).ok,true);assert.equal(f([old],[old,l],[old,r]).merged.length,3);assert.equal(f([old],[old,l],[old,l,r]).merged.length,3);assert.equal(f([old],[old,l],[{...old,value:4},r]).ok,false);assert.equal(f([old],[old,l],[old,{...l,value:8}]).ok,false);assert.equal(f([old],[old,l],[old,{id:'OTHER',value:4}]).ok,false);});
+
+test('uma venda recusada devolve apenas dados editáveis, sem reutilizar IDs, custos ou descontos',()=>{
+ const {refusedSaleDraft}=require('../direct-sale-pos.js');
+ const order={
+  _rid:'nunca-reutilizar',id:'VD-teste',paymentHistory:[{id:'P1',amount:5}],payment:'MB Way',
+  promoCode:'TESTE',contact:'contacto fictício',promoExpectedTotal:5,paid:5,discountTotal:5,
+  items:[{code:'V',name:'Vela',qty:2,price:5,cost:2,readyCostLotsV20261202:[{runId:'L1'}],
+   fragranceLibraryPolicyV1:'already_accounted',fragranceSelectionV1:[{id:'A',qty:1,name:'Lavanda'},{id:'B',qty:1}]},
+   {code:'O',name:'Oferta',qty:1,price:0,promoGiftCode:'TESTE'}],
+  readyLocationV1:[{code:'V',qty:2,id:'B',name:'Estúdio'}],
+  fragranceGiftV1:{code:'O',qty:1,name:'Oferta',fragranceSelectionV1:[{id:'B',qty:1}]}
+ };
+ const original=JSON.stringify(order),draft=refusedSaleDraft(order);
+ assert.equal(JSON.stringify(order),original);
+ assert.equal(draft.method,'MB Way');assert.equal(draft.code,'TESTE');assert.equal(draft.contact,order.contact);
+ assert.deepEqual(draft.locations,[['V','B']]);assert.equal(draft.items.length,1);
+ assert.deepEqual(draft.items[0].fragranceGroupsV1,[{id:'A',qty:1},{id:'B',qty:1}]);
+ assert.equal(draft.items[0].fragranceLibraryPolicyV1,'already_accounted');
+ assert.deepEqual(draft.gift.fragranceGroupsV1,[{id:'B',qty:1}]);
+ for(const key of ['id','paymentHistory','_rid','paid','promoExpectedTotal','discountTotal'])assert(!Object.hasOwn(draft,key));
+ assert(!Object.hasOwn(draft.items[0],'cost'));assert(!Object.hasOwn(draft.items[0],'readyCostLotsV20261202'));
+});

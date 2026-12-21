@@ -73,7 +73,11 @@ const assert=require('node:assert/strict');
    const synced=await page.evaluate(async()=>{
     const writes={};
     cloudUser={id:'fixture-user'};cloudBusy=false;cloudPushRunning=false;cloudPushPending=false;cloudStartupDone=false;
-    cloudClient={from(table){return {upsert:async rows=>{writes[table]=JSON.parse(JSON.stringify(rows));return {error:null}}}}};
+    cloudClient={from(table){return {
+     select(){return this},eq(){return this},contains(){return this},or(){return this},
+     limit:async()=>({data:[],error:null}),
+     upsert:async rows=>{writes[table]=JSON.parse(JSON.stringify(rows));return {error:null}}
+    }}};
     relFetchAll=async()=>[];
     const ok=await relationalSyncCore(false);
     return {ok,writes,dirty:cloudMeta().dirty,orderPending:relOrderPendingSet().size};
