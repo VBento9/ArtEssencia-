@@ -12,6 +12,8 @@ function block(start,end){
 const source=[
  block('function stableStringify(','// Backoffice-only production transaction'),
  block('function pendingProductEditsV19102(', 'function saveFromCloud('),
+ block('function persistManualOrderV1(', 'async function saveOrder('),
+ block('function withSharedProductsV1(', 'async function relationalHydrateCore('),
  block('function productEditorDraftV1(','function productUsableV1803('),
  block('function cloudMeta()', 'function cloudLogMsg('),
  block('function mergeOperationalProductRecipesV19186(', 'function mergeDirectSaleCashV19190('),
@@ -410,4 +412,55 @@ test('Um código novo igual ao de outra ficha é recusado, mesmo com caixa ou es
  assert.equal(s.b.c.save('products',{code:fresh.code,base:null}),false);
  assert.deepEqual(s.persisted().products,[product(1),product(2)]);
  assert.deepEqual(s.pending(),{});
+});
+
+test('Guardar a nota de uma venda não cria um conflito com as fichas acabadas de gravar',()=>{
+ const s=scenario(),{c}=s.a;
+ c.db.products.push(product(3));
+ c.db.orders.push({id:'ENSAIO',notes:''});
+ s.setPersisted(c.db);
+ c.db.orders[0].notes='Entregar de manhã';
+ assert.equal(c.save(),true);
+ assert.equal(s.persisted().orders[0].notes,'Entregar de manhã');
+ assert.deepEqual(s.saved('TEST-3'),product(3));
+ assert.deepEqual(s.pending(),{});
+});
+
+test('Duas fichas novas com o mesmo código e preços diferentes continuam em conflito',()=>{
+ const s=scenario();
+ s.a.c.db.products.push(product(3));
+ assert.equal(s.a.c.save('products',{code:'TEST-3',base:null}),true);
+ const before=s.persisted(),pending=s.pending();
+ s.b.c.db.products.push({...product(3),price:45});
+ assert.equal(s.b.c.save(),false);
+ assert.deepEqual(s.persisted(),before);
+ assert.deepEqual(s.pending(),pending);
+});
+
+test('Mesmo com valores idênticos, o editor não pode criar de novo o código de A',()=>{
+ const s=scenario();
+ for(const {c} of [s.a,s.b])c.db.products.push(product(3));
+ const intent={code:'TEST-3',base:null};
+ assert.equal(s.a.c.save('products',intent),true);
+ const before=s.persisted(),pending=s.pending();
+ assert.equal(s.b.c.save('products',intent),false);
+ assert.deepEqual(s.persisted(),before);
+ assert.deepEqual(s.pending(),pending);
+});
+
+test('Uma encomenda manual em B conserva a ficha, o stock, a receita e a fila de A',async()=>{
+ const s=await firstEdit(false),{c}=s.b,pending=s.pending();
+ const latest=s.persisted();
+ latest.stock[0].qty=2;
+ latest.productRecipes[first]=[{item:'Cera',qty:1}];
+ s.setPersisted(latest);
+ Object.assign(c,{REL_ORDER_PENDING:'orders-q',relMarkOrderPending:noop,upsertClientFromOrder:()=>1});
+ assert.equal(c.persistManualOrderV1({id:'ENSAIO',notes:'',paymentHistory:[]}),true);
+ c.db.orders[0].notes='Entregar de manhã';
+ assert.equal(c.save(),true);
+ assert.equal(s.persisted().orders[0].notes,'Entregar de manhã');
+ assert.deepEqual(s.saved(first),changed);
+ assert.deepEqual(s.persisted().stock,latest.stock);
+ assert.deepEqual(s.persisted().productRecipes,latest.productRecipes);
+ assert.deepEqual(s.pending(),pending);
 });

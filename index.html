@@ -6760,7 +6760,12 @@ async function resumeProductionV1926(firstSaleId=''){
   // Apply only the authoritative transaction response; never optimistically consume stock.
   CLOUD_OPERATIONAL_KEYS_V139.forEach(key=>{if(data.state.data[key]!==undefined)db[key]=relClone(data.state.data[key])});
   for(const row of data.orders){const index=db.orders.findIndex(o=>o._rid===row.id||o.id===row.data.id);const value={...(index>=0?db.orders[index]:{}),...row.data,_rid:row.id,status:row.status};if(index<0)db.orders.push(value);else db.orders[index]=value;relClearOrderPending(value);relShadowRememberOrder(value)}
-  localStorage.setItem(KEY,JSON.stringify(db));saveConfirmedShadow(data.state);
+  // A produção confirma o stock e as receitas. Enquanto se aguarda a
+  // resposta, outro separador pode ter alterado as fichas.
+  const confirmed=globalThis.withSharedProductsV1?.(db)??db;
+  localStorage.setItem(KEY,JSON.stringify(confirmed));
+  globalThis.rememberTabProductsV1?.(confirmed);
+  saveConfirmedShadow(data.state);
   setCloudMeta({localOwnerV1:user.id,baseRevision:Number(data.state.revision),remoteRevision:Number(data.state.revision),lastCloudAt:data.state.updated_at,lastSync:new Date().toISOString(),dirty:false,verified:true,conflict:false});
   localStorage.removeItem(REL_DIRTY);localStorage.removeItem(PRODUCTION_PENDING_V1926);
   document.getElementById('productionTransactionV1926')?.remove();renderAll();
@@ -7084,7 +7089,9 @@ function planProductSaveV1(shared,intent){
  for(const code of selected?[selected]:new Set([...base.keys(),...local.keys()])){
   const mine=local.get(code),other=next.get(code),seen=base.get(code);
   const old=selected?intent.base:seen;
-  if(!selected&&same(mine,seen))continue;
+  // Uma gravação geral pode já estar no disco por outra via da aplicação.
+  // No editor, uma criação com o mesmo código continua a ser um conflito.
+  if(!selected&&(same(mine,seen)||same(mine,other)))continue;
   if(!old){
    if(!mine||other||[...next.keys()].some(k=>k.trim().toUpperCase()===code.trim().toUpperCase()))
     productTabConflictV1(code,'já existe');
@@ -9322,6 +9329,7 @@ function persistManualOrderV1(order){
  if(globalThis.localAccountMismatchV1?.()){checkLocalAccountGateV1();return false}
  const choice=globalThis.manualClientChoiceV1?.();
  const previous={orders:db.orders,clients:db.clients,cash:db.cash};
+ let sale;
  const undo=[];
  const prepare=(key,write)=>{
   const prior=localStorage.getItem(key);
@@ -9334,7 +9342,9 @@ function persistManualOrderV1(order){
   db.cash=[...(db.cash||[])];
   order.clientId=upsertClientFromOrder(order.client,order.contact,order.email);
   if(order.paymentHistory.length)addOrderPaymentCash(order,order.paymentHistory[0]);
-  const payload=JSON.stringify(db);
+  // A encomenda não altera as fichas, as receitas nem o stock.
+  sale=globalThis.withSharedProductsV1?.(db,{keepSharedStockAndRecipes:true})??db;
+  const payload=JSON.stringify(sale);
   prepare(REL_ORDER_PENDING,()=>relMarkOrderPending(order,true));
   prepare(REL_DIRTY,()=>localStorage.setItem(REL_DIRTY,'1'));
   const meta={...cloudMeta(),pendingOwnerV1:cloudUser?.id||undefined,dirty:true,verified:false,productOnlyV19107:false,localChangedAt:new Date().toISOString()};
@@ -9357,6 +9367,8 @@ function persistManualOrderV1(order){
   }else operationWarning(message);
   return false;
  }
+ // A encomenda já está guardada. Só agora pode avançar a base de comparação.
+ globalThis.rememberTabProductsV1?.(sale);
  return true;
 }
 async function saveOrder(){
@@ -20754,10 +20766,15 @@ async function relationalSyncCore(showToast=false){
 }
 // Os ciclos relacionais não são donos da fila de Produtos. Uma gravação
 // de outra tabela não pode repor a versão antiga desta lista.
-function withSharedProductsV1(data){
+function withSharedProductsV1(data,{keepSharedStockAndRecipes=false}={}){
  const current=JSON.parse(localStorage.getItem(KEY)||'null');
  if(!Array.isArray(current?.products))return data;
- return {...data,products:current.products};
+ const result={...data,products:current.products};
+ if(keepSharedStockAndRecipes){
+  if(Array.isArray(current.stock))result.stock=current.stock;
+  if(current.productRecipes)result.productRecipes=current.productRecipes;
+ }
+ return result;
 }
 async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=false){
  if(globalThis.localAccountMismatchV1?.())return false;
