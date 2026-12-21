@@ -322,13 +322,14 @@
   button.onclick=async()=>{
    if(refreshing||busy||!auth()||!window.aeStockReadPendingV1?.())return;
    refreshing=true;button.disabled=true;button.textContent='A atualizar…';
-   try{await cloudPullNow(false,{verifyStock:true})}
-   catch{/* A leitura incompleta mantém o aviso e as ações protegidas. */}
+   let reason='Não foi possível confirmar o stock. Verifica a ligação e tenta novamente.';
+   try{reason=await confirmReadyAvailabilityV1()||reason}
+   catch{/* Uma consulta incompleta mantém as ações protegidas. */}
    finally{
     refreshing=false;button.disabled=false;button.textContent='Atualizar disponibilidade';
     if(dialog.open&&auth()){
      syncAccess();
-     if(unconfirmed())message.textContent='Não foi possível confirmar o stock. Verifica a ligação e tenta novamente.';
+     if(unconfirmed())message.textContent=reason;
     }
    }
   };

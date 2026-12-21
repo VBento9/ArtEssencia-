@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.267">
+<meta name="artessencia-version" content="1.9.268">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6618,7 +6618,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.267';
+const APP_VERSION='1.9.268';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6834,6 +6834,15 @@ function relPruneOrphanPendingOrdersV1741(){
    if(o?._rid)valid.add('rid:'+String(o._rid));
    if(o?.id)valid.add('id:'+String(o.id));
  });
+ // Uma encomenda de outra janela pode ainda não ter chegado à memória desta.
+ try{
+  const saved=JSON.parse(localStorage.getItem(KEY)||'null');
+  if(!Array.isArray(saved?.orders))return 0;
+  for(const o of saved.orders){
+   if(o?._rid)valid.add('rid:'+String(o._rid));
+   if(o?.id)valid.add('id:'+String(o.id));
+  }
+ }catch{return 0}
  let removed=0;
  [...pending].forEach(k=>{
    if(!valid.has(String(k))){pending.delete(k);removed++}
@@ -18268,7 +18277,6 @@ function renderCloudUICore(state){
 }
 function renderCloudUI(){
  globalThis.checkLocalAccountGateV1?.();
- relPruneOrphanPendingOrdersV1741();
  let meta=cloudMeta();
  const state=cloudPresentationV1(meta);
  renderCloudUICore(state);
@@ -19981,8 +19989,8 @@ let cloudReadErrorV1=null;
 function stockCheckKeyV1(owner){return CLOUD_META+'.stock-read.'+owner}
 // A confirmação noutro separador não atualiza os objetos em memória deste.
 const stockTabChecksV1=new Map(),stockReadsV1=new Set();
-function stockReadActiveV1(){
- for(const read of stockReadsV1)if(read.owner===cloudUser?.id&&read.client===cloudClient)return true;
+function stockReadActiveV1(verifyOnly=false){
+ for(const read of stockReadsV1)if((!verifyOnly||read.verifyOnly)&&read.owner===cloudUser?.id&&read.client===cloudClient)return true;
  return false;
 }
 function aeStockReadPendingV1(){
@@ -20021,6 +20029,125 @@ function stockCheckV1(user){
  };
  return check;
 }
+// Confirmar as quantidades já presentes neste dispositivo. Não importar a base,
+// iniciar um envio nem considerar a ausência de uma venda como uma anulação.
+function readyStockInputsV1(state,orders){
+ if(!Array.isArray(state?.productionRuns)||!Array.isArray(state.stock)||!Array.isArray(orders))throw Error('Dados de stock incompletos');
+ // A importação antiga acrescenta orders:[] aos registos sem encomendas.
+ const runs=state.productionRuns.filter(r=>r.kind==='ready_stock').map(r=>({orders:[],...r}));
+ const ids=new Set();
+ for(const r of runs){
+  if(!r.id||ids.has(r.id)||!Array.isArray(r.orders)||!Array.isArray(r.products)||!r.products.length||
+    r.products.some(p=>!p.code||!Number.isSafeInteger(p.qty)||p.qty<=0))throw Error('Movimento inválido');
+  ids.add(r.id);
+ }
+ const sales=[],numbers=new Set(),rows=new Set(),commitments=[];
+ const produced=new Set(state.productionRuns.flatMap(r=>r.orders||[]));
+ for(const order of orders){
+  if(!order||typeof order!=='object')throw Error('Encomenda inválida');
+  // A disponibilidade de matérias-primas também depende de encomendas ativas.
+  if(order.delivery&&['Confirmada','Em produção','Produção'].includes(order.status)&&!produced.has(order.id)){
+   if(!order.id||!order._rid||!Array.isArray(order.items))throw Error('Reserva incompleta');
+   commitments.push([order._rid,productionComparableV1926(order)]);
+  }
+  if(!['direct_sale','online_store'].includes(order.source))continue;
+  const {id,_rid,source}=order;
+  if(!id||!_rid||numbers.has(id)||rows.has(_rid))throw Error('Identificação de venda ambígua');
+  numbers.add(id);rows.add(_rid);
+  const sale={id,_rid,source};
+  if(source==='direct_sale'){
+   if(!Array.isArray(order.items))throw Error('Venda incompleta');
+   sale.lines=order.items.filter(x=>x.readyStockTracked).map(x=>{
+    if(!x.code||!Number.isSafeInteger(x.qty)||x.qty<=0)throw Error('Linha de venda inválida');
+    return [x.code,x.qty];
+   });
+   sale.delivery=order.deliveredAt??null;
+   sale.void=order.voidedAt??null;
+   sale.restocked=order.readyRestocked===true;
+  }
+  sales.push(sale);
+ }
+ sales.sort((a,b)=>a._rid.localeCompare(b._rid));
+ commitments.sort((a,b)=>a[0].localeCompare(b[0]));
+ const materials=state.stock.map(x=>{
+  const unit=String(x.unit??'').trim().toLowerCase();
+  if(!unit||!x.name||x.qty==null||x.qty===''||!Number.isFinite(Number(x.qty)))throw Error('Material incompleto');
+  // Apenas grafias equivalentes. Nunca converter kg em g ou litros em ml nesta leitura.
+  return [x.name,x.qty,['uni','unidade','unidades'].includes(unit)?'un':unit];
+ });
+ return stableStringify({runs,sales,commitments,materials,recipes:state.productRecipes??{},shops:state.settings?.readyShopsV1??[]});
+}
+
+async function confirmReadyAvailabilityV1(){
+ const user=cloudUser,client=cloudClient,owner=user?.id;
+ const hold='Existem alterações ou operações por confirmar. A disponibilidade continua bloqueada.';
+ const changed='Os dados locais e a Cloud não coincidem. Mantivemos os dados deste dispositivo.';
+ const incomplete='Não foi possível verificar todas as quantidades. A disponibilidade continua bloqueada.';
+ const current=()=>owner&&cloudUser?.id===owner&&cloudClient===client&&client&&unlocked&&
+  !localAccountMismatchV1()&&navigator.onLine!==false&&cloudStartupDone&&!cloudHydrating;
+ const queuesEmpty=()=>{
+  const products=JSON.parse(localStorage.getItem(PRODUCT_PENDING_V19102)??'{}');
+  const orders=JSON.parse(localStorage.getItem(REL_ORDER_PENDING)??'[]');
+  return products&&typeof products==='object'&&!Array.isArray(products)&&!Object.keys(products).length&&
+   Array.isArray(orders)&&!orders.length;
+ };
+ const clear=()=>current()&&!cloudBusy&&!cloudApplying&&!cloudForegroundRunningV19231&&!cloudValidationFailureV19131&&
+  !orderWritesV1&&!productSyncBusyV19104&&!productionBlockedV1926()&&!operationalLocalPendingV1949()&&
+  queuesEmpty()&&Array.isArray(db.orders)&&!db.orders.some(o=>o.promoReconciliationPending)&&cloudMeta().verified===true;
+ if(!current()||!aeStockReadPendingV1())return incomplete;
+ if(!clear()||stockReadActiveV1()){renderCloudUI();return hold}
+ const read={owner,client,verifyOnly:true},check=stockCheckV1(user);
+ stockReadsV1.add(read);
+ try{
+  const snapshot=localStorage.getItem(KEY),meta=localStorage.getItem(CLOUD_META);
+  const persisted=JSON.parse(snapshot),revision=cloudMeta().baseRevision;
+  if(!persisted||!Number.isSafeInteger(revision)||revision<1||revision!==cloudMeta().remoteRevision)return incomplete;
+  const marker=localStorage.getItem(stockCheckKeyV1(owner));
+  if(marker!==null){
+   const recorded=/^(\d+)\|.+$/.exec(marker);
+   if(!recorded||!Number.isSafeInteger(Number(recorded[1]))||Number(recorded[1])>revision)return incomplete;
+  }
+  const expected=readyStockInputsV1(db,db.orders);
+  if(persisted.orders?.some(o=>o.promoReconciliationPending)||readyStockInputsV1(persisted,persisted.orders)!==expected)return changed;
+  const unchanged=()=>clear()&&localStorage.getItem(KEY)===snapshot&&localStorage.getItem(CLOUD_META)===meta&&
+   readyStockInputsV1(db,db.orders)===expected;
+  renderCloudUI();
+  const first=await fetchCloudRow(user,{metadataOnly:true});
+  if(!unchanged())return hold;
+  if(!first?.updated_at||!first.device_id||first.user_id!==owner)return incomplete;
+  if(first.revision!==revision)return changed;
+  // A cópia de comparação só é válida na revisão que o servidor acabou de confirmar.
+  const same=row=>row?.revision===revision&&row.updated_at===first.updated_at;
+  const shadow=confirmedForegroundV19248(user,client);
+  const row=same(shadow)&&shadow.device_id===first.device_id?shadow:await fetchCloudRow(user);
+  if(!unchanged())return hold;
+  if(!same(row)||row.user_id!==owner||row.device_id!==first.device_id)return changed;
+  // A consulta paginada inclui o histórico comercial da mesma tabela, com contagem exata.
+  const orders=await relFetchAll(REL_TABLES.orders,'id,user_id,updated_at,status,due_at,data');
+  if(!unchanged())return hold;
+  requireDistinctOrderRowsV1(orders);
+  const history=orders.map(r=>{
+   if(!r.updated_at||!r.data?.id||r.data._rid&&r.data._rid!==r.id)throw Error('Histórico inválido');
+   const order={...r.data,_rid:r.id,status:r.data.status||r.status||'Pedido'};
+   if(order.source==='online_store'&&!order.delivery)order.delivery=(r.due_at||'').slice(0,10);
+   return order;
+  });
+  if(readyStockInputsV1(row.data,history)!==expected)return changed;
+  const versions=await relFetchAll(REL_TABLES.orders,'id,user_id,updated_at');
+  if(!unchanged())return hold;
+  if(versions.length!==orders.length||versions.some((v,i)=>v.id!==orders[i].id||v.updated_at!==orders[i].updated_at))return changed;
+  const last=await fetchCloudRow(user,{metadataOnly:true});
+  if(!unchanged())return hold;
+  if(!same(last)||last.user_id!==owner||last.device_id!==first.device_id)return changed;
+  // finish só retira o marcador desta conta e desta leitura. Não altera fichas ou filas.
+  check.finish();
+  return aeStockReadPendingV1()?incomplete:'';
+ }finally{
+  stockReadsV1.delete(read);
+  if(cloudUser?.id===owner)renderCloudUI();
+ }
+}
+
 function noteCloudReadErrorV1(user,error){
  const message=cloudErrText(error);
  const previous=cloudReadErrorV1;
@@ -20175,7 +20302,7 @@ function scheduleCloudForegroundV19231(){
  cloudForegroundTimerV19231=setTimeout(()=>{void receiveCloudForegroundV19231()},150);
 }
 async function receiveCloudForegroundV19231(){
- if(cloudForegroundRunningV19231||!cloudStartupDone||document.visibilityState!=='visible'||navigator.onLine===false||productionBlockedV1926()||hasRestorePendingV12645())return;
+ if(stockReadActiveV1(true)||cloudForegroundRunningV19231||!cloudStartupDone||document.visibilityState!=='visible'||navigator.onLine===false||productionBlockedV1926()||hasRestorePendingV12645())return;
  cloudForegroundRunningV19231=true;
  const userId=cloudUser?.id;
  const current=()=>!!userId&&cloudUser?.id===userId&&cloudStartupDone&&document.visibilityState==='visible'&&navigator.onLine!==false&&!productionBlockedV1926()&&!hasRestorePendingV12645();
@@ -20640,9 +20767,10 @@ function scheduleCloudPushV1860(delay=650){
  if(globalThis.localAccountMismatchV1?.())return;
  cloudPushPending=true;
  clearTimeout(cloudPushTimer);
- if(!cloudStartupDone||cloudHydrating)return;
+ // Uma edição feita durante a conferência fica na fila. O botão não a envia.
+ if(!cloudStartupDone||cloudHydrating||stockReadActiveV1(true))return;
  cloudPushTimer=setTimeout(async()=>{
-   if(cloudBusy||cloudPushRunning){
+   if(cloudBusy||cloudPushRunning||stockReadActiveV1(true)){
      // A operação em curso acorda a fila no respetivo finally.
      // Não fazer polling periódico enquanto cloudBusy estiver ativo.
      cloudPushPending=true;
@@ -20789,7 +20917,7 @@ async function pullOnlineOrders(showToast=false){
    return false
  }
 }
-async function relFetchAll(table){
+async function relFetchAll(table,columns='*'){
  const userId=cloudUser?.id,client=cloudClient;
  if(!userId||!client)throw new Error('Sessão Cloud indisponível ao ler '+table);
  const rows=[],seen=new Set();
@@ -20797,7 +20925,7 @@ async function relFetchAll(table){
  do{
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
   try{
-   let query=client.from(table).select('*',{count:'exact'}).eq('user_id',userId).order('id',{ascending:true});
+   let query=client.from(table).select(columns,{count:'exact'}).eq('user_id',userId).order('id',{ascending:true});
    if(rows.length)query=query.gt('id',rows[rows.length-1].id);
    const {data,error,count}=await query.limit(500).abortSignal(controller.signal);
    if(error)throw error;
