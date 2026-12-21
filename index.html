@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.269">
+<meta name="artessencia-version" content="1.9.270">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -48,6 +48,9 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <script src="catalog-navigation-admin-v1.js?rev=lote191-1"></script>
 <script src="catalog-capacity.js"></script>
 <script src="catalog-capacity-admin.js"></script>
+<link rel="stylesheet" href="catalog-type-labels-v1.css">
+<script src="catalog-type-labels-v1.js" defer></script>
+<script src="catalog-type-labels-cloud-v1.js" defer></script>
 <link rel="stylesheet" href="catalog-cover-admin.css">
 <script src="catalog-cover-admin.js" defer></script>
 <link rel="icon" href="icon-192.png">
@@ -267,7 +270,7 @@ if (businessAccountMode) {
 .delivery-quickclose-week span{text-align:center;font-size:9px;font-weight:900;color:#947f78;text-transform:uppercase;padding:3px}
 .delivery-quickclose-day{border:1px solid #eadfdb;border-radius:10px;background:#fff;min-height:43px;padding:5px;cursor:pointer;font-weight:900;color:#5d3933;position:relative}
 .delivery-quickclose-day:hover{box-shadow:inset 0 0 0 2px #d9aaa0}.delivery-quickclose-day.empty{visibility:hidden;pointer-events:none}
-.delivery-quickclose-day.closed{background:#f8e7e7;border-color:#e9bcbc}.delivery-quickclose-day.closed:after{content:'Fechado';display:block;font-size:7px;color:#a14b4b;font-weight:800;margin-top:2px}
+.delivery-quickclose-day.closed{padding-inline:0;min-width:0;background:#f8e7e7;border-color:#e9bcbc}.delivery-quickclose-day.closed:after{content:'Fechado';display:block;white-space:nowrap;font-size:clamp(6px,1.8vw,8px);color:#a14b4b;font-weight:800;margin-top:2px}
 .delivery-quickclose-day.selected{outline:3px solid #5d3933;outline-offset:-2px;background:#fff2c8}
 .delivery-quickclose-selected{display:flex;gap:6px;flex-wrap:wrap;min-height:28px;align-items:center}
 .delivery-quickclose-chip{border:1px solid #dfd1cb;background:#fff;border-radius:999px;padding:5px 8px;font-size:10px;font-weight:800;color:#5d3933}
@@ -4855,6 +4858,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div id="catalogBackgroundPreviewV1864" style="margin-top:12px;min-height:150px;border:1px solid #e2d5c6;border-radius:16px;background:#fffaf5 center/cover;display:grid;place-items:center;overflow:hidden"><span class="badge">PRÉ-VISUALIZAÇÃO DO FUNDO</span></div>
       <div class="soft-note" style="margin-top:10px">A intensidade controla quanto da fotografia fica visível por baixo do fundo claro. O Hero mantém a sua própria imagem.</div>
     </section>
+    <section class="card" id="catalogTypeLabelsV1" hidden></section>
     <section class="card" id="technicalCategoriesCardV1863" style="margin:12px 0">
       <div class="catalog-center-section-head-v1733">
         <div>
@@ -6618,7 +6622,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.269';
+const APP_VERSION='1.9.270';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12872,27 +12876,90 @@ async function syncShopDeliveryCloudV182(s=shopDeliverySettings()){
  }
  return true;
 }
-async function syncDeliveryClosuresOnly(){
- const s=shopDeliverySettings();
- try{
-   await syncShopDeliveryCloudV182(s);
-   cloudLogMsg('Dias encerrados sincronizados');toast('Dias encerrados atualizados');
- }catch(e){cloudLogMsg('Falha ao enviar dias encerrados: '+cloudErrText(e));toast('Guardado localmente, mas falhou na cloud')}
+let deliveryClosureBusy=false;
+function validDeliveryClosures(before,after,action,selected){
+ if(!Array.isArray(after))return false;
+ const old=new Map(before.map(e=>[e.date,e])),current=new Map(after.map(e=>[e.date,e]));
+ if(old.size!==before.length||current.size!==after.length)return false;
+ for(const date of new Set([...old.keys(),...current.keys(),...selected])){
+  const previous=old.get(date),next=current.get(date);
+  if(selected.includes(date)&&action==='close'){
+   if(next?.closed!==true||next.pickupEnabled!==false||next.localDeliveryEnabled!==false)return false;
+   if(previous&&stableStringify(next)!==stableStringify({...previous,closed:true,pickupEnabled:false,localDeliveryEnabled:false}))return false;
+  }else if(selected.includes(date)&&previous?.closed===true){
+   if(next)return false;
+  }else if(stableStringify(previous)!==stableStringify(next))return false;
+ }
+ return true;
 }
 async function applyDeliveryClosureSelection(action){
- const selected=[...deliveryClosureSelection].sort();if(!selected.length)return toast('Seleciona pelo menos um dia');
- const s=shopDeliverySettings();
- if(action==='close'){
-   selected.forEach(date=>{let ex=deliveryExceptionByDate(date);if(!ex){ex={date,closed:true,pickupEnabled:false,localDeliveryEnabled:false,pickupStart:'',pickupEnd:'',localStart:'',localEnd:'',note:''};s.dateExceptions.push(ex)}else{ex.closed=true;ex.pickupEnabled=false;ex.localDeliveryEnabled=false}});
- }else{
-   // Reabrir remove apenas a exceção de fecho rápido/fechado. A regra semanal volta a aplicar-se.
-   s.dateExceptions=(s.dateExceptions||[]).filter(ex=>!(selected.includes(ex?.date)&&ex?.closed===true));
+ if(deliveryClosureBusy||!['close','open'].includes(action))return;
+ const selected=[...deliveryClosureSelection].sort();
+ if(!selected.length)return toast('Seleciona pelo menos um dia');
+ const user=cloudUser,owner=user?.id,client=cloudClient,box=document.getElementById('deliveryQuickClosureBox');
+ const active=()=>owner&&cloudUser?.id===owner&&client&&client===cloudClient&&unlocked&&!localAccountMismatchV1();
+ const ready=()=>active()&&navigator.onLine!==false&&cloudStartupDone&&!cloudHydrating&&!cloudBusy&&!cloudApplying&&
+  !cloudForegroundRunningV19231&&!cloudValidationFailureV19131&&!orderWritesV1&&!productSyncBusyV19104&&
+  !productionBlockedV1926()&&!operationalLocalPendingV1949()&&!relOrderPendingSet().size&&
+  !db.orders.some(o=>o.promoReconciliationPending)&&cloudMeta().verified===true;
+ const hold='Confirma a sessão, a ligação e as alterações pendentes antes de alterar os dias.';
+ const review='Dias por confirmar. Atualiza os dados da Cloud e verifica as datas antes de repetir.';
+ deliveryClosureBusy=true;
+ if(box)box.inert=true;
+ let sent=false,stamp;
+ try{
+  if(!ready())return toast(hold);
+  const meta=cloudMeta(),revision=meta.baseRevision,base=readShadowV19245();
+  const raw=localStorage.getItem(KEY),saved=JSON.parse(raw);
+  stamp=localStorage.getItem(CLOUD_META);
+  const delivery=db.settings.shopDelivery,prior=base?.data?.settings?.shopDelivery;
+  const before=prior?.dateExceptions??[];
+  if(!saved?.settings||!Number.isSafeInteger(revision)||revision<1||revision!==meta.remoteRevision||
+     revision!==base?.revision||!base?.data||!Array.isArray(before)||
+     stableStringify(before)!==stableStringify(delivery.dateExceptions)||
+     stableStringify(before)!==stableStringify(saved.settings.shopDelivery?.dateExceptions??[]))return toast(review);
+  if(before.some(ex=>selected.includes(ex.date)&&stableStringify(ex)!==stableStringify({
+   date:ex.date,closed:true,pickupEnabled:false,localDeliveryEnabled:false,
+   pickupStart:'',pickupEnd:'',localStart:'',localEnd:'',note:''
+  })))return toast('A seleção inclui dias com regras especiais. Usa «Exceções por data» para preservar essas regras.');
+  const snapshot=stableStringify(delivery);
+  const unchanged=()=>ready()&&localStorage.getItem(KEY)===raw&&localStorage.getItem(CLOUD_META)===stamp&&
+   stableStringify(db.settings.shopDelivery)===snapshot;
+  const auth=await boundedCloudAuthV19134(()=>client.auth.getUser(),'Sessão');
+  if(auth.error||auth.data?.user?.id!==owner||!unchanged())return toast(hold);
+  // Apenas as datas e a revisão. Não enviar regras, métodos, encomendas nem a fila geral.
+  sent=true;
+  const {data,error}=await boundedCloudAuthV19134(()=>client.rpc('artessencia_change_closed_days_v1',
+   {p_action:action,p_dates:selected,p_revision:revision}),'Atualização dos dias');
+  if(error||!data?.updated_at||!Number.isSafeInteger(data.revision)||
+     !validDeliveryClosures(before,data.dateExceptions,action,selected)||
+     data.revision!==revision+Number(stableStringify(before)!==stableStringify(data.dateExceptions)))throw Error();
+  if(!unchanged())throw Error();
+  const confirmed=await fetchCloudRow(user,{metadataOnly:true,retries:0});
+  if(!unchanged()||confirmed?.user_id!==owner||confirmed.revision!==data.revision||confirmed.updated_at!==data.updated_at)throw Error();
+  // Atualizar só as exceções nas três cópias. Os restantes campos mantêm a sua origem.
+  const dates=data.dateExceptions;
+  saved.settings.shopDelivery={...(saved.settings.shopDelivery||delivery),dateExceptions:dates};
+  const settings={...base.data.settings,shopDelivery:{...prior,dateExceptions:dates}};
+  localStorage.setItem(KEY,JSON.stringify(saved));
+  delivery.dateExceptions=dates;
+  setCloudMeta({baseRevision:data.revision,remoteRevision:data.revision,lastCloudAt:data.updated_at});
+  stamp=localStorage.getItem(CLOUD_META);
+  await saveConfirmedShadow({...confirmed,data:{...base.data,settings}});
+  if(!ready()||cloudMeta().baseRevision!==data.revision||readShadowV19245()?.revision!==data.revision)throw Error();
+  selected.forEach(d=>deliveryClosureSelection.delete(d));
+  const rows=document.getElementById('deliveryExceptionRowsBox');if(rows)rows.innerHTML=deliveryExceptionRows();
+  renderDeliveryClosurePicker();renderShopCapacityAgenda();
+  toast(action==='close'?'Dias encerrados confirmados.':'Reabertura confirmada. Aplicam-se os horários normais.');
+ }catch(e){
+  if(active()&&sent&&localStorage.getItem(CLOUD_META)===stamp&&!operationalLocalPendingV1949()){
+   try{setCloudMeta({verified:false})}catch{}
+  }
+  toast(sent?review:hold);
+ }finally{
+  deliveryClosureBusy=false;
+  if(box)box.inert=false;
  }
- s.dateExceptions.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
- deliveryClosureSelection.clear();save();
- const rows=document.getElementById('deliveryExceptionRowsBox');if(rows)rows.innerHTML=deliveryExceptionRows();
- renderDeliveryClosurePicker();renderShopCapacityAgenda();
- await syncDeliveryClosuresOnly();
 }
 function deliveryExceptionByDate(iso){
  const s=shopDeliverySettings();return (s.dateExceptions||[]).find(x=>x&&x.date===iso)||null
