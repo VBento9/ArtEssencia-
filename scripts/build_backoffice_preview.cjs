@@ -101,7 +101,7 @@ if (process.env.VERCEL_ENV === 'preview') {
     if (html.includes('ihtsonqnnlrxvorfrarl')) throw Error('Production reference in preview');
     // No SDK or persisted session in this connectivity-only preview.
     replaceOnce('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>','');
-    replaceOnce('setTimeout(authGateStartupV1880,250);', 'authGateShowV1880();');
+    replaceOnce('startEntryValidationV1();', 'authGateShowV1880();');
     replaceOnce('class="auth-gate-v1880 hidden"','class="auth-gate-v1880"');
     if (permitted) {
       replaceOnce('</head>\n<body>',`<script>

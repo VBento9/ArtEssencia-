@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.270">
+<meta name="artessencia-version" content="1.9.271">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3741,10 +3741,10 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <p id="lockText">Desbloqueia a aplicação para aceder ao Backoffice.</p>
     <div class="unlock-cloud-v19135">
       <label for="cloudUnlockPasswordV19135">Palavra-passe da conta ArtEssencia</label>
-      <input id="cloudUnlockPasswordV19135" type="password" autocomplete="current-password" placeholder="Palavra-passe" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockWithCloudPasswordV19135()}">
-      <button class="btn primary" id="unlockCloudButtonV19135" type="button" onclick="unlockWithCloudPasswordV19135()">Desbloquear com palavra-passe</button>
+      <input id="cloudUnlockPasswordV19135" disabled type="password" autocomplete="current-password" placeholder="Palavra-passe" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockWithCloudPasswordV19135()}">
+      <button class="btn primary" id="unlockCloudButtonV19135" disabled type="button" onclick="unlockWithCloudPasswordV19135()">Desbloquear com palavra-passe</button>
       <button class="btn unlock-bio-v19135 hidden" id="unlockBiometricButtonV19135" type="button" onclick="unlockWithBiometricsV19135()">Desbloquear com biometria / passkey</button>
-      <span id="lockErrorV19135" class="unlock-error-v19135" role="status" aria-live="polite"></span>
+      <span id="lockErrorV19135" class="unlock-error-v19135" role="status" aria-live="polite">A preparar a entrada…</span>
     </div>
     <div id="lockPinPanelV19135" class="unlock-pin-v19135 hidden">
       <label for="pinInput">Ou utiliza o PIN deste dispositivo</label>
@@ -6622,7 +6622,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.270';
+const APP_VERSION='1.9.271';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7491,6 +7491,13 @@ async function hashPin(pin){
 /* V1.9.135 — sessão Supabase persistida, mas acesso local bloqueado sempre
    que a PWA abre ou regressa após ausência. Nenhum desbloqueio altera dirty,
    filas de produtos, revisões Cloud ou armazenamento de encomendas. */
+// Só a identidade condiciona a entrada. A sincronização pode continuar em paralelo.
+let entryReadyV1=null,lockRevisionV1=0;
+function startEntryValidationV1(){
+ entryReadyV1=new Promise(resolve=>{
+  setTimeout(authGateStartupV1880,250,()=>{entryReadyV1=null;resolve()});
+ });
+}
 function refreshLockMethodsV19135(){
  const s=sec(),pin=document.getElementById('lockPinPanelV19135');
  if(pin)pin.classList.toggle('hidden',!s.pinHash);
@@ -7501,6 +7508,7 @@ function refreshLockMethodsV19135(){
  if(biometric)biometric.classList.toggle('hidden',!available);
 }
 function finishAppUnlockV19135(){
+ if(entryReadyV1||globalThis.localAccountMismatchV1?.())return false;
  const gate=document.getElementById('authGateV1880');
  if(gate&&!gate.classList.contains('hidden'))return false;
  const ls=document.getElementById('lockScreen');
@@ -7510,13 +7518,17 @@ function finishAppUnlockV19135(){
  if(pin)pin.value='';
  const err=document.getElementById('lockErrorV19135');if(err)err.textContent='';
  unlocked=true;
- window.resumeManualOrderV1?.();
  if(ls)ls.classList.add('hidden');
+ document.getElementById('brandSplashV1778')?.classList.add('is-hidden');
  const app=document.querySelector('.app');if(app)app.inert=false;
  resetIdle();
+ try{window.resumeManualOrderV1?.()}
+ catch{window.toast?.('Entrada confirmada. Verifica o rascunho antes de continuar a editar.')}
  return true;
 }
 function configureLock(){
+ lockRevisionV1++;
+ globalThis.resetGateLoginV1?.();
  window.suspendManualOrderV1?.();
  window.suspendOrderEditorV2?.();
  const ls=document.getElementById('lockScreen');
@@ -7530,7 +7542,9 @@ function configureLock(){
  const text=document.getElementById('lockText');
  const err=document.getElementById('lockErrorV19135');
  if(input)input.value='';
- if(password)password.value='';
+ if(password){password.value='';password.disabled=false}
+ const btn=document.getElementById('unlockCloudButtonV19135');
+ if(btn)btn.disabled=false;
  if(err)err.textContent='';
  if(text)text.textContent=typeof businessAccountMode!=='undefined'&&businessAccountMode?'Desbloqueia a Conta ArtEssencia com a palavra-passe ou biometria.':'Introduz a palavra-passe ou utiliza a biometria para aceder ao Backoffice.';
  refreshLockMethodsV19135();
@@ -7541,41 +7555,66 @@ async function unlockWithCloudPasswordV19135(){
  const btn=document.getElementById('unlockCloudButtonV19135');
  const field=document.getElementById('cloudUnlockPasswordV19135');
  const err=document.getElementById('lockErrorV19135');
- const password=String(field?.value||'');
  if(unlocked)return true;
+ if(btn?.disabled)return false;
  if(!navigator.onLine){if(err)err.textContent='Sem internet. Utiliza o PIN local, se estiver configurado.';return false}
- if(!password){if(err)err.textContent='Introduz a palavra-passe da conta.';return false}
- const user=cloudUser;
- if(!user?.id||!user.email){if(err)err.textContent='A sessão Cloud ainda não foi validada. Aguarda ou inicia sessão.';return false}
- const client=initCloudClient();
- if(!client){if(err)err.textContent='A autenticação Cloud não está disponível.';return false}
+ if(!field?.value){if(err)err.textContent='Introduz a palavra-passe da conta.';return false}
+ const revision=lockRevisionV1;
+ const current=()=>revision===lockRevisionV1&&!unlocked;
+ let edited=false;
+ const cancel=()=>{edited=true};
  if(btn)btn.disabled=true;
- if(err)err.textContent='';
  try{
+  if(entryReadyV1){
+   // Não copiar a palavra-passe enquanto a identidade não estiver confirmada.
+   if(err)err.textContent='A verificar a sessão…';
+   field.addEventListener('input',cancel,{once:true});
+   await entryReadyV1;
+   field.removeEventListener('input',cancel);
+   if(!current())return false;
+   if(edited){if(err)err.textContent='';return false}
+  }
+  const user=cloudUser;
+  const gate=document.getElementById('authGateV1880');
+  if(gate&&!gate.classList.contains('hidden'))return false;
+  if(!navigator.onLine||!user?.id||!user.email){
+   if(err)err.textContent='Não foi possível validar a conta. Verifica a ligação ou utiliza o PIN local.';
+   return false;
+  }
+  const client=initCloudClient();
+  if(!client){if(err)err.textContent='A autenticação Cloud não está disponível.';return false}
+  const password=field.value;
+  if(!password)return false;
+  if(err)err.textContent='A confirmar a palavra-passe…';
   const {data,error}=await boundedCloudAuthV19134(
    ()=>client.auth.signInWithPassword({email:user.email,password}),
    'Desbloqueio ArtEssencia'
   );
+  if(!current())return false;
   if(error)throw error;
   const verified=data?.user||data?.session?.user;
-  if(!verified?.id||verified.id!==user.id)throw new Error('Identidade da conta diferente da sessão ativa.');
+  if(!verified?.id||verified.id!==user.id||cloudUser?.id!==user.id||client!==cloudClient)
+   throw new Error('Identidade da conta diferente da sessão ativa.');
   cloudUser=verified;
   attachCloudAuthListenerV19134(client);
   return finishAppUnlockV19135();
  }catch(error){
-  if(err)err.textContent='Não foi possível confirmar a palavra-passe. Verifica a ligação e tenta novamente.';
+  if(current()&&err)err.textContent='Não foi possível confirmar a palavra-passe. Verifica a ligação e tenta novamente.';
   return false;
  }finally{
-  if(field)field.value='';
-  if(btn)btn.disabled=false;
+  if(revision===lockRevisionV1){
+   if(!edited)field.value='';
+   if(btn)btn.disabled=false;
+  }
  }
 }
 async function unlockWithBiometricsV19135(){
  const btn=document.getElementById('unlockBiometricButtonV19135');
  const err=document.getElementById('lockErrorV19135');
  const expected=cloudUser?.id;
- const client=cloudClient;
+ const client=cloudClient,revision=lockRevisionV1;
  if(unlocked)return true;
+ if(btn?.disabled||entryReadyV1)return false;
  if(!navigator.onLine||!expected||typeof client?.auth?.signInWithPasskey!=='function'){
   if(err)err.textContent='Biometria indisponível. Utiliza a palavra-passe da conta.';
   return false
@@ -7589,12 +7628,13 @@ async function unlockWithBiometricsV19135(){
    'Autenticação biométrica',30000
   );
   if(error)throw error;
+  if(revision!==lockRevisionV1||unlocked||client!==cloudClient||expected!==cloudUser?.id)return false;
   if(!data?.session?.access_token||data?.user?.id!==expected)throw new Error('Identidade biométrica não confirmada');
   cloudUser=data.user;
   attachCloudAuthListenerV19134(client);
   return finishAppUnlockV19135();
  }catch(error){
-  if(err)err.textContent='Não foi possível autenticar com biometria. Utiliza a palavra-passe.';
+  if(revision===lockRevisionV1&&!unlocked&&err)err.textContent='Não foi possível autenticar com biometria. Utiliza a palavra-passe.';
   return false;
  }finally{if(btn)btn.disabled=false}
 }
@@ -7608,9 +7648,16 @@ async function submitPin(){
   if(err)err.textContent='PIN bloqueado. Tenta novamente mais tarde ou utiliza a palavra-passe.';
   return false
  }
+ const revision=lockRevisionV1;
  const h=await hashPin(p);
+ if(revision!==lockRevisionV1||unlocked)return false;
  if(field)field.value='';
  if(h===s.pinHash){
+  if(entryReadyV1){
+   if(err)err.textContent='A verificar a sessão…';
+   await entryReadyV1;
+   if(revision!==lockRevisionV1||unlocked||!cloudUser?.id||globalThis.localAccountMismatchV1?.())return false;
+  }
   s.failCount=0;s.blockedUntil=0;
   localStorage.setItem(SEC,JSON.stringify(s));
   return finishAppUnlockV19135();
@@ -9493,13 +9540,15 @@ function resumeManualOrderV1(){
  const owner=cloudUser?.id,draft=owner&&manualOrderDraftsV1.get(owner);
  if(!draft){window.aeManualTabV1?.enter();return}
  if(!orderEditorAvailableV2())return;
- manualOrderDraftsV1.delete(owner);
  for(const [key,value] of draft.values)$(key).value=value;
  cart=draft.items;
  window.restoreManualClientChoiceV1?.(draft.choice);
  if($('salePromoCodeV1813').value)clearSalePromoV1813(false,'Rascunho recuperado. Valida novamente o código.');
  if(draft.warning){const issue=$('saleSaveIssueV1');issue.textContent=draft.warning;issue.hidden=false}
- renderCart();renderPicker();window.aeManualTabV1?.capture();
+ renderCart();renderPicker();
+ manualOrderDraftsV1.delete(owner);
+ try{window.aeManualTabV1?.capture()}
+ catch(error){manualOrderDraftsV1.set(owner,draft);throw error}
 }
 // A encomenda, o cliente e a Caixa só ficam disponíveis como conjunto.
 // Os índices de sincronização são preparados antes da cópia local definitiva.
@@ -15018,7 +15067,9 @@ function aeCardThumbHtml(p){
 function renderProducts(){
  aeCardThumbRefresh();
  refreshTechnicalCategorySelectsV1863();renderTechnicalCategoriesV1863();ensureProductSafetyEditorV1287();if(!document.getElementById('prodCode')?.value){renderProductBaseSummaryV12811(false);setProductEditorModeV145(null);}updateProductTechnicalStatusV1287();
- loadProductEditionsV1245(false).then(()=>{fillProductEditionOptionsV1244(selectedProductEditionIdsV138());updateProductCollectionFilterV1752();});updateProductAvailabilityUI();
+ // O primeiro desenho do painel não deve recuperar outra sessão em paralelo.
+ if(cloudUser?.id)loadProductEditionsV1245(false).then(()=>{fillProductEditionOptionsV1244(selectedProductEditionIdsV138());updateProductCollectionFilterV1752();});
+ updateProductAvailabilityUI();
  updateProductCollectionFilterV1752();
  const all=Array.isArray(db.products)?db.products:[];updateCatalogEditorV191();updateCatalogFiltersV191(all);
  const activeProducts=all.filter(p=>!productArchivedV1803(p)),archivedCount=all.length-activeProducts.length;updateProductTagFilterV1753(all);updateProductSeasonFilterV1761(all);
@@ -18551,49 +18602,68 @@ async function resumeAuthenticatedCloudV19133(){
   return false;
  }
 }
+// Um único pedido de entrada em curso, mesmo se o teclado enviar Enter duas vezes.
+let gateLoginV1=null;
+function resetGateLoginV1(){
+ gateLoginV1=null;
+ const button=document.getElementById('authGateButtonV1880');
+ if(button){button.disabled=false;button.textContent='Entrar'}
+ const bio=document.getElementById('authGatePasskeyV20261008');
+ if(bio)bio.disabled=false;
+ const field=document.getElementById('authGatePasswordV1880');
+ if(field)field.value='';
+}
 async function authGatePasskeyLoginV20261008(){
+ if(gateLoginV1)return;
  if(!PASSKEY_PREVIEW_V20261008)return;
  if(location.protocol!=='https:'||location.hostname!=='art-essencia.vercel.app'){authGateMessageV1880('Biometria disponível apenas no domínio oficial.');return}
  const c=initCloudClient();
  if(typeof c?.auth?.signInWithPasskey!=='function'){authGateMessageV1880('Passkeys indisponíveis. Utiliza a palavra-passe.');return}
+ const attempt=gateLoginV1={};
  const btn=document.getElementById('authGatePasskeyV20261008');if(btn)btn.disabled=true;
  try{
-  const {data,error}=await c.auth.signInWithPasskey();if(error)throw error;
+  const {data,error}=await boundedCloudAuthV19134(()=>c.auth.signInWithPasskey(),'Entrada biométrica',30000);
+  if(gateLoginV1!==attempt)return false;
+  if(error)throw error;
   if(!data?.session?.access_token||!data?.user?.id)throw new Error('Sessão não validada');
   cloudUser=data.user;attachCloudAuthListenerV19134(c);authGateHideV1880();finishAppUnlockV19135();
- }catch(error){authGateShowV1880('Não foi possível entrar com biometria. Usa a palavra-passe.');return}
- finally{if(btn)btn.disabled=false}
+ }catch(error){
+  if(gateLoginV1===attempt)authGateShowV1880('Não foi possível entrar com biometria. Usa a palavra-passe.');
+  return false;
+ }finally{if(gateLoginV1===attempt)resetGateLoginV1()}
  return resumeAuthenticatedCloudV19133();
 }
 async function authGateLoginV1880(){
+ if(gateLoginV1)return false;
  const email=String(document.getElementById('authGateEmailV1880')?.value||'').trim();
  const password=String(document.getElementById('authGatePasswordV1880')?.value||'');
  const btn=document.getElementById('authGateButtonV1880');
  if(!email||!password){authGateMessageV1880('Indica o email e a palavra-passe.');return}
  const cfg=cloudCfg();localStorage.setItem(CLOUD_CFG,JSON.stringify({...cfg,email}));
  const c=initCloudClient();if(!c){authGateMessageV1880('Não foi possível iniciar a autenticação Cloud.');return}
+ const attempt=gateLoginV1={};
  if(btn){btn.disabled=true;btn.textContent='A autenticar…'}authGateMessageV1880('');
  try{
-  const {data,error}=await boundedCloudAuthV19134(()=>c.auth.signInWithPassword({email,password}),'Entrada Cloud');if(error)throw error;
+  const {data,error}=await boundedCloudAuthV19134(()=>c.auth.signInWithPassword({email,password}),'Entrada Cloud');
+  if(gateLoginV1!==attempt)return false;
+  if(error)throw error;
   cloudUser=data?.user||data?.session?.user||null;
   if(!cloudUser?.id)throw new Error('Sessão não iniciada');
   attachCloudAuthListenerV19134(c);
-  const passField=document.getElementById('authGatePasswordV1880');if(passField)passField.value='';
   authGateHideV1880();finishAppUnlockV19135();
  }catch(error){
+  if(gateLoginV1!==attempt)return false;
   cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');
-  if(btn){btn.disabled=false;btn.textContent='Entrar'}
   return false;
- }
- try{return await resumeAuthenticatedCloudV19133()}
- finally{if(btn){btn.disabled=false;btn.textContent='Entrar'}}
+ }finally{if(gateLoginV1===attempt)resetGateLoginV1()}
+ return resumeAuthenticatedCloudV19133();
 }
 /* Restaurar sessões persistidas na PWA apenas após validação de identidade
    pelo servidor Supabase Auth; proteger as sessões offline não expiradas. */
-async function authGateStartupV1880(){
- const c=initCloudClient();
- if(!c){authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');return false}
+async function authGateStartupV1880(onReady){
  try{
+  const c=initCloudClient();
+  if(!c){authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');return false}
   const {data,error}=await boundedCloudAuthV19134(()=>c.auth.getSession(),'Sessão Cloud');if(error)throw error;
   const session=data?.session||null,expiresAt=Number(session?.expires_at||0)*1000;
   if(navigator.onLine===false){
@@ -18616,7 +18686,7 @@ async function authGateStartupV1880(){
   cloudLogMsg('Recuperação da sessão não confirmada: '+cloudErrText(error));
   authGateShowV1880('Não foi possível validar a sessão guardada. Inicia sessão novamente.');
   return false;
- }
+ }finally{onReady?.()}
  return resumeAuthenticatedCloudV19133();
 }
 function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
@@ -21696,7 +21766,7 @@ function renderPublicationCenterV1812(){
 document.addEventListener('input',e=>{if(e.target&&['costPackQty','costPackPrice'].includes(e.target.id))updateCostPreview()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove('hidden');installBanner.classList.remove('hidden')});
 async function installApp(){if(!deferredPrompt)return toast('No Chrome: menu ⋮ → Adicionar ao ecrã principal / Instalar app');deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add('hidden');installBanner.classList.add('hidden')}
-ensureCostModel();syncPackagingSelect();go(businessAccountMode ? 'cash' : 'dashboard');configureLock();setTimeout(authGateStartupV1880,250);setTimeout(()=>{openPushOrderFromUrlV12625();openPushEventRequestFromUrlV1285()},900);
+ensureCostModel();syncPackagingSelect();go(businessAccountMode ? 'cash' : 'dashboard');configureLock();startEntryValidationV1();setTimeout(()=>{openPushOrderFromUrlV12625();openPushEventRequestFromUrlV1285()},900);
 
 
 initStockImagePickerV1925();
