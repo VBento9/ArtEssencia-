@@ -10,8 +10,9 @@ const assert=require('node:assert/strict'),{chromium}=require('playwright');
    await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
    await page.goto('http://127.0.0.1:8765');
    await page.waitForFunction(()=>typeof saleNavigateV19166==='function'&&typeof addProductToCartV1745==='function');
+   await page.locator('#authGateV1880').waitFor({state:'visible'});
    await page.evaluate(()=>{
-    document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
+    document.getElementById('authGateV1880')?.remove();if(!finishAppUnlockV19135())throw Error('O ensaio local não conseguiu abrir o painel.');
     db.products=[{code:'F01',name:'Vela teste',price:12,category:'Velas',cost:3,active:true},{code:'F02',name:'Outra vela',price:8,category:'Velas',cost:2,active:true}];
     db.packaging=[];db.orders=[];db.stock=[];cart=[];go('sale');renderPicker();renderCart();
     window.__originalOrders=JSON.stringify(db.orders);
