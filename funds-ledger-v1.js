@@ -133,9 +133,10 @@ function orderReserveCosts(o){
  const boxes=Number(o.boxes)||0;
  if(!Number.isFinite(boxes)||boxes<0)return null;
  if(boxes>0&&(o.boxCostSnapshot==null||!Number.isFinite(Number(o.boxCostSnapshot))||Number(o.boxCostSnapshot)<0))return null;
- const packaging=Math.max(0,Number(o.boxCostSnapshot)||0)*boxes;
+ const calculated=calcOrder(o);
+ const packaging=Math.max(0,Number(o.boxCostSnapshot)||0)*boxes+(calculated.catalogExtraCost||0);
  sums.materials+=packaging;cost+=packaging;
- if(Math.abs(calcOrder(o).cost-cost)>0.04)return null;
+ if(Math.abs(calculated.cost-cost)>0.04)return null;
  return sums;
 }
 function paymentBreakdown(c){

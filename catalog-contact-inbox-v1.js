@@ -168,7 +168,10 @@
    if(orderGroup){renderDeliveryDates(card,r);
     const submitted=r.personalization?.requested_order;
     if(submitted?.version===2&&Array.isArray(submitted.items)){submitted.items.forEach((item,i)=>{const entry=element('div',undefined,'border-top:1px solid #d8cbbd;margin-top:8px;padding-top:6px');line(entry,'Artigo '+(i+1)+':',r.products?.[i]||item.product_ref);renderRequested(entry,requestedOrder({personalization:{requested_order:item}}));card.append(entry);});}
-    else renderRequested(card,requestedOrder(r));renderPromotion(card,r);}
+    else renderRequested(card,requestedOrder(r));
+    renderPromotion(card,r);
+    renderExtras(card,r,true);
+   }
    line(card,'Mensagem:',r.notes||'');
    line(card,'Contacto:',r.phone||'');
    if(r.email)line(card,'Email:',r.email);
@@ -226,8 +229,8 @@
   if(!p||typeof p.code!=='string'||!p.code.trim()||![p.subtotal,p.discount,p.total].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)||(p.benefit?!(p.discount===0&&typeof p.benefit.label==='string'&&p.benefit.label.trim()&&(p.benefit.kind==='custom'||(p.benefit.kind==='product'&&Number.isInteger(p.benefit.units)&&p.benefit.units>0))):p.discount<=0)||Math.abs(p.subtotal-p.discount-p.total)>0.005||!['reserved','transferred','released'].includes(p.state))return null;
   return p;
  }
- function confirmedPromotionMatches(order,p){
-  if(!order||order.campaignPromo?.code!==p.code||![order.discountTotal,order.total].every(v=>typeof v==='number'&&Number.isFinite(v))||Math.abs(order.discountTotal-p.discount)>0.005||Math.abs(order.total-p.total)>0.005)return false;
+ function confirmedPromotionMatches(order,p,extraCents=0){
+  if(!order||order.campaignPromo?.code!==p.code||![order.discountTotal,order.total].every(v=>typeof v==='number'&&Number.isFinite(v))||Math.abs(order.discountTotal-p.discount)>0.005||Math.round(order.total*100)!==Math.round(p.total*100)+extraCents)return false;
   const gifts=Array.isArray(order.items)?order.items.filter(item=>item?.promoGiftCode===p.code):[];
   if(!p.benefit)return gifts.length===0&&!order.promoCustomBenefit;
   if(p.benefit.kind==='product'){
@@ -249,6 +252,61 @@
   parent.append(panel);
  }
  function renderRequested(parent,requested){if(requested.qty!==null)line(parent,'Quantidade:',requested.qty);line(parent,'Cores:',requested.colors||'Não indicadas');line(parent,'Fragrância:',requested.fragrance||'Não indicada');line(parent,'Preço unitário solicitado:',requested.price!==null?euro(requested.price):'A confirmar');}
+ // O pedido guarda as opções e os preços acordados, mesmo se o catálogo mudar.
+ function validExtras(x){
+  if(!Number.isInteger(x?.revision)||x.revision<1||typeof x.standard?.name!=='string'||!x.standard.name.trim()||!Array.isArray(x.items)||x.items.length>30)return false;
+  const seen=new Set();
+  let price=0,cost=0;
+  for(const item of x.items){
+   if(typeof item?.id!=='string'||!item.id||seen.has(item.id)||typeof item.name!=='string'||!item.name.trim()||
+      !Number.isInteger(item.qty)||item.qty<1||item.qty>99||
+      ![item.price_cents,item.cost_cents].every(v=>Number.isInteger(v)&&v>=0&&v<=999999))return false;
+   seen.add(item.id);price+=item.qty*item.price_cents;cost+=item.qty*item.cost_cents;
+  }
+  return x.total_cents===price&&x.cost_cents===cost;
+ }
+ function extrasMatch(expected,order){
+  const actual=order.catalogExtrasV1;
+  if(!validExtras(actual)||actual.revision!==expected.revision||actual.standard.name!==expected.standard.name||actual.items.length!==expected.items.length)return false;
+  if(!actual.items.every(item=>{
+   const chosen=expected.items.find(x=>x.id===item.id);
+   return chosen&&['qty','price_cents','cost_cents','name','stock_ref'].every(k=>chosen[k]===item[k]);
+  }))return false;
+  if(!Number.isFinite(order.total)||!Array.isArray(order.items))return false;
+  const articles=order.items.reduce((s,i)=>s+Math.round(i.qty*i.price*100),0);
+  return Math.round(order.total*100)===Math.max(0,articles-Math.round((order.discountTotal||0)*100))+expected.total_cents;
+ }
+ function renderExtras(parent,r,showTotal=false){
+  const extras=r.personalization?.catalogExtrasV1;
+  if(extras==null)return;
+  if(!validExtras(extras)){parent.append(element('p','Embalagens e extras por verificar. Atualiza os pedidos antes de confirmar.','color:#a12727'));return;}
+  const panel=element('section',undefined,'border:1px solid #d8cbbd;border-radius:8px;padding:10px;margin:8px 0;background:#f8f6f1;min-width:0');
+  panel.append(element('strong','Embalagens e extras'));
+  if(!extras.items.length)line(panel,extras.standard.name,'Incluída no preço');
+  for(const item of extras.items)line(panel,item.qty+' × '+item.name,euro(item.price_cents/100)+' por unidade · '+euro(item.qty*item.price_cents/100));
+  if(extras.items.length)line(panel,'Total dos extras',euro(extras.total_cents/100));
+  if(!showTotal){
+   // Apenas durante a revisão. Não confundir uma indicação de stock com uma reserva.
+   const refs=new Map();
+   for(const item of extras.items){
+    if(item.stock_ref)refs.set(item.stock_ref,(refs.get(item.stock_ref)||0)+item.qty);
+   }
+   for(const [ref,needed] of refs){
+    const matches=(db.stock||[]).filter(s=>s.name===ref&&['un','unidade','unidades','uni'].includes(String(s.unit||'').trim().toLowerCase()));
+    const available=matches.length===1&&Number.isFinite(matches[0].qty)?matches[0].qty:null;
+    const hint=available===null?'confirma a referência em Stock':available+' em stock'+(available<needed?' · quantidade insuficiente':'');
+    line(panel,'Stock de '+ref,needed+' un. necessárias · '+hint);
+   }
+   if(refs.size)panel.append(element('small','Consulta de stock. A confirmação não desconta as embalagens. Verifica os materiais já incluídos na ficha técnica.'));
+  }
+  if(showTotal&&extras.items.length){
+   const promo=promotionOf(r),items=r.personalization.requested_order?.items;
+   const canSum=Array.isArray(items)&&items.length&&items.every(i=>i.price_mode==='fixed'&&Number.isFinite(i.unit_price)&&Number.isInteger(i.quantity));
+   const articleCents=promo?Math.round(promo.total*100):canSum&&!r.personalization.catalogPromotion?items.reduce((s,i)=>s+Math.round(i.unit_price*100)*i.quantity,0):null;
+   line(panel,'Total da encomenda',articleCents===null?'A confirmar':euro((articleCents+extras.total_cents)/100));
+  }
+  parent.append(panel);
+ }
  let confirming=false;
  function requestedOrder(r){
   const submitted=r.personalization?.requested_order;
@@ -265,6 +323,8 @@
  }
  function reviewOrder(r){
   if(confirming||!activeStatus(r.status)||document.getElementById('catalogOrderReviewV1'))return;
+  const extras=r.personalization?.catalogExtrasV1;
+  if(extras!=null&&!validExtras(extras)){setState('Embalagens e extras por verificar. Atualiza os pedidos antes de confirmar.');return;}
   const promotion=promotionOf(r);
   if(r.personalization?.catalogPromotion&&(!promotion||promotion.state!=='reserved')){setState('Reserva promocional por verificar. Atualiza os pedidos antes de confirmar.');return;}
   const submitted=r.personalization?.requested_order;
@@ -324,11 +384,15 @@
   const notes=field('Notas adicionais',element('textarea'));notes.maxLength=1000;
   form.append(element('small','A encomenda ficará confirmada e por pagar. Os campos em falta devem ser acordados com o cliente antes da confirmação.'));
   renderPromotion(form,r);
+  renderExtras(form,r);
   const total=element('strong','Total: —');
   function refreshTotal(){
    if(!controls.every(c=>c.qty.value&&c.price.value)){total.textContent='Total: —';return;}
    const subtotal=controls.reduce((sum,c)=>sum+Math.round(Number(c.qty.value)*Number(c.price.value)*100)/100,0);
-   total.textContent=promotion?'Total dos artigos após desconto: '+euro(promotion.total):'Total: '+euro(subtotal);
+   const articleTotal=promotion?promotion.total:subtotal;
+   total.textContent=extras?.items.length
+    ?'Total da encomenda com extras · '+euro((Math.round(articleTotal*100)+extras.total_cents)/100)
+    :promotion?'Total dos artigos após desconto: '+euro(promotion.total):'Total: '+euro(subtotal);
    if(promotion&&Math.abs(subtotal-promotion.subtotal)>0.005)total.textContent='Subtotal divergente da reserva — revê o pedido.';
 
   }
@@ -362,10 +426,12 @@
     });
     if(promotion&&Math.abs(items.reduce((sum,i)=>sum+Math.round(i.qty*i.price*100)/100,0)-promotion.subtotal)>0.005)throw Error('Subtotal divergente da reserva promocional.');
     const orderNotes=['Pedido do catálogo '+r.request_id,r.notes,notes.value].filter(Boolean).join('\n');
-    const {data,error}=await c.rpc('artessencia_confirm_catalog_order_v1',{p_request:r.request_id,p_order:{id:orderId,items,delivery:delivery.value,payment:payment.value,notes:orderNotes}});
+    const args={p_request:r.request_id,p_order:{id:orderId,items,delivery:delivery.value,payment:payment.value,notes:orderNotes}};
+    const {data,error}=extras?await c.rpc('artessencia_confirm_catalog_extras_v1',args):await c.rpc('artessencia_confirm_catalog_order_v1',args);
     if(error)throw error;
     if(data?.order?.sourceCatalogRequestId!==r.request_id||!data.order.id)throw Error('Resposta da Cloud por confirmar.');
-    if(promotion&&!confirmedPromotionMatches(data.order,promotion))throw Error('Benefício confirmado pela Cloud por verificar.');
+    if(extras?!extrasMatch(extras,data.order):data.order.catalogExtrasV1!=null)throw Error('Embalagens ou total da encomenda por verificar. Atualiza os pedidos.');
+    if(promotion&&!confirmedPromotionMatches(data.order,promotion,extras?.total_cents||0))throw Error('Benefício confirmado pela Cloud por verificar.');
     if(cloudUser?.id!==user.id)throw Error('A conta mudou. Atualiza os pedidos.');
     const local=db.orders.find(o=>o.id===data.order.id||o._rid===data.order._rid);
     if(local&&local.sourceCatalogRequestId!==r.request_id)throw Error('Conflito de referência; sincroniza a Cloud.');

@@ -27,6 +27,7 @@
  };
  function canAdd(order){
   if(!order||order.source==='online_store'||order.voidedAt||order.deletedAt||order.deleted||order.clientDeleted)return false;
+  if(order.catalogExtrasV1&&order.campaignPromo?.code)return false;
   if(order.promoReconciliationPending?.newOrder||!ALLOWED_STATUS.has(txt(order.status||'Pedido')))return false;
   return !isOrderProduced(order.id);
  }
@@ -258,8 +259,11 @@
    submitting=true;confirm.disabled=true;
    try{
     freshOrder.items=oldItems.concat(newLines);
-    freshOrder.subtotal=freshOrder.items.reduce((sum,line)=>sum+(Number(line.qty)||0)*(Number(line.price)||0),0);
-    freshOrder.total=calcOrder(freshOrder).total;
+    if(freshOrder.catalogExtrasV1)refreshCatalogItemAmountsV1(freshOrder);
+    else{
+     freshOrder.subtotal=freshOrder.items.reduce((sum,line)=>sum+(Number(line.qty)||0)*(Number(line.price)||0),0);
+     freshOrder.total=calcOrder(freshOrder).total;
+    }
     if(!save())throw new Error('Não foi possível confirmar a gravação local. Os artigos não foram acrescentados.');
     relMarkOrderPending(freshOrder);
     dialog.close();dialog.remove();activeDialog=null;
