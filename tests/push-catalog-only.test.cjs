@@ -34,3 +34,57 @@ test('catalogue push preserves deep links on both verified origins',()=>{
  assert.equal(ctx.recipientTargetUrl({destination:'shop'},'shop'),base);
  assert.match(campaign,/JSON\.stringify\(\{\.\.\.payload,url:kind==="marketing"\?recipientTargetUrl/);
 });
+
+// Montar o payload com a lógica da função e entregá-lo ao service worker sem rede.
+function payloadFor(personalization){
+ const block=event.slice(event.indexOf('const qty=Number(r.unidade_qty)'),event.indexOf('let sent=0,failed=0;'));
+ const requestId='19191919-1000-4000-8000-000000000001';
+ const r={personalization,customer_name:'Cliente de ensaio',event_type:'Ensaio',event_date:'2027-02-11',unidade_qty:2};
+ return JSON.parse(vm.runInNewContext(block+'\npayload',{r,requestId}));
+}
+function simulatedWorker(){
+ const handlers={},posted=[],shown=[],opened=[];
+ const client={postMessage:m=>posted.push(m),focus:async()=>{},navigate:async url=>opened.push(url)};
+ const self={location:{origin:'https://art-essencia.vercel.app'},addEventListener:(name,h)=>{handlers[name]=h},
+  registration:{showNotification:(title,options)=>shown.push({title,...options})},clients:{matchAll:async()=>[client]}};
+ const source=fs.readFileSync('sw.js','utf8');
+ const core=vm.runInNewContext(source+'\nCORE',{self,URL});
+ return {posted,shown,opened,core,dispatch:async(name,fields)=>{
+  let completed;handlers[name]({...fields,waitUntil:p=>{completed=p}});await completed;
+ }};
+}
+for(const [kind,intent,fields,expected] of [
+ ['catalog_contact','order',{},'Nova encomenda do Catálogo'],
+ ['catalog_contact','order',{catalogPromotion:{state:'reserved'},requested_order:{version:2,items:[{price_mode:'quote'}]}},'Nova encomenda do Catálogo'],
+ ['catalog_contact','information',{},'Novo contacto do Catálogo Digital'],
+ ['catalog_contact','favorites',{},'Novo contacto do Catálogo Digital'],
+ ['catalog_contact','general',{},'Novo contacto do Catálogo Digital'],
+ ['catalog_contact',null,{},'Novo contacto do Catálogo Digital'],
+ [undefined,undefined,{},'Novo pedido de orçamento']
+]){
+ test('Título e destino da notificação · '+(intent||kind||'orçamento')+(fields.catalogPromotion?' com promoção':''),async()=>{
+  const payload=payloadFor({source:'catalog',request_kind:kind,intent,...fields});
+  assert.equal(payload.title,expected);
+  assert.equal(payload.type,'event_request');
+  assert.equal(payload.body,'Cliente de ensaio · Ensaio · 2 un. · 2027-02-11');
+  assert.equal(payload.url,'https://art-essencia.vercel.app/?pushEventRequest='+payload.request_id);
+  const w=simulatedWorker();
+  await w.dispatch('push',{data:{json:()=>payload}});
+  assert.equal(w.shown.length,1);
+  const n=w.shown[0];
+  assert.equal(n.title,expected);assert.equal(n.body,payload.body);
+  assert.equal(n.icon,'/icon-192.png');assert.equal(n.badge,'/notification-badge-96.png');
+  assert.ok(w.core.includes(n.badge));assert.ok(w.core.includes(n.icon));
+  assert.equal(w.posted.length,1);assert.equal(w.posted[0].id,payload.request_id);
+  assert.equal(w.posted[0].type,'ArtEssencia_PUSH_EVENT_REQUEST');
+  await w.dispatch('notificationclick',{notification:{data:n.data,close(){}}});
+  assert.deepEqual(w.opened,[payload.url]);
+ });
+}
+test('Símbolo monocromático separado do ícone dourado da aplicação',()=>{
+ const png=fs.readFileSync('notification-badge-96.png');
+ assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+ assert.equal(png.readUInt32BE(16),96);assert.equal(png.readUInt32BE(20),96);
+ assert.equal(png[25],6);
+ assert.ok(!fs.readFileSync('manifest.webmanifest','utf8').includes('notification-badge'));
+});
