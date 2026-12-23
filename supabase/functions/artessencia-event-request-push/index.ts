@@ -61,10 +61,14 @@ Deno.serve(async req=>{
     if(!claim)return json({ok:true,in_progress:true});
     const qty=Number(r.unidade_qty)||0;
     const details=[r.event_type||"Pedido de orçamento",qty?qty+" un.":"",r.event_date||""].filter(Boolean).join(" · ");
+    // O título segue a intenção registada, mesmo com promoção ou preço por confirmar.
+    const contact=r.personalization?.request_kind==="catalog_contact";
+    const title=!contact?"Novo pedido de orçamento":
+      r.personalization?.intent==="order"?"Nova encomenda do Catálogo":"Novo contacto do Catálogo Digital";
     const payload=JSON.stringify({
       type:"event_request",
       request_id:requestId,
-      title:r.personalization?.request_kind==="catalog_contact"?"Novo contacto do Catálogo Digital":"Novo pedido de orçamento",
+      title,
       body:(r.customer_name||"Cliente")+" · "+details,
       url:"https://art-essencia.vercel.app/?pushEventRequest="+encodeURIComponent(requestId)
     });
