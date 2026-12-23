@@ -1,4 +1,4 @@
-/* ArtEssencia — Receção do catálogo: encomendas em Vendas, contactos em Orçamentos.
+/* ArtEssencia — Receção do catálogo: encomendas em Encomendas, contactos em Orçamentos.
    Não cria encomendas operacionais automaticamente. */
 (()=>{
  'use strict';
@@ -7,7 +7,9 @@
  const count=document.getElementById('catalogDirectInboxCountV1');
  const button=document.getElementById('catalogDirectInboxRefreshV1');
  if(!root||!state||!button)return;
- let pending=false,records=[],capacityRecords=[],capacityOwner='',capacityReady=false;
+ let pending=null,records=[],capacityRecords=[],capacityOwner='',capacityReady=false;
+ let notification=null;
+ const requestFields='request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date';
  let noticeOwner='',noticeSeen=new Set();
  let receiptStates=new Map(),receiptHistory=new Map(),receiptStatusReady=false;
  const communicationRetryPending=new Set();
@@ -385,25 +387,30 @@
  }
  async function client(){
   if(typeof cloudClient==='undefined'||!cloudClient)throw Error('Cloud desligada');
+  const c=cloudClient;
   const {data,error}=await cloudClient.auth.getUser();
-  if(error||!data?.user)throw Error('Inicia sessão na Cloud');
-  return {c:cloudClient,user:data.user};
+  if(error||!data?.user?.id||c!==cloudClient||data.user.id!==cloudUser?.id)throw Error('Inicia sessão na Cloud');
+  return {c,user:data.user};
  }
- async function load(){
-  if(pending)return;
-  pending=true;button.disabled=true;if(orderButton)orderButton.disabled=true;setState('A carregar pedidos do catálogo…');
+ function load(){
+  if(!pending)pending=readInbox().finally(()=>{pending=null});
+  return pending;
+ }
+ async function readInbox(){
+  button.disabled=true;if(orderButton)orderButton.disabled=true;setState('A carregar pedidos do catálogo…');
   try{
    const {c,user}=await client();
    if(capacityOwner!==user.id){capacityRecords=[];capacityReady=false;capacityOwner=user.id;}
    if(records.some(r=>r.user_id!==user.id)){records=[];receiptStates=new Map();receiptHistory=new Map();receiptStatusReady=false;render();}
    const {data,error}=await c.from('artessencia_shop_event_requests')
-    .select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date')
+    .select(requestFields)
     .eq('user_id',user.id)
     .eq('personalization->>request_kind','catalog_contact')
     .order('created_at',{ascending:false}).limit(100);
    if(error)throw error;
-   records=Array.isArray(data)?data:[];
-    await refreshReceiptStates(c,records);
+   if(c!==cloudClient||cloudUser?.id!==user.id)return;
+   const incoming=Array.isArray(data)?data.filter(r=>r.user_id===user.id):[];
+   await refreshReceiptStates(c,incoming);
    const projected=[];let offset=0;
    for(;;){
     const {data:page,error:projectionError}=await c.from('artessencia_shop_event_requests')
@@ -414,14 +421,15 @@
     if(projectionError)throw projectionError;
     projected.push(...(page||[]));if(!page||page.length<500)break;offset+=500;
    }
-   capacityRecords=projected;capacityReady=true;render();
+   if(c!==cloudClient||cloudUser?.id!==user.id)return;
+   records=incoming;capacityRecords=projected;capacityReady=true;render();
    if(noticeOwner!==user.id){noticeOwner=user.id;noticeSeen=new Set();}
    notifyNewOrder();
-   state.textContent='Contactos de informação, favoritos e pedidos gerais; encomendas em Vendas.';
+   state.textContent='Os pedidos de compra estão em Encomendas. Aqui encontras os contactos de informação, favoritos e pedidos gerais.';
    if(orderState)orderState.textContent='Pedidos de compra recebidos do Catálogo Digital. Revê os dados e confirma apenas após acordo com o cliente.';
   }catch(e){capacityReady=false;records=[];receiptStates=new Map();receiptHistory=new Map();receiptStatusReady=false;render();setState('Não foi possível consultar pedidos: '+String(e?.message||e))}
   finally{
-   pending=false;button.disabled=false;if(orderButton)orderButton.disabled=false;
+   button.disabled=false;if(orderButton)orderButton.disabled=false;
    document.dispatchEvent(new Event('catalogInboxUpdated'));
   }
  }
@@ -440,6 +448,7 @@
   }catch(e){setState('Não foi possível guardar: '+String(e?.message||e));return false;}
  }
  function notifyNewOrder(){
+  if(notification||(typeof unlocked!=='undefined'&&!unlocked))return;
   if(!orders||document.visibilityState==='hidden'||confirming||document.querySelector('dialog[open], [aria-modal="true"]'))return;
   const row=records.filter(r=>isOrder(r)&&r.status==='new'&&!noticeSeen.has(r.request_id)).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')))[0];
   if(!row)return;
@@ -453,7 +462,67 @@
   try{d.showModal();noticeSeen.add(row.request_id);}catch(e){d.remove();}
  }
  let lastRefresh=0;
+ // As ligações antigas usam pushEventRequest tanto para compras como para orçamentos.
+ // Só a linha verificada da conta atual determina o destino, nunca o texto do aviso.
+ async function openNotification(id,opened){
+  if(!unlocked||!cloudUser?.id||businessAccountMode||notification?.id===id)return;
+  const task={id,owner:cloudUser.id,client:cloudClient,revision:lockRevisionV1};
+  notification=task;
+  const current=()=>notification===task&&unlocked&&lockRevisionV1===task.revision&&
+   cloudUser?.id===task.owner&&cloudClient===task.client&&!globalThis.localAccountMismatchV1?.();
+  try{
+   // Reutilizar uma leitura em curso. Um pedido antigo pode estar fora dos últimos 100.
+   let row;
+   if(pending||!capacityReady||capacityOwner!==task.owner||Date.now()-lastRefresh>=90000){
+    lastRefresh=Date.now();
+    await load();
+    if(!current())return;
+    row=records.find(r=>r.request_id===id&&r.user_id===task.owner);
+   }
+   if(!row){
+    const {c,user}=await client();
+    if(!current()||user.id!==task.owner||c!==task.client)return;
+    const {data,error}=await c.from('artessencia_shop_event_requests').select(requestFields)
+     .eq('user_id',user.id).eq('request_id',id).maybeSingle();
+    if(!current())return;
+    if(error||!data||data.user_id!==user.id||data.request_id!==id)throw Error('request_unavailable');
+    row=data;
+   }
+   const catalog=row.personalization?.request_kind==='catalog_contact';
+   const purchase=isOrder(row),tab=orderFilters.find(([key])=>key===row.status);
+   if(purchase&&(!catalog||!orderRoot||!tab))throw Error('order_unavailable');
+   if(catalog)records=[row,...records.filter(r=>r.user_id===task.owner&&r.request_id!==id)];
+   try{navigator.vibrate?.([120,60,120])}catch{}
+   const destination=purchase?'Encomendas':'Orçamentos';
+   // go() fecha diálogos. Não interromper uma edição ou confirmação em curso.
+   const page=document.querySelector('.screen.active')?.id;
+   const drafting=page==='quotes'&&(quoteCart.length||editingQuoteIdV1279||
+    ['quoteClient','quoteContact','quoteEmail','quoteNotes'].some(key=>document.getElementById(key)?.value.trim()));
+   if(confirming||drafting||(!opened&&!['orders','dashboard','quotes'].includes(page))||
+      document.querySelector('dialog[open]:not(#catalogNewOrderNoticeV1)')||
+      document.activeElement?.matches('input:not([type=button]),textarea,select,[contenteditable=true]')){
+    if(catalog)render();
+    toast('Pedido recebido. Consulta '+destination+' quando terminares a edição.');
+    return;
+   }
+   if(!catalog){
+    await openQuoteRequestPushV1(id,current);
+    return;
+   }
+   if(purchase){
+    orderFilter=row.status;
+    noticeSeen.add(id);
+   }
+   render();
+   go(purchase?'orders':'quotes');
+   (purchase?orderRoot:root).firstElementChild?.scrollIntoView({block:'center',behavior:'smooth'});
+   toast(purchase?'Encomenda do Catálogo · '+tab[1]:'Contacto do Catálogo Digital');
+  }catch{
+   if(current())toast('Não foi possível localizar o pedido desta notificação. Verifica a ligação e a conta.');
+  }finally{if(notification===task)notification=null}
+ }
  function refreshIfVisible(){
+  if(notification)return;
   const visible=screen=>screen&&!screen.classList.contains('hidden')&&screen.getClientRects().length;
   if(document.visibilityState==='hidden')return;
   if(!visible(quotes)&&!visible(orders)&&!(typeof cloudUser!=='undefined'&&cloudUser?.id))return;
@@ -480,10 +549,10 @@
    const capacity=orderRequest(id)?.personalization?.catalogCapacityV1;
    return capacity&&!capacity.quote?displayDay(validDay(capacity.estimatedDate)):'';
   },
-  refresh,
+  refresh,openNotification,
   open:async id=>{try{
    const {c,user}=await client();
-   const {data,error}=await c.from('artessencia_shop_event_requests').select('request_id,user_id,customer_name,phone,email,products,personalization,notes,status,created_at,event_date').eq('user_id',user.id).eq('request_id',id).eq('personalization->>request_kind','catalog_contact').single();
+   const {data,error}=await c.from('artessencia_shop_event_requests').select(requestFields).eq('user_id',user.id).eq('request_id',id).eq('personalization->>request_kind','catalog_contact').single();
    if(error||!data||!isOrder(data)||!activeStatus(data.status))throw Error('Pedido já não está pendente. Atualiza as reservas.');
    const old=records.findIndex(r=>r.request_id===id);if(old>=0)records[old]=data;else records.push(data);
    go('orders');render();reviewOrder(data);
