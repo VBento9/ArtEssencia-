@@ -4415,7 +4415,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="tablewrap stock-tablewrap">
         <table class="stock-table">
-          <thead><tr><th>Material</th><th>Disponível</th><th>Unidade</th><th>Mínimo</th><th>Alvo</th><th>Comprar</th><th>Custo unitário</th><th>Valor em stock</th><th>Estado</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Material</th><th>Stock físico</th><th>Unidade</th><th>Mínimo</th><th>Alvo</th><th>Comprar</th><th>Custo unitário</th><th>Valor em stock</th><th>Estado</th><th>Ações</th></tr></thead>
           <tbody id="stockBody"></tbody>
         </table>
       </div>
@@ -11344,6 +11344,13 @@ function moveStock(){const [review=false,approved=null]=arguments;
  if(['out','waste','adjust'].includes(t)&&!note){if(review)aeEditErrorV1(moveStockNote,'Indica o motivo deste movimento.');setMoveStockStateV145('error','Falta o motivo','Indique a razão da saída, desperdício ou acerto.');return operationWarning('Indique o motivo do movimento')}
  const before=Number(x.qty);if(!Number.isFinite(before)||before<0){setMoveStockStateV145('error','Stock inválido','Confirma a quantidade atual antes de registar um movimento.');return toast('Quantidade atual de stock inválida')}if(['out','waste'].includes(t)&&q>before){if(review)aeEditErrorV1(moveStockQty,'Disponível · '+displayQuantityV1(before,x.unit));setMoveStockStateV145('error','Stock insuficiente','Disponível: '+before.toLocaleString('pt-PT')+' '+x.unit);return toast('Stock insuficiente: disponível '+before+' '+x.unit)}
  const after=t==='in'?before+q:t==='adjust'?q:before-q;
+ const reserved=after<before&&db.orders?.some(o=>o.catalogExtrasV1)?catalogReservedBagsV1()[n]||0:0;
+ if(reserved&&after<reserved){
+  const reason='Reservadas · '+reserved+' un. · Livres · '+Math.max(0,before-reserved)+' un.';
+  if(review)aeEditErrorV1(moveStockQty,reason);
+  setMoveStockStateV145('error','Stock reservado',reason);
+  return toast('Esta saída usaria unidades reservadas. '+reason);
+ }
  if(review){
   const check=JSON.stringify([n,t,before,after,note,x.unit]);
   const label={in:'Entrada',out:'Saída',adjust:'Acerto',waste:'Desperdício'}[t];

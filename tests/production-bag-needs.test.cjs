@@ -52,3 +52,19 @@ test('Agrega opções com a mesma referência e ignora serviços sem stock',()=>
  const {o,ctx}=prepare();o.catalogExtrasV1.items.push({name:'Com fita',stock_ref:'Kraft',qty:3});
  assert.deepEqual({...ctx.catalogBagNeedsV1(o)},{Kraft:5});assert.equal(ctx.catalogBagProblemV1([o]),'');
 });
+test('Movimentos manuais reservam os sacos antes de qualquer gravação local',()=>{
+ const {db,ctx,o}=prepare();
+ let message='',attempt;
+ Object.assign(ctx,{moveStockItem:{value:'Kraft'},moveStockType:{},moveStockQty:{},moveStockNote:{value:'Teste de reserva'},
+  setMoveStockStateV145(){},toast(msg){message=msg},persistManualMovementV1(data){attempt=data;return false},
+  document:{getElementById(){return null}}});
+ vm.runInNewContext(section('moveStock','formatUnitCostV145'),ctx);
+ for(const [type,amount] of [['out',4],['waste',4],['adjust',1]]){
+  ctx.moveStockType.value=type;ctx.moveStockQty.value=amount;message='';
+  ctx.moveStock();assert.match(message,/Reservadas · 2 un. · Livres · 3 un./);assert.equal(attempt,undefined);
+  assert.equal(db.stock[0].qty,5);
+ }
+ ctx.moveStockType.value='out';ctx.moveStockQty.value=3;ctx.moveStock();
+ assert.equal(attempt.stock[0].qty,2);
+ o.status='Cancelado';ctx.moveStockQty.value=5;ctx.moveStock();assert.equal(attempt.stock[0].qty,0);
+});
