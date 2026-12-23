@@ -410,7 +410,7 @@ begin
  if restored_units is distinct from expected_units then raise exception 'FRAGRANCE_REVERSAL_TOTAL_MISMATCH';end if;
  st:=jsonb_set(jsonb_set(st,'{stock}',stock),'{stockMoves}',moves);
  st:=jsonb_set(st,'{settings}',coalesce(st->'settings','{}')||jsonb_build_object('productionPackagingReversalsV1',archive||jsonb_build_array(jsonb_build_object('run',run,'reason',btrim(p_reason),'reversedAt',stamp,'restoredFragranceUnits',restored_units)),'manualFragranceLibraryV1',lib));
- st:=jsonb_set(st,'{productionRuns}',(select coalesce(jsonb_agg(x order by i),'[]') from jsonb_array_elements(st->'productionRuns') with ordinality t(x,i) where x->>'id'<>p_run_id));
+ st:=jsonb_set(st,'{productionRuns}',(select coalesce(jsonb_agg(x order by i),'[]') from jsonb_array_elements(st->'productionRuns') with ordinality t(x,i) where x->>'id' is distinct from p_run_id));
  update public.artessencia_v1_state set data=st,revision=s.revision+1,updated_at=stamp,device_id=p_device where user_id=actor returning * into s;
  for o in select * from public.artessencia_v1_orders q where q.user_id=actor and ids ? (q.data->>'id') order by q.id loop
   history:=o.data->'statusHistory';saved_status:=history->-1->>'from';

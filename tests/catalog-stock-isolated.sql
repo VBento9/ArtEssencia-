@@ -83,6 +83,9 @@ set local role authenticated;
 do $make$
 declare rev bigint; st jsonb; inputs jsonb; products jsonb; batch jsonb; saved jsonb; again jsonb; undo jsonb; chk jsonb;
 begin
+ -- Históricos anteriores à atribuição de um identificador por sessão.
+ update public.artessencia_v1_state set data=jsonb_set(data,'{productionRuns}',coalesce(data->'productionRuns','[]')||'[{"orders":["LEGADO-276"]}]'::jsonb),
+ revision=revision+1 where user_id=auth.uid();
  select revision,data into rev,st from public.artessencia_v1_state where user_id=auth.uid();
  if (st#>>'{stock,-3,qty}')::numeric is distinct from 3 then raise exception 'DEDUCTED_BEFORE_PRODUCTION'; end if;
  select jsonb_agg(to_jsonb(o)) into inputs from public.artessencia_v1_orders o where user_id=auth.uid() and data->>'id'='AS-2098-112272';
@@ -104,7 +107,22 @@ begin
   perform public.artessencia_reverse_catalog_production_v1((saved#>>'{state,revision}')::bigint,'PROD-276-REV','Teste de reposição',false,'test');
   raise exception 'NO_CONSENT';
  exception when raise_exception then if sqlerrm<>'REVERSAL_CONFIRMATION_REQUIRED' then raise;end if;end;
+ begin
+  perform public.artessencia_reverse_catalog_production_v1(rev,'PROD-276-REV','Teste de reposição',true,'test');
+  raise exception 'ACCEPTED_OLD_REVISION';
+ exception when serialization_failure then if sqlerrm<>'cloud_revision_conflict' then raise;end if;end;
+ begin
+  update public.artessencia_v1_state set data=jsonb_set(data,'{stock,-3,qty}','6'),revision=revision+1 where user_id=auth.uid();
+  perform public.artessencia_reverse_catalog_production_v1((saved#>>'{state,revision}')::bigint+1,'PROD-276-REV','Teste de reposição',true,'test');
+  raise exception 'OVERWROTE_LATER_STOCK';
+ exception when raise_exception then if sqlerrm<>'STOCK_CHANGED_AFTER_PRODUCTION' then raise;end if;end;
+ begin
+  update public.artessencia_v1_orders set status='Entregue',data=data||'{"status":"Entregue"}' where user_id=auth.uid() and data->>'id'='AS-2098-112272';
+  perform public.artessencia_reverse_catalog_production_v1((saved#>>'{state,revision}')::bigint,'PROD-276-REV','Teste de reposição',true,'test');
+  raise exception 'REVERSED_DELIVERED_ORDER';
+ exception when raise_exception then if sqlerrm<>'REVERSAL_ORDERS_CHANGED' then raise;end if;end;
  undo:=public.artessencia_reverse_catalog_production_v1((saved#>>'{state,revision}')::bigint,'PROD-276-REV','Teste de reposição',true,'test');
+ if undo#>'{state,data,productionRuns}' is distinct from st->'productionRuns' then raise exception 'CHANGED_OTHER_RUNS';end if;
  again:=public.artessencia_reverse_catalog_production_v1((saved#>>'{state,revision}')::bigint,'PROD-276-REV','Teste de reposição',true,'test');
  if again->'replayed' is distinct from 'true'::jsonb or undo#>'{state,data,stock}' is distinct from st->'stock'
  or undo#>>'{orders,0,status}' is distinct from 'Em produção' or again#>'{state,data}' is distinct from undo#>'{state,data}' then raise exception 'REVERSAL_INCORRECT';end if;
