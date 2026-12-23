@@ -259,6 +259,8 @@
   let price=0,cost=0;
   for(const item of x.items){
    if(typeof item?.id!=='string'||!item.id||seen.has(item.id)||typeof item.name!=='string'||!item.name.trim()||
+      (item.replaces_box!==undefined&&typeof item.replaces_box!=='boolean')||
+      (item.stock_ref!==undefined&&(typeof item.stock_ref!=='string'||item.stock_ref.length>200))||
       !Number.isInteger(item.qty)||item.qty<1||item.qty>99||
       ![item.price_cents,item.cost_cents].every(v=>Number.isInteger(v)&&v>=0&&v<=999999))return false;
    seen.add(item.id);price+=item.qty*item.price_cents;cost+=item.qty*item.cost_cents;
@@ -270,7 +272,8 @@
   if(!validExtras(actual)||actual.revision!==expected.revision||actual.standard.name!==expected.standard.name||actual.items.length!==expected.items.length)return false;
   if(!actual.items.every(item=>{
    const chosen=expected.items.find(x=>x.id===item.id);
-   return chosen&&['qty','price_cents','cost_cents','name','stock_ref'].every(k=>chosen[k]===item[k]);
+   return chosen&&(chosen.replaces_box===true)===(item.replaces_box===true)&&
+    ['qty','price_cents','cost_cents','name','stock_ref'].every(k=>chosen[k]===item[k]);
   }))return false;
   if(!Number.isFinite(order.total)||!Array.isArray(order.items))return false;
   const articles=order.items.reduce((s,i)=>s+Math.round(i.qty*i.price*100),0);
@@ -286,18 +289,33 @@
   for(const item of extras.items)line(panel,item.qty+' × '+item.name,euro(item.price_cents/100)+' por unidade · '+euro(item.qty*item.price_cents/100));
   if(extras.items.length)line(panel,'Total dos extras',euro(extras.total_cents/100));
   if(!showTotal){
-   // Apenas durante a revisão. Não confundir uma indicação de stock com uma reserva.
+   // A cópia local pode estar desatualizada. Só a Cloud decide se a reserva é possível.
    const refs=new Map();
    for(const item of extras.items){
     if(item.stock_ref)refs.set(item.stock_ref,(refs.get(item.stock_ref)||0)+item.qty);
+    else line(panel,item.name,'Sem ligação ao stock · sem desconto automático');
+    if(item.replaces_box)line(panel,item.name,'Substitui a embalagem da encomenda. Mantém os materiais da ficha técnica.');
+   }
+   let reservations;
+   if(refs.size&&typeof catalogReservedBagsV1==='function'){
+    try{reservations=catalogReservedBagsV1();}catch{/* Reservas locais por confirmar. */}
    }
    for(const [ref,needed] of refs){
-    const matches=(db.stock||[]).filter(s=>s.name===ref&&['un','unidade','unidades','uni'].includes(String(s.unit||'').trim().toLowerCase()));
-    const available=matches.length===1&&Number.isFinite(matches[0].qty)?matches[0].qty:null;
-    const hint=available===null?'confirma a referência em Stock':available+' em stock'+(available<needed?' · quantidade insuficiente':'');
-    line(panel,'Stock de '+ref,needed+' un. necessárias · '+hint);
+    const matches=(db.stock||[]).filter(s=>s.name===ref);
+    const amount=matches.length===1&&['un','unidade','unidades','uni'].includes(String(matches[0].unit||'').trim().toLowerCase())?matches[0].qty:null;
+    const reserved=reservations&&Object.prototype.hasOwnProperty.call(reservations,ref)?reservations[ref]:0;
+    let hint='confirma a referência em Stock';
+    if(Number.isFinite(amount)){
+     hint=amount+' em stock';
+     if(reservations&&Number.isSafeInteger(reserved)&&reserved>=0){
+      const free=Math.max(0,amount-reserved);
+      hint+=' · '+free+(free===1?' livre':' livres')+' · '+reserved+(reserved===1?' reservada':' reservadas');
+      if(free<needed)hint+=' · quantidade insuficiente neste dispositivo';
+     }else hint+=' · reservas por confirmar';
+    }
+    line(panel,'Stock de '+ref,needed+(needed===1?' un. necessária':' un. necessárias')+' · '+hint);
    }
-   if(refs.size)panel.append(element('small','Consulta de stock. A confirmação não desconta as embalagens. Verifica os materiais já incluídos na ficha técnica.'));
+   if(refs.size)panel.append(element('small','Ao confirmar, a Cloud verifica o stock e reserva as unidades. O desconto ocorre ao concluir a produção. Se anulares a produção, o stock é reposto.'));
   }
   if(showTotal&&extras.items.length){
    const promo=promotionOf(r),items=r.personalization.requested_order?.items;
@@ -446,7 +464,14 @@
     dialog.close();render();go('orders');showOrder(data.order.id);
     setState((data.reused?'Encomenda já confirmada: ':'Encomenda confirmada: ')+data.order.id+' · sincroniza a Cloud para atualizar os restantes dispositivos.');
     void load();
-   }catch(error){result.textContent='Confirmação por verificar: '+String(error?.message||error)+'. Podes repetir sem criar uma segunda encomenda.';}
+   }catch(error){
+    const message=String(error?.message||error);
+    if(/\bEXTRAS_STOCK_INSUFFICIENT\b/.test(message))
+     result.textContent='Stock insuficiente para reservar as embalagens e extras. A encomenda continua pendente. Revê o stock disponível antes de confirmar.';
+    else if(/\bEXTRAS_STOCK_REFERENCE\b/.test(message))
+     result.textContent='A ligação de uma embalagem ou extra ao stock é inválida. A encomenda continua pendente. Verifica se o artigo existe em Stock, tem um nome único e é contado em unidades.';
+    else result.textContent='Confirmação por verificar: '+message+'. Podes repetir sem criar uma segunda encomenda.';
+   }
    finally{confirming=false;for(const b of [submit,cancel,analyse,reject])b.disabled=false;}
   });
   dialog.append(form);document.body.append(dialog);dialog.showModal();

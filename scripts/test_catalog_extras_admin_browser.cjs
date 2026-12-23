@@ -42,7 +42,8 @@ async function run() {
       };
       Object.assign(window,{
         cloudUser:user,unlocked:true,cloudCfg:()=>({url:origin}),localAccountMismatchV1:()=>false,initCloudClient:()=>client,
-        db:{stock:[{name:'Saco A',unit:'un',qty:4},{name:'Fita B',unit:'cm',qty:5}]},
+        db:{stock:[{name:'Saco A',unit:'un',qty:4},{name:'Fita B',unit:'cm',qty:5},
+          {name:'Nome duplicado',unit:'un',qty:2},{name:'Nome duplicado',unit:'un',qty:3}]},
         calls:[],uploads:[],remote:{revision:0,standard:{name:'Apresentação padrão',description:'',image:''},options:[]}
       });
     });
@@ -66,8 +67,17 @@ async function run() {
     await field(first,'price').fill('1,505');
     await field(first,'cost').fill('0.78');
     await field(first,'limit').fill('4');
+    assert.equal(await field(root.locator('[data-id="standard"]'),'replaces_box').count(),0);
+    assert.equal(await field(first,'replaces_box').inputValue(),'false');
+    assert.equal(await field(first,'replaces_box').locator('option:checked').innerText(),'Acrescentar à embalagem');
+    await field(first,'replaces_box').selectOption({label:'Substituir a embalagem'});
+    assert.match(await first.locator('summary').innerText(),/Substitui a embalagem/);
+    assert.match(await first.innerText(),/materiais da ficha técnica mantêm-se/);
     assert.equal(await field(first,'stock_ref').locator('option').count(),2);
+    const stockInfo = row=>row.locator('[id^="ce-stock-"]');
+    assert.match(await stockInfo(first).innerText(),/não desconta stock/);
     await field(first,'stock_ref').selectOption({value:'Saco A'});
+    assert.match(await stockInfo(first).innerText(),/reserva .*concluir a produção.*desconta.*anular a produção.*repõe/);
     await save.click();
     assert.match(await status.textContent(),/preço/);
     assert.equal((await state()).calls.length,1);
@@ -112,12 +122,16 @@ async function run() {
     assert.equal(result.remote.standard.description,'Inclui embalagem');
     assert.equal(result.remote.options[0].active,false);
     assert.equal(result.remote.options[0].price_cents,200);
+    assert.equal(result.remote.options[0].stock_ref,'');
+    assert.equal(result.remote.options[0].replaces_box,false);
+    assert.ok(!('replaces_box' in result.remote.standard));
     const item = result.remote.options[1];
     assert.equal(item.name,'Saco <b>A</b>');
     assert.equal(item.price_cents,150);
     assert.equal(item.cost_cents,78);
     assert.equal(item.max_qty,4);
     assert.equal(item.stock_ref,'Saco A');
+    assert.equal(item.replaces_box,true);
     assert.equal(result.uploads.length,1);
     const upload=result.uploads[0];
     assert.equal(upload.width,640);
@@ -125,7 +139,33 @@ async function run() {
     assert.equal(upload.options.upsert,false);
     assert.match(upload.path,/^12345678-2222-4344-8111-111111111111\/[a-f0-9-]{36}\.(webp|jpg)$/);
     assert.ok(item.image.endsWith(upload.path));
-    assert.deepEqual(await page.evaluate(()=>db.stock.map(x=>x.qty)),[4,5]);
+    assert.deepEqual(await page.evaluate(()=>db.stock.map(x=>x.qty)),[4,5,2,3]);
+    // O editor lê o formato anterior sem o transformar numa substituição.
+    await page.evaluate(()=>{delete window.remote.options[0].replaces_box});
+    await btn('Recarregar').click();
+    await root.getByText('Opções carregadas.').waitFor();
+    assert.equal(await field(first,'replaces_box').inputValue(),'false');
+    assert.equal(await field(options.last(),'replaces_box').inputValue(),'true');
+    assert.equal((await state()).dirty,false);
+    // Não interpretar a string "false" como uma ordem para substituir a embalagem.
+    await page.evaluate(()=>{window.remote.options[0].replaces_box='false'});
+    await btn('Recarregar').click();
+    await root.getByText('A configuração recebida não é válida.',{exact:false}).waitFor();
+    await page.evaluate(()=>{delete window.remote.options[0].replaces_box});
+    await btn('Recarregar').click();
+    await root.getByText('Opções carregadas.').waitFor();
+    await options.last().locator('summary').click();
+    await field(options.last(),'replaces_box').selectOption('false');
+    const stockBefore = await page.evaluate(()=>structuredClone(db.stock));
+    await page.evaluate(()=>{db.stock.shift()});
+    await save.click();
+    assert.match(await status.textContent(),/Confirma a ligação ao stock/);
+    assert.equal((await state()).remote.revision,1);
+    await page.evaluate(data=>{db.stock=data},stockBefore);
+    await save.click();
+    await root.getByText('Embalagens e extras guardados na Cloud.').waitFor();
+    assert.equal((await state()).remote.options[1].replaces_box,false);
+    assert.deepEqual(await page.evaluate(()=>db.stock),stockBefore);
     await first.locator('summary').click();
     page.once('dialog',d=>d.accept());
     await first.getByRole('button',{name:'Remover opção'}).click();
@@ -146,7 +186,7 @@ async function run() {
     assert.equal(await root.locator('details').count(),0);
     assert.ok(await btn('Gerir opções').isVisible());
     assert.deepEqual(errors,[]);
-    console.log('OK · Configuração explícita, edição, fotos, validação, ordenação, stock, conflito, rascunho e troca de conta.');
+    console.log('OK · Configuração, fotos, ordenação, ligação ao stock, embalagem adicional ou de substituição, formato anterior, validação, conflito, rascunho e troca de conta.');
   } finally { await browser.close(); }
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

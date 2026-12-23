@@ -1,4 +1,4 @@
-/* Configuração independente dos artigos, das fichas técnicas e do stock. */
+/* Configuração de extras. Os movimentos de stock pertencem à encomenda e à produção. */
 (() => {
   'use strict';
   const root = document.getElementById('catalogExtrasV1');
@@ -44,7 +44,7 @@
   });
   const add = button('+ Adicionar opção',() => {
     if (!draft || draft.options.length >= 30) return;
-    const row = {id:crypto.randomUUID(),name:'',description:'',image:'',price:'',cost:'0,00',limit:'1',stock_ref:'',active:true};
+    const row = {id:crypto.randomUUID(),name:'',description:'',image:'',price:'',cost:'0,00',limit:'1',stock_ref:'',replaces_box:false,active:true};
     draft.options.push(row);
     opened.add(row.id);
     draw(); changed();
@@ -54,7 +54,7 @@
   const actions = node('div','ce-actions');
   actions.append(save,reload);
   fields.append(node('legend','','Apresentação e opções por encomenda'),rows,add);
-  panel.append(fields,node('p','ce-note','O cliente pode combinar várias opções. Os preços são por unidade e os custos são internos. A ligação ao stock serve para consulta, sem descontos automáticos de materiais.'),info,actions);
+  panel.append(fields,node('p','ce-note','O cliente pode combinar várias opções. Os preços são por unidade e os custos são internos.'),info,actions);
   root.append(header,panel);
 
   function notify(message, error=false) {
@@ -129,9 +129,10 @@
     const options = data.options.map(r => {
       if (!r || typeof r.id !== 'string' || !uuid.test(r.id) || ids.has(r.id) || typeof r.active !== 'boolean' ||
           !isCents(r.price_cents) || !isCents(r.cost_cents) || typeof r.stock_ref !== 'string' ||
+          (r.replaces_box !== undefined && typeof r.replaces_box !== 'boolean') ||
           !Number.isInteger(r.max_qty) || r.max_qty < 1 || r.max_qty > 99) fail();
       ids.add(r.id);
-      return {id:r.id,...common(r),price:decimal(r.price_cents),cost:decimal(r.cost_cents),limit:String(r.max_qty),stock_ref:r.stock_ref,active:r.active};
+      return {id:r.id,...common(r),price:decimal(r.price_cents),cost:decimal(r.cost_cents),limit:String(r.max_qty),stock_ref:r.stock_ref,replaces_box:r.replaces_box === true,active:r.active};
     });
     return {revision:data.revision,standard,options};
   }
@@ -231,7 +232,7 @@
       box.append(summary,body);
       const fields = node('div','ce-grid');
       body.append(fields);
-      function addField(labelText,key,input) {
+      function addField(labelText,key,input,parse=value=>value) {
         const label = node('label');
         label.append(node('span','',labelText),input);
         fields.append(label);
@@ -239,7 +240,7 @@
         if (input.type === 'checkbox') input.checked = row[key];
         else input.value = row[key];
         input.oninput = () => {
-          row[key] = input.type === 'checkbox' ? input.checked : input.value;
+          row[key] = input.type === 'checkbox' ? input.checked : parse(input.value);
           input.removeAttribute('aria-invalid');
           label.querySelector('.ce-validation')?.remove();
           update(); changed();
@@ -270,6 +271,7 @@
       });
       controls.append(file,choose,removePhoto);
       fields.append(controls);
+      const stockInfo = node('p','ce-note ce-wide');
       if (extra) {
         field('Preço adicional (€)','price',7,'decimal');
         field('Custo interno (€)','cost',7,'decimal');
@@ -277,12 +279,24 @@
         const active = node('input');
         active.type = 'checkbox';
         addField('Disponível no Catálogo','active',active).className = 'ce-check';
+        const mode = node('select');
+        mode.add(new Option('Acrescentar à embalagem','false'));
+        mode.add(new Option('Substituir a embalagem','true'));
+        addField('Embalagem da encomenda','replaces_box',mode,value=>value === 'true').className = 'ce-wide';
+        const modeInfo = node('p','ce-note ce-wide','A substituição aplica-se apenas à embalagem da encomenda. Os materiais da ficha técnica mantêm-se.');
+        modeInfo.id = 'ce-box-'+key;
+        mode.setAttribute('aria-describedby',modeInfo.id);
+        fields.append(modeInfo);
         const stock = node('select');
         stock.add(new Option('Sem ligação ao stock',''));
         for (const item of materials) stock.add(new Option(item.name+' · '+(Number.isFinite(item.qty) ? item.qty+' un.' : 'quantidade por confirmar'),item.name));
         if (row.stock_ref && !materials.some(r => r.name === row.stock_ref))
           stock.add(new Option(row.stock_ref+' · referência por rever',row.stock_ref));
         addField('Artigo em stock (opcional)','stock_ref',stock).className = 'ce-wide';
+        stockInfo.id = 'ce-stock-'+key;
+        stockInfo.setAttribute('aria-live','polite');
+        stock.setAttribute('aria-describedby',stockInfo.id);
+        fields.append(stockInfo);
         const actions = node('div','ce-actions');
         function move(step) {
           const list = draft.options;
@@ -311,6 +325,13 @@
         title.textContent = row.name.trim() || (extra ? 'Nova opção' : 'Apresentação padrão');
         const price = extra && cents(row.price);
         badge.textContent = extra ? (row.active ? 'Ativa' : 'Inativa')+' · '+(price === null ? 'Preço por definir' : euro.format(price/100)) : 'Padrão · Incluída sem custo adicional';
+        if (extra) {
+          if (row.replaces_box) badge.textContent += ' · Substitui a embalagem';
+          const note = !row.stock_ref ? 'Sem ligação a um artigo, esta opção não desconta stock.'
+            : !materials.some(r => r.name === row.stock_ref) ? 'Confirma o artigo em stock antes de ativar esta opção.'
+            : 'A confirmação da encomenda reserva as unidades escolhidas. Ao concluir a produção, o sistema desconta essas unidades. Ao anular a produção, repõe o stock.';
+          if (stockInfo.textContent !== note) stockInfo.textContent = note;
+        }
         badge.classList.toggle('ce-muted',extra && !row.active);
       }
       update();
@@ -350,7 +371,7 @@
       if (!/^[1-9]\d?$/.test(row.limit)) fail(row,'limit','Indica um máximo de 1 a 99 unidades por encomenda.');
       if (row.stock_ref && row.active && !materials.has(row.stock_ref))
         fail(row,'stock_ref','Confirma a ligação ao stock ou desativa a opção até reveres o artigo.');
-      return {id:row.id,...data,price_cents,cost_cents,max_qty:Number(row.limit),stock_ref:row.stock_ref,active:row.active};
+      return {id:row.id,...data,price_cents,cost_cents,max_qty:Number(row.limit),stock_ref:row.stock_ref,replaces_box:row.replaces_box,active:row.active};
     });
     return {standard,options};
   }
@@ -395,6 +416,7 @@
       guard(s);
       if (error?.code === '40001' || /EXTRAS_CHANGED/.test(error?.message))
         throw Error('As opções mudaram noutro dispositivo. A tua edição continua aberta. Revê as diferenças antes de recarregar.');
+      if (error?.message==='EXTRAS_STOCK_REFERENCE')throw Error('O artigo em stock mudou. Confirma o nome e a unidade antes de guardar.');
       if (error || !Number.isSafeInteger(data?.revision) || data.revision <= base.revision)
         throw Error('A gravação ficou por confirmar. Verifica a ligação e revê as opções antes de tentares novamente.');
       const expected = readConfig({...config,revision:data.revision},s);

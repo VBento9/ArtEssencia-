@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.275">
+<meta name="artessencia-version" content="1.9.276">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6628,7 +6628,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.275';
+const APP_VERSION='1.9.276';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6714,6 +6714,67 @@ function productionSessionMatchesV2(session,user){
  return session.review===now.review&&session.owner===now.owner&&(!session.owner||session.owner===user?.id)
   &&(!globalThis.orderEditorAvailableV2||orderEditorAvailableV2())&&!globalThis.localAccountMismatchV1?.(user);
 }
+function canReverseCatalogProductionV1(run){
+ return run?.catalogStockV1===true&&run.kind!=='ready_stock'&&!!run.id&&
+  Array.isArray(run.orders)&&run.orders.length>0&&Object.keys(run.orderExtraMaterialsV1||{}).length>0;
+}
+function reviewCatalogProductionReversalV1(run){
+ // Partilha o diálogo da produção para fechar a revisão ao bloquear ou trocar de conta.
+ if(document.getElementById('productionDateConfirmV1'))return Promise.resolve(null);
+ return new Promise(resolve=>{
+  const d=document.createElement('dialog');
+  d.id='productionDateConfirmV1';d.className='ae-edit-dialog ae-edit-sheet';
+  d.style.cssText='width:min(540px,calc(100vw - 28px));max-height:90dvh;border:0;border-radius:16px';
+  d.setAttribute('aria-labelledby','productionReverseTitleV1');
+  d.innerHTML='<form class="ae-edit-frame"><div class="ae-edit-scroll"><h2 id="productionReverseTitleV1">Anular produção</h2><p data-scope></p><ul data-orders></ul><p>O stock recebe de volta todos os materiais consumidos nesta sessão, incluindo os sacos. As encomendas regressam à produção e os sacos voltam a ficar reservados. Os pagamentos mantêm-se.</p><p>Confirma apenas se os materiais puderem voltar ao stock.</p><label>Motivo da anulação<textarea required maxlength="200" rows="2" style="width:100%" aria-describedby="productionReverseErrorV1"></textarea></label><p class="ae-edit-error" role="alert" id="productionReverseErrorV1"></p></div><div class="ae-edit-actions"><button type="button" class="btn">Voltar</button><button type="submit" class="btn danger">Confirmar anulação</button></div></form>';
+  const input=d.querySelector('textarea'),back=d.querySelector('[type=button]');
+  d.querySelector('[data-scope]').textContent=run.orders.length===1?'Esta ação abrange a encomenda indicada.':'Esta sessão é partilhada. A anulação abrange todas as '+run.orders.length+' encomendas abaixo.';
+  for(const id of run.orders){
+   const li=document.createElement('li');li.textContent=String(id);d.querySelector('[data-orders]').append(li);
+  }
+  let reason=null;
+  d.parkDateV2=()=>{reason=null;d.close()};
+  back.onclick=()=>{if(d.aeCanDiscard())d.close()};
+  d.querySelector('form').onsubmit=e=>{
+   e.preventDefault();if(!d.open)return;
+   const value=input.value.trim();
+   if(value.length<5||value.length>200){
+    d.querySelector('[role=alert]').textContent='Indica o motivo com 5 a 200 caracteres.';input.focus();return;
+   }
+   reason=value;d.close();
+  };
+  d.addEventListener('close',()=>{d.remove();resolve(reason)},{once:true});
+  document.body.append(d);d.showModal();aeEditorSnapshotV1(d,[input]);back.focus({preventScroll:true});
+ });
+}
+async function reverseCatalogProductionV1(run){
+ if(!canReverseCatalogProductionV1(run)||!orderEditorAvailableV2()||localAccountMismatchV1()||productionBlockedV1926())return false;
+ const session=productionSessionV2(),snapshot=stableStringify(run);
+ const reason=await reviewCatalogProductionReversalV1(run);
+ if(!reason||productionBlockedV1926()||!productionSessionMatchesV2(session,cloudUser))return false;
+ if(navigator.onLine===false)return toast('Liga a internet antes de anular a produção.');
+ if(cloudBusy||cloudPushRunning||cloudHydrating||!cloudStartupDone)return toast('Aguarda a sincronização antes de anular a produção.');
+ relDetectChangedOrders();
+ const unsynced=()=>cloudMeta().dirty||cloudMeta().conflict||localStorage.getItem(REL_DIRTY)==='1'||relOrderPendingSet().size;
+ if(unsynced()){scheduleCloudPushV1860(100);return toast('Sincroniza as alterações antes de anular a produção.')}
+ productionBusyV1926=true;productionOverlayV1926('A verificar a sessão de produção e os movimentos na Cloud…');
+ try{
+  const user=await ensureCloudSession(),client=cloudClient;
+  const valid=()=>user&&client&&client===cloudClient&&productionSessionMatchesV2(session,user);
+  if(!valid())throw Error('A conta mudou. Volta a verificar a sessão de produção.');
+  const state=await fetchCloudRowAuthoritative(user);
+  if(!valid()||state?.user_id!==user.id||!Number.isSafeInteger(state.revision)||unsynced()||productionPendingV1926()||
+    stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state))||
+    stableStringify(state.data?.productionRuns?.find(r=>r.id===run.id))!==snapshot)
+   throw Error('A sessão ou o stock mudou. Sincroniza antes de voltar a anular.');
+  if(run.orders.some(id=>!db.orders.some(o=>o.id===id&&o.status==='Pronta'&&!o.voidedAt)))
+   throw Error('Só podes anular uma sessão se todas as encomendas ainda estiverem prontas.');
+  const args={p_revision:state.revision,p_run_id:run.id,p_reason:reason,p_confirmed:true,p_device:getDeviceId()};
+  localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'catalog_reverse',userId:user.id,orderIds:run.orders,args}));
+ }catch(error){document.getElementById('productionTransactionV1926')?.remove();toast(error.message||'Não foi possível preparar a anulação.');return false}
+ finally{productionBusyV1926=false}
+ return resumeProductionV1926('',run.id);
+}
 async function completeProductionAtomicV1926(run,orders){
  if(productionBlockedV1926())return;
  const session=productionSessionV2();
@@ -6745,6 +6806,7 @@ async function completeProductionAtomicV1926(run,orders){
  return resumeProductionV1926();
 }
 function productionPendingRpcV20261202(pending){
+ if(pending.kind==='catalog_reverse')return 'artessencia_reverse_catalog_production_v1';
  if(pending.kind==='ready_sale'){
   if(pending.rpcVersion===4)return 'artessencia_commit_located_sale_v1';
   if(pending.rpcVersion===3)return pending.args.p_order.saleMaterialNeedsV1?'artessencia_commit_material_sale_v1':'artessencia_commit_fragrance_sale_v1';
@@ -6753,12 +6815,13 @@ function productionPendingRpcV20261202(pending){
  }
  return pending.kind==='ready_stock'?'artessencia_register_ready_stock_v1':'artessencia_complete_production_backoffice_v1';
 }
-async function resumeProductionV1926(firstSaleId=''){
+async function resumeProductionV1926(firstSaleId='',firstReversalId=''){
  if(productionBusyV1926)return false;
  const pending=productionPendingV1926();if(!pending)return false;
  if(globalThis.orderEditorAvailableV2&&!orderEditorAvailableV2())return false;
  const session=productionSessionV2();
- productionBusyV1926=true;productionOverlayV1926('A confirmar a transação na Cloud. Aguarda…');
+ const reversal=pending.kind==='catalog_reverse';
+ productionBusyV1926=true;productionOverlayV1926(reversal?'A confirmar a anulação da produção na Cloud…':'A confirmar a transação na Cloud. Aguarda…');
  let committed=false;
  try{
   const user=await ensureCloudSession();if(!user||user.id!==pending.userId||!productionSessionMatchesV2(session,user))throw new Error('Inicia sessão com a conta que iniciou esta operação.');
@@ -6768,6 +6831,10 @@ async function resumeProductionV1926(firstSaleId=''){
   if(!productionSessionMatchesV2(session,user)||sessionClient!==cloudClient)
    throw new Error(pending.kind==='ready_sale'?'Volta à conta que iniciou esta venda para verificar o resultado.':'Volta à conta de origem para verificar o resultado desta operação.');
   if(error){
+   if(reversal&&error.code==='PGRST202'&&firstReversalId&&pending.args.p_run_id===firstReversalId){
+    localStorage.removeItem(PRODUCTION_PENDING_V1926);document.getElementById('productionTransactionV1926')?.remove();
+    toast('A anulação desta produção ainda não está disponível na Cloud.');return false;
+   }
    if(pending.kind==='ready_sale'&&['55P03','57014'].includes(error.code)){
     const message=error.code==='55P03'?'A sincronização está a usar um registo necessário à venda.':'A confirmação da venda excedeu o tempo disponível.';
     productionOverlayV1926(message+' Aguarda um momento e escolhe Verificar e concluir. Será usado o mesmo identificador de venda.',true);
@@ -6782,8 +6849,35 @@ async function resumeProductionV1926(firstSaleId=''){
    }
    // These are explicit PostgreSQL rejections: the transaction rolled back.
    if(['P0001','40001','22023','22P02','42501'].includes(error.code)){
-    const operation=pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
+    const operation=reversal?'Anulação da produção':pending.kind==='ready_sale'?'Venda ou devolução':pending.kind==='ready_stock'?'Movimento de stock':'Produção';
     const reasons={LOCATION_REVIEW:'Confirma a contagem em Produtos acabados → Lojas e PDF.',LOCATION_INSUFFICIENT:'Não há unidades suficientes no local escolhido.',LOCATION_INVALID:'Confirma o local de saída e as quantidades, incluindo as ofertas.',SALE_STOCK_UNAVAILABLE:'Material insuficiente ou reservado para encomendas.',SALE_RECIPE_CHANGED:'A ficha ou o stock mudou. Volta a selecionar os artigos.',INVALID_MOVEMENT_DATE:'A data real de produção é inválida ou futura. Indica hoje ou uma data anterior.',PROMOTION_QUOTE_CHANGED:'As condições ou o total da promoção mudaram.',CUSTOMER_REQUIRED:'A campanha exige identificação por telemóvel.',CUSTOMER_LIMIT:'O cliente já atingiu o limite desta campanha.',CODE_UNAVAILABLE:'O código já não está disponível.',CAMPAIGN_BUDGET_EXCEEDED:'O orçamento da campanha não permite esta utilização.',INSUFFICIENT_READY_GIFT_STOCK:'Já não existem peças prontas suficientes para a oferta.',cloud_revision_conflict:'Outro dispositivo alterou os dados.',INSUFFICIENT_READY_STOCK:'As unidades disponíveis já não chegam.',READY_STOCK_CHANGED:'A disponibilidade deste artigo mudou.',PRODUCT_CHANGED:'O produto foi alterado.',INSUFFICIENT_OR_AMBIGUOUS_STOCK:'Verifica as quantidades e os nomes das matérias-primas.'};
+    Object.assign(reasons,{
+     EXTRAS_STOCK_INSUFFICIENT:'Não há sacos ou extras suficientes após as reservas das outras encomendas.',
+     EXTRAS_STOCK_REFERENCE:'Verifica se cada extra associado corresponde a um único artigo de stock em unidades.',
+     RUN_ALREADY_REVERSED:'Esta sessão de produção já foi anulada.',
+     REVERSAL_CONFIRMATION_REQUIRED:'Confirma a anulação e indica o motivo.',
+     REVERSAL_ORDERS_CHANGED:'Uma encomenda da sessão mudou ou já foi entregue.',
+     STOCK_CHANGED_AFTER_PRODUCTION:'Já existem movimentos posteriores nos materiais desta produção.',
+     FRAGRANCE_CHANGED_AFTER_PRODUCTION:'A fragrância teve movimentos posteriores a esta produção.',
+     REVERSAL_STOCK_AMBIGUOUS:'Há artigos de stock em falta ou duplicados.',
+     MISSING_PRODUCTION_MOVEMENT:'Não foi possível confirmar os movimentos de stock desta sessão.',
+     INVALID_PRODUCTION_AUDIT:'O histórico da sessão está incompleto.',
+     PACKAGING_RUN_REQUIRED:'Esta sessão não tem consumos de extras confirmados.',
+     INVALID_REVERSAL_HISTORY:'É necessário verificar o histórico das anulações.',
+     EXTRAS_REVERSAL_HISTORY:'O histórico das anulações foi alterado.',
+     EXTRAS_PRODUCTION_REQUIRED:'Atualiza o Backoffice para concluir a produção com os sacos selecionados.',
+     REVERSE_CATALOG_PRODUCTION_FIRST:'Anula primeiro a sessão com sacos em Produção → Concluídas.',
+     INVALID_FRAGRANCE_AUDIT:'O histórico de fragrâncias desta sessão está incompleto.',
+     FRAGRANCE_NOT_FOUND:'Uma das fragrâncias da sessão já não consta da biblioteca.',
+     MISSING_FRAGRANCE_MOVEMENT:'Faltam movimentos de fragrância desta sessão.',
+     FRAGRANCE_ALREADY_REVERSED:'Uma fragrância desta sessão já foi reposta.',
+     INVALID_FRAGRANCE_BALANCE:'A reposição alteraria o saldo da fragrância para um valor inválido.',
+     FRAGRANCE_REVERSAL_TOTAL_MISMATCH:'A quantidade de fragrância a repor difere da que foi consumida.'
+    });
+    if(reversal&&!firstReversalId&&error.code==='42501'){
+     productionOverlayV1926('Confirma o acesso à conta de origem para verificar a anulação pendente.',true);
+     return false;
+    }
     if(pending.kind==='ready_sale'){
      if((!firstSaleId&&error.code==='42501')||['IDEMPOTENCY_CONFLICT','SALE_ALREADY_RECORDED','DUPLICATE_PAYMENT'].includes(error.message)){
       productionOverlayV1926('Pode já existir um registo desta venda. A confirmação continua pendente. Verifica a mesma operação sem iniciar outra venda.',true);
@@ -6802,11 +6896,26 @@ async function resumeProductionV1926(firstSaleId=''){
    }
    throw new Error(error.message||'A Cloud não confirmou o resultado.');
   }
-  if(!data?.state?.data||data.state.user_id!==user.id||!Array.isArray(data.orders)||(pending.kind==='ready_sale'?!data.orders.some(r=>r.id===pending.args.p_order._rid):!data.state.data.productionRuns?.some(r=>r.id===pending.args.p_run.id)))throw new Error('Resposta incompleta. É necessário verificar novamente.');
+  if(!data?.state?.data||data.state.user_id!==user.id||!Array.isArray(data.orders))throw new Error('Resposta incompleta. É necessário verificar novamente.');
+  if(reversal){
+   // Numa repetição, o recibo da anulação fica no histórico, nunca nas produções ativas.
+   const state=data.state.data,runId=pending.args.p_run_id;
+   const entry=state.settings?.productionPackagingReversalsV1?.find(e=>e.run?.id===runId);
+   if(!entry||entry.reason!==pending.args.p_reason||!Array.isArray(state.stock)||!Array.isArray(state.productionRuns)||
+     state.productionRuns.some(r=>r.id===runId)||stableStringify(entry.run.orders)!==stableStringify(pending.orderIds)||
+     pending.orderIds.length!==data.orders.length||pending.orderIds.some(id=>!data.orders.some(r=>r.id&&r.data?.id===id&&r.status===r.data.status)))
+    throw new Error('Falta confirmar a anulação de toda a sessão.');
+  }else if(pending.kind==='ready_sale'?!data.orders.some(r=>r.id===pending.args.p_order._rid):!data.state.data.productionRuns?.some(r=>r.id===pending.args.p_run.id))throw new Error('Resposta incompleta. É necessário verificar novamente.');
   committed=true;
   // Apply only the authoritative transaction response; never optimistically consume stock.
   CLOUD_OPERATIONAL_KEYS_V139.forEach(key=>{if(data.state.data[key]!==undefined)db[key]=relClone(data.state.data[key])});
-  for(const row of data.orders){const index=db.orders.findIndex(o=>o._rid===row.id||o.id===row.data.id);const value={...(index>=0?db.orders[index]:{}),...row.data,_rid:row.id,status:row.status};if(index<0)db.orders.push(value);else db.orders[index]=value;relClearOrderPending(value);relShadowRememberOrder(value)}
+  for(const row of data.orders){
+   const index=db.orders.findIndex(o=>o._rid===row.id||o.id===row.data.id);
+   const value={...(index>=0?db.orders[index]:{}),...row.data,_rid:row.id,status:row.status};
+   if(reversal&&!('readyAt' in row.data))delete value.readyAt;
+   if(index<0)db.orders.push(value);else db.orders[index]=value;
+   relClearOrderPending(value);relShadowRememberOrder(value);
+  }
   // A produção confirma o stock e as receitas. Enquanto se aguarda a
   // resposta, outro separador pode ter alterado as fichas.
   const confirmed=globalThis.withSharedProductsV1?.(db)??db;
@@ -6816,11 +6925,12 @@ async function resumeProductionV1926(firstSaleId=''){
   setCloudMeta({localOwnerV1:user.id,baseRevision:Number(data.state.revision),remoteRevision:Number(data.state.revision),lastCloudAt:data.state.updated_at,lastSync:new Date().toISOString(),dirty:false,verified:true,conflict:false});
   localStorage.removeItem(REL_DIRTY);localStorage.removeItem(PRODUCTION_PENDING_V1926);
   document.getElementById('productionTransactionV1926')?.remove();renderAll();
+  if(reversal){toast('Anulação confirmada na Cloud · Materiais e sacos repostos uma vez.');return true}
   const materialsUsed=Object.values(pending.args.p_run?.materials||{}).some(qty=>Number(qty)>0);
   toast(pending.kind==='ready_sale'?'Venda/devolução confirmada na Cloud':pending.kind==='ready_stock'?'Peças prontas registadas na Cloud':
    'Produção confirmada na Cloud · '+(data.orders.length===1?'Encomenda pronta':'Encomendas prontas')+(materialsUsed?' · Materiais descontados':' · Sem desconto de materiais'));
   return true;
- }catch(error){productionOverlayV1926((committed?'A operação ficou confirmada na Cloud, mas a cópia local não foi guardada. ':'O resultado ainda não foi confirmado. ')+(error.message||'Tenta novamente.')+' Verificar novamente não desconta o stock duas vezes.',true);return false}
+ }catch(error){productionOverlayV1926((committed?'A operação ficou confirmada na Cloud, mas a cópia local não foi guardada. ':'O resultado ainda não foi confirmado. ')+(error.message||'Tenta novamente.')+(reversal?' Verificar novamente não repõe o stock duas vezes.':' Verificar novamente não desconta o stock duas vezes.'),true);return false}
  finally{productionBusyV1926=false}
 }
 
@@ -8901,8 +9011,18 @@ function dashboardProductionMaterialCostV1769(order){
  for(const run of (db.productionRuns||[])){
    if(!(run?.orders||[]).some(id=>String(id)===String(order?.id)))continue;
    const needs=productionRunOrderNeedsV148(order,run);if(!needs){incomplete=true;continue;}
-   let runCost=0;for(const [name,qty] of Object.entries(needs)){const raw=run.materialUnitCosts?.[name];if(!knownLineCostV20261202(raw)){incomplete=true;continue;}const uc=Number(raw);found=true;runCost+=(Number(qty)||0)*uc;if(String(name)===String(order?.box||''))includesPackaging=true}
-   cost+=runCost;
+   // O custo dos extras foi fixado na encomenda. A ficha pode consumir a mesma referência.
+   const extras=run.orderExtraMaterialsV1?.[order.id]||{};
+   for(const [name,qty] of Object.entries(needs)){
+     const extraQty=Object.prototype.hasOwnProperty.call(extras,name)?extras[name]:0;
+     const used=Number(qty)-extraQty;
+     if(!Number.isInteger(extraQty)||extraQty<0||!Number.isFinite(used)||used<0){incomplete=true;continue;}
+     if(!used)continue;
+     const raw=run.materialUnitCosts?.[name];
+     if(!knownLineCostV20261202(raw)){incomplete=true;continue;}
+     found=true;cost+=used*Number(raw);
+     if(name===String(order?.box||''))includesPackaging=true;
+   }
  }
  return {found,cost,includesPackaging,incomplete};
 }
@@ -8914,7 +9034,8 @@ function dashboardOrderCostComponentsV1769(order){
  const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:!!verified.estimated,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
- const boxCost=Math.max(0,Number(order?.boxCostSnapshot)||0)*Math.max(0,Number(order?.boxes)||0);
+ const boxes=Math.max(0,Number(order?.boxes)||0);
+ const boxCost=boxes&&!catalogReplacesBoxV1(order)?Math.max(0,Number(order?.boxCostSnapshot)||0)*boxes:0;
  const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
  const recordedMaterials=prod.found&&!prod.incomplete?prod.cost+(prod.includesPackaging?0:boxCost):null;
  let usedProduction=false;
@@ -9179,10 +9300,17 @@ function calcOrder(o){
   if((Number(line?.qty)||0)>0&&(!knownLineCostV20261202(line?.cost)||(o?.source==='direct_sale'&&line?.readyCostStatusV20261202==='unknown'&&Number(line?.cost)===0)))missingCost=true;
   return sum+(Number(line?.qty)||0)*(Number(line?.cost)||0);
  },0);
- const boxes=Math.max(0,Number(o?.boxes)||0),boxCost=Math.max(0,Number(o?.boxCostSnapshot)||0)*boxes;
+ const boxReplaced=catalogReplacesBoxV1(o);
+ const boxes=boxReplaced?0:Math.max(0,Number(o?.boxes)||0),boxCost=Math.max(0,Number(o?.boxCostSnapshot)||0)*boxes;
  const cost=itemCost+boxCost+catalogExtraCost,profit=total-cost;
  const qty=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:Math.max(0,Number(line?.qty)||0)),0);
- return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,catalogExtraTotal:extraCents/100,catalogExtraCost,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+ return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost,boxReplaced,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,catalogExtraTotal:extraCents/100,catalogExtraCost,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+}
+function catalogReplacesBoxV1(o){
+ const choices=o?.catalogExtrasV1?.items,box=String(o?.box||'').trim();
+ return Array.isArray(choices)&&choices.some(item=>Number(item?.qty)>0&&(
+  item.replaces_box===true||(box!==''&&String(item.stock_ref||'').trim()===box)
+ ));
 }
 function saleProductFilterOptionsV1754(){
  const products=(db.products||[]).filter(productUsableV1803),types=new Set(),tags=new Set(),collections=new Set();
@@ -10280,6 +10408,7 @@ function removeProductionMoveForRun(run,item,qty){
 }
 
 async function deleteOrderPermanent(id){
+ if(orderProductionRuns(id).some(r=>r.catalogStockV1))return toast('Produção com consumos de embalagens. Anula primeiro a produção no histórico.');
  if(!destructiveDeleteAllowedV1420('a encomenda'))return;
  const o=db.orders.find(x=>x.id===id);if(!o)return;
  if(!canPermanentlyDeleteOrder(o))return toast('Eliminação definitiva disponível apenas para encomendas manuais AS-');
@@ -10522,7 +10651,46 @@ function productionMissingRecipesV1757(orders){
  }));
  return rows;
 }
+// Os extras são escolhidos por encomenda, não por unidade de produto.
+// Usar a referência que ficou na encomenda, nunca a configuração atual.
+function catalogBagNeedsV1(order){
+ const result=Object.create(null);
+ for(const line of order?.catalogExtrasV1?.items||[]){
+  const ref=line.stock_ref;
+  if(ref&&Number.isInteger(line.qty)&&line.qty>0)result[ref]=(result[ref]||0)+line.qty;
+ }
+ return result;
+}
+function catalogReservedBagsV1(exclude=new Set(),coveredThrough=null){
+ const result=Object.create(null),done=orderAlreadyProducedIds();
+ for(const o of db.orders||[]){
+  if(!o.catalogExtrasV1||done.has(o.id)||exclude.has(String(o.id))||
+     !['Confirmada','Em produção','Produção'].includes(o.status))continue;
+  // O planeamento até à data já inclui parte das encomendas.
+  if(coveredThrough!==null&&o.delivery&&(!coveredThrough||String(o.delivery)<=String(coveredThrough)))continue;
+  for(const [name,qty] of Object.entries(catalogBagNeedsV1(o)))result[name]=(result[name]||0)+qty;
+ }
+ return result;
+}
+function catalogBagProblemV1(orders){
+ const relevant=orders.filter(o=>o.catalogExtrasV1?.items?.some(x=>x.stock_ref));
+ if(!relevant.length)return '';
+ const reserved=catalogReservedBagsV1(new Set(relevant.map(o=>String(o.id))));
+ const needs=Object.create(null);
+ for(const o of relevant)for(const [ref,n] of Object.entries(catalogBagNeedsV1(o)))needs[ref]=(needs[ref]||0)+n;
+ for(const [ref,needed] of Object.entries(needs)){
+  const rows=(db.stock||[]).filter(s=>s.name===ref);
+  if(rows.length!==1||!['un','unidade','unidades','uni'].includes(String(rows[0].unit||'').trim().toLowerCase())||!Number.isFinite(rows[0].qty))return 'Confirma o artigo e a unidade em Stock · '+ref;
+  const free=Math.max(0,rows[0].qty-(reserved[ref]||0));
+  if(free<needed)return 'Stock insuficiente · '+ref+' · necessárias '+needed+' un. · livres '+free+' un.';
+ }
+ return '';
+}
+function catalogBagStockLockedV1(name){
+ return !!catalogReservedBagsV1()[name];
+}
 function orderPackagingStockNeedV1757(o){
+ if(o?.catalogExtrasV1&&catalogReplacesBoxV1(o))return null;
  const name=String(o?.box||'').trim(),qty=Math.max(0,Number(o?.boxes)||0);
  if(!name||qty<=0)return null;
  const stock=stockByName(name);
@@ -10573,6 +10741,7 @@ function productionOrderNeedsV12632(o){
  // Embalagem escolhida na encomenda também é consumida, mas apenas quando existe
  // como artigo real no Stock com o mesmo nome. Caso contrário mantém-se apenas como custo.
  const pkg=orderPackagingStockNeedV1757(o);if(pkg)add(pkg.name,pkg.qty);
+ if(o.catalogExtrasV1)for(const [name,qty] of Object.entries(catalogBagNeedsV1(o)))add(name,qty);
  return needs;
 }
 function productionFmtQtyV12632(v){
@@ -10604,7 +10773,7 @@ function productionDayOrdersV12653(date){
 }
 function productionOrderBoxesV12653(o){
  if(Array.isArray(o.thematicBoxes)&&o.thematicBoxes.length)return o.thematicBoxes.length;
- return o.box?Math.max(1,Number(o.boxes)||1):0;
+ return o.box&&!catalogReplacesBoxV1(o)?Math.max(1,Number(o.boxes)||1):0;
 }
 function productionOrderPersonalizationV12653(o){
  const arr=[];
@@ -10703,6 +10872,8 @@ function productionOtherCommitmentsV20261021(cutoffDate,selectedOrders){
    needs[name]=(needs[name]||0)+(Number(qty)||0);
   });
  });
+ // As reservas de sacos mantêm-se, mesmo para entregas posteriores.
+ if(typeof catalogReservedBagsV1==='function')for(const [name,n] of Object.entries(catalogReservedBagsV1(selectedIds,cutoffDate||'')))needs[name]=(needs[name]||0)+n;
  return needs;
 }
 function productionCommittedNeedsV136(cutoffDate){
@@ -10711,6 +10882,8 @@ function productionCommittedNeedsV136(cutoffDate){
   const part=productionOrderNeedsV12632(o);
   Object.entries(part).forEach(([name,qty])=>needs[name]=(needs[name]||0)+(Number(qty)||0));
  });
+ // As reservas de sacos mantêm-se, mesmo para entregas posteriores.
+ if(typeof catalogReservedBagsV1==='function')for(const [name,n] of Object.entries(catalogReservedBagsV1(new Set(),cutoffDate||'')))needs[name]=(needs[name]||0)+n;
  return needs;
 }
 function productionOrderInstructionsV136(o){
@@ -10734,14 +10907,30 @@ function renderProduction(){
  const needs={};const addNeed=(name,qty)=>needs[name]=(needs[name]||0)+(Number(qty)||0);
  ords.forEach(o=>Object.entries(productionOrderNeedsV12632(o)).forEach(([name,qty])=>addNeed(name,qty)));
  const needEntries=Object.entries(needs).filter(([,q])=>Number(q)>0),committed=productionOtherCommitmentsV20261021(d,ords),shortages=needEntries.filter(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,prior=Math.max(0,Number(committed[name])||0);return !x||have-prior+1e-9<need});
- const packs={};ords.forEach(o=>{if(!o.box)return;const n=o.box;packs[n]=(packs[n]||0)+(Number(o.boxes)||1)});const packTotal=Object.values(packs).reduce((a,v)=>a+v,0);
+ const packs=Object.create(null);
+ for(const o of ords){
+  for(const [name,n] of Object.entries(catalogBagNeedsV1(o)))packs[name]=(packs[name]||0)+n;
+  if(o.box&&!catalogReplacesBoxV1(o))packs[o.box]=(packs[o.box]||0)+(Number(o.boxes)||1);
+ }
+ const packTotal=Object.values(packs).reduce((a,v)=>a+v,0);
  const sum=document.getElementById('productionSummary');if(sum)sum.innerHTML=[['Encomendas',ords.length,'Para produzir'],['Peças',total,'Total do dia'],['Fichas técnicas',Math.max(0,manufactured.length-Math.min(manufactured.length,missingProductCount))+'/'+manufactured.length,blocked?'Existem produtos por localizar/configurar':'Produtos fabricados configurados'],['Stock',!ords.length?'—':blocked?'PRODUTO/FICHA EM FALTA':shortages.length?shortages.length+' falta(s)':'OK',!ords.length?'Sem produção para verificar':blocked?'Corrija os produtos e fichas antes de produzir':shortages.length?'Repor antes de concluir':'Consumos disponíveis']].map(([label,value,note])=>`<div class="card prod-kpi ${(label==='Stock'&&(blocked||shortages.length))?'prod-kpi-alert':''}"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
- const po=document.getElementById('productionOrders');if(po)po.innerHTML=ords.length?ords.map(o=>{const c=calcOrder(o),inProd=['Em produção','Produção'].includes(o.status),orderNeeds=productionOrderNeedsV12632(o);const orderMissing=productionMissingRecipesV1757([o]);const prep=Object.entries(orderNeeds).map(([name,q])=>{const st=stockByName(name);return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,st?.unit||'')}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(st?.unit||'')}</strong></div>`}).join('');const tech=(o.items||[]).map(line=>{const p=productionProductForLineV130(line);return p?`<div class="prod-notes-v130"><strong>${escapeHtml(p.name)} × ${Number(line.qty)||0}</strong><span class="prod-tech-v130">${escapeHtml(productionProfileSummaryV130(p))}</span>${p.productionNotes?`<span class="prod-tech-v130"><b>Produção:</b> ${escapeHtml(p.productionNotes)}</span>`:''}${p.qualityNotes?`<span class="prod-tech-v130"><b>Qualidade:</b> ${escapeHtml(p.qualityNotes)}</span>`:''}</div>`:''}).join(''),instructions=productionOrderInstructionsV136(o),instructionsHtml=instructions.length?`<div class="soft-note" style="margin:8px 0"><strong>Personalização / instruções</strong><br>${instructions.map(escapeHtml).join('<br>')}</div>`:'';return `<div class="prod-order-card ${orderMissing.length?'prod-missing-v130':''}"><button class="prod-order-main" onclick="showOrder('${escapeHtml(o.id)}')"><span class="prod-order-id"><strong>${escapeHtml(o.id)}</strong><small>${escapeHtml(o.client||'—')}</small></span><span><small>Peças</small><strong>${c.qty} un.</strong></span><span><small>Embalagem</small><strong>${o.box?escapeHtml(o.box)+' × '+(Number(o.boxes)||1):'—'}</strong></span></button><div class="prod-order-foot"><span class="badge ${inProd?'warn':'ok'}">${escapeHtml(o.status||'—')}</span><div class="prod-order-actions"><button class="btn" onclick="showOrder('${escapeHtml(o.id)}')">Ver detalhe</button>${inProd?'':`<button class="btn primary" onclick="setStatus('${escapeHtml(o.id)}','Em produção')">Iniciar produção</button>`}</div></div><details class="prod-order-prep-v12632" open><summary><strong>Preparação desta encomenda</strong><span>${c.qty} peças</span></summary>${instructionsHtml}${tech}<div class="prod-order-recipe-v12632">${orderMissing.length?`<div class="empty prod-warning">Ficha técnica em falta: ${orderMissing.map(p=>escapeHtml(p.name)).join(' · ')}</div>`:prep||'<div class="empty">Sem materiais a descontar.</div>'}</div></details></div>`}).join(''):'<div class="empty">Sem encomendas para esta data.</div>';
+ const po=document.getElementById('productionOrders');if(po)po.innerHTML=ords.length?ords.map(o=>{const c=calcOrder(o),inProd=['Em produção','Produção'].includes(o.status),orderNeeds=productionOrderNeedsV12632(o);const orderMissing=productionMissingRecipesV1757([o]);const prep=Object.entries(orderNeeds).map(([name,q])=>{const st=stockByName(name);return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,st?.unit||'')}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(st?.unit||'')}</strong></div>`}).join('');const tech=(o.items||[]).map(line=>{const p=productionProductForLineV130(line);return p?`<div class="prod-notes-v130"><strong>${escapeHtml(p.name)} × ${Number(line.qty)||0}</strong><span class="prod-tech-v130">${escapeHtml(productionProfileSummaryV130(p))}</span>${p.productionNotes?`<span class="prod-tech-v130"><b>Produção:</b> ${escapeHtml(p.productionNotes)}</span>`:''}${p.qualityNotes?`<span class="prod-tech-v130"><b>Qualidade:</b> ${escapeHtml(p.qualityNotes)}</span>`:''}</div>`:''}).join(''),instructions=productionOrderInstructionsV136(o),instructionsHtml=instructions.length?`<div class="soft-note" style="margin:8px 0"><strong>Personalização / instruções</strong><br>${instructions.map(escapeHtml).join('<br>')}</div>`:'';return `<div class="prod-order-card ${orderMissing.length?'prod-missing-v130':''}"><button class="prod-order-main" onclick="showOrder('${escapeHtml(o.id)}')"><span class="prod-order-id"><strong>${escapeHtml(o.id)}</strong><small>${escapeHtml(o.client||'—')}</small></span><span><small>Peças</small><strong>${c.qty} un.</strong></span><span><small>Embalagem</small><strong>${catalogReplacesBoxV1(o)?'Substituída pelos extras':o.box?escapeHtml(o.box)+' × '+(Number(o.boxes)||1):'—'}</strong></span></button><div class="prod-order-foot"><span class="badge ${inProd?'warn':'ok'}">${escapeHtml(o.status||'—')}</span><div class="prod-order-actions"><button class="btn" onclick="showOrder('${escapeHtml(o.id)}')">Ver detalhe</button>${inProd?'':`<button class="btn primary" onclick="setStatus('${escapeHtml(o.id)}','Em produção')">Iniciar produção</button>`}</div></div><details class="prod-order-prep-v12632" open><summary><strong>Preparação desta encomenda</strong><span>${c.qty} peças</span></summary>${instructionsHtml}${tech}<div class="prod-order-recipe-v12632">${orderMissing.length?`<div class="empty prod-warning">Ficha técnica em falta: ${orderMissing.map(p=>escapeHtml(p.name)).join(' · ')}</div>`:prep||'<div class="empty">Sem materiais a descontar.</div>'}</div></details></div>`}).join(''):'<div class="empty">Sem encomendas para esta data.</div>';
  const ppd=document.getElementById('productionProducts');if(ppd)ppd.innerHTML=products.length?products.sort((a,b)=>b.qty-a.qty).map(x=>`<div class="prod-line ${!x.p?'prod-missing-v130':''}"><span><strong>${escapeHtml(x.name)}</strong><small class="prod-tech-v130">${escapeHtml(productionProfileSummaryV130(x.p))}${x.p&&!productManufacturedV130(x.p)?' · sem desconto de materiais':''}</small></span><strong>${x.qty} un.</strong></div>`).join(''):'<div class="empty">Sem produção pendente para esta data.</div>';
  const missingLabels=[...unresolved.map(x=>x.name+' ('+x.orderId+')'),...missing.map(x=>x.name)];const pr=document.getElementById('productionRecipe');if(pr)pr.innerHTML=blocked?`<div class="empty prod-warning">Não é seguro calcular o total: falta localizar/configurar ${missingLabels.map(escapeHtml).join(' · ')}.</div>`:needEntries.length?`<div class="prod-recipe-head"><span>Consumo total calculado</span><strong>${manufactured.length} produto(s)</strong></div>${needEntries.map(([name,q])=>{const st=stockByName(name),unit=st?.unit||'';return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,unit)}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(unit)}</strong></div>`}).join('')}`:'<div class="empty">Sem materiais a preparar.</div>';
  const stockBox=document.getElementById('productionStockCheck');if(stockBox){stockBox.innerHTML=blocked?'<div class="empty prod-warning">Verificação bloqueada enquanto existirem produtos por localizar ou fichas técnicas em falta.</div>':needEntries.length?needEntries.map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',committedToDate=Number(committed[name])||0,prior=Math.max(0,committedToDate-(Number(need)||0)),availableAfterPrior=Math.max(0,have-prior),ok=!!x&&availableAfterPrior+1e-9>=need;return `<div class="prod-stock-line ${ok?'':'prod-stock-missing'}"><div><strong>${escapeHtml(name)}</strong><small>Hoje precisa ${productionFmtQtyV12632(need)} ${escapeHtml(unit)} · já comprometido antes/até à data ${productionFmtQtyV12632(prior)} ${escapeHtml(unit)}</small></div><div class="prod-stock-right"><strong>${productionFmtQtyV12632(availableAfterPrior)} ${escapeHtml(unit)} disponíveis</strong><span class="badge ${ok?'ok':'bad'}">${ok?'OK':'FALTA'}</span></div></div>`}).join(''):(ords.length?'<div class="empty">Esta produção não tem materiais para descontar.</div>':'<div class="empty">Sem necessidades de stock para esta data.</div>');}
  const pk=document.getElementById('productionPackaging');if(pk)pk.innerHTML=Object.keys(packs).length?`<div class="prod-recipe-head"><span>Total de embalagens</span><strong>${packTotal}</strong></div>${Object.entries(packs).map(([n,q])=>`<div class="prod-line"><span>${escapeHtml(n)}</span><strong>${q} un.</strong></div>`).join('')}`:'<div class="empty">Sem embalagens previstas.</div>';
  const runs=(db.productionRuns||[]).filter(r=>(r.deliveryDateV1||r.date)===d&&r.kind!=='ready_stock'),hist=document.getElementById('productionHistory');if(hist)hist.innerHTML=runs.length?runs.map((r,i)=>`<div class="prod-history"><div><strong>Sessão ${i+1}</strong><small>${(r.orders||[]).map(escapeHtml).join(', ')}</small><small>Data real de produção: ${escapeHtml(r.actualProductionDateV1===r.date&&r.actualProductionDateV1?r.date:'Não registada (sessão antiga)')}</small><small>Prazo de entrega: ${escapeHtml(r.deliveryDateV1||'Não confirmado · filtro antigo '+(r.date||'—'))}</small><small>Registo guardado: ${escapeHtml(r.createdAt?new Date(r.createdAt).toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}):'Não registado')}</small></div><div><strong>${r.total||0} un.</strong></div></div>`).join(''):'<div class="empty">Sem sessões associadas a este prazo de entrega.</div>';
+ if(hist)runs.forEach((run,i)=>{
+  if(!canReverseCatalogProductionV1(run))return;
+  const note=document.createElement('small');
+  note.textContent='Extras descontados · '+Object.entries(run.orderExtraMaterialsV1).map(([id,rows])=>id+' · '+Object.entries(rows).map(([ref,n])=>n+' × '+ref).join(', ')).join(' / ');
+  hist.children[i].firstElementChild.append(note);
+  const action=document.createElement('button');
+  action.type='button';action.className='btn danger';action.style.gridColumn='1 / -1';
+  action.textContent='Anular produção';action.setAttribute('aria-label','Anular produção da sessão '+(i+1));
+  action.onclick=()=>reverseCatalogProductionV1(run);
+  hist.children[i].append(action);
+ });
  renderProductionDailyCenterV12653(d)
 }
 function setStockSaveStateV143(type,title,detail){
@@ -10937,7 +11126,7 @@ function renameObjectKeyV1737(obj,oldName,newName){
 function renameStockReferencesV1737(oldName,newName){
  if(!oldName||!newName||oldName===newName)return;
  (db.purchases||[]).forEach(x=>{if(x.item===oldName)x.item=newName});
- (db.stockMoves||[]).forEach(x=>{if(x.item===oldName)x.item=newName});
+ (db.stockMoves||[]).forEach(x=>{if(x.item===oldName&&!(db.productionRuns||[]).some(r=>r.catalogStockV1&&r.id===x.productionRunId))x.item=newName});
  for(const lines of Object.values(db.productRecipes||{}))for(const line of (lines||[]))if(line.item===oldName)line.item=newName;
 
  if(db.costMeta&&Object.prototype.hasOwnProperty.call(db.costMeta,oldName)){
@@ -10947,7 +11136,7 @@ function renameStockReferencesV1737(oldName,newName){
  }
 
  (db.productionRuns||[]).forEach(run=>{
-   if(run.kind==='ready_stock')return; // O lote conserva os nomes da ficha no dia da produção.
+   if(run.kind==='ready_stock'||run.catalogStockV1)return; // O lote conserva os nomes da ficha no dia da produção.
    renameObjectKeyV1737(run.materials,oldName,newName);
    renameObjectKeyV1737(run.materialUnitCosts,oldName,newName);
    if(run.orderMaterials&&typeof run.orderMaterials==='object'){
@@ -10967,6 +11156,7 @@ function stockReferencesCountV1737(name){
 function deleteStockItemV1737(i){
  if(!destructiveDeleteAllowedV1420('a matéria-prima'))return;
  const x=(db.stock||[])[i];if(!x)return toast('Matéria-prima não encontrada');
+ if(catalogBagStockLockedV1(x.name))return toast('O artigo está ligado a uma reserva ou produção com embalagens. Mantém o registo para preservar o histórico.');
  const refs=stockReferencesCountV1737(x.name);
  const extra=refs.recipes?`\n\nA matéria-prima está em ${refs.recipes} linha(s) de ficha técnica. Essas ligações serão removidas.`:'';
  if(!confirm(`Eliminar "${x.name}" dos artigos em stock?${extra}\n\nO histórico de compras e movimentos já registados será mantido para rastreabilidade.`))return;
@@ -11098,6 +11288,9 @@ function addStock(review=false,approved=null){
  if(editingStockIndex!=null){
    const current=db.stock[editingStockIndex];if(!current){resetStockFormV145();return toast('A matéria-prima já não existe')}
    const oldName=String(current.name||'').trim(),nameChanged=n!==oldName;
+   if(nameChanged&&catalogBagStockLockedV1(oldName))return toast('O nome está ligado a uma reserva ou produção com embalagens. Mantém o nome para preservar o histórico.');
+   const reservedBags=catalogReservedBagsV1()[oldName]||0;
+   if(reservedBags&&qty<reservedBags)return toast('Existem '+reservedBags+' un. reservadas em encomendas. Confirma o stock antes de corrigir.');
    if(nameChanged&&db.stock.some((x,idx)=>idx!==editingStockIndex&&String(x.name||'').trim().toLowerCase()===n.toLowerCase())){
      if(review)aeEditErrorV1(document.getElementById('stockName'),'Nome já utilizado.');setStockSaveStateV143('error','Nome já utilizado','Já existe outra matéria-prima com este nome.');
      return toast('Já existe uma matéria-prima com este nome')
@@ -11206,13 +11399,14 @@ function renderStock(){
  const count=document.getElementById('stockResultCount');
  if(count)count.textContent=rows.length===1?'1 artigo':rows.length+' artigos';
 
+ const bagReservations=catalogReservedBagsV1();
  stockBody.innerHTML=rows.length?rows.map(({x,i})=>{
    const qty=Number(x.qty)||0,min=Number(x.min)||0,target=stockTargetValueV135(x),recommended=stockRecommendedBuyV135(x);
    const status=qty<=0?'SEM STOCK':qty<=min?'COMPRAR':'OK';
    const cls=qty<=0?'bad':qty<=min?'warn':'ok';
    return `<tr class="${qty<=0?'stock-row-out':qty<=min?'stock-row-low':''}">
      <td><div class="stock-name-cell-v1771">${x.imageUrl?`<img class="stock-thumb-v1771" src="${escapeHtml(x.imageUrl)}" alt="">`:`<div class="stock-thumb-placeholder-v1771">${escapeHtml((x.name||'?').charAt(0).toUpperCase())}</div>`}<div><strong>${escapeHtml(x.name||'—')}</strong>${x.preferredSupplier?`<br><small>${escapeHtml(x.preferredSupplier)}</small>`:''}</div></div></td>
-     <td><strong>${qty.toLocaleString('pt-PT')}</strong></td>
+     <td><strong>${qty.toLocaleString('pt-PT')}</strong>${bagReservations[x.name]?`<small style="display:block">Reservadas · ${bagReservations[x.name]}<br>Livres · ${Math.max(0,qty-bagReservations[x.name])}</small>`:''}</td>
      <td>${escapeHtml(displayUnitV1(x.unit)||'—')}</td>
      <td>${min.toLocaleString('pt-PT')}</td>
      <td>${target?target.toLocaleString('pt-PT'):'—'}</td>
@@ -11995,6 +12189,9 @@ function setOrderStatus(id,status){
  if(!onlineOrderPaymentGuard(o,status)){showOrder(id);return}
  const prev=o.status||'Pedido';
  if(status===prev){showOrder(id);return}
+ if(o.catalogExtrasV1&&['Confirmada','Em produção','Produção'].includes(status)&&!isOrderProduced(id)){
+  const problem=catalogBagProblemV1([o]);if(problem){toast(problem);showOrder(id);return}
+ }
  if(isOrderProduced(id)&&['Pedido','Confirmada','Em produção'].includes(status)){
    toast('A produção desta encomenda já foi concluída; não pode regressar a um estado anterior sem reverter a produção');
    showOrder(id);return;
@@ -12235,7 +12432,7 @@ th{font-size:8px}.muted,small{font-size:7.5px}
 @media print{.print-toolbar{display:none!important}.card,.product{break-inside:auto}.product h4,.card h3{break-after:avoid}tr{break-inside:avoid}body{font-size:9px}}
 .print-toolbar{padding:12px;margin:0 0 12px;border-bottom:1px solid #ddd;background:#fff;position:sticky;top:0;z-index:10}.print-toolbar button{padding:10px 18px;cursor:pointer;background:#552f35;color:#fff;border:0;border-radius:7px;font-size:14px}@media print{.print-toolbar{display:none!important}}</style></head><body><div class="print-toolbar"><button type="button" id="ae-print-order-action">🖨️ Imprimir / Guardar PDF</button><p id="ae-print-help" style="font:12px Arial,sans-serif;margin:6px 0 0;color:#655">No Safari do iPhone/iPad, se não abrir a impressão, usa Partilhar → Imprimir. Para PDF, escolhe Guardar em Ficheiros na pré-visualização de impressão.</p></div><header><div>${logo?`<img class="logo" src="${h(logo)}">`:'<strong style="font-size:22px">ArtEssencia</strong>'}</div><div class="doc-title"><h1>Ficha completa da encomenda</h1><b>${h(o.id)}</b><br><span class="badge">${h(o.status||'—')}</span></div></header>
  <div class="grid"><section class="card"><h3>Cliente</h3><div class="line"><b>Nome</b><span>${h(o.client||'—')}</span></div><div class="line"><b>Contacto</b><span>${h(o.contact||'—')}</span></div><div class="line"><b>Email</b><span>${h(o.email||'—')}</span></div><div class="line"><b>Origem</b><span>${o.sourceCatalogRequestId?'Catálogo Digital':o.source==='online_store'?'Loja Online (histórico)':'Backoffice'}</span></div></section>
- <section class="card"><h3>Entrega</h3><div class="line"><b>Data</b><span>${h(datePt(o.delivery))}${o.deliveryTime?' · '+h(o.deliveryTime):''}</span></div><div class="line"><b>Método</b><span>${h(deliveryMethod)}</span></div>${o.deliveryMethod==='local_delivery'?`<div class="line"><b>Morada</b><span>${h(o.address||'—')}</span></div><div class="line"><b>Cód. postal</b><span>${h(o.postalCode||'—')}</span></div>`:''}<div class="line"><b>Embalagem</b><span>${h(o.box||((o.thematicBoxes||[])[0]?.box)||'—')}${productionOrderBoxesV12653(o)?' · '+h(productionOrderBoxesV12653(o))+' caixa(s)':''}</span></div></section>
+ <section class="card"><h3>Entrega</h3><div class="line"><b>Data</b><span>${h(datePt(o.delivery))}${o.deliveryTime?' · '+h(o.deliveryTime):''}</span></div><div class="line"><b>Método</b><span>${h(deliveryMethod)}</span></div>${o.deliveryMethod==='local_delivery'?`<div class="line"><b>Morada</b><span>${h(o.address||'—')}</span></div><div class="line"><b>Cód. postal</b><span>${h(o.postalCode||'—')}</span></div>`:''}<div class="line"><b>Embalagem</b><span>${h((catalogReplacesBoxV1(o)?'Substituída pelos extras':o.box)||((o.thematicBoxes||[])[0]?.box)||'—')}${productionOrderBoxesV12653(o)?' · '+h(productionOrderBoxesV12653(o))+' caixa(s)':''}</span></div></section>
  <section class="card"><h3>Pagamento</h3><div class="line"><b>Pretendido</b><span>${h(paymentRequested)}</span></div><div class="line"><b>Registado</b><span>${h(o.payment||'Por definir')}</span></div><div class="line"><b>Estado</b><span>${remaining<=0.001&&c.total>0?'PAGO':'PENDENTE'}</span></div><div class="line"><b>Produção</b><span>${produced?'Concluída':'Pendente'}</span></div></section>
  <section class="card"><h3>Observações</h3><div>${h(o.notes||'—')}</div></section></div>
  <section class="card"><h3>Produtos da encomenda</h3><table><thead><tr><th>Produto</th><th class="num">Qtd.</th><th class="num">Preço un.</th><th class="num">Total</th></tr></thead><tbody>${itemRows}</tbody></table><div class="totals" style="margin-top:7px"><div><span>Unidades</span><strong>${h(qty)}</strong></div><div><span>Total</span><strong>${h(euro(c.total))}</strong></div><div><span>Pago</span><strong>${h(euro(o.paid||0))}</strong></div><div><span>Falta</span><strong>${h(euro(remaining))}</strong></div></div></section>
@@ -12452,7 +12649,7 @@ function showOrder(id){
  <div class="section-title">Dados da encomenda</div><div class="form-grid">
  <div class="field span2"><label>Cliente</label><input id="detailClient" value="${escapeHtml(o.client||'')}"></div><div class="field"><label>Contacto</label><input id="detailContact" value="${escapeHtml(o.contact||'')}"></div><div class="field"><label>Entrega</label><input id="detailDelivery" type="date" value="${o.delivery||''}" ${(produced||o.status==='Entregue')?'disabled':''}></div>
  <div class="field"><label>Pagamento</label><select id="detailPayment">${payOptions.map(v=>`<option ${v===currentPayment?'selected':''}>${v}</option>`).join('')}</select></div>
- ${isOnline||currentBox?`<div class="field"><label for="detailBox">Embalagem</label><select id="detailBox"><option value="">Sem embalagem definida</option>${boxOptions.map(v=>`<option value="${escapeAttr(v)}" ${v===currentBox?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select></div><div class="field"><label for="detailBoxes">N.º caixas</label><input id="detailBoxes" type="number" min="0" value="${currentBox?Math.max(1,Number(o.boxes)||1):0}"></div>`:''}
+ ${catalogReplacesBoxV1(o)?'<div class="field span2">Os extras escolhidos substituem a embalagem da encomenda.</div>':isOnline||currentBox?`<div class="field"><label for="detailBox">Embalagem</label><select id="detailBox"><option value="">Sem embalagem definida</option>${boxOptions.map(v=>`<option value="${escapeAttr(v)}" ${v===currentBox?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select></div><div class="field"><label for="detailBoxes">N.º caixas</label><input id="detailBoxes" type="number" min="0" value="${currentBox?Math.max(1,Number(o.boxes)||1):0}"></div>`:''}
  <div class="field span2"><label>Notas / personalização</label><textarea id="detailNotes" rows="3" ${produced?'disabled':''}>${escapeHtml(o.notes||'')}</textarea><small class="muted">Segue para Produção e para a ordem de produção.</small></div><div class="order-form-actions span2"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button class="btn primary" onclick="updateOrderDetails('${o.id}')">Guardar dados</button></div></div>
  ${produced?'<div class="badge warn" style="margin-top:10px">Produção já concluída: quantidades e data de entrega ficam bloqueadas.</div>':''}<div class="btnrow"><button class="btn primary" onclick="printOrderCompleteV12634('${o.id}')">🖨️ Imprimir encomenda completa</button><button class="btn" onclick="sendWhatsApp('${o.id}')">Enviar WhatsApp</button><button class="btn" onclick="shareOrderMessage('${o.id}')">Partilhar</button><button class="btn" onclick="copyOrderMessage('${o.id}')">Copiar mensagem</button></div>
  <div class="section-title">Produtos</div>
@@ -15627,6 +15824,7 @@ async function consumeProduction(confirmation=null){
  if(productionPendingV1926())return resumeProductionV1926();
  const d=prodDate.value||todayISO(),selection=productionSelectionV2(d),ords=selection.orders;
  if(!ords.length)return toast(selection.reason||'Sem encomendas em produção para concluir');
+ const bagProblem=catalogBagProblemV1(ords);if(bagProblem)return toast(bagProblem);
  const unresolved=productionUnresolvedLinesV148(ords);if(unresolved.length)return toast('Produção bloqueada — produto não encontrado no catálogo: '+unresolved.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const products=new Map();ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name,cur=products.get(key)||{p,name:p?.name||line.name||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);products.set(key,cur)}));const manufactured=[...products.values()].filter(x=>x.p&&productManufacturedV130(x.p)),missing=productionMissingRecipesV1757(ords);if(missing.length)return toast('Produção bloqueada — falta a ficha técnica de: '+missing.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const needs={},addNeed=(n,q)=>needs[n]=(needs[n]||0)+(Number(q)||0);ords.forEach(o=>Object.entries(productionOrderNeedsV12632(o)).forEach(([name,qty])=>addNeed(name,qty)));const committed=productionOtherCommitmentsV20261021(d,ords);const shortages=Object.entries(needs).filter(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,prior=Math.max(0,Number(committed[name])||0);return !x||have-prior+1e-9<need});if(shortages.length){const msg=shortages.slice(0,5).map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',prior=Math.max(0,Number(committed[name])||0),available=Math.max(0,have-prior);return name+': precisa '+Number(need).toLocaleString('pt-PT')+' '+unit+', disponível após compromissos '+available.toLocaleString('pt-PT')+' '+unit}).join(' · ');return toast('Produção bloqueada — stock comprometido/insuficiente. '+msg)}
