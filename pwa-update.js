@@ -74,6 +74,11 @@
  }
  // A cópia da base local não inclui os rascunhos da capa e das ocasiões.
  function editorPending(){
+  const extras=globalThis.catalogExtrasEditorV1;
+  if(extras?.saving()||extras?.dirty()){
+   bannerMessage('Conclui a edição de embalagens e extras antes de atualizar. A cópia local não inclui este rascunho.');
+   return true;
+  }
   const offers=globalThis.catalogOffersEditorV1;
   if(offers?.saving()){
    bannerMessage('A guardar «Ofertas e ocasiões». Aguarda a confirmação antes de atualizar.');
@@ -123,7 +128,10 @@
    backupRequestedV19187=true;backupOwner=currentOwner();
    try{backupSnapshotV19187=JSON.stringify(db)}catch(_){backupSnapshotV19187=''}
    const offers=globalThis.catalogOffersEditorV1;
-   bannerMessage(offers?.saving()||offers?.dirty()
+   const extras=globalThis.catalogExtrasEditorV1;
+   bannerMessage(extras?.saving()||extras?.dirty()
+    ?'A cópia local não inclui o rascunho das embalagens e extras. Guarda as alterações antes de atualizar.'
+    :offers?.saving()||offers?.dirty()
     ?'Cópia local preparada sem o rascunho de «Ofertas e ocasiões». Confirma o ficheiro e revê as alterações antes de atualizar.'
     :'Cópia dos dados em memória preparada. Confirma que o ficheiro JSON ficou guardado antes de continuar.');
    return true;

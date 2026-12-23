@@ -1,0 +1,46 @@
+#catalogExtrasV1 {
+  margin:12px 0; min-width:0; color:#443127; overflow-wrap:anywhere; container-type:inline-size;
+}
+#catalogExtrasV1 * { box-sizing:border-box; min-width:0 }
+#catalogExtrasV1 [hidden] { display:none!important }
+#catalogExtrasV1 :is(.ce-head,.ce-actions) { display:flex; flex-wrap:wrap; align-items:center; gap:9px }
+#catalogExtrasV1 .ce-head { justify-content:space-between }
+#catalogExtrasV1 .ce-head div { flex:1 1 270px }
+#catalogExtrasV1 h3 { font:650 18px/1.3 system-ui,sans-serif; margin:0; color:#442e22; padding:0; letter-spacing:normal; text-transform:none; background:none }
+#catalogExtrasV1 p { margin:5px 0 0; color:#6c5646; font:normal 14px/1.45 system-ui,sans-serif }
+#catalogExtrasV1 fieldset { border:0; padding:0; margin:16px 0 10px }
+#catalogExtrasV1 legend { font:600 14px/1.4 system-ui,sans-serif; padding:0 }
+#catalogExtrasV1 .ce-rows { display:grid; gap:10px; margin:10px 0 }
+#catalogExtrasV1 details { background:#fffcf8; border:1px solid #dfcfbe; border-radius:14px; padding:0; margin:0 }
+#catalogExtrasV1 summary { display:flex; align-items:center; cursor:pointer; padding:12px; gap:10px; list-style:none; color:inherit }
+#catalogExtrasV1 summary::-webkit-details-marker { display:none }
+#catalogExtrasV1 summary::after { content:'+'; margin-left:auto; font:normal 22px/1 system-ui,sans-serif }
+#catalogExtrasV1 details[open] summary::after { content:'−' }
+#catalogExtrasV1 summary img { object-fit:cover; flex:none; height:54px; width:54px; border-radius:9px }
+#catalogExtrasV1 .ce-summary { display:grid; gap:3px; font-size:15px }
+#catalogExtrasV1 .ce-badge { font:500 13px/1.35 system-ui,sans-serif; color:#285f48 }
+#catalogExtrasV1 .ce-muted { color:#745748 }
+#catalogExtrasV1 .ce-body { border-top:1px solid #eadfd4; padding:14px }
+#catalogExtrasV1 .ce-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+#catalogExtrasV1 .ce-wide { grid-column:1/-1 }
+#catalogExtrasV1 .ce-body > .ce-actions { margin-top:14px }
+#catalogExtrasV1 .ce-body label { color:#583f30; font:600 13px/1.4 system-ui,sans-serif; display:grid; align-content:end; gap:5px; margin:0; text-transform:none; letter-spacing:normal }
+#catalogExtrasV1 .ce-body .ce-check { display:flex; align-items:center; gap:8px; align-self:end; min-height:44px }
+#catalogExtrasV1 input[type=checkbox] { width:20px; height:20px; min-height:0; margin:0; order:-1; accent-color:#5a3626 }
+#catalogExtrasV1 :is(input[type=text],select) { width:100%; min-height:44px; margin:0; padding:8px 10px; font:400 16px/1.3 system-ui,sans-serif; color:#39271e; background:white; border:1px solid #cfbeaf; border-radius:10px }
+#catalogExtrasV1 [aria-invalid=true] { border-color:#a3291b!important }
+#catalogExtrasV1 button { min-height:44px; white-space:normal; font:600 14px/1.25 system-ui,sans-serif; background:#fffdfa; border:1px solid #cdb9a5; color:#563721; border-radius:10px; padding:9px 13px; margin:0; cursor:pointer; text-transform:none; letter-spacing:normal }
+#catalogExtrasV1 button.ce-primary { background:#583621; border-color:#583621; color:#fff }
+#catalogExtrasV1 button:enabled:hover { box-shadow:inset 0 0 0 1px #72462b }
+#catalogExtrasV1 button:disabled { opacity:.58; cursor:default }
+#catalogExtrasV1 button.ce-danger { color:#9a3423; margin-left:auto }
+#catalogExtrasV1 :is(button,input,select,summary):focus-visible { outline:3px solid #28644d; outline-offset:3px }
+#catalogExtrasV1 :is(button,input,summary,select) { scroll-margin-block:110px }
+#catalogExtrasV1 .ce-note { font-size:13px }
+#catalogExtrasV1 .ce-status { color:#285f48; margin:14px 0 10px }
+#catalogExtrasV1 .ce-error { color:#982f19 }
+@container (max-width:470px) {
+  #catalogExtrasV1 .ce-grid { grid-template-columns:minmax(0,1fr) }
+  #catalogExtrasV1 button { flex:auto; padding-inline:10px }
+  #catalogExtrasV1 .ce-body { padding:11px }
+}

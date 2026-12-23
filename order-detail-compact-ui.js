@@ -6,7 +6,8 @@ async function customerOrderPdf(order){
  if(!items.length)throw new Error('A encomenda não tem produtos.');
  const calculated=calcOrder(order),total=calculated.total,paid=Number(order.paid)||0;
  const discount=Math.round(Math.max(0,Number(calculated.discountTotal)||0)*100)/100;
- const gross=Math.round((total+discount)*100)/100;
+ const extras=order.catalogExtrasV1;
+ const gross=(Math.round((total+discount)*100)-(extras?.total_cents||0))/100;
  const discountLabel=order.campaignPromo&&!order.promoPreviousCode?'Desconto promocional':'Desconto';
  const due=Math.max(0,total-paid);
  const method=order.paymentRequested==='pay_later'?'No levantamento ou entrega':
@@ -76,16 +77,29 @@ async function customerOrderPdf(order){
   for(const entry of personalization)options.push(entry.slice(entry.indexOf(' — ')+3));
   await writeEntry(box.box||box.name||('Conjunto '+(index+1)),box.qty||1,options);
  }
- const discountHeight=discount>0?84:0;
- if(y+125+discountHeight>1590){await finishPage();await startPage()}
+ if(extras?.items.length){
+  for(const item of extras.items)await writeEntry('Extra · '+item.name,item.qty,[],item.price_cents/100);
+ }else if(extras){
+  await writeEntry(extras.standard.name,'—',['Incluída no preço']);
+ }
+ const summaryLines=(discount>0||extras?.items.length?1:0)+(discount>0?1:0)+(extras?.items.length?1:0);
+ if(y+125+42*summaryLines>1590){await finishPage();await startPage()}
  ctx.fillStyle='#5a240b';ctx.fillRect(70,y,1100,2);
- if(discount>0){
+ if(discount>0||extras?.items.length){
   ctx.font='26px Arial';
-  ctx.fillText('Subtotal antes do desconto',70,y+38);
+  ctx.fillText(discount===0?'Subtotal dos artigos':extras?.items.length?'Artigos antes do desconto':'Subtotal antes do desconto',70,y+38);
   ctx.textAlign='right';ctx.fillText(euro(gross),1170,y+38);ctx.textAlign='left';
-  ctx.fillText(discountLabel,70,y+76);
-  ctx.textAlign='right';ctx.fillText('−'+euro(discount),1170,y+76);ctx.textAlign='left';
-  y+=discountHeight;
+  y+=42;
+  if(discount>0){
+   ctx.fillText(discountLabel,70,y+38);
+   ctx.textAlign='right';ctx.fillText('−'+euro(discount),1170,y+38);ctx.textAlign='left';
+   y+=42;
+  }
+ }
+ if(extras?.items.length){
+  ctx.font='26px Arial';ctx.fillText('Embalagens e extras',70,y+38);
+  ctx.textAlign='right';ctx.fillText(euro(extras.total_cents/100),1170,y+38);ctx.textAlign='left';
+  y+=42;
  }
  ctx.font='bold 32px Arial';ctx.fillText('Valor final',70,y+55);
  ctx.textAlign='right';ctx.fillText(euro(total),1170,y+55);ctx.textAlign='left';
@@ -203,7 +217,7 @@ function init(){
    }
    layout.append(toolbar,hint);
   }
-  const priority=['Fluxo da encomenda','Produtos','Conjuntos Temáticos','Aviso de levantamento','Códigos promocionais e vouchers','Entrega e pagamento','Saldo após entrega','Conclusão'];
+  const priority=['Fluxo da encomenda','Produtos','Embalagens e extras','Conjuntos Temáticos','Aviso de levantamento','Códigos promocionais e vouchers','Entrega e pagamento','Saldo após entrega','Conclusão'];
   const ordered=[...priority.map(label=>groups.find(g=>g.label===label)).filter(Boolean),...groups.filter(g=>!priority.includes(g.label))];
   for(const g of ordered){
    if(pending&&['Fluxo da encomenda','Anulação / eliminação','Códigos promocionais e vouchers'].includes(g.label))continue;
