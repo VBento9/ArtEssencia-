@@ -188,5 +188,6 @@ const source=fs.readFileSync('catalog-contact-inbox-v1.js','utf8');
    await page.close();
   }
   console.log('PASS: formulário Chromium, separação, consentimento, resposta perdida, falha local, repetição e apresentação em três larguras');
+  await require('./test_catalog_notification_browser.cjs')(browser);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

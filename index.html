@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.272">
+<meta name="artessencia-version" content="1.9.273">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6625,7 +6625,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.272';
+const APP_VERSION='1.9.273';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7527,6 +7527,7 @@ function finishAppUnlockV19135(){
  resetIdle();
  try{window.resumeManualOrderV1?.()}
  catch{window.toast?.('Entrada confirmada. Verifica o rascunho antes de continuar a editar.')}
+ if(typeof resumeRequestPushV1==='function')queueMicrotask(resumeRequestPushV1);
  return true;
 }
 function configureLock(){
@@ -7832,17 +7833,28 @@ function toast(m){
 
 // ArtEssencia V12.6.26 — notificações internas de novas encomendas online.
 function openCatalogRequestsV20261204(){go('orders');window.ArtEssenciaCatalogCapacityInbox?.refresh();document.getElementById('catalogOrderInboxSectionV1')?.scrollIntoView({block:'start',behavior:'smooth'})}
-if('serviceWorker'in navigator){navigator.serviceWorker.addEventListener('message',async e=>{
- const type=e?.data?.type;
- if(type==='ArtEssencia_PUSH_ORDER'){return}
- if(type==='ArtEssencia_PUSH_EVENT_REQUEST'){
-   try{await loadEventRequestsV1276(false)}catch(err){}
-   go('quotes');
-   try{navigator.vibrate?.([120,60,120])}catch(err){}
-   toast('🔔 Novo pedido de orçamento para evento')
- }
-})}
-
+// A notificação antiga é partilhada pelo carrinho, pelos contactos e pelos orçamentos.
+// O destino só pode ser decidido depois de consultar o pedido da conta desbloqueada.
+if('serviceWorker'in navigator)navigator.serviceWorker.addEventListener('message',e=>{
+ if(e.data?.type==='ArtEssencia_PUSH_EVENT_REQUEST')receiveRequestPushV1(e.data.id,false);
+});
+let pendingRequestPushV1=null;
+function receiveRequestPushV1(id,opened){
+ if(businessAccountMode||typeof id!=='string'||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
+ if(!opened&&pendingRequestPushV1?.opened)return;
+ pendingRequestPushV1={id:id.toLowerCase(),opened};
+ resumeRequestPushV1();
+}
+function resumeRequestPushV1(){
+ if(!pendingRequestPushV1||!unlocked||entryReadyV1||!cloudUser?.id||!navigator.onLine||
+    document.visibilityState==='hidden'||!window.ArtEssenciaCatalogCapacityInbox?.openNotification)return;
+ const {id,opened}=pendingRequestPushV1;
+ pendingRequestPushV1=null;
+ void window.ArtEssenciaCatalogCapacityInbox.openNotification(id,opened);
+}
+window.addEventListener('online',resumeRequestPushV1);
+document.addEventListener('visibilitychange',resumeRequestPushV1);
+document.addEventListener('DOMContentLoaded',resumeRequestPushV1,{once:true});
 
 // ArtEssencia V12.6.26 — Web Push standard (iOS/iPadOS Home Screen + browsers compatíveis).
 function pushIsStandaloneV12625(){return !!(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true)}
@@ -7876,7 +7888,28 @@ async function disablePushV12625(){
  try{const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(sub){const endpoint=sub.endpoint;if(cloudClient&&cloudUser)await cloudClient.from('artessencia_push_subscriptions').update({active:false,updated_at:new Date().toISOString()}).eq('endpoint',endpoint).eq('user_id',cloudUser.id);await sub.unsubscribe()}toast('Notificações Push desativadas');await renderPushStatusV12625()}catch(e){operationWarning('Não foi possível desativar: '+String(e?.message||e))}
 }
 function openPushOrderFromUrlV12625(){const u=new URL(location.href),id=u.searchParams.get('pushOrder');if(!id)return;u.searchParams.delete('pushOrder');history.replaceState({},'',u.pathname+u.search+u.hash);setTimeout(async()=>{try{await pullOnlineOrders(false)}catch(e){}go('orders');setTimeout(()=>{const o=(db.orders||[]).find(x=>String(x.id)===String(id));if(o)showOrder(o.id);else toast('Encomenda recebida · abre Encomendas para consultar')},350)},1200)}
-function openPushEventRequestFromUrlV1285(){const u=new URL(location.href),id=u.searchParams.get('pushEventRequest');if(!id)return;u.searchParams.delete('pushEventRequest');history.replaceState({},'',u.pathname+u.search+u.hash);setTimeout(async()=>{go('quotes');try{await loadEventRequestsV1276(false)}catch(e){}const request=(eventRequestsV1276||[]).find(x=>String(x.request_id)===String(id));if(request){document.getElementById('eventRequestsV1276')?.scrollIntoView({behavior:'smooth',block:'start'});toast('🔔 Novo pedido de orçamento recebido')}else toast('Pedido recebido · abre Orçamentos para consultar')},1200)}
+function openPushEventRequestFromUrlV1285(){
+ const u=new URL(location.href),id=u.searchParams.get('pushEventRequest');
+ if(!id)return;
+ u.searchParams.delete('pushEventRequest');
+ history.replaceState(history.state,'',u.pathname+u.search+u.hash);
+ receiveRequestPushV1(id,true);
+}
+async function openQuoteRequestPushV1(id,current){
+ // Evitar que renderQuotes faça a mesma leitura ao mudar de ecrã.
+ eventRenderReadV242={client:cloudClient,user:cloudUser.id,at:Date.now()};
+ go('quotes');
+ try{await loadEventRequestsV1276(false)}catch(err){
+  if(current())toast('Não foi possível consultar os pedidos de orçamento.');
+  return;
+ }
+ if(!current()||!document.getElementById('quotes')?.classList.contains('active'))return;
+ if(!eventRequestsV1276.length&&!document.getElementById('eventRequestsV1276')?.childElementCount)return;
+ const index=eventRequestsV1276.findIndex(r=>r.request_id===id);
+ const list=document.getElementById('eventRequestsV1276');
+ (list?.children[index]||list)?.scrollIntoView({block:'center',behavior:'smooth'});
+ toast(index>=0?'Pedido de orçamento recebido':'A referência não aparece nos pedidos de orçamento apresentados.');
+}
 window.addEventListener('pageshow',()=>setTimeout(renderPushStatusV12625,350));
 
 
@@ -17661,7 +17694,28 @@ let currentEventLeadDecisionV1283=null;
 let editingEventRequestDateIdV1284=null;
 async function loadEventRequestsV1276(showToast=false){
  const root=document.getElementById('eventRequestsV1276'),st=document.getElementById('eventRequestsStatusV1276');if(!root||!st)return;
- try{const c=cloudClient;if(!c)throw new Error('Cloud desligada');const auth=await c.auth.getUser();if(!auth.data?.user)throw new Error('Sessão Cloud não autenticada');st.textContent='A atualizar…';const {data,error}=await c.from('artessencia_shop_event_requests').select('*').eq('user_id',auth.data.user.id).or('personalization->>request_kind.is.null,personalization->>request_kind.neq.catalog_contact').in('status',['new','reviewing']).order('created_at',{ascending:false}).limit(50);if(error)throw error;eventRequestsV1276=Array.isArray(data)?data.filter(r=>r?.personalization?.request_kind!=='catalog_contact'):[];renderEventRequestsV1276();if(showToast)toast('Pedidos de eventos atualizados')}catch(e){console.error('event requests',e);st.textContent='Não foi possível carregar os pedidos de eventos. Confirma a migração Supabase e a ligação Cloud.';root.innerHTML=''}
+ const c=cloudClient,owner=cloudUser?.id;
+ const current=()=>c===cloudClient&&owner===cloudUser?.id;
+ try{
+  if(!c||!owner)throw new Error('Cloud desligada');
+  const auth=await c.auth.getUser();
+  if(!current())return;
+  if(auth.error||auth.data?.user?.id!==owner)throw new Error('Sessão Cloud não autenticada');
+  st.textContent='A atualizar…';
+  const {data,error}=await c.from('artessencia_shop_event_requests').select('*').eq('user_id',auth.data.user.id)
+   .or('personalization->>request_kind.is.null,personalization->>request_kind.neq.catalog_contact')
+   .in('status',['new','reviewing']).order('created_at',{ascending:false}).limit(50);
+  if(!current())return;
+  if(error)throw error;
+  const events=Array.isArray(data)?data.filter(r=>r?.personalization?.request_kind!=='catalog_contact'):[];
+  eventRequestsV1276=events.filter(r=>r?.personalization?.intent!=='order');
+  renderEventRequestsV1276();
+  if(showToast)toast('Pedidos de eventos atualizados');
+ }catch(e){
+  if(!current())return;
+  eventRequestsV1276=[];root.replaceChildren();
+  st.textContent='Não foi possível carregar os pedidos de orçamento. Verifica a ligação e tenta novamente.';
+ }
 }
 function eventLeadActionsV1283(){db.settings=db.settings||{};db.settings.eventLeadActionsV1283=db.settings.eventLeadActionsV1283||{};return db.settings.eventLeadActionsV1283}
 function eventLeadDaysAvailableV1283(value){if(!value)return null;const eventDate=new Date(String(value).slice(0,10)+'T12:00:00'),today=new Date();today.setHours(12,0,0,0);if(Number.isNaN(eventDate.getTime()))return null;return Math.round((eventDate-today)/86400000)}
@@ -21769,7 +21823,7 @@ function renderPublicationCenterV1812(){
 document.addEventListener('input',e=>{if(e.target&&['costPackQty','costPackPrice'].includes(e.target.id))updateCostPreview()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove('hidden');installBanner.classList.remove('hidden')});
 async function installApp(){if(!deferredPrompt)return toast('No Chrome: menu ⋮ → Adicionar ao ecrã principal / Instalar app');deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add('hidden');installBanner.classList.add('hidden')}
-ensureCostModel();syncPackagingSelect();go(businessAccountMode ? 'cash' : 'dashboard');configureLock();startEntryValidationV1();setTimeout(()=>{openPushOrderFromUrlV12625();openPushEventRequestFromUrlV1285()},900);
+ensureCostModel();syncPackagingSelect();go(businessAccountMode ? 'cash' : 'dashboard');configureLock();startEntryValidationV1();openPushEventRequestFromUrlV1285();setTimeout(openPushOrderFromUrlV12625,900);
 
 
 initStockImagePickerV1925();
