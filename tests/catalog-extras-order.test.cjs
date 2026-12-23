@@ -85,3 +85,34 @@ test('Alterar ou retirar artigos mantém os sacos e atualiza os valores que segu
  removeOrderItem(o.id,1);assert.equal(o.subtotal,37.50);assert.equal(o.total,40);
  assert.deepEqual(o.catalogExtrasV1,chosen);assert.equal(calcOrder(o).qty,3);
 });
+test('Apresentação padrão mantém o total ao cêntimo após editar e reabrir a encomenda',()=>{
+ const o={...structuredClone(order),campaignPromo:undefined,promoCode:'INDICADO',discountTotal:0,catalogExtrasV1:standard};
+ o.items[0].price=1.10;
+ const edit=evaluate(fx(html,'function refreshCatalogItemAmountsV1(','const DEFAULT_PRODUCT_RECIPES=')+';editOrderQty',{
+  db:{orders:[o]},calcOrder,save:()=>true,isOrderProduced:()=>false,showOrder:()=>{}
+ });
+ edit(o.id,0,'3');
+ assert.equal(o.subtotal,3.30);assert.equal(o.total,3.30);
+ assert.equal(calcOrder(JSON.parse(JSON.stringify(o))).total,3.30);
+});
+test('A promoção reservada fixa só as linhas e permite guardar os restantes dados',()=>{
+ const o=structuredClone(order),warnings=[];
+ o.items.push({name:'Oferta',qty:1,price:0,cost:1});
+ const before=structuredClone(o);let saves=0;
+ const {editOrderQty,removeOrderItem,updateOrderDetails}=evaluate(
+  fx(html,'function refreshCatalogItemAmountsV1(','const DEFAULT_PRODUCT_RECIPES=')+
+  fx(html,'function updateOrderDetails(id)','function directSaleCashRecordV19190(')+';({editOrderQty,removeOrderItem,updateOrderDetails})',{
+   db:{orders:[o]},calcOrder,save:()=>{saves++;return true},isOrderProduced:()=>false,showOrder:()=>{},toast:m=>warnings.push(m),
+   orderDialog:{aeOrderEditor:{valid:()=>true}},orderDraftV2:()=>[],upsertClientFromOrder:()=>1,
+   detailClient:{value:'Exemplo'},detailContact:{value:'000'},detailDelivery:{value:'2090-11-25'},
+   detailPayment:{value:'MB Way'},detailNotes:{value:'Teste'},document:{getElementById:id=>id==='detailNotes'}
+  });
+ editOrderQty(o.id,0,'2');assert.equal(warnings.length,0);
+ editOrderQty(o.id,0,'3');removeOrderItem(o.id,1);
+ assert.equal(warnings.length,2);assert.ok(warnings.every(m=>/promoção/.test(m)));
+ assert.equal(saves,0);assert.deepEqual(o,before);
+ updateOrderDetails(o.id);
+ assert.equal(saves,1);assert.equal(o.notes,'Teste');assert.equal(o.contact,'000');
+ assert.equal(o.payment,'MB Way');assert.equal(o.delivery,'2090-11-25');
+ assert.deepEqual(o.items,before.items);assert.equal(o.total,22.50);assert.deepEqual(o.catalogExtrasV1,chosen);
+});
