@@ -1,13 +1,15 @@
 'use strict';
 const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
-const extrasPreview = ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
+const extrasPreview = checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('O ensaio das embalagens exige um ambiente de pré-visualização.');
 // Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
 if (extrasPreview && process.env.VERCEL==='1') {
   const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack','order-profitability','purchase-planner'];
   require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',
+    ...(checksPreview?['tests/preparation-checks-sql.test.cjs']:[]),
     ...tests.flatMap(test=>['tests/'+test+'.test.cjs','tests/'+test+'-ui.test.cjs'])],
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
 }

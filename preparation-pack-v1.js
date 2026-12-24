@@ -1,4 +1,4 @@
-/* Preparação no Backoffice. Consulta as encomendas, sem escrever no estado operacional. */
+/* Preparação no Backoffice. Os vistos são independentes das encomendas e do stock. */
 (function(){
 'use strict';
 const list=x=>Array.isArray(x)?x:[];
@@ -226,12 +226,181 @@ const node=(tag,text,cls)=>{
 const button=(text,action)=>{
  const b=node('button',text,'btn');b.type='button';b.addEventListener('click',action);return b;
 };
-const marks=new Map();
-let lastOwner,format='50';
+// Cada visto diz respeito a uma tarefa concreta, nunca à sua posição no ecrã.
+// Linhas visualmente iguais têm um ordinal próprio. Só os identificadores ficam na Cloud.
+const marks=new Map(),panels=new WeakMap();
+const orderFields=['items','status','box','boxes','thematicBoxes','catalogExtrasV1',
+ 'promoCustomBenefit','delivery','deliveryTime','notes','technicalSnapshotV1757'];
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+let lastOwner,lastClient,lastLock,lastOrigin,format='50';
 function session(){
- const owner=cloudUser?.id||null;
- if(owner!==lastOwner||!orderEditorAvailableV2()){marks.clear();lastOwner=owner}
+ const owner=cloudUser?.id||null,client=typeof cloudClient==='undefined'?null:cloudClient;
+ const lock=typeof lockRevisionV1==='undefined'?0:lockRevisionV1;
+ const origin=typeof cloudCfg==='function'?cloudCfg()?.url:'';
+ if(owner!==lastOwner||client!==lastClient||lock!==lastLock||origin!==lastOrigin||
+    !orderEditorAvailableV2()||localAccountMismatchV1()){
+  marks.clear();lastOwner=owner;lastClient=client;lastLock=lock;lastOrigin=origin;
+ }
  return owner;
+}
+function locate(id){
+ const found=list(db.orders).filter(o=>String(o?.id)===id);
+ if(found.length!==1||!active(found[0]))return null;
+ const o=found[0];
+ if(o._rid&&db.orders.some(x=>x!==o&&x?._rid===o._rid))return null;
+ return o;
+}
+function snapshot(o){
+ const expected={};
+ for(const k of orderFields)if(o[k]!=null)expected[k]=o[k];
+ return {rid:o._rid,id:String(o.id),expected};
+}
+async function taskKeys(row,checks,rid){
+ const seen=new Map(),encoder=new TextEncoder();
+ return Promise.all(checks.map(async(line,i)=>{
+  const raw=row.products[i]||[...row.packs,...row.materials][i-row.products.length];
+  const value=JSON.stringify([rid,row.id,row.notes,row.standard,line,raw]);
+  const occurrence=seen.get(value)||0;
+  seen.set(value,occurrence+1);
+  const bytes=await crypto.subtle.digest('SHA-256',encoder.encode(value+'#'+occurrence));
+  return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,'0')).join('');
+ }));
+}
+function current(rec){
+ return session()===rec.owner&&marks.get(rec.id)===rec&&orderEditorAvailableV2()&&!localAccountMismatchV1();
+}
+function unchanged(rec){
+ const o=locate(rec.id);
+ if(!o||JSON.stringify(snapshot(o))!==rec.stamp||window.relIsOrderPending?.(o)||o._pendingSync)return false;
+ return JSON.stringify(model([o])[0])===rec.identity;
+}
+function updatePanels(rec){
+ for(const host of document.querySelectorAll('.pp-order')){
+  const p=panels.get(host);
+  if(p?.record===rec)p.paint();
+ }
+}
+function blocked(rec){
+ rec.busy=false;rec.ready=false;
+ rec.message='Encomenda por confirmar. Revê a sincronização e volta a abrir a preparação.';
+ updatePanels(rec);
+}
+function receipt(rec,reply,writing){
+ if(!current(rec))return;
+ if(!unchanged(rec)||reply?.state==='stale')return blocked(rec);
+ if(!reply||reply.rid!==rec.input.rid||!['ok','conflict'].includes(reply.state)||
+    !Number.isSafeInteger(reply.revision)||reply.revision<0||!Array.isArray(reply.checked)||
+    reply.checked.some(k=>typeof k!=='string'||!/^([a-f0-9]{64})$/.test(k))||
+    (writing&&reply.state==='ok'&&reply.revision!==rec.revision+1))throw Error('Confirmação inválida');
+ const saved=new Set(reply.checked);
+ const checked=new Set(rec.keys.flatMap((k,i)=>saved.has(k)?[i]:[]));
+ const pending=rec.pending;
+ const matched=pending&&checked.has(pending.index)===pending.checked;
+ if(writing&&reply.state==='ok'&&!matched)throw Error('Gravação por confirmar');
+ rec.checked=checked;rec.revision=reply.revision;
+ rec.busy=false;rec.ready=true;rec.pending=null;
+ if(pending&&!matched)
+  rec.message=reply.state==='conflict'||reply.revision!==pending.revision?
+   'Outro dispositivo alterou a lista. Confere os vistos atuais antes de repetir a alteração.':
+   'A alteração ficou por guardar. Confere a linha e volta a marcar ou desmarcar.';
+ else if(saved.size>checked.size)rec.message='A lista mudou. Confere novamente as linhas alteradas.';
+ else rec.message='Vistos sincronizados';
+ updatePanels(rec);
+}
+async function transfer(records,writing=false){
+ const batch=records.filter(rec=>current(rec)&&!rec.busy&&!rec.local);
+ if(!batch.length)return;
+ for(const rec of batch){
+  rec.busy=true;rec.message=writing?'A guardar o visto…':'A confirmar os vistos…';updatePanels(rec);
+ }
+ const client=lastClient,owner=lastOwner;
+ try{
+  await Promise.all(batch.map(async rec=>{
+   if(!rec.keys)rec.keys=await taskKeys(rec.row,rec.checks,rec.input.rid);
+  }));
+  const selected=batch.filter(rec=>{
+   if(!current(rec))return false;
+   if(!unchanged(rec)){blocked(rec);return false}
+   return true;
+  });
+  if(!selected.length)return;
+  const first=selected[0];
+  const change=writing?{revision:first.revision,checked:first.keys.filter((k,i)=>first.checked.has(i))}:null;
+  const query=client.rpc('artessencia_preparation_v1',{
+   p_user:owner,p_orders:selected.map(r=>r.input),p_change:change
+  });
+  const result=await (query.abortSignal&&typeof AbortSignal?.timeout==='function'?
+   query.abortSignal(AbortSignal.timeout(15000)):query);
+  if(result.error||!Array.isArray(result.data)||result.data.length!==selected.length)throw Error('Resposta incompleta');
+  selected.forEach((rec,i)=>receipt(rec,result.data[i],writing));
+ }catch{
+  for(const rec of batch){
+   if(!current(rec)||!rec.busy)continue;
+   rec.busy=false;rec.ready=false;
+   rec.message=rec.pending?'Visto por confirmar. Atualiza antes de continuar noutro dispositivo.':
+    'Não foi possível confirmar os vistos. Verifica a ligação e atualiza.';
+   updatePanels(rec);
+  }
+ }
+}
+function refreshPanels(scope=document,force=false){
+ if(document.hidden||!session()||!orderEditorAvailableV2())return;
+ const todo=new Set();
+ for(const host of scope.querySelectorAll('.pp-order')){
+  const rec=panels.get(host)?.record;
+  if(!rec||rec.local||rec.busy||!current(rec))continue;
+  if(host.closest('.pp-detail')&&(!host.closest('.pp-detail').open||!host.closest('dialog')?.open))continue;
+  if(!force&&rec.requested)continue;
+  rec.requested=true;todo.add(rec);
+ }
+ const records=[...todo];
+ for(let i=0;i<records.length;i+=40)void transfer(records.slice(i,i+40));
+}
+function attachChecks(row,checks,host,listBox,progress,fromDetail){
+ const owner=session(),order=locate(row.id);
+ const input=order?snapshot(order):null,stamp=JSON.stringify(input),identity=JSON.stringify(row);
+ let record=marks.get(row.id);
+ if(!record||record.identity!==identity||record.stamp!==stamp){
+  const local=!lastClient||!owner||!uuid.test(input?.rid||'');
+  record={owner,id:row.id,row,checks,input:JSON.parse(stamp),stamp,identity,local,ready:local,checked:new Set(),
+   message:local?'Vistos temporários neste separador. Confirma a encomenda na Cloud para partilhar.':''};
+  marks.set(row.id,record);
+ }
+ const note=node('div','','pp-sync'),message=node('span'),retry=button('Atualizar vistos',()=>{
+  if(current(record))void transfer([record]);
+ });
+ message.setAttribute('role','status');retry.classList.add('pp-refresh');retry.hidden=record.local;
+ note.append(message,retry);listBox.append(note);
+ const inputs=[];
+ function paint(){
+  const n=record.checked.size,confirmed=record.ready&&!record.busy;
+  progress.textContent=confirmed?n+' / '+checks.length+' conferidos':record.busy?'A sincronizar…':'Por confirmar';
+  progress.classList.toggle('pp-done',confirmed&&n===checks.length&&n>0);
+  message.textContent=record.message;retry.disabled=!!record.busy;
+  note.classList.toggle('pp-unconfirmed',!record.busy&&(!record.ready||record.local||record.message!=='Vistos sincronizados'));
+  inputs.forEach((box,i)=>{box.checked=record.checked.has(i);box.disabled=!confirmed});
+ }
+ panels.set(host,{record,paint});
+ checks.forEach((line,i)=>{
+  const label=node('label','','pp-line'),tick=node('input'),body=node('span');
+  tick.type='checkbox';inputs.push(tick);
+  tick.addEventListener('change',()=>{
+   if(!current(record)||!host.isConnected||!record.ready||record.busy){paint();return}
+   if(fromDetail&&(!document.getElementById('orderDialog')?.aeOrderEditor?.valid(row.id)||
+     orderDraftV2().length||window.hasPriceDraftV2?.()||window.hasAddDraftV2?.())){
+    record.message='Guarda primeiro as alterações da encomenda.';paint();return;
+   }
+   if(!unchanged(record)){blocked(record);return}
+   if(tick.checked)record.checked.add(i);else record.checked.delete(i);
+   if(record.local){updatePanels(record);return}
+   record.pending={index:i,checked:tick.checked,revision:record.revision};
+   void transfer([record],true);
+  });
+  body.append(node('small',line.kind),node('strong',line.title));
+  if(line.detail)body.append(node('span',line.detail));
+  label.append(tick,body);listBox.append(label);
+ });
+ paint();
 }
 function outputControls(rows,resolve,fromDetail){
  const area=node('div','','pp-output'),controls=node('div','','pp-actions');
@@ -281,43 +450,24 @@ function orderPanel(row,resolve,fromDetail){
  host.open=fromDetail;
  const listBox=node('div','','pp-rows'),progress=node('span','','pp-progress');
  const checks=checklist(row);
- const identity=JSON.stringify(row);
- let record=marks.get(row.id);
- if(!record||record.identity!==identity){
-  record={identity,checked:new Set()};marks.set(row.id,record);
- }
- function update(){
-  progress.textContent=record.checked.size+' / '+checks.length+' conferidos';
-  progress.classList.toggle('pp-done',checks.length>0&&record.checked.size===checks.length);
- }
  const sign=node('span','','pp-order-title');
  sign.append(node('strong',row.id+(row.time?' · '+row.time:'')),node('small',row.status+' · '+count(sum(row.products),'unidade','unidades')));
  head.append(sign,progress);host.append(head);
  if(row.standard)listBox.append(node('p',row.standard+' · apresentação incluída','pp-note'));
  for(const warning of row.warnings)listBox.append(node('p',warning,'pp-alert'));
  if(row.notes)listBox.append(node('p','Notas da encomenda · '+row.notes,'pp-note'));
- checks.forEach((line,i)=>{
-  const label=node('label','','pp-line'),tick=node('input'),body=node('span');
-  tick.type='checkbox';tick.checked=record.checked.has(i);
-  tick.addEventListener('change',()=>{
-   if(tick.checked)record.checked.add(i);else record.checked.delete(i);
-   update();
-  });
-  body.append(node('small',line.kind),node('strong',line.title));
-  if(line.detail)body.append(node('span',line.detail));
-  label.append(tick,body);listBox.append(label);
- });
- update();
+ attachChecks(row,checks,host,listBox,progress,fromDetail);
  const controls=outputControls([row],()=>resolve().filter(r=>r.id===row.id),fromDetail);
  if(controls)listBox.append(controls);
  host.append(listBox);
  return host;
 }
 function show(host,resolve,detail=false){
+ const returning=!host.querySelector('.pp-order');
  const expanded=new Set([...host.querySelectorAll('.pp-order[open]')].map(e=>e.dataset.orderId));
  host.replaceChildren();
  session();
- if(!orderEditorAvailableV2())return;
+ if(!orderEditorAvailableV2()||localAccountMismatchV1())return;
  const rows=resolve();
  if(!rows.length){
   if(!detail)host.append(node('p','Sem encomendas confirmadas, em produção ou prontas para esta seleção.','pp-note'));
@@ -331,7 +481,7 @@ function show(host,resolve,detail=false){
   }
   host.append(header);
  }
- host.append(node('p','Confere os artigos e as embalagens. As marcas ficam apenas neste separador e não alteram a encomenda nem o stock.','pp-note'));
+ host.append(node('p','Confere os artigos e as embalagens. Os vistos sincronizados ficam disponíveis nos teus dispositivos sem alterar a encomenda nem o stock.','pp-note'));
  if(rows.length>1){
   const controls=outputControls(rows,resolve,false);
   if(controls)host.append(controls);
@@ -342,6 +492,7 @@ function show(host,resolve,detail=false){
   if(expanded.has(row.id)||rows.length===1)card.open=true;
   host.append(card);
  }
+ refreshPanels(host,returning||detail);
 }
 function init(){
  const root=document.getElementById('production'),pack=document.getElementById('productionPackaging');
@@ -362,7 +513,7 @@ function init(){
    const sections=[...section.parentElement.querySelectorAll(':scope > .production-section-v1729')];
    document.querySelectorAll('#aeProductionTabs button')[sections.indexOf(section)]?.click();
   }
-  render();host.focus({preventScroll:true});host.scrollIntoView({block:'start'});
+  render();refreshPanels(host,true);host.focus({preventScroll:true});host.scrollIntoView({block:'start'});
  });
  jump.id='ppOpenV1';
  root.querySelector('.prod-head-main > div:first-child')?.append(jump);
@@ -394,6 +545,10 @@ function init(){
   document.getElementById('orderDialog')?.addEventListener('close',render);
   install();
  }
+ const resume=()=>refreshPanels(document,true);
+ document.addEventListener('visibilitychange',resume);
+ window.addEventListener('online',resume);
+ window.addEventListener('pageshow',e=>{if(e.persisted)resume()});
  const gate=document.getElementById('authGateV1880');
  if(gate)new MutationObserver(()=>{session();render()}).observe(gate,{attributes:true,attributeFilter:['class']});
  render();

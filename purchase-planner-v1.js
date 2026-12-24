@@ -25,18 +25,31 @@
  }
  const pending=o=>['Confirmada','Confirmado','Em produção','Produção'].includes(o?.status);
  const eligible=o=>!!o?.id&&!o.voidedAt&&!o.deliveredAt&&o.source!=='direct_sale'&&!o.promoReconciliationPending?.newOrder;
- // A Produção inclui os sacos. Quando há encomendas sem data ou estados antigos,
- // somar diretamente as necessidades da mesma ficha, uma única vez por encomenda.
- function obligations(state,api,alerts){
+ function day(value){
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'0001-01-01')return '';
+  const d=new Date(value+'T12:00:00Z');
+  return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value?value:'';
+ }
+ const ptDate=date=>date.split('-').reverse().join('/');
+ function obligations(state,api,alerts,timeline){
   const done=api.done(),open=state.orders.filter(o=>pending(o)&&!done.has(o.id));
   const orders=open.filter(eligible);
-  const undated=orders.filter(o=>!o.delivery).length;
-  const exceptional=undated||open.length!==orders.length||orders.some(o=>o.status==='Confirmado');
-  const needs=exceptional?new Map():new Map(Object.entries(api.committed('')));
-  if(exceptional)for(const order of orders){
+  const undated=orders.filter(o=>!day(o.delivery)).length;
+  // A Produção inclui os sacos. Somar a mesma ficha uma só vez por encomenda,
+  // mantendo a distribuição por dia necessária para avaliar os prazos.
+  const needs=open.length?new Map():new Map(Object.entries(api.committed('')));
+  for(const order of orders){
+   // O calendário de Produção usa a data de entrega. A data real só existe depois do consumo.
+   const due=day(order.delivery);
    for(const [name,n] of Object.entries(api.orderNeeds(order))){
     if(!valid(n))throw Error('Quantidades por confirmar.');
-    if(n>0)needs.set(name,(needs.get(name)||0)+n);
+    if(n<=0)continue;
+    needs.set(name,(needs.get(name)||0)+n);
+    if(!timeline.has(name))timeline.set(name,new Map());
+    const days=timeline.get(name);
+    if(!days.has(due))days.set(due,{due,qty:0,ids:[]});
+    const batch=days.get(due);
+    batch.qty+=n;batch.ids.push(String(order.id));
    }
   }
   if(undated)alerts.push(undated===1?'Incluímos uma encomenda sem data de entrega.':'Incluímos '+undated+' encomendas sem data de entrega.');
@@ -44,6 +57,28 @@
   const incomplete=[...api.unresolved(orders),...api.missing(orders)];
   if(incomplete.length)alerts.push('Plano parcial. Faltam produtos ou fichas técnicas para '+unique(incomplete.map(x=>x.name)).join(', ')+'.');
   return needs;
+ }
+ // Uma entrada ainda não recebida pode evitar repetir a compra, mas só ajuda
+ // um prazo se a previsão ainda for válida e anterior ao limite da entrega.
+ function receiptPlan(physical,batches,records,today){
+  const entries=records.map(p=>{
+   const expected=day(p.expectedReceiptV1);
+   const date=expected&&expected>=day(p.date)?expected:'';
+   return {date,qty:numeric(p.qty),supplier:clean(p.supplier),late:!!date&&date<today};
+  }).sort((a,b)=>cmp(a.date||'9999-12-31',b.date||'9999-12-31'));
+  const dated=entries.filter(e=>e.date&&!e.late);
+  const risks=[];
+  let stock=physical,i=0;
+  // Sem data, reservar primeiro. No mesmo dia não inventar prioridade entre encomendas.
+  for(const batch of [...batches].sort((a,b)=>cmp(a.due,b.due))){
+   while(i<dated.length&&dated[i].date<batch.due)stock+=dated[i++].qty;
+   stock-=batch.qty;
+   if(stock>=-EPS)continue;
+   const next=dated[i]?.date;
+   risks.push({...batch,missing:Math.min(batch.qty,-stock),
+    sameDay:!!batch.due&&next===batch.due,after:!!batch.due&&!!next&&next>batch.due});
+  }
+  return {entries,risks,review:risks.length>0||entries.some(e=>!e.date||e.late)};
  }
  function history(state,api){
   const map=new Map();
@@ -54,7 +89,7 @@
   }
   return map;
  }
- function supplierData(records,stock,api){
+ function supplierData(records,stock,api,batches,today){
   // qty já está na unidade do stock. purchaseQtyEntered é a unidade do fornecedor.
   const same=p=>!p.baseUnit||p.baseUnit===stock.unit;
   const arrivals=records.filter(p=>api.status(p)==='ordered');
@@ -67,11 +102,14 @@
   const latest=received.find(p=>numeric(p.qty)>0&&numeric(p.total)>0&&Number.isFinite(numeric(p.total)/numeric(p.qty)));
   const average=numeric(stock.unitCost);
   const cost=valid(average)&&average>0?average:latest?numeric(latest.total)/numeric(latest.qty):null;
-  return {incoming,supplier,previous:!!supplier&&!preferred,cost,fromHistory:cost!=null&&!(valid(average)&&average>0)};
+  const plan=incoming||batches.size?receiptPlan(numeric(stock.qty),batches.values(),arrivals,today):null;
+  const schedule=incoming||plan?.review?plan:null;
+  return {incoming,schedule,supplier,previous:!!supplier&&!preferred,cost,fromHistory:cost!=null&&!(valid(average)&&average>0)};
  }
  function snapshot(state,api){
   if(!Array.isArray(state?.stock)||!Array.isArray(state?.orders)||!Array.isArray(state?.purchases))throw Error('Dados incompletos.');
-  const alerts=[],needs=obligations(state,api,alerts);
+  const timeline=new Map(),alerts=[],needs=obligations(state,api,alerts,timeline);
+  const today=day(api.today?.())||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon'}).format(new Date());
   const purchases=history(state,api),rows=[],counts=new Map(),names=new Set();
   for(const s of state.stock){
    const name=clean(s?.name),key=name.toLocaleLowerCase('pt-PT');
@@ -92,7 +130,7 @@
      (s.target!=null&&s.target!==''&&!valid(numeric(s.target)))||!valid(held)){
     alerts.push('Confirma a quantidade, a unidade e o objetivo de '+name+'. Artigo excluído da estimativa.');continue;
    }
-   const meta=supplierData(purchases.get(name)||[],s,api);
+   const meta=supplierData(purchases.get(name)||[],s,api,timeline.get(name)||new Map(),today);
    if(meta.incoming==null){
     alerts.push('Revê a quantidade ou a unidade a receber de '+name+'. Artigo excluído para evitar uma compra repetida.');continue;
    }
@@ -110,7 +148,7 @@
   const waiting=includeIncoming&&row.incoming>0&&(shortNow||row.free<=row.min+EPS)&&!suggested;
   const undefinedGoal=!row.target&&projected<=EPS;
   const kind=need?'short':waiting?'wait':suggested?'low':undefinedGoal?'check':'ok';
-  return {...row,suggested,projected,need,kind,undefinedGoal};
+  return {...row,suggested,projected,need,kind,undefinedGoal,includeIncoming};
  }
  function estimate(row,amount=row.suggested){
   const expense=amount==null?null:!amount?0:row.cost==null?null:Math.round((row.cost*amount+Number.EPSILON)*100);
@@ -130,7 +168,8 @@
   for(const r of rows){
    if(supplier&&supplier!==r.supplier||supplier===null&&r.supplier)continue;
    if(query&&!norm(r.name+' '+r.supplier).includes(query))continue;
-   if(view==='plan'&&r.kind==='ok'||view==='short'&&r.short<=EPS||view==='incoming'&&r.incoming<=0)continue;
+   if(view==='plan'&&r.kind==='ok'&&!r.schedule?.review||view==='short'&&r.short<=EPS||
+      view==='incoming'&&r.incoming<=0||view==='deadline'&&!r.schedule?.review)continue;
    if(!result.has(r.supplier))result.set(r.supplier,[]);
    result.get(r.supplier).push(r);
   }
@@ -185,7 +224,7 @@
  }
  function current(){
   const data=snapshot(db,{
-   done:orderAlreadyProducedIds,
+   done:orderAlreadyProducedIds,today:typeof productionLisbonTodayV1==='function'?productionLisbonTodayV1:null,
    committed:productionCommittedNeedsV136,orderNeeds:productionOrderNeedsV12632,
    missing:productionMissingRecipesV1757,unresolved:productionUnresolvedLinesV148,
    voided:purchaseIsTestVoidedV1770,status:purchaseStatusV135,target:stockTargetValueV135
@@ -207,11 +246,29 @@
    (result.unpriced?' · Sem custo confirmado em '+result.unpriced:'')+
    (result.invalid?' · Quantidades inválidas em '+result.invalid:'');
  }
+ function receiptNotes(row){
+  const {entries,risks}=row.schedule,notes=el('div','rp-receipts');
+  for(const entry of entries){
+   const text=!entry.date?'Sem previsão de receção':(entry.late?'Em atraso desde ':'Receção prevista a ')+ptDate(entry.date);
+   notes.append(el('small',!entry.date||entry.late?'rp-warning':'',text+' · '+q(entry.qty,row.unit)+(entry.supplier?' · '+entry.supplier:'')));
+  }
+  if(risks.length){
+   const lines=risks.map(r=>{
+    const when=r.due?'Entrega até '+ptDate(r.due):'Sem data de entrega';
+    const reason=r.sameDay?' A receção está prevista para o próprio dia.':r.after?' A próxima receção está prevista para depois da entrega.':'';
+    return when+' · '+r.ids.join(', ')+' · Falta por garantir '+q(r.missing,row.unit)+'.'+reason;
+   });
+   const detail=listNotes(lines,'Prazos em risco');
+   detail.open=true;
+   notes.append(detail,el('small','rp-warning',entries.length?'Confirma a chegada com o fornecedor antes de repetir a compra.':'Sem compras a receber para este artigo.'));
+  }
+  return notes;
+ }
  function material(row,edits,update){
   const line=el('article','rp-item'),main=el('div','rp-info');
-  const label={short:'Falta para produzir',low:'Reposição',wait:'Aguardar receção',check:'Sem objetivo',ok:'Coberto'}[row.kind];
+  const label=row.schedule?.review&&row.incoming?'Confirmar prazo':{short:'Falta para produzir',low:'Reposição',wait:'Aguardar receção',check:'Sem objetivo',ok:'Coberto'}[row.kind];
   const heading=el('div','rp-heading');
-  heading.append(el('strong','',row.name),el('span','rp-state rp-'+row.kind,label));
+  heading.append(el('strong','',row.name),el('span','rp-state rp-'+(row.schedule?.review?'short':row.kind),label));
   const balances=el('div','rp-balances');
   for(const [caption,n] of [['Em stock',row.physical],['Comprometido',row.held],['Livre hoje',row.free],['A receber',row.incoming]]){
    const b=el('span','',caption);b.append(el('b','',q(n,row.unit)));balances.append(b);
@@ -219,8 +276,8 @@
   main.append(heading,balances,el('small','','Mínimo '+q(row.min,row.unit)+' · Objetivo '+
     (row.target?q(row.target,row.unit)+(row.automatic?' (2 × mínimo)':''):'por definir')+
     (row.previous?' · Último fornecedor registado':'')));
-  if(row.short>EPS)main.append(el('small','rp-warning','Faltam hoje '+q(row.short,row.unit)+' para produzir.'+
-    (row.incoming?' Confirma a chegada das compras antes da produção.':'')));
+  if(row.short>EPS)main.append(el('small','rp-warning','Faltam hoje '+q(row.short,row.unit)+' para produzir.'));
+  if(row.schedule)main.append(receiptNotes(row));
   const sim=el('div','rp-edit'),labelQty=el('label','','Simular ('+(row.unit==='un'?'un.':row.unit)+')');
   const field=el('input');field.type='text';field.inputMode=row.unit==='un'?'numeric':'decimal';field.maxLength=14;
   field.setAttribute('aria-label','Quantidade a simular de '+row.name+' em '+row.unit);
@@ -228,7 +285,7 @@
   labelQty.append(field);
   const expense=el('strong','rp-cost'),note=el('small','rp-after');
   const detail=el('small','',row.cost==null?'Custo por confirmar':unitCost(row.cost,row.unit)+(row.fromHistory?' · última compra':' · custo médio'));
-  sim.append(labelQty,expense,el('small','','Sugestão '+q(row.suggested,row.unit)),detail,note);
+  sim.append(labelQty,expense,el('small','',(!row.includeIncoming&&row.incoming?'Simulação sem entradas ':'Sugestão ')+q(row.suggested,row.unit)),detail,note);
   function reflect(){
    const value=estimate(row,parseAmount(field.value,row.unit));
    Object.assign(row,value);
@@ -236,7 +293,8 @@
    field.setAttribute('aria-invalid',String(invalid));
    expense.textContent=invalid?'—':price(value.expense);
    note.textContent=invalid?(row.unit==='un'?'Indica unidades inteiras.':'Indica até três casas decimais.'):
-    value.after < -EPS?'Ainda faltam '+q(-value.after,row.unit):'Saldo livre previsto '+q(Math.max(0,value.after),row.unit);
+    value.after < -EPS?'Ainda faltam '+q(-value.after,row.unit):
+     (row.includeIncoming&&row.incoming?'Saldo após todas as receções ':'Saldo livre previsto ')+q(Math.max(0,value.after),row.unit);
    note.classList.toggle('rp-warning',invalid||value.after < -EPS);
   }
   field.addEventListener('input',()=>{edits.set(row.name,field.value);reflect();update()});
@@ -248,7 +306,7 @@
   const query=el('label','','Pesquisar');query.append(search);
   const names=unique(data.rows.map(row=>row.supplier)).sort(cmp);
   const supplier=choice('Fornecedor',[['','Todos'],...names.map((name,i)=>[String(i),name||'Sem fornecedor'])]);
-  const view=choice('Mostrar',[['plan','A repor e a rever'],['short','Faltas atuais'],['incoming','A receber'],['all','Todos os materiais']]);
+  const view=choice('Mostrar',[['plan','A repor e a rever'],['short','Faltas atuais'],['incoming','A receber'],['deadline','Prazos a confirmar'],['all','Todos os materiais']]);
   const mode=choice('Calcular para',[['minimum','Produção e mínimos'],['orders','Só produção'],['target','Stock ideal de todos']]);
   const check=el('input');check.type='checkbox';check.checked=true;
   const incoming=el('label','rp-check');incoming.append(check,document.createTextNode('Descontar as compras a receber'));
@@ -257,6 +315,8 @@
   const result=el('div','rp-results'),hint=el('small','rp-hint');
   controls.append(query,supplier.label,view.label,mode.label,incoming,reset);
   host.append(controls,hint,total,result);
+  if(data.rows.some(row=>row.schedule))hint.before(el('p','rp-rule',
+   'A data de entrega serve de limite para planear a produção. Só contam as receções previstas antes desse dia e sem atraso. O cálculo dá prioridade às encomendas sem data.'));
   if(data.fragrances.length){
    const notes=listNotes(data.fragrances,'Fragrâncias a rever na Biblioteca');
    notes.querySelector('summary').after(el('p','','Todos os aromas, sem aplicar os filtros da lista. As doses por aroma ficam fora do total para evitar contar novamente a fragrância da ficha técnica.'));
@@ -267,7 +327,7 @@
    hint.textContent=({minimum:'Ao atingir o mínimo, repõe até ao objetivo. Sem objetivo definido, usa o dobro do mínimo, como em Stock.',
     orders:'Cobre apenas as quantidades em falta para as encomendas em aberto.',
     target:'Completa todos os objetivos, mesmo acima do mínimo.'})[rule]+
-    (check.checked?' As entradas previstas reduzem a sugestão, mas ainda não estão disponíveis.':' As entradas previstas ficam de fora da simulação.');
+    (check.checked?' Para evitar compras repetidas, a sugestão desconta tudo o que já está encomendado, mesmo sem prazo confirmado.':' Simulação sem entradas. Confirma o que já encomendaste antes de voltar a comprar.');
    const name=supplier.select.value===''?'':names[Number(supplier.select.value)]||null;
    const grouped=groups(data.rows.map(row=>suggest(row,check.checked,rule)),search.value,name,view.select.value);
    const visible=grouped.flatMap(g=>g[1]);

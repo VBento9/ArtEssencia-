@@ -131,3 +131,63 @@ test('Aviso de fragrâncias em ml usa doses e movimentos da biblioteca, separado
  assert.deepEqual(run(),before);
  assert.match(fragrances(db,{fragranceCommitments:()=>null})[0],/Confirma as doses/);
 });
+test('Prazo de cada encomenda, entradas parciais e compras tardias sem repetir o que está a caminho',()=>{
+ const {db,order,deps,run}=fixture();
+ deps.today=()=>'2090-04-20';
+ db.orders.push({...order,id:'ENS-2',delivery:'2090-05-07'});
+ db.orders.reverse();
+ db.purchases.push({item:'Cera',status:'ordered',qty:550,expectedReceiptV1:'2090-05-04'},
+  {item:'Cera',status:'ordered',qty:50,expectedReceiptV1:'2090-04-28'});
+ const before=JSON.stringify(db),wax=run().rows[0],plan=suggest(wax);
+ assert.equal(wax.held,600);assert.equal(wax.free,0);assert.equal(wax.incoming,600);
+ assert.deepEqual(wax.schedule.risks,[{due:'2090-05-01',qty:300,ids:['ENS-1'],missing:50,sameDay:false,after:true}]);
+ assert.equal(plan.suggested,0);assert.equal(suggest(wax,true,'orders').suggested,0);
+ assert.equal(groups([plan],'','','deadline').length,1);
+ assert.equal(JSON.stringify(db),before);
+});
+test('Receção no próprio dia, em atraso ou sem previsão exige confirmação. A sugestão só cobre o défice adicional',()=>{
+ const {db,deps,run}=fixture();
+ deps.today=()=>'2090-04-20';
+ const receipt={item:'Cera',status:'ordered',qty:40,date:'2090-04-01',expectedReceiptV1:'2090-05-01'};
+ db.purchases.push(receipt,{item:'Cera',status:'ordered',qty:10,expectedReceiptV1:'2090-04-19'},
+  {item:'Cera',status:'ordered',qty:10},{item:'Cera',status:'ordered',qty:5,expectedReceiptV1:'2090-02-31'});
+ const wax=run().rows[0],{entries,risks}=wax.schedule;
+ assert.equal(risks[0].sameDay,true);assert.equal(risks[0].missing,100);
+ assert.equal(entries.filter(x=>x.late).length,1);assert.equal(entries.filter(x=>!x.date).length,2);
+ assert.equal(suggest(wax,true,'orders').suggested,35);
+ receipt.expectedReceiptV1='2090-04-20';
+ assert.equal(run().rows[0].schedule.risks[0].missing,60);
+ receipt.expectedReceiptV1='2090-03-20';
+ assert.equal(run().rows[0].schedule.risks[0].missing,100);
+});
+test('O prazo usa o saldo acumulado, preserva a reserva sem data e não prioriza encomendas do mesmo dia',()=>{
+ const {db,order,deps,run}=fixture();
+ deps.today=()=>'2090-04-20';
+ db.orders.push({...order,id:'ENS-2'},{...order,id:'ENS-3',delivery:''});
+ db.purchases.push({item:'Cera',qty:650,status:'ordered',expectedReceiptV1:'2090-04-21'});
+ const wax=run().rows[0];
+ assert.deepEqual(wax.schedule.risks.map(r=>[r.ids,r.missing]),[[['ENS-3'],100],[['ENS-1','ENS-2'],50]]);
+ assert.equal(suggest(wax,true,'orders').suggested,50);
+ db.orders.pop();
+ const covered=run().rows[0];
+ assert.equal(covered.schedule.review,false);assert.equal(covered.schedule.risks.length,0);
+ assert.equal(groups([suggest(covered)],'','','deadline').length,0);
+});
+test('Compras sem prazo aparecem quando o stock cobre a produção. Receções concluídas e anuladas saem do aviso',()=>{
+ const {db,run}=fixture();
+ db.purchases.push({item:'Caixa',qty:12,status:'ordered'});
+ const row=suggest(run().rows[2]);
+ assert.equal(row.schedule.review,true);assert.equal(row.schedule.risks.length,0);
+ assert.equal(groups([row]).length,1);assert.equal(row.suggested,0);
+ db.purchases[0].status='received';assert.equal(run().rows[2].schedule,null);
+ db.purchases[0].status='ordered';db.purchases[0].testVoidedV1770=true;
+ assert.equal(run().rows[2].schedule,null);
+});
+test('Sem compra em trânsito continua a ser possível identificar o primeiro prazo em risco',()=>{
+ const {run}=fixture(),wax=run().rows[0];
+ assert.equal(wax.schedule.entries.length,0);
+ assert.equal(wax.schedule.risks[0].due,'2090-05-01');
+ assert.deepEqual(wax.schedule.risks[0].ids,['ENS-1']);
+ assert.equal(wax.schedule.risks[0].missing,100);
+ assert.equal(suggest(wax,true,'orders').suggested,100);
+});
