@@ -1,0 +1,36 @@
+/* A lista é complementar ao resumo e pertence ao separador Embalagens já existente. */
+#ppOpenV1{margin-top:8px;min-height:44px;white-space:normal}
+.pp-view{container-type:inline-size;min-width:0;color:#433528;line-height:1.45;overflow-wrap:anywhere;scroll-margin-top:85px}
+.pp-view *{box-sizing:border-box;min-width:0}
+#preparationPackV1{margin-top:20px;padding-top:14px;border-top:1px solid var(--line,#ded2c1)}
+.pp-view h3{margin:0 0 12px;font:700 19px/1.35 Georgia,serif}
+.pp-view .pp-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.pp-summary div{display:grid;gap:2px;align-content:start;background:#f7f2e9;border-radius:10px;padding:10px 12px}
+.pp-summary strong{font-size:21px;font-variant-numeric:tabular-nums}
+.pp-summary span,.pp-view small,.pp-view .pp-note{display:block;color:#675643;font-size:13px;line-height:1.45}
+.pp-view .pp-note{margin:8px 0}
+.pp-view .pp-note:empty{display:none}
+.pp-view .pp-alert{margin:8px 0;padding:9px 12px;background:#fff2d6;color:#713d0c;font-size:14px;border-left:3px solid #ad6d23}
+.pp-view .pp-order{border:1px solid var(--line,#ded2c1);border-radius:12px;margin:12px 0;background:#fff}
+.pp-view .pp-order>summary{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:48px;padding:12px;flex-wrap:wrap;font-size:14px}
+.pp-view .pp-order>summary::-webkit-details-marker{display:none}
+.pp-view .pp-order>summary::before{content:'+';color:#795534;font-size:20px}
+.pp-view .pp-order[open]>summary::before{content:'−'}
+.pp-view .pp-order-title{flex:1 1 124px}
+.pp-view .pp-progress{color:#695441;background:#f6eee4;border-radius:8px;padding:4px 8px;font-size:13px}
+.pp-view .pp-progress.pp-done{color:#24513f;background:#e5f2e9}
+.pp-view .pp-rows{padding:0 12px 10px}
+.pp-view label.pp-line{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:10px;min-height:48px;font-size:14px;margin:0;padding:9px 0;cursor:pointer;border-top:1px solid #efe8dc}
+.pp-view .pp-line input[type=checkbox]{width:21px;height:21px;min-height:0;margin:0;padding:0;accent-color:#38624b}
+.pp-view .pp-line strong{display:block;color:#45362a}
+.pp-view .pp-line span>span{display:block;font-weight:400;color:#5e5147}
+.pp-view .pp-line input:checked+span strong{color:#2c6548}
+.pp-view .pp-output{background:#f9f6f1;border-radius:10px;padding:10px;margin-top:8px}
+.pp-view .pp-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end;gap:8px}
+.pp-view .pp-actions label{display:grid;gap:4px;font-size:13px;margin:0}
+.pp-view .pp-actions :is(.btn,select){width:100%;margin:0;min-height:44px;white-space:normal;font-size:13px;padding:8px;line-height:1.35}
+.pp-view .pp-actions button{background:#fff;border:1px solid #beac95;color:#4b3825}
+.pp-view .pp-actions button[data-pp-pdf=wicks]{background:#59402a;color:#fff;border:1px solid #59402a}
+.pp-view .pp-actions button:disabled{opacity:.6}
+.pp-view :focus-visible,#ppOpenV1:focus-visible{outline:2px solid #735438;outline-offset:3px}
+@container(max-width:520px){.pp-view .pp-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}

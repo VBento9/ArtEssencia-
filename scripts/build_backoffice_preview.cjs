@@ -4,6 +4,13 @@ const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const extrasPreview = ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('O ensaio das embalagens exige um ambiente de pré-visualização.');
+// Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
+if (extrasPreview && process.env.VERCEL==='1') {
+  const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack'];
+  require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',
+    ...tests.flatMap(test=>['tests/'+test+'.test.cjs','tests/'+test+'-ui.test.cjs'])],
+    {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
+}
 
 // Shared by the protected preview and its build. No login, session cookies or order data.
 async function checkQuoteAccess({url,key}) {
@@ -112,6 +119,7 @@ if (process.env.VERCEL_ENV === 'preview') {
         Object.defineProperty(navigator,'share',{value:undefined});
         for(const name of ['click','auxclick']) document.addEventListener(name,e=>{
           const a=e.target.closest?.('a[href]');
+          if(a && a.href.startsWith('blob:'+location.origin+'/') && /^ArtEssencia_(Preparacao|Pavio)_[a-zA-Z0-9_-]+[.]pdf$/.test(a.download))return;
           if(a && !a.href.startsWith(location.origin+'/')){e.preventDefault();e.stopImmediatePropagation()}
         },true);
       </script>`);

@@ -1,0 +1,402 @@
+/* Preparação no Backoffice. Consulta as encomendas, sem escrever no estado operacional. */
+(function(){
+'use strict';
+const list=x=>Array.isArray(x)?x:[];
+const clean=x=>typeof x==='string'?x.trim().replace(/\s+/gu,' '):'';
+const key=x=>clean(x).normalize('NFC').toLocaleLowerCase('pt-PT');
+const units=n=>Number.isSafeInteger(Number(n))&&Number(n)>0?Number(n):0;
+const dateText=d=>/^\d{4}-\d{2}-\d{2}$/.test(d)?d.split('-').reverse().join('/'):'Sem data';
+const count=(n,one,many)=>n+' '+(n===1?one:many);
+const sum=rows=>rows.reduce((n,r)=>n+r.qty,0);
+const formats={'50':[50,20],'52':[52,21]};
+const active=o=>!!o?.id&&!o.voidedAt&&!o.deliveredAt&&!o.promoReconciliationPending?.newOrder&&
+ o.source!=='direct_sale'&&['Confirmada','Confirmado','Em produção','Produção','Pronta'].includes(o.status);
+
+// O registo por dose preserva a divisão da linha. Nunca replicar cada aroma pela quantidade total.
+function fragrances(line,qty){
+ const saved=line.fragranceSelectionV1,chosen=clean(line.directSaleOptionsV19158?.fragrance)||clean(line.fragrance);
+ const valid=s=>s&&!/^(?:por definir|a confirmar|por confirmar|sem fragrância|não indicad[ao]|—|-)$/iu.test(s);
+ if(saved!=null&&!Array.isArray(saved))return [];
+ if(list(saved).length){
+  const groups=saved.map(x=>({name:clean(x?.name),qty:units(x?.qty)}));
+  if(groups.some(g=>!valid(g.name)||!g.qty)||sum(groups)!==qty)return [];
+  if(chosen&&!groups.some(g=>key(g.name)===key(chosen))&&key(groups.map(g=>g.name).join(' / '))!==key(chosen))return [];
+  return groups;
+ }
+ return valid(chosen)&&!chosen.includes(' / ')?[{name:chosen,qty}]:[];
+}
+function prepareOrder(o,api){
+ if(!active(o))return null;
+ const ready=o.status==='Pronta'||api.done.has(o.id);
+ const products=[],packs=[],warnings=[],labels=[],wicks=[],materials=new Map();
+ const warning=s=>warnings.push(s);
+ const add=(name,qty,kind,detail='')=>{
+  if(!clean(name)||!units(qty))return warning('Confirma a quantidade e a descrição da embalagem ou do extra.');
+  packs.push({kind,name:clean(name),qty:units(qty),detail});
+ };
+ list(o.items).forEach((line,i)=>{
+  if(!line)return;
+  const qty=units(line.qty),name=clean(line.name)||clean(line.code);
+  if(line.type==='quote_extra'){add(name,qty,'Extra do orçamento');return}
+  if(api.ignored(line))return;
+  if(!name||!qty){warning('Revê a identificação e a quantidade do artigo '+(i+1)+'.');return}
+  const p=api.product(line),code=clean(line.code)||clean(p?.code);
+  const known=!!p&&(!code||p.code===code),snapshot=api.snapshot(o,line,i);
+  const make=known&&(snapshot?.manufactured??api.manufactured(p));
+  const groups=fragrances(line,qty);
+  const detail=api.instructions(line).map(clean).filter(Boolean);
+  if(groups.length>1)detail.push(groups.map(g=>g.qty+' × '+g.name).join(' · '));
+  const stage=ready?'Embalar':!known?'Rever ficha':make?'Produzir':'Separar';
+  products.push({qty,name,code,stage,detail:detail.join(' · '),gift:!!line.promoGiftCode});
+  if(!known)warning(name+' · Confirma a ficha de produto.');
+  // Uma unidade de venda = uma etiqueta interna, mesmo num conjunto.
+  for(const g of groups.length?groups:[{name:'',qty}])labels.push({qty:g.qty,name,code,aroma:g.name});
+  if(known&&api.candle(p)){
+   if(!groups.length)warning(name+' · Confirma as fragrâncias e quantidades antes de imprimir etiquetas de pavio.');
+   for(const g of groups)wicks.push({name:g.name,qty:g.qty});
+  }
+  if(!known||!make)return;
+  const recipe=api.recipe(o,line,i);
+  if(!recipe.length&&!ready)warning(name+' · Falta a ficha técnica.');
+  for(const row of recipe){
+   const item=clean(row?.item),n=Number(row?.qty)*qty;
+   if(!item||!Number.isFinite(n)||n<=0)continue;
+   const unit=clean(list(snapshot?.materials).find(x=>x.item===item)?.unit)||clean(api.unit(item));
+   // Incluir os acessórios da ficha, mesmo quando não há ligação a um extra do Catálogo.
+   if(!/^(?:un|uni|unidade|unidades|pc|peça)s?$/iu.test(unit)&&
+      !/\b(?:caixas?|sacos?|fitas?|etiquetas?|laços?|embalag(?:em|ens)|papel|cordão|bocais?|cartão|cartões|queimador(?:es)?)\b/iu.test(item))continue;
+   const id=JSON.stringify([item,unit]);
+   const prev=materials.get(id);
+   materials.set(id,{name:item,qty:(prev?.qty||0)+n,unit,kind:'Ficha técnica'});
+  }
+ });
+ if(!products.length)warning('Sem artigos de produção identificados. Revê a encomenda.');
+ const extras=o.catalogExtrasV1,boxes=list(o.thematicBoxes);
+ for(const box of boxes){
+  const text=api.themes(box).join(' · ');
+  add(clean(box?.box)||clean(box?.name)||'Conjunto temático',1,'Conjunto',text);
+ }
+ if(!boxes.length&&o.box&&!api.replaces(o))add(o.box,api.boxes(o),'Embalagem da encomenda');
+ if(extras?.bag_choice?.mode==='review')warning('Saco conjunto por avaliar. Confirma a embalagem acordada. Sem saco cobrado ou reservado.');
+ const choice=extras?.bag_choice,mode=choice?.mode;
+ const bags=list(extras?.items).filter(x=>x?.bag_size);
+ const bagQty=bags.reduce((n,x)=>n+units(x.qty),0);
+ if((mode==='joint'&&bagQty!==1)||(mode==='individual'&&bagQty!==sum(products.filter(x=>!x.gift))))
+  warning('Confirma a seleção de sacos na encomenda.');
+ for(const item of list(extras?.items)){
+  const bag=!!item?.bag_size;
+  const details=[bag?clean(choice?.style):'',bag?'Tamanho '+clean(item.bag_size):'',item?.replaces_box?'Substitui a embalagem da encomenda':''].filter(Boolean);
+  add(item?.name,item?.qty,bag?(mode==='joint'?'Saco conjunto':'Saco individual'):'Extra',details.join(' · '));
+ }
+ if(o.promoCustomBenefit){
+  const gift=o.promoCustomBenefit;
+  add(gift.label||'Oferta',1,'Oferta',gift.status==='prepared'?'Preparada':'Por preparar');
+ }
+ const standard=!api.replaces(o)?clean(extras?.standard?.name):'';
+ return {id:String(o.id),date:clean(o.delivery),time:clean(o.deliveryTime),status:o.status,ready,products,packs,
+  materials:[...materials.values()],standard,warnings,labels,wicks,notes:clean(o.notes)};
+}
+function prepare(orders,api){
+ return list(orders).map(o=>prepareOrder(o,api)).filter(Boolean);
+}
+function totals(rows){
+ const products=rows.flatMap(r=>r.products);
+ return {orders:rows.length,make:sum(products.filter(x=>x.stage==='Produzir')),pick:sum(products.filter(x=>x.stage==='Separar')),
+  pack:sum(products.filter(x=>x.stage==='Embalar')),labels:sum(rows.flatMap(r=>r.labels)),wicks:sum(rows.flatMap(r=>r.wicks))};
+}
+function* pages(rows,kind){
+ let page=[];
+ for(const order of rows){
+  const total=sum(order[kind]);
+  let number=0;
+  for(const g of order[kind])for(let i=0;i<g.qty;i++){
+   page.push({...g,id:order.id,date:order.date,number:++number,total});
+   if(page.length===24){yield page;page=[]}
+  }
+ }
+ if(page.length)yield page;
+}
+function checklist(row){
+ const lines=[];
+ for(const product of row.products)lines.push({
+  title:product.qty+' × '+product.name,kind:product.stage,
+  detail:[product.code,product.gift?'Oferta':'',product.detail].filter(Boolean).join(' · ')});
+ for(const pack of [...row.packs,...row.materials]){
+  const quantity=pack.qty.toLocaleString('pt-PT',{maximumFractionDigits:4});
+  lines.push({kind:pack.kind,title:quantity+(pack.unit?' '+pack.unit+' · ':' × ')+pack.name,detail:pack.detail||''});
+ }
+ return lines;
+}
+
+// O gerador do Backoffice produz A4 a cerca de 300 dpi em coordenadas 1240 × 1754.
+function labelPage(ctx,items,kind,format,page){
+ const [w,h]=formats[format]||formats['50'];
+ const wick=kind==='wicks';
+ const mmX=1240/210,mmY=1754/297;
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,1240,1754);
+ const write=(text,x,y,size,weight='normal',align='left',color='#443326')=>{
+  ctx.fillStyle=color;ctx.font=weight+' '+size+'px Arial';ctx.textAlign=align;ctx.fillText(text,x,y);
+ };
+ write(wick?'Etiquetas de pavio':'Etiquetas de preparação',80,67,31,'bold');
+ write('ArtEssencia  ·  A4  ·  '+w+' × '+h+' mm  ·  '+items.length+' / 24  ·  '+page,1160,66,19,'normal','right');
+ function fit(value,x,y,width,base,min,lines){
+  for(let size=base;size>=min;size--){
+   ctx.font='bold '+size+'px Arial';
+   const measure=s=>ctx.measureText(s).width;
+   if(measure(value)<=width){write(value,x,y,size,'bold','center');return}
+   if(lines===2){
+    let best;
+    for(let i=1;i<value.length;i++)if(value[i]===' '){
+     const a=value.slice(0,i),b=value.slice(i+1),max=Math.max(measure(a),measure(b));
+     if(max<=width&&(!best||max<best.max))best={a,b,max};
+    }
+    if(best){write(best.a,x,y-size*.56,size,'bold','center');write(best.b,x,y+size*.56,size,'bold','center');return}
+   }
+  }
+  throw Error('Um texto é demasiado comprido para a etiqueta. Revê a referência ou a fragrância da encomenda '+items[0].id+'.');
+ }
+ items.forEach((g,i)=>{
+  const left=(105+(i%3-1)*62-w/2)*mmX,top=(24+Math.floor(i/3)*30)*mmY;
+  const width=w*mmX,height=h*mmY;
+  ctx.strokeStyle='#a49380';ctx.lineWidth=.85;ctx.strokeRect(left,top,width,height);
+  if(wick){
+   const cx=left+5.4*mmX,cy=top+height*.43;
+   ctx.beginPath();ctx.arc(cx,cy,1.5*mmX,0,2*Math.PI);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(left,cy);ctx.lineTo(cx-1.5*mmX,cy);ctx.stroke();
+   fit(g.name,left+width*.57,top+height*.32,width*.8,20,13,2);
+   write('FRAGRÂNCIA',left+width*.57,top+height*.59,12,'normal','center');
+   write('RETIRAR ANTES DE ACENDER',left+width/2,top+height*.86,14,'bold','center');
+  }else{
+   const center=left+width/2;
+   fit(g.id+' · '+g.number+'/'+g.total,center,top+height*.2,width-20,17,12,1);
+   fit(g.name.length>43&&g.code?g.code:g.name,center,top+height*.49,width-20,18,12,2);
+   fit(g.aroma||dateText(g.date),center,top+height*.84,width-18,15,12,2);
+  }
+ });
+ write('A4 a 100%  ·  Imprimir em tamanho real, sem ajustar à página.',80,1583,20,'bold');
+ if(wick){
+  write('Recorta o contorno, fura o círculo de 3 mm e abre o rasgo à esquerda.',80,1625,18);
+  write('Coloca apenas na vela fria e apagada, sem cola. Retira a etiqueta antes de acender.',80,1656,18);
+  write('Esta etiqueta não substitui a rotulagem obrigatória da vela.',80,1687,18);
+ }else write('Uso interno do atelier. Não substitui a rotulagem dos produtos.',80,1624,18);
+}
+async function labelsPdf(rows,kind,format,check){
+ const count=totals(rows)[kind];
+ if(!count)throw Error('Sem etiquetas para imprimir.');
+ if(count>2400)throw Error('Mais de 100 folhas. Gera as etiquetas por encomenda.');
+ const blobs=[];
+ for(const page of pages(rows,kind)){
+  check();
+  const canvas=createCatalogPrintCanvas();
+  try{
+   labelPage(canvas.getContext('2d'),page,kind,format,blobs.length+1);
+   blobs.push(await new Promise((ok,fail)=>canvas.toBlob(blob=>blob?ok(blob):fail(Error('Não foi possível gerar a página.')),'image/jpeg',.98)));
+  }finally{canvas.width=0;canvas.height=0}
+ }
+ const pdf=await jpegBlobsToPDF(blobs,2480,3508);
+ check();return pdf;
+}
+if(typeof module!=='undefined'&&module.exports){
+ module.exports={active,fragrances,prepareOrder,prepare,totals,pages,checklist,labelPage,labelsPdf};
+ return;
+}
+function model(orders){
+ const api={done:orderAlreadyProducedIds(),ignored:productionLineIgnoredV148,product:productionProductForLineV130,
+  snapshot:orderSnapshotLineV1757,manufactured:productManufacturedV130,recipe:productionRecipeForOrderLineV1757,
+  unit:name=>stockByName(name)?.unit,instructions:directOrderLineInstructionsV19158,
+  replaces:catalogReplacesBoxV1,boxes:productionOrderBoxesV12653,
+  themes:box=>productionOrderPersonalizationV12653({items:[],thematicBoxes:[box]}),
+  candle:p=>['wax_mold','wax_container'].includes(p.productionType||inferredProductionTypeV130LegacyV1863(p))||
+   (!p.productionType&&isCandleProductV1853(p))};
+ return prepare(orders,api);
+}
+function dayOrders(){
+ const date=document.getElementById('prodDate').value||todayISO();
+ const orders=productionDayOrdersV12653(date);
+ const context=document.getElementById('orderProductionContextV1915');
+ if(!context||context.hidden)return orders;
+ const origin=productionListOriginV1915;
+ if(!origin?.id)return [];
+ const same=orders.filter(o=>String(o.id)===origin.id&&(!origin.rid||origin.rid===o._rid));
+ return same.length===1?same:[];
+}
+const node=(tag,text,cls)=>{
+ const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;
+};
+const button=(text,action)=>{
+ const b=node('button',text,'btn');b.type='button';b.addEventListener('click',action);return b;
+};
+const marks=new Map();
+let lastOwner,format='50';
+function session(){
+ const owner=cloudUser?.id||null;
+ if(owner!==lastOwner||!orderEditorAvailableV2()){marks.clear();lastOwner=owner}
+ return owner;
+}
+function outputControls(rows,resolve,fromDetail){
+ const area=node('div','','pp-output'),controls=node('div','','pp-actions');
+ const formatLabel=node('label','Formato A4'),select=node('select');
+ for(const [w,h] of Object.values(formats))select.add(new Option(w+' × '+h+' mm',String(w)));
+ select.value=format;select.addEventListener('change',()=>{format=select.value});
+ formatLabel.append(select);controls.append(formatLabel);
+ const values=totals(rows),owner=session(),saved=JSON.stringify(rows);
+ const status=node('small','','pp-note');status.setAttribute('role','status');
+ const check=()=>{
+  if(!area.isConnected||owner!==session()||!orderEditorAvailableV2()||localAccountMismatchV1()||
+   (fromDetail&&!document.getElementById('orderDialog')?.aeOrderEditor?.valid(rows[0].id)))
+    throw Error('A sessão mudou. Abre novamente a lista.');
+  if(fromDetail&&(orderDraftV2().length||window.hasPriceDraftV2?.()||window.hasAddDraftV2?.()))
+   throw Error('Guarda primeiro as alterações da encomenda.');
+  if(JSON.stringify(resolve())!==saved)throw Error('A encomenda mudou. Atualiza a lista antes de imprimir.');
+ };
+ function addPdf(kind,title){
+  const n=values[kind];
+  if(!n)return;
+  const b=button(title+' · '+n,async()=>{
+   const selected=select.value;
+   try{
+    check();
+    const prefix=kind==='wicks'?'Pavio':'Preparacao';
+    const file=rows.length===1?rows[0].id:rows[0].date;
+    const filename='ArtEssencia_'+prefix+'_'+file.replace(/[^A-Za-z0-9_-]/g,'_')+'.pdf';
+    controls.querySelectorAll('button,select').forEach(el=>{el.disabled=true});
+    status.textContent='A gerar '+count(Math.ceil(n/24),'folha','folhas')+'…';
+    const pdf=await labelsPdf(rows,kind,selected,check);
+    check();downloadBlob(pdf,filename);
+    status.textContent='PDF preparado. Imprime em A4 a 100%, sem ajustar à página.';
+   }catch(error){status.textContent=error.message||'Não foi possível gerar as etiquetas.'}
+   finally{controls.querySelectorAll('button,select').forEach(el=>{el.disabled=false})}
+  });
+  b.dataset.ppPdf=kind;
+  b.setAttribute('aria-label',title+' · '+count(n,'etiqueta','etiquetas')+' · '+(rows.length===1?rows[0].id:'Seleção do dia'));
+  controls.append(b);
+ }
+ addPdf('labels','PDF de preparação');addPdf('wicks','PDF de pavio');
+ if(!values.labels)return null;
+ area.append(controls,node('small','Uma etiqueta interna por unidade. No PDF de pavio só entram as velas com fragrância identificada. Até 24 etiquetas por folha.','pp-note'),status);
+ return area;
+}
+function orderPanel(row,resolve,fromDetail){
+ const host=node('details','','pp-order'),head=node('summary');
+ host.open=fromDetail;
+ const listBox=node('div','','pp-rows'),progress=node('span','','pp-progress');
+ const checks=checklist(row);
+ const identity=JSON.stringify(row);
+ let record=marks.get(row.id);
+ if(!record||record.identity!==identity){
+  record={identity,checked:new Set()};marks.set(row.id,record);
+ }
+ function update(){
+  progress.textContent=record.checked.size+' / '+checks.length+' conferidos';
+  progress.classList.toggle('pp-done',checks.length>0&&record.checked.size===checks.length);
+ }
+ const sign=node('span','','pp-order-title');
+ sign.append(node('strong',row.id+(row.time?' · '+row.time:'')),node('small',row.status+' · '+count(sum(row.products),'unidade','unidades')));
+ head.append(sign,progress);host.append(head);
+ if(row.standard)listBox.append(node('p',row.standard+' · apresentação incluída','pp-note'));
+ for(const warning of row.warnings)listBox.append(node('p',warning,'pp-alert'));
+ if(row.notes)listBox.append(node('p','Notas da encomenda · '+row.notes,'pp-note'));
+ checks.forEach((line,i)=>{
+  const label=node('label','','pp-line'),tick=node('input'),body=node('span');
+  tick.type='checkbox';tick.checked=record.checked.has(i);
+  tick.addEventListener('change',()=>{
+   if(tick.checked)record.checked.add(i);else record.checked.delete(i);
+   update();
+  });
+  body.append(node('small',line.kind),node('strong',line.title));
+  if(line.detail)body.append(node('span',line.detail));
+  label.append(tick,body);listBox.append(label);
+ });
+ update();
+ const controls=outputControls([row],()=>resolve().filter(r=>r.id===row.id),fromDetail);
+ if(controls)listBox.append(controls);
+ host.append(listBox);
+ return host;
+}
+function show(host,resolve,detail=false){
+ const expanded=new Set([...host.querySelectorAll('.pp-order[open]')].map(e=>e.dataset.orderId));
+ host.replaceChildren();
+ session();
+ if(!orderEditorAvailableV2())return;
+ const rows=resolve();
+ if(!rows.length){
+  if(!detail)host.append(node('p','Sem encomendas confirmadas, em produção ou prontas para esta seleção.','pp-note'));
+  return;
+ }
+ const values=totals(rows);
+ if(!detail){
+  const header=node('div','','pp-summary');
+  for(const [n,title] of [[values.orders,'Encomendas'],[values.make,'A produzir'],[values.pick,'A separar'],[values.pack,'Prontas a embalar']]){
+   const card=node('div');card.append(node('strong',String(n)),node('span',title));header.append(card);
+  }
+  host.append(header);
+ }
+ host.append(node('p','Confere os artigos e as embalagens. As marcas ficam apenas neste separador e não alteram a encomenda nem o stock.','pp-note'));
+ if(rows.length>1){
+  const controls=outputControls(rows,resolve,false);
+  if(controls)host.append(controls);
+ }
+ for(const row of rows){
+  const card=orderPanel(row,resolve,detail);
+  card.dataset.orderId=row.id;
+  if(expanded.has(row.id)||rows.length===1)card.open=true;
+  host.append(card);
+ }
+}
+function init(){
+ const root=document.getElementById('production'),pack=document.getElementById('productionPackaging');
+ if(!root||!pack||document.getElementById('preparationPackV1'))return;
+ const section=pack.closest('.production-section-v1729'),detail=document.getElementById('orderDetail');
+ const host=node('section','','pp-view');host.id='preparationPackV1';host.tabIndex=-1;
+ const title=node('h3','Preparar e embalar'),content=node('div');
+ host.append(title,content);pack.after(host);
+ const daily=()=>model(dayOrders());
+ const render=()=>{
+  if(section?.hidden||!root.classList.contains('active')||!orderEditorAvailableV2()){content.replaceChildren();return}
+  title.textContent='Preparar e embalar · '+dateText(document.getElementById('prodDate').value||todayISO());
+  try{show(content,daily)}
+  catch{content.replaceChildren(node('p','Não foi possível ler a seleção. Revê os artigos e as embalagens.','pp-alert'))}
+ };
+ const jump=button('Preparar e embalar',()=>{
+  if(section?.hidden){
+   const sections=[...section.parentElement.querySelectorAll(':scope > .production-section-v1729')];
+   document.querySelectorAll('#aeProductionTabs button')[sections.indexOf(section)]?.click();
+  }
+  render();host.focus({preventScroll:true});host.scrollIntoView({block:'start'});
+ });
+ jump.id='ppOpenV1';
+ root.querySelector('.prod-head-main > div:first-child')?.append(jump);
+ const observer=new MutationObserver(render);
+ observer.observe(pack,{childList:true});
+ observer.observe(root,{attributes:true,attributeFilter:['class']});
+ if(section)observer.observe(section,{attributes:true,attributeFilter:['hidden']});
+ if(detail){
+  const install=()=>{
+   const layout=detail.querySelector('.ae-order-detail-layout');
+   if(!layout||layout.querySelector('.pp-detail'))return;
+   const id=detail.dataset.orderId;
+   const getOrders=()=>list(db.orders).filter(o=>String(o.id)===id);
+   const orders=getOrders();
+   if(orders.length!==1||!active(orders[0]))return;
+   const inner=node('div','','pp-view');
+   const block=node('details','','ae-order-detail-section pp-detail');
+   block.dataset.section='Preparar e embalar';
+   block.append(node('summary','Preparar e embalar · Etiquetas'),inner);
+   const anchor=layout.querySelector('[data-section="Materiais previstos"]')||layout.querySelector('[data-section="Produtos"]');
+   if(anchor)anchor.after(block);else layout.append(block);
+   block.addEventListener('toggle',()=>{
+    if(!block.open)return;
+    try{show(inner,()=>model(getOrders()),true)}
+    catch{inner.replaceChildren(node('p','Revê a ficha antes de preparar a encomenda.','pp-alert'))}
+   });
+  };
+  new MutationObserver(install).observe(detail,{childList:true});
+  document.getElementById('orderDialog')?.addEventListener('close',render);
+  install();
+ }
+ const gate=document.getElementById('authGateV1880');
+ if(gate)new MutationObserver(()=>{session();render()}).observe(gate,{attributes:true,attributeFilter:['class']});
+ render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+})();
