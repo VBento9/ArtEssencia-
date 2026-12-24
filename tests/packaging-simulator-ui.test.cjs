@@ -80,3 +80,12 @@ test('A lista vazia e a quantidade inválida impedem selecionar por engano',t=>{
   assert.match(get('[role=alert]').textContent,/99 unidades/);
   assert.equal(get('.ps-product'),null);
 });
+
+test('O saldo previsto desconta a reserva e as unidades do cenário sem tocar no stock',t=>{
+  const {get,action,fill}=setup(t,c=>{c.stock[0].min=2;c.stock[1].min=2;});
+  fill(get('.ps-entry input'),'2');action('Adicionar');
+  assert.match(get('.ps-boxes').textContent,/Após esta encomenda · 2 un. livres · Mínimo 2 · Repor stock/);
+  const plans=get('.ps-plans').textContent;
+  assert.match(plans,/Após esta encomenda · 3 un. livres · Mínimo 2/);
+  assert.match(plans,/Após esta encomenda · 2 un. livres · Mínimo 2 · Repor stock/);
+});

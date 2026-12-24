@@ -76,7 +76,8 @@
     const issue=!ref ? 'Sem ligação ao stock.' : matches.length>1 ? 'Nome repetido no stock.' :
       !row ? 'Artigo de stock em falta.' : !validUnit ? 'O stock deve estar em unidades.' :
       qty==null ? 'Quantidade por confirmar.' : reserved==null ? 'Reservas por confirmar.' : '';
-    return {ref,qty,reserved,free,cost,issue};
+    const minimum=number(row?.min)?row.min:null;
+    return {ref,qty,reserved,free,cost,issue,minimum};
   }
 
   // Custos da caixa por produto. A configuração física não cria outra cobrança.
@@ -248,6 +249,16 @@
     if(inv.issue) return inv.issue;
     return decimal(inv.qty)+' em stock · '+decimal(inv.reserved)+' reservadas · '+decimal(Math.max(0,inv.free))+' livres';
   }
+  function projected(root,inv,required) {
+    if(inv.issue||inv.free==null)return;
+    const left=inv.free-required;
+    if(left<0)return;
+    const minimum=inv.minimum;
+    const warning=left===0||(minimum!=null&&left<=minimum);
+    const note=left===0?' · Esgotado':warning?' · Repor stock':'';
+    root.append(node('p','Após esta encomenda · '+decimal(left)+' un. livres'+
+      (minimum>0?' · Mínimo '+decimal(minimum):'')+note,warning?'ps-warn':'ps-ok'));
+  }
   function value(root,term,amount,negative=false) {
     const line=node('div',null,'ps-value');
     line.append(node('span',term),node('strong',amount,negative?'ps-error':''));
@@ -285,6 +296,7 @@
       card.append(node('strong',item.qty+' × '+item.size+' · '+item.name+(!item.active?' · Inativo':'')),
         node('p',euros(item.price_cents)+' / un. · Custo '+euros(item.cost_cents)+' / un.'),
         node('p',stockText(item.stock)+' · Limite de '+item.max_qty+' un.'));
+      projected(card,item.stock,item.qty);
     }
     for(const reason of plan.issues) card.append(node('p',reason,'ps-error'));
     if(!plan.items.length) return card;
@@ -324,7 +336,8 @@
       const shortage=row.stock.free!=null && row.stock.free<row.qty;
       base.append(node('p',row.name+' · '+row.qty+(row.qty===1?' necessária':' necessárias')+' · '+stockText(row.stock),
         row.stock.issue?'ps-warn':shortage?'ps-error':''));
-      if(shortage) base.append(node('p','Faltam caixas para preparar a encomenda.','ps-error'));
+      if(shortage) base.append(node('p','Faltam '+decimal(row.qty-Math.max(0,row.stock.free))+' un. para preparar a encomenda.','ps-error'));
+      projected(base,row.stock,row.qty);
     }
     const values=node('div',null,'ps-values');
     value(values,'Preço dos artigos',euros(report.base.revenue));
