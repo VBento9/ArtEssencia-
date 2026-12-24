@@ -3,6 +3,11 @@
   'use strict';
   const root = document.getElementById('catalogExtrasV1');
   if (!root) return;
+  const profileTools = window.catalogPackagingProfilesV2;
+  if (!profileTools) {
+    root.textContent='Atualiza a aplicação para gerir as embalagens. As opções guardadas mantêm-se.';
+    return;
+  }
   const bucket = 'catalog-extras';
   const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
   const euro = new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
@@ -46,7 +51,7 @@
   const emptyBag = () => ({style:'',size:'',boxes:[],...emptyDimensions()});
   function addOption(isBag) {
     if (!draft || draft.options.length >= 30) return;
-    const row = {id:crypto.randomUUID(),name:'',description:'',image:'',price:'',cost:'0,00',limit:'1',stock_ref:'',replaces_box:false,active:true};
+    const row = {id:crypto.randomUUID(),name:'',description:'',image:'',price:'',cost:'0,00',limit:'1',stock_ref:'',replaces_box:false,active:!isBag};
     if(isBag) Object.assign(row,{bag:emptyBag(),limit:'99'});
     draft.options.push(row);
     opened.add(row.id);
@@ -58,7 +63,7 @@
   const boxConfig = node('div','ce-box-config'), profiles = node('div','ce-profiles');
   const addBox = button('+ Adicionar caixa',() => {
     if (!draft || draft.bag_boxes.length >= 50) return;
-    const row={id:crypto.randomUUID(),name:'',refs:[],...emptyDimensions()};
+    const row={id:crypto.randomUUID(),name:'',refs:[],stock_ref:'',weights:{},...emptyDimensions()};
     draft.bag_boxes.push(row);
     opened.add(row.id);
     draw(); changed();
@@ -68,11 +73,14 @@
   boxesHead.append(node('strong','','Caixas dos produtos'),addBox);
   boxConfig.append(boxesHead,node('p','ce-note','Associa uma caixa a cada produto. Conta uma caixa por unidade vendida. Sem caixa definida, o tamanho do saco fica por confirmar.'),profiles);
   header.append(intro,toggle);
+  const simulate = button('Simular embalagens',showSimulation);
   const actions = node('div','ce-actions');
   actions.append(save,reload);
+  const tools=node('div','ce-head ce-sim-tools');
+  tools.append(simulate,node('span','ce-note','Usa as opções em edição. Não grava nem reserva stock.'));
   const create = node('div','ce-actions'); create.append(addBag,add);
   fields.append(node('legend','','Apresentação e opções por encomenda'),boxConfig,rows,create);
-  panel.append(fields,node('p','ce-note','Cria um saco por tamanho. O Catálogo seleciona o tamanho dentro do modelo escolhido. Os preços são por unidade e os custos são internos.'),info,actions);
+  panel.append(tools,fields,node('p','ce-note','Cria um saco por tamanho. O Catálogo seleciona o tamanho dentro do modelo escolhido. Os preços são por unidade e os custos são internos.'),info,actions);
   root.append(header,panel);
 
   function notify(message, error=false) {
@@ -83,7 +91,8 @@
     toggle.textContent = expanded ? 'Fechar opções' : dirty() ? 'Retomar alterações' : 'Gerir opções';
     toggle.setAttribute('aria-expanded',String(expanded));
     toggle.disabled = reload.disabled = fields.disabled = busy;
-    fields.hidden = !draft;
+    fields.hidden = tools.hidden = !draft;
+    simulate.disabled=busy;
     panel.hidden = !expanded;
     save.disabled = busy || !dirty();
     add.disabled = addBag.disabled = (draft?.options.length || 0) >= 30;
@@ -100,6 +109,7 @@
     photos.delete(key);
   }
   function reset() {
+    window.packagingSimulatorV1?.close();
     for (const key of photos.keys()) forget(key);
     opened.clear();
     rows.replaceChildren();
@@ -114,6 +124,7 @@
       return false;
     }
     const ok = unlocked && !localAccountMismatchV1();
+    if(!ok)window.packagingSimulatorV1?.close();
     panel.hidden = !ok || !expanded;
     return ok;
   }
@@ -165,7 +176,8 @@
         if(!validText(ref,45)||mapped.has(keyOf(ref)))fail();
         mapped.add(keyOf(ref));
       }
-      return {id:b.id,name:b.name,refs:b.refs.slice(),...readDimensions(b)};
+      if(b.stock_ref!==undefined&&(!validText(b.stock_ref,200)||b.stock_ref!==b.stock_ref.trim()))fail();
+      return {id:b.id,name:b.name,refs:b.refs.slice(),stock_ref:b.stock_ref||'',weights:profileTools.readWeights(b),...readDimensions(b)};
     });
     const options = data.options.map(r => {
       if (!r || typeof r.id !== 'string' || !uuid.test(r.id) || ids.has(r.id) || typeof r.active !== 'boolean' ||
@@ -285,13 +297,14 @@
     for (const [k,label] of [['w','Frente'],['d','Fundo'],['h','Altura']]){
       textField(group,row,k,label+' (cm)',5,refresh,'decimal').placeholder='0,0';
     }
-    textField(parent,row,'g',bag?'Carga máxima (g)':'Peso com o produto (g)',6,refresh,'numeric').parentElement.className='ce-wide';
+    textField(parent,row,'g',bag?'Carga máxima (g)':'Peso embalado padrão (g)',6,refresh,'numeric').parentElement.className='ce-wide';
   }
   const sizes = b => [b.w,b.d,b.h].every(v=>mm(v))?[b.w,b.d,b.h].join(' × ')+' cm':'Medidas por definir';
   function fits(b,box) {
     const [w,d,h,x,y,z]=[b.w,b.d,b.h,box.w,box.d,box.h].map(mm);
-    if(!w||!d||!h||!x||!y||!z||!Number(box.g)||!Number(b.g))return null;
-    return z<=h && Number(box.g)<=Number(b.g) && ((x<=w&&y<=d)||(y<=w&&x<=d));
+    const lightest=profileTools.minWeight(box);
+    if(!w||!d||!h||!x||!y||!z||!lightest||!Number(b.g))return null;
+    return z<=h && lightest<=Number(b.g) && ((x<=w&&y<=d)||(y<=w&&x<=d));
   }
   function choices(parent,title,key) {
     const panel=node('div','ce-picker ce-wide'), list=node('div','ce-choice-list');
@@ -314,6 +327,82 @@
     label.append(tick,text);list.append(label);
     return text;
   }
+  function reservedBags(){
+    return typeof catalogReservedBagsV1==='function'?catalogReservedBagsV1():Object.create(null);
+  }
+  function committedMaterials(){
+    return typeof productionCommittedNeedsV136==='function'?productionCommittedNeedsV136():Object.create(null);
+  }
+  function showSimulation(){
+    try {
+      if(!window.packagingSimulatorV1)throw Error('Atualiza a aplicação para abrir o simulador.');
+      const config=serialize(true);
+      window.packagingSimulatorV1.open({
+        config,products:db.products||[],stock:db.stock||[],reserved:reservedBags(),
+        boxReserved:committedMaterials(),recipes:db.productRecipes||{},packaging:db.packaging||[],
+        productCost:p=>typeof calculatedProductCost==='function'?calculatedProductCost(p):null
+      });
+    } catch (e) {
+      notify(e.message||'Verifica os dados das embalagens antes de simular.',true);
+    }
+  }
+  function recipePicker(grid,row,materials,committed) {
+    const group=node('div','ce-recipe ce-wide'),label=node('label');
+    const select=node('select'),status=node('p','ce-note');
+    select.dataset.key='box_stock';
+    select.add(new Option('Sem ligação automática',''));
+    for(const material of materials)select.add(new Option(material.name,material.name));
+    if(row.stock_ref&&!materials.some(r=>r.name===row.stock_ref))
+      select.add(new Option(row.stock_ref+' · por rever',row.stock_ref));
+    select.value=row.stock_ref;
+    label.append(node('span','','Caixa usada na ficha técnica'),select);
+    const matches=node('div','ce-match');
+    const review=button('Procurar produtos pela ficha',()=>{
+      matches.replaceChildren();
+      const result=profileTools.candidates(row,draft.bag_boxes,db.products||[],db.productRecipes||{},stockList());
+      const room=100-row.refs.length;
+      const list=node('div','ce-choice-list');
+      const selected=result.matches.length<=room?result.matches.map(p=>p.ref):[];
+      const apply=button('Associar selecionados',()=>{
+        const current=profileTools.candidates(row,draft.bag_boxes,db.products||[],db.productRecipes||{},stockList());
+        if(!selected.length||selected.length>100-row.refs.length||selected.some(ref=>!current.matches.some(p=>p.ref===ref))){
+          matches.replaceChildren(node('p','ce-error','A seleção mudou. Volta a procurar os produtos.'));return;
+        }
+        row.refs.push(...selected);
+        refreshOthers(profiles);refreshOthers(rows);changed();
+        matches.replaceChildren(node('p','ce-selection-count',selected.length+' referências adicionadas à edição. Revê o peso de cada uma antes de guardar.'));
+      },'ce-primary');
+      const count=()=>{
+        apply.textContent='Associar selecionados ('+selected.length+')';
+        apply.disabled=!selected.length||selected.length>room;
+      };
+      if(result.matches.length){
+        for(const p of result.matches)choice(list,selected,p.ref,p.name,p.ref,false,count);
+        matches.append(node('p','ce-note',result.matches.length+' correspondências com uma unidade desta caixa. '+room+' lugares livres. A ficha técnica mantém-se inalterada.'),list,apply);
+        count();
+      }else matches.append(node('p','ce-note','Sem novas correspondências inequívocas.'));
+      if(result.review.length){
+        const issues=node('div','ce-choice-list');
+        for(const item of result.review)issues.append(node('p','ce-note',item.ref+' · '+item.reason));
+        matches.append(node('p','ce-warn','Para rever manualmente ('+result.review.length+')'),issues);
+      }
+    });
+    function update(){
+      matches.replaceChildren();
+      review.disabled=!row.stock_ref;
+      status.classList.remove('ce-warn');
+      status.textContent='Escolhe o material exato para encontrar os produtos que o usam. A associação não cria consumos adicionais.';
+      if(row.stock_ref){
+        const info=profileTools.stockNote(materials.find(m=>m.name===row.stock_ref),committed[row.stock_ref]??0);
+        status.textContent=info.text+' As associações manuais são mantidas.';
+        status.classList.toggle('ce-warn',info.warning);
+      }
+    }
+    select.onchange=()=>{row.stock_ref=select.value;update();changed()};
+    status.setAttribute('role','status');
+    group.append(label,status,review,matches);grid.append(group);update();
+  }
+
   function productPicker(parent,box,update) {
     const {panel,list}=choices(parent,'Produtos nesta caixa','refs');
     const search=node('input');search.type='text';search.autocomplete='off';
@@ -341,18 +430,41 @@
         const disabled=!!current||conflicts.has(ref)||!name||selected.size>=100;
         const note=current?'Já associado a '+current:conflicts.has(ref)?'Referência repetida':ref;
         choice(list,box.refs,ref,name||'Produto por rever',note,disabled&&!selected.has(ref),()=>{
-          update();refreshOthers(profiles,panel);const y=list.scrollTop;
+          if(!box.refs.includes(ref))delete box.weights[ref];
+          update();refreshOthers(profiles,panel);refreshOthers(rows);const y=list.scrollTop;
           render();list.scrollTop=y;
           [...list.querySelectorAll('input')].find(input=>input.value===ref)?.focus({preventScroll:true});
         });
       }
       if(!list.children.length)list.append(node('p','ce-note','Sem produtos para mostrar.'));
       count.textContent=box.refs.length+' de 100 referências selecionadas';
+      renderWeights();
+    }
+    const weights=node('div','ce-weights');
+    panel.append(weights);
+    function renderWeights(){
+      weights.replaceChildren();
+      if(!box.refs.length)return;
+      weights.append(node('p','ce-note','Peso embalado por produto, em gramas. Se deixares o campo vazio, será usado o peso padrão da caixa.'));
+      const grid=node('div','ce-weight-grid');
+      for(const ref of box.refs){
+        const label=node('label'),input=node('input');
+        input.type='text';input.inputMode='numeric';input.maxLength=6;input.autocomplete='off';
+        input.dataset.ref=ref;input.placeholder='Padrão';
+        input.value=Object.hasOwn(box.weights,ref)?box.weights[ref]:'';
+        input.oninput=()=>{
+          if(input.value.trim())Object.defineProperty(box.weights,ref,{value:input.value,enumerable:true,writable:true,configurable:true});
+          else delete box.weights[ref];
+          refreshOthers(rows);changed();
+        };
+        label.append(node('span','',ref+' · '+(products.get(ref)||'Produto por rever')),input);grid.append(label);
+      }
+      weights.append(grid);
     }
     refreshPicker.set(panel,render);
     search.oninput=render;render();
   }
-  function boxEditor(row) {
+  function boxEditor(row,materials,committed) {
     const box=node('details'),summary=node('summary'),text=node('div','ce-summary');
     const title=node('strong'),meta=node('span','ce-badge'),body=node('div','ce-body'),grid=node('div','ce-grid');
     box.dataset.id=row.id;box.open=opened.has(row.id);
@@ -366,6 +478,7 @@
     name.parentElement.className='ce-wide';
     name.onchange=()=>refreshOthers(profiles,grid.querySelector('.ce-picker'));
     dimensions(grid,row,false,updateDimensions);
+    recipePicker(grid,row,materials,committed);
     const actions=node('div','ce-actions');
     actions.append(button('Remover caixa',()=>{
       if(draft.options.some(o=>o.bag?.boxes.includes(row.id))) {
@@ -423,8 +536,8 @@
   function draw() {
     rows.replaceChildren();
     profiles.replaceChildren();
-    draft.bag_boxes.forEach(boxEditor);
-    const materials = stockList();
+    const materials=stockList(), bagReservations=reservedBags(), committed=committedMaterials();
+    draft.bag_boxes.forEach(row=>boxEditor(row,materials,committed));
     function editor(row,index) {
       const extra = index >= 0;
       const key = id(row);
@@ -477,6 +590,7 @@
         label.append(node('span','','Tipo de opção'),type);fields.append(label);
         type.onchange=()=>{
           if(type.value==='bag'){
+            row.active=false;
             row.bag=parkedBags.get(row)||emptyBag();
             row.bag.boxes=row.bag.boxes.filter(id=>draft.bag_boxes.some(b=>b.id===id));
           }else{
@@ -511,6 +625,7 @@
         const active = node('input');
         active.type = 'checkbox';
         addField('Disponível no Catálogo','active',active).className = 'ce-check';
+        if(row.bag)fields.append(node('p','ce-note ce-wide','Os sacos novos ficam inativos. Antes de os disponibilizares, confirma as medidas úteis, a carga, o preço e o stock.'));
         const mode = node('select');
         mode.add(new Option('Acrescentar à embalagem','false'));
         mode.add(new Option('Substituir a embalagem','true'));
@@ -563,7 +678,10 @@
           const note = !row.stock_ref ? (row.bag?'Liga cada tamanho ao seu próprio artigo em stock.':'Sem ligação a um artigo, esta opção não desconta stock.')
             : !materials.some(r => r.name === row.stock_ref) ? 'Confirma o artigo em stock antes de ativar esta opção.'
             : 'A confirmação da encomenda reserva as unidades escolhidas. Ao concluir a produção, o sistema desconta essas unidades. Ao anular a produção, repõe o stock.';
-          if (stockInfo.textContent !== note) stockInfo.textContent = note;
+          const summary = row.stock_ref ? profileTools.stockNote(materials.find(r=>r.name===row.stock_ref),bagReservations[row.stock_ref]??0) : null;
+          const detail = summary ? summary.text+' '+note : note;
+          if (stockInfo.textContent !== detail) stockInfo.textContent = detail;
+          stockInfo.classList.toggle('ce-warn',!!summary?.warning);
         }
         badge.classList.toggle('ce-muted',extra && !row.active);
       }
@@ -575,7 +693,7 @@
     draft.options.forEach(editor);
     controls();
   }
-  function serialize() {
+  function serialize(simulation=false) {
     const names = new Set(), materials = new Set(stockList().map(r => r.name));
     function fail(row,key,message) {
       const box = boxFor(row);
@@ -607,12 +725,19 @@
         if(mapped.has(keyOf(ref)))fail(row,'refs','A referência '+ref+' já tem outra caixa associada.');
         mapped.add(keyOf(ref));
       }
-      return {id:row.id,name:row.name.trim(),refs:row.refs.slice(),...dims};
+      let weights;
+      try { weights=profileTools.weightsForSave(row); } catch(error) { fail(row,'refs',error.message); }
+      if(row.stock_ref&&(!materials.has(row.stock_ref)||row.stock_ref!==row.stock_ref.trim()))
+        fail(row,'box_stock','Confirma a caixa em stock ou retira a ligação à ficha.');
+      if(row.stock_ref&&draft.options.some(o=>o.bag&&o.stock_ref===row.stock_ref))
+        fail(row,'box_stock','A caixa e o saco têm de usar artigos de stock diferentes.');
+      return {id:row.id,name:row.name.trim(),refs:row.refs.slice(),...dims,
+        ...(row.stock_ref?{stock_ref:row.stock_ref}:{}),...(Object.keys(weights).length?{weights}:{})};
     });
     function pack(row) {
       const b=row.bag,style=b.style.trim(),size=b.size.trim();
-      if(!row.stock_ref.trim())fail(row,'stock_ref','Liga este saco ao artigo correspondente em stock.');
-      if(draft.options.some(other=>other!==row&&other.stock_ref===row.stock_ref))
+      if(!simulation&&!row.stock_ref.trim())fail(row,'stock_ref','Liga este saco ao artigo correspondente em stock.');
+      if(row.stock_ref&&draft.options.some(other=>other!==row&&other.stock_ref===row.stock_ref))
         fail(row,'stock_ref','Usa um artigo de stock exclusivo para cada tamanho de saco.');
       if(!validText(style,50))fail(row,'style','Indica o modelo do saco.');
       if(!validText(size,20))fail(row,'size','Indica o tamanho deste saco.');
@@ -654,6 +779,11 @@
     const s = session;
     try {
       const config = serialize();
+      const affected=profileTools.affected(base,draft);
+      if(affected.length&&!confirm('Disponibilizar no Catálogo as alterações a estes sacos?\n\n'+
+         affected.map(r=>r.name+' · '+r.bag.size+' · '+euro.format(cents(r.price)/100)).join('\n')+
+         '\n\nConfirma a compatibilidade das caixas, o peso embalado, a carga máxima e o stock.'))return;
+      if([base,draft].some(c=>c.bag_boxes.some(b=>b.stock_ref||Object.keys(b.weights).length)))config.bag_profiles_version=2;
       busy = true;
       controls();
       notify('A confirmar a sessão…');
@@ -690,6 +820,8 @@
       guard(s);
       if (error?.code === '40001' || /EXTRAS_CHANGED/.test(error?.message))
         throw Error('As opções mudaram noutro dispositivo. A tua edição continua aberta. Revê as diferenças antes de recarregar.');
+      if(error?.message==='EXTRAS_INVALID'&&config.bag_profiles_version===2)
+        throw Error('A Cloud não aceitou os dados das caixas. Confirma os pesos e a atualização das embalagens. A edição continua aberta.');
       if (error?.message==='EXTRAS_STOCK_REFERENCE')throw Error('O artigo em stock mudou. Confirma o nome e a unidade antes de guardar.');
       if (error || !Number.isSafeInteger(data?.revision) || data.revision <= base.revision)
         throw Error('A gravação ficou por confirmar. Verifica a ligação e revê as opções antes de tentares novamente.');

@@ -48,6 +48,8 @@ async function run() {
       });
     });
     await page.addStyleTag({path:'catalog-extras-admin-v1.css'});
+    await page.addScriptTag({path:'catalog-packaging-profiles-v2.js'});
+    await page.addScriptTag({path:'packaging-simulator-v1.js'});
     await page.addScriptTag({path:'catalog-extras-admin-v1.js'});
     const root = page.locator('#catalogExtrasV1');
     const btn = name=>root.getByRole('button',{name,exact:true});
@@ -210,6 +212,7 @@ async function run() {
     await save.click();
     await root.getByText('Embalagens e extras guardados na Cloud.').waitFor();
     const bags=(await state()).remote;
+    assert.equal(bags.options[1].active,false);
     assert.equal(bags.revision,3); assert.ok(!('bag' in bags.options[0]));
     const boxId=bags.bag_boxes[0].id;
     assert.deepEqual(bags.bag_boxes,[{id:boxId,name:'Caixa de 10 cm',refs:['ENS-1'],w:100,d:100,h:100,g:280}]);
