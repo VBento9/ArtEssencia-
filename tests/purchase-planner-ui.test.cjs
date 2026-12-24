@@ -68,3 +68,91 @@ test('Atualização de saldos, mudança de ecrã e bloqueio descartam estimativa
  get('#authGateV1880').classList.remove('hidden');await wait();
  assert.ok(host.hidden);assert.equal(host.textContent,'');toggle.click();assert.ok(host.hidden);
 });
+test('Distingue a receção no próprio dia da quantidade a comprar e identifica a encomenda sem expor o cliente',async t=>{
+ const {w,get,all,db,change,toggle,host}=await setup(t);
+ db.purchases[0].expectedReceiptV1='2090-05-01';db.purchases[0].qty=400;
+ db.orders=[{id:'P-123',client:'Pessoa fictícia',status:'Confirmada',delivery:'2090-05-01'}];
+ w.productionOrderNeedsV12632=()=>({Cera:300});
+ w.productionLisbonTodayV1=()=>'2090-04-15';
+ toggle.click();
+ change(all('.rp-controls select')[1],'deadline','change');
+ assert.equal(all('.rp-item').length,1);assert.equal(get('.rp-edit input').value,'0');
+ assert.match(host.textContent,/próprio dia/);assert.match(host.textContent,/P-123/);
+ assert.doesNotMatch(host.textContent,/Pessoa fictícia/);
+ assert.match(host.textContent,/100 g/);assert.match(host.textContent,/01\/05\/2090/);
+ db.purchases[0].expectedReceiptV1='2090-04-25';
+ get('#purchasePlannerV1 .rp-heading button').click();
+ assert.equal(get('.rp-receipts details'),null);
+ assert.match(host.textContent,/25\/04\/2090/);
+ w.productionLisbonTodayV1=()=>'2090-04-26';
+ get('#purchasePlannerV1 .rp-heading button').click();
+ assert.match(host.textContent,/Em atraso/);assert.match(host.textContent,/P-123/);
+});
+
+function installPurchaseForm(w){
+ // Exercitar o formulário existente e a cópia integral de purchases nos dois sentidos da Cloud.
+ const keys=html.match(/const CLOUD_OPERATIONAL_KEYS_V139=\[[^\n]+/)[0];
+ const use=['purchaseForecastDayV1','purchaseForecastFormV1','purchaseForecastNoteV1','validProductionActualDateV1',
+  'purchaseStatusV135','purchaseIsTestVoidedV1770','stockByName','normalizeBaseUnitV120','purchaseUnitsForBaseV120',
+  'convertToBaseV120','fillPurchaseUnitSelectV120','syncPurchaseUnitV120','updatePurchasePreview','refreshStockSelectors',
+  'purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
+  'savePurchase','receivePurchaseV135','renderPurchases','escapeHtml','relClone','operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858'];
+ const source=use.map(name=>{
+  const start=html.indexOf('function '+name+'('),first=html.indexOf('\n',start);
+  assert.ok(start>=0,name);
+  return html.slice(start,html[first-1]==='}'?first:html.indexOf('\n}',first)+2);
+ }).join('\n');
+ Object.assign(w.db,{purchases:[],cash:[],stockMoves:[],costMeta:{}});
+ const messages=[];let id=0;
+ Object.assign(w,{editingPurchaseId:null,uid:prefix=>prefix+'-'+(++id),
+  todayISO:()=>'2090-04-24',productionLisbonTodayV1:()=>'2090-04-24',
+  ensureBaseUnitsV120:()=>{},ensureRecordIds:()=>{},materialMarginImpactCaptureV20261202:()=>[],
+  euro:v=>v+' €',displayQuantityV1:(n,u)=>n+' '+u,scrollTo:()=>{},confirm:()=>true,
+  save:()=>w.renderPurchases(),toast:m=>messages.push(m)});
+ w.eval(keys+'\n'+source);
+ w.renderPurchases();return messages;
+}
+test('Previsão facultativa em Compras, validação antes de substituir, cópia Cloud e receção real única',async t=>{
+ const {w,get,db}=await setup(t),messages=installPurchaseForm(w);
+ const forecast=get('#purchaseForecastV1'),field=get('#purchaseForecastFieldV1');
+ assert.ok(field.hidden&&forecast.disabled);
+ get('#aePurchasesToolbar button:nth-child(2)').click();
+ get('#purchaseItem').value='Cera';w.syncPurchaseUnitV120('kg');
+ get('#purchaseStatus').value='ordered';get('#purchaseDate').value='2090-04-20';
+ get('#purchaseQty').value='0.5';get('#purchaseTotal').value='5';w.updatePurchasePreview();
+ assert.ok(!field.hidden&&!forecast.disabled);assert.equal(forecast.min,'2090-04-20');
+ forecast.value='2090-04-23';w.savePurchase();await wait();
+ const original=db.purchases[0];assert.equal(original.expectedReceiptV1,'2090-04-23');
+ assert.equal(db.stock[0].qty,200);assert.equal(db.cash.length,0);
+ assert.equal(forecast.value,'');assert.ok(field.hidden);
+ assert.match(get('#purchasesBody').textContent,/Em atraso desde 23\/04\/2090/);
+ get('#purchasesBody button[onclick*="editPurchase"]').click();
+ w.editPurchase(original.id);
+ assert.ok(!field.hidden);assert.equal(forecast.value,'2090-04-23');
+ forecast.value='2090-04-19';w.savePurchase();
+ assert.match(messages.at(-1),/data válida/);assert.equal(db.purchases[0],original);
+ forecast.value='2090-04-30';w.savePurchase();
+ const data=w.operationalCloudSnapshotV139(),cloud=w.operationalCloudRowSnapshotV1858({data});
+ assert.equal(cloud.purchases[0].expectedReceiptV1,'2090-04-30');
+ assert.equal(cloud.purchases[0].orderedAt,original.orderedAt);
+ assert.notEqual(cloud.purchases[0],db.purchases[0]);
+ w.receivePurchaseV135(original.id);w.receivePurchaseV135(original.id);
+ assert.equal(db.purchases[0].receivedDate,'2090-04-24');assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-30');
+ assert.equal(db.stock[0].qty,700);assert.equal(db.cash.length,1);assert.equal(db.cash[0].date,'2090-04-24');
+ w.editPurchase(original.id);assert.ok(field.hidden);w.savePurchase();
+ assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-30');assert.equal(db.purchases[0].receivedDate,'2090-04-24');
+ assert.equal(db.stock[0].qty,700);assert.equal(db.cash.length,1);
+ assert.match(get('#purchasesBody').textContent,/Recebida em 24\/04\/2090/);
+});
+test('Editar compra antiga sem data, limpar a previsão e receber pelo seletor de estado',async t=>{
+ const {w,get,db}=await setup(t);installPurchaseForm(w);
+ db.purchases.push({id:'ANT-1',item:'Cera',qty:25,total:1,baseUnit:'g',date:'2090-04-05',status:'ordered'});
+ w.renderPurchases();assert.match(get('#purchasesBody').textContent,/Sem previsão/);
+ w.editPurchase('ANT-1');get('#purchaseForecastV1').value='2090-04-18';w.savePurchase();
+ w.editPurchase('ANT-1');get('#purchaseForecastV1').value='';w.savePurchase();
+ assert.equal(db.purchases[0].expectedReceiptV1,undefined);
+ w.editPurchase('ANT-1');get('#purchaseForecastV1').value='2090-04-26';w.savePurchase();
+ w.editPurchase('ANT-1');get('#purchaseStatus').value='received';w.updatePurchasePreview();w.savePurchase();
+ assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-26');assert.equal(db.purchases[0].receivedDate,'2090-04-24');
+ assert.equal(db.stock[0].qty,225);assert.equal(db.cash.length,1);
+});

@@ -34,3 +34,10 @@
 .pp-view .pp-actions button:disabled{opacity:.6}
 .pp-view :focus-visible,#ppOpenV1:focus-visible{outline:2px solid #735438;outline-offset:3px}
 @container(max-width:520px){.pp-view .pp-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.pp-view .pp-sync{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:#24513f;padding:5px 0 10px}
+.pp-view .pp-sync.pp-unconfirmed{color:#87460e}
+.pp-view .pp-refresh{background:white;color:#554132;border:1px solid #c8b9a6;min-height:44px;font-size:13px;padding:8px 12px;white-space:normal;margin:0}
+.pp-view .pp-refresh[hidden]{display:none}
+.pp-view .pp-sync span{flex:1 1 154px}
+.pp-view .pp-line input:disabled{opacity:.55}

@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.278">
+<meta name="artessencia-version" content="1.9.279">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4467,7 +4467,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field"><label for="purchaseTotal">Valor total €</label><input id="purchaseTotal" type="number" step="0.01" oninput="updatePurchasePreview()"></div>
         <div class="field"><label for="purchaseStatus">Estado</label><select id="purchaseStatus" onchange="updatePurchasePreview()"><option value="received">Recebida — entra já em stock</option><option value="ordered">Encomendada — aguarda receção</option></select></div>
         <div class="field"><label for="purchaseMethod">Pagamento</label><select id="purchaseMethod"><option>Dinheiro</option><option>MB Way</option><option>Transferência</option><option>Cartão</option><option>Outro</option></select></div>
-        <div class="field"><label for="purchaseDate">Data</label><input id="purchaseDate" type="date"></div>
+        <div class="field"><label for="purchaseDate">Data</label><input id="purchaseDate" type="date" onchange="updatePurchasePreview()"></div>
+        <div class="field" id="purchaseForecastFieldV1" hidden>
+          <label for="purchaseForecastV1">Receção prevista (opcional)</label>
+          <input id="purchaseForecastV1" type="date" disabled aria-describedby="purchaseForecastHelpV1">
+          <small id="purchaseForecastHelpV1">Indica a data prevista pelo fornecedor. Sem data, confirma a chegada antes de produzir.</small>
+        </div>
       </div>
 
       <div class="purchase-secondary-row-v1722">
@@ -6634,7 +6639,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.278';
+const APP_VERSION='1.9.279';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12973,6 +12978,29 @@ async function deleteProduct(code){
  toast('Produto eliminado definitivamente');
 }
 
+function purchaseForecastDayV1(value){
+ return validProductionActualDateV1(value,'9999-12-31')&&value>='0001-01-01'?value:'';
+}
+function purchaseForecastFormV1(value){
+ const input=document.getElementById('purchaseForecastV1');
+ if(!input)return;
+ const pending=document.getElementById('purchaseStatus')?.value==='ordered';
+ if(value!==undefined)input.value=purchaseForecastDayV1(value);
+ input.disabled=!pending;
+ input.min=document.getElementById('purchaseDate')?.value||'';
+ document.getElementById('purchaseForecastFieldV1').hidden=!pending;
+}
+function purchaseForecastNoteV1(rec,today){
+ if(purchaseIsTestVoidedV1770(rec))return '';
+ const expected=purchaseForecastDayV1(rec.expectedReceiptV1);
+ const pt=day=>day.split('-').reverse().join('/');
+ if(purchaseStatusV135(rec)==='ordered'){
+  if(!expected||expected<rec.date)return 'Sem previsão válida';
+  return (expected<today?'Em atraso desde ':expected===today?'Prevista hoje · ':'Prevista para ')+pt(expected);
+ }
+ const received=purchaseForecastDayV1(rec.receivedDate);
+ return expected?'Prevista para '+pt(expected)+(received?' · Recebida em '+pt(received):''):'';
+}
 function purchaseStatusV135(rec){return rec?.status==='ordered'?'ordered':'received'}
 function purchaseIsTestVoidedV1770(rec){return !!rec?.testVoidedV1770}
 function purchaseCanReverse(rec){
@@ -13025,18 +13053,35 @@ function applyPurchaseEffectsV135(rec){
 }
 function savePurchase(){
  ensureBaseUnitsV120();const item=purchaseItem.value,x=db.stock.find(s=>s.name===item),purchaseQtyEntered=+purchaseQty.value||0,purchaseUnit=document.getElementById('purchaseUnitV120')?.value||(x?.unit||'un'),q=x?convertToBaseV120(purchaseQtyEntered,purchaseUnit,x.unit):null,total=+purchaseTotal.value||0,status=document.getElementById('purchaseStatus')?.value==='ordered'?'ordered':'received';if(!item||!x||!q||q<=0||total<0)return toast('Selecione artigo, quantidade, unidade e valor válidos');
- if(editingPurchaseId){const old=db.purchases.find(x=>x.id===editingPurchaseId);if(!old)return cancelPurchaseEdit();if(!purchaseCanReverse(old))return toast('Esta compra já tem movimentos posteriores. Para preservar o histórico, faça um ajuste de stock/caixa em vez de a reescrever.');reversePurchaseEffects(old,false);db.purchases=db.purchases.filter(x=>x.id!==editingPurchaseId)}
- const rec={id:editingPurchaseId||uid('PUR'),cashId:null,date:purchaseDate.value||todayISO(),supplier:purchaseSupplier.value.trim(),item,qty:q,purchaseQtyEntered,purchaseUnit,baseUnit:x.unit,total,unitCost:q?total/q:0,status,method:purchaseMethod.value,note:purchaseNote.value,orderedAt:new Date().toISOString()};
- if(status==='received')applyPurchaseEffectsV135(rec);
+ const old=editingPurchaseId?db.purchases.find(p=>p.id===editingPurchaseId):null;
+ if(editingPurchaseId&&!old)return cancelPurchaseEdit();
+ const date=purchaseDate.value||todayISO(),field=document.getElementById('purchaseForecastV1');
+ const expected=status==='ordered'?field?.value||'':purchaseForecastDayV1(old?.expectedReceiptV1);
+ if(status==='ordered'&&(field?.validity?.badInput||expected&&(!purchaseForecastDayV1(expected)||expected<date))){
+  field?.focus();return toast('A previsão de receção deve ser uma data válida igual ou posterior à data da encomenda.');
+ }
+ if(old){
+  if(purchaseIsTestVoidedV1770(old)||!purchaseCanReverse(old))return toast('Esta compra já tem movimentos posteriores. Para preservar o histórico, faça um ajuste de stock/caixa em vez de a reescrever.');
+  reversePurchaseEffects(old,false);db.purchases=db.purchases.filter(x=>x.id!==editingPurchaseId)
+ }
+ const rec={id:editingPurchaseId||uid('PUR'),cashId:null,date,supplier:purchaseSupplier.value.trim(),item,qty:q,purchaseQtyEntered,purchaseUnit,baseUnit:x.unit,total,unitCost:q?total/q:0,status,method:purchaseMethod.value,note:purchaseNote.value,orderedAt:old?.orderedAt||new Date().toISOString()};
+ if(expected)rec.expectedReceiptV1=expected;
+ if(status==='received'){
+  if(old?.status==='ordered')rec.receivedDate=todayISO();
+  else if(old?.receivedDate&&(old.expectedReceiptV1||old.receivedDate!==old.date))rec.receivedDate=old.receivedDate;
+  applyPurchaseEffectsV135(rec);
+  if(old?.status==='received'&&old.receivedAt)rec.receivedAt=old.receivedAt;
+ }
  db.purchases.push(rec);editingPurchaseId=null;save();cancelPurchaseEdit();toast(status==='received'?'Compra recebida; stock, caixa e custos recalculados':'Compra registada como encomendada; o stock só muda quando for recebida')
 }
 function reversePurchaseEffects(rec,removeRecord=true){if(purchaseStatusV135(rec)==='received'){const x=stockByName(rec.item);if(x){const curQty=Number(x.qty)||0,curVal=curQty*(Number(x.unitCost)||0),newQty=curQty-(Number(rec.qty)||0),newVal=curVal-(Number(rec.total)||0);x.qty=newQty;x.unitCost=newQty>0?Math.max(0,newVal/newQty):0}if(rec.cashId)db.cash=db.cash.filter(c=>c.id!==rec.cashId);else{const idx=db.cash.findIndex(c=>c.source==='purchase'&&c.purchaseId===rec.id);if(idx>=0)db.cash.splice(idx,1)}}if(removeRecord)db.purchases=db.purchases.filter(p=>p.id!==rec.id)}
-function editPurchase(id){const r=db.purchases.find(x=>x.id===id);if(!r)return;if(purchaseIsTestVoidedV1770(r))return toast('Compra de teste anulada nas contas: não pode ser editada.');editingPurchaseId=id;purchaseSupplier.value=r.supplier||'';purchaseItem.value=r.item;syncPurchaseUnitV120(r.purchaseUnit||r.baseUnit||stockByName(r.item)?.unit||'un');purchaseQty.value=r.purchaseQtyEntered??r.qty;purchaseTotal.value=r.total;purchaseMethod.value=r.method||'Dinheiro';if(document.getElementById('purchaseStatus'))purchaseStatus.value=purchaseStatusV135(r);purchaseDate.value=r.date||todayISO();purchaseNote.value=r.note||'';purchaseSaveBtn.textContent='Guardar correção';purchaseCancelBtn.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
-function cancelPurchaseEdit(clear=true){editingPurchaseId=null;if(clear){purchaseSupplier.value='';purchaseQty.value='';purchaseTotal.value='';purchaseNote.value='';purchaseDate.value=todayISO();if(document.getElementById('purchaseStatus'))purchaseStatus.value='received'}purchaseSaveBtn.textContent='Guardar compra';purchaseCancelBtn.classList.add('hidden')}
+function editPurchase(id){const r=db.purchases.find(x=>x.id===id);if(!r)return;if(purchaseIsTestVoidedV1770(r))return toast('Compra de teste anulada nas contas: não pode ser editada.');editingPurchaseId=id;purchaseSupplier.value=r.supplier||'';purchaseItem.value=r.item;syncPurchaseUnitV120(r.purchaseUnit||r.baseUnit||stockByName(r.item)?.unit||'un');purchaseQty.value=r.purchaseQtyEntered??r.qty;purchaseTotal.value=r.total;purchaseMethod.value=r.method||'Dinheiro';if(document.getElementById('purchaseStatus'))purchaseStatus.value=purchaseStatusV135(r);purchaseDate.value=r.date||todayISO();purchaseNote.value=r.note||'';purchaseForecastFormV1(r.expectedReceiptV1||'');updatePurchasePreview();purchaseSaveBtn.textContent='Guardar correção';purchaseCancelBtn.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
+function cancelPurchaseEdit(clear=true){editingPurchaseId=null;if(clear){purchaseSupplier.value='';purchaseQty.value='';purchaseTotal.value='';purchaseNote.value='';purchaseDate.value=todayISO();if(document.getElementById('purchaseStatus'))purchaseStatus.value='received';purchaseForecastFormV1('')}purchaseSaveBtn.textContent='Guardar compra';purchaseCancelBtn.classList.add('hidden')}
 function voidPurchase(id){const r=db.purchases.find(x=>x.id===id);if(!r)return;if(!destructiveDeleteAllowedV1420('a compra'))return;if(purchaseIsTestVoidedV1770(r))return toast('Esta compra de teste já está anulada nas contas.');if(!purchaseCanReverse(r)){if(!isBusinessModeV1420())return voidTestPurchaseFinancialV1770(id);return toast('Esta compra já tem movimentos posteriores. Não é seguro revertê-la automaticamente.');}if(!confirm(purchaseStatusV135(r)==='ordered'?'Eliminar esta compra encomendada?':'Anular esta compra? O stock e a saída de caixa serão revertidos.'))return;reversePurchaseEffects(r,true);save();toast(purchaseStatusV135(r)==='ordered'?'Compra encomendada eliminada':'Compra anulada e efeitos revertidos')}
-function receivePurchaseV135(id){const r=db.purchases.find(x=>x.id===id);if(!r||purchaseStatusV135(r)!=='ordered')return;const st=stockByName(r.item);if(!st)return toast('O artigo já não existe no Stock');if(!confirm('Confirmar receção de '+r.item+'? A quantidade entrará no Stock e o valor será registado no Caixa.'))return;r.receivedDate=todayISO();applyPurchaseEffectsV135(r);save();toast('Compra recebida; stock, custo médio e caixa atualizados')}
+function receivePurchaseV135(id){const r=db.purchases.find(x=>x.id===id);if(!r||purchaseStatusV135(r)!=='ordered')return;const st=stockByName(r.item);if(!st)return toast('O artigo já não existe no Stock');if(!confirm('Confirmar receção de '+r.item+'? A quantidade entrará no Stock e o valor será registado no Caixa.'))return;r.receivedDate=todayISO();applyPurchaseEffectsV135(r);if(editingPurchaseId===id)cancelPurchaseEdit();save();toast('Compra recebida; stock, custo médio e caixa atualizados')}
 
 function updatePurchasePreview(){
+ purchaseForecastFormV1();
  const sel=document.getElementById('purchaseItem'),qtyInput=document.getElementById('purchaseQty'),totalInput=document.getElementById('purchaseTotal'),label=document.getElementById('purchaseQtyLabel'),cur=document.getElementById('purchasePreviewCurrent'),aft=document.getElementById('purchasePreviewAfter'),unitCostEl=document.getElementById('purchasePreviewUnitCost'),avgCostEl=document.getElementById('purchasePreviewAvgCost'),convertedEl=document.getElementById('purchasePreviewConvertedV120');
  if(!sel||!qtyInput||!totalInput||!label||!cur||!aft||!unitCostEl||!avgCostEl)return;const x=stockByName(sel.value||''),base=x?.unit||'',purchaseUnit=document.getElementById('purchaseUnitV120')?.value||base,entered=Number(qtyInput.value)||0,qty=x?convertToBaseV120(entered,purchaseUnit,base):0,total=Number(totalInput.value)||0,current=x?(Number(x.qty)||0):0,incomingUnitCost=qty>0?total/qty:0,after=current+(qty||0),oldUnitCost=x?(Number(x.unitCost)||0):0,avg=after>0?(current*oldUnitCost+total)/after:0,fmt=(v,u)=>`${Number(v||0).toLocaleString('pt-PT',{maximumFractionDigits:3})} ${u||''}`.trim();
  const pending=document.getElementById('purchaseStatus')?.value==='ordered';label.textContent='Quantidade comprada';cur.textContent=x?fmt(current,base):'—';aft.textContent=x&&qty!==null?(pending?fmt(current,base)+' (aguarda receção)':fmt(after,base)):'—';unitCostEl.textContent=qty>0?euro(incomingUnitCost)+' / '+base:'—';avgCostEl.textContent=x&&qty>0?(pending?euro(avg)+' / '+base+' (previsto)':euro(avg)+' / '+base):'—';if(convertedEl)convertedEl.textContent=x&&qty!==null?fmt(qty,base):'—'
@@ -13081,8 +13126,9 @@ function renderPurchases(){
  const count=document.getElementById('purchaseResultCount');
  if(count)count.textContent=rows.length===1?'1 compra':rows.length+' compras';
 
+ const forecastToday=productionLisbonTodayV1();
  purchasesBody.innerHTML=rows.length?rows.map(x=>`<tr>
-   <td>${escapeHtml(x.date||'—')}</td>
+   <td>${escapeHtml(x.date||'—')}<small class="purchase-forecast-note">${escapeHtml(purchaseForecastNoteV1(x,forecastToday))}</small></td>
    <td><strong>${escapeHtml(x.supplier||'—')}</strong></td>
    <td>${escapeHtml(x.item||'—')}</td>
    <td>${x.purchaseQtyEntered!=null?`${escapeHtml(displayQuantityV1(x.purchaseQtyEntered,x.purchaseUnit))}<br><small>${escapeHtml(displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit))} no stock</small>`:escapeHtml(displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit))}</td>
