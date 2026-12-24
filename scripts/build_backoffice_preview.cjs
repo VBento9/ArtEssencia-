@@ -6,7 +6,7 @@ if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL
   throw Error('O ensaio das embalagens exige um ambiente de pré-visualização.');
 // Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
 if (extrasPreview && process.env.VERCEL==='1') {
-  const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack'];
+  const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack','order-profitability','purchase-planner'];
   require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',
     ...tests.flatMap(test=>['tests/'+test+'.test.cjs','tests/'+test+'-ui.test.cjs'])],
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});

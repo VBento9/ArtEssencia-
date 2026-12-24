@@ -1,0 +1,64 @@
+/* Planeamento de reposição dentro de Compras, separado do formulário de registo. */
+#purchasePlannerV1[hidden]{display:none!important}
+#purchasePlannerV1 {
+ --rp-border:#e1d5c7;
+ --rp-muted:#705d49;
+ margin:12px 0;
+ padding:clamp(12px,2.1vw,22px);
+ color:#44372b;
+ font-size:14px;
+ line-height:1.45;
+ overflow-wrap:anywhere;
+ container-type:inline-size;
+}
+#purchasePlannerV1 *{box-sizing:border-box;min-width:0}
+#purchasePlannerV1 :is(h3,h4,p){margin:0}
+#purchasePlannerV1 h3{font-size:19px}
+#purchasePlannerV1 h4{font-size:16px}
+#purchasePlannerV1 p{margin:8px 0}
+#purchasePlannerV1 :is(p,small){color:var(--rp-muted);font-size:13px}
+#purchasePlannerV1 small{display:block}
+#purchasePlannerV1 .rp-heading{display:flex;align-items:center;justify-content:space-between;gap:7px 12px;flex-wrap:wrap}
+#purchasePlannerV1 .rp-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:10px 12px;margin:16px 0 10px}
+#purchasePlannerV1 label{display:grid;gap:5px;font-weight:650;font-size:13px;color:inherit}
+#purchasePlannerV1 :is(select,input:not([type=checkbox]),button){padding:9px 10px;border:1px solid #c9b9a3;border-radius:10px;font-size:14px;min-height:44px;background:white;color:#473626}
+#purchasePlannerV1 :is(select,input:not([type=checkbox])){width:100%;margin:0}
+#purchasePlannerV1 button{cursor:pointer}
+#purchasePlannerV1 button:disabled{opacity:.6;cursor:default}
+#purchasePlannerV1 :is(button,input,select,summary):focus-visible{outline:3px solid #9a6d36;outline-offset:2px}
+#purchasePlannerV1 .rp-check{display:flex;align-items:center;gap:10px;grid-column:span 3;min-height:44px;cursor:pointer}
+#purchasePlannerV1 .rp-check input{width:20px;height:20px;min-height:0;margin:0;padding:0;flex:none;accent-color:#6c5434}
+#purchasePlannerV1 .rp-total{font-weight:750;color:#fffaf0;background:#513e2e;border-radius:10px;padding:12px 14px;margin:14px 0 10px;font-size:15px}
+#purchasePlannerV1 .rp-supplier{margin-top:14px;border:1px solid var(--rp-border);border-radius:12px;overflow:hidden}
+#purchasePlannerV1 .rp-supplier>.rp-heading{padding:10px 14px;background:#f4eade;color:#503c28;font-weight:650}
+#purchasePlannerV1 .rp-item{display:grid;grid-template-columns:minmax(0,3fr) minmax(235px,2fr);align-items:center;gap:12px 24px;border-top:1px solid var(--rp-border);padding:14px;background:#fff}
+#purchasePlannerV1 .rp-info strong{font-size:15px}
+#purchasePlannerV1 .rp-state{font-size:12px;font-weight:650;border-radius:8px;padding:4px 8px;background:#eeeae2;color:#584736}
+#purchasePlannerV1 .rp-short{background:#ffede8;color:#8f3022}
+#purchasePlannerV1 .rp-low{background:#fff1ce;color:#7a4c02}
+#purchasePlannerV1 .rp-wait{background:#e5efee;color:#30595b}
+#purchasePlannerV1 .rp-balances{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:9px 0;color:var(--rp-muted);font-size:12px}
+#purchasePlannerV1 .rp-balances b{display:block;color:#44372b;font-size:14px}
+#purchasePlannerV1 .rp-edit{display:grid;grid-template-columns:minmax(105px,1fr) 1fr;gap:5px 12px;align-items:start}
+#purchasePlannerV1 .rp-cost{align-self:end;padding:8px 0;font-size:16px}
+#purchasePlannerV1 .rp-after{grid-column:1/-1}
+#purchasePlannerV1 input[aria-invalid=true]{border:2px solid #932c17}
+#purchasePlannerV1 .rp-warning{color:#8f3022;font-weight:650;margin-top:5px}
+#purchasePlannerV1 .rp-notes{margin:12px 0 0;background:#fbf6ed;border:1px solid var(--rp-border);padding:0 12px;border-radius:10px;font-size:13px}
+#purchasePlannerV1 .rp-notes summary{font-weight:700;cursor:pointer;padding:12px 0}
+#purchasePlannerV1 .rp-notes ul{padding-left:17px;margin:3px 0 12px}
+@container(max-width:840px){
+ #purchasePlannerV1 .rp-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #purchasePlannerV1 .rp-check{grid-column:span 1}
+ #purchasePlannerV1 .rp-balances{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container(max-width:600px){
+ #purchasePlannerV1 .rp-item{grid-template-columns:1fr;padding:12px}
+ #purchasePlannerV1 .rp-edit{border-top:1px dashed var(--rp-border);padding-top:10px}
+ #purchasePlannerV1 .rp-check{grid-column:1/-1}
+ #purchasePlannerV1 :is(select,input:not([type=checkbox])){font-size:16px}
+}
+@container(max-width:420px){
+ #purchasePlannerV1 .rp-controls{grid-template-columns:1fr}
+ #purchasePlannerV1 .rp-edit{grid-template-columns:1fr 1fr}
+}

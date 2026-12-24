@@ -1,0 +1,133 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
+const assert=require('node:assert/strict'),test=require('node:test');
+const {snapshot,suggest,estimate,totals,groups,parseAmount,fragrances}=require('../purchase-planner-v1.js');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const use=[
+ 'orderAlreadyProducedIds','productionActiveCommitmentOrdersV136','productionCommittedNeedsV136',
+ 'productionOrderNeedsV12632','productionLineIgnoredV148','productionRecipeForOrderLineV1757',
+ 'productionProductForLineV130','orderSnapshotLineV1757','productManufacturedV130','stockByName',
+ 'orderPackagingStockNeedV1757','catalogBagNeedsV1','catalogReservedBagsV1','catalogReplacesBoxV1',
+ 'productionUnresolvedLinesV148','productionMissingRecipesV1757','purchaseIsTestVoidedV1770',
+ 'purchaseStatusV135','stockTargetValueV135'
+];
+const actual=use.map(name=>{
+ const start=html.indexOf('function '+name+'(');
+ assert.ok(start>=0,name);
+ const first=html.indexOf('\n',start);
+ return html.slice(start,html[first-1]==='}'?first:html.indexOf('\n}',first)+2);
+}).join('\n');
+function fixture(){
+ const stock=[
+  {name:'Cera',qty:200,unit:'g',min:100,target:500,unitCost:.009,preferredSupplier:'Atelier de ensaio'},
+  {name:'Saco S',qty:8,unit:'un',min:4,unitCost:.22},
+  {name:'Caixa',qty:12,unit:'un',min:1,unitCost:1},
+ ];
+ const order={id:'ENS-1',delivery:'2090-05-01',status:'Confirmada',items:[{code:'V',qty:3}],
+  technicalSnapshotV1757:{lines:[{index:0,code:'V',materialsCaptured:true,materials:[
+   {item:'Cera',qtyPerUnit:100},{item:'Caixa',qtyPerUnit:1}]}]},
+  box:'Saco S',boxes:9,catalogExtrasV1:{items:[{stock_ref:'Saco S',qty:2},{stock_ref:'',qty:2}]}};
+ const db={stock,orders:[order],productionRuns:[],products:[{code:'V',name:'Vela'}],
+  productRecipes:{V:[{item:'Cera',qty:900}]},purchases:[]};
+ const api={db};
+ vm.runInNewContext(actual,api);
+ const deps={done:api.orderAlreadyProducedIds,committed:api.productionCommittedNeedsV136,
+  orderNeeds:api.productionOrderNeedsV12632,missing:api.productionMissingRecipesV1757,
+  unresolved:api.productionUnresolvedLinesV148,voided:api.purchaseIsTestVoidedV1770,
+  status:api.purchaseStatusV135,target:api.stockTargetValueV135};
+ return {db,order,deps,run:()=>snapshot(db,deps)};
+}
+test('Consumos da ficha congelada e sacos por encomenda, sem repetir a embalagem nem multiplicar por peça',()=>{
+ const {db,run}=fixture(),before=JSON.stringify(db);
+ const {rows,alerts}=run();
+ assert.deepEqual(alerts,[]);
+ assert.deepEqual(rows.map(x=>[x.name,x.held,x.free]),[['Cera',300,0],['Saco S',2,6],['Caixa',3,9]]);
+ const wax=suggest(rows[0]);
+ assert.equal(wax.need,100);assert.equal(wax.suggested,600);
+ assert.equal(estimate(wax).expense,540);
+ assert.equal(suggest(rows[1]).suggested,0);
+ assert.equal(suggest(rows[1],true,'target').suggested,2);
+ assert.equal(suggest(rows[0],true,'orders').suggested,100);
+ assert.equal(JSON.stringify(db),before);
+});
+test('Encomendas sem data e antigas são incluídas uma vez. Ignorar vendas, anulações e produções concluídas',()=>{
+ const {db,order,run}=fixture();
+ db.orders.push({...order,id:'ENS-2',delivery:''},{...order,id:'ENS-3',status:'Confirmado'});
+ for(const patch of [{voidedAt:'data'},{deliveredAt:'data'},{source:'direct_sale'},
+  {status:'Pronta'},{status:'Cancelado'},{status:'Pedido'},{status:'Entregue'},
+  {promoReconciliationPending:{newOrder:true}}])db.orders.push({...order,id:'EX-'+db.orders.length,...patch});
+ db.productionRuns.push({orders:['ENS-1']});
+ const {rows,alerts}=run();
+ assert.deepEqual(rows.map(x=>x.held),[600,4,6]);
+ assert.match(alerts.join(' '),/sem data/);assert.match(alerts.join(' '),/voucher/);
+ assert.equal(suggest(rows[1]).suggested,4);
+});
+test('Compras a receber usam qty na unidade de stock, sem repetir receções ou compras de teste anuladas',()=>{
+ const {db,run}=fixture();
+ db.purchases.push({item:'Cera',status:'ordered',qty:500,purchaseUnit:'kg',purchaseQtyEntered:0.5,baseUnit:'g'},
+  {item:'Cera',status:'ordered',qty:45,testVoidedV1770:true},
+  {item:'Cera',status:'received',qty:700,baseUnit:'g',supplier:'Fornecedor B',total:70},
+  {item:'Cera',status:'cancelled',qty:50});
+ const wax=run().rows[0];
+ assert.equal(wax.incoming,500);assert.equal(wax.free,0);assert.equal(wax.short,100);
+ assert.equal(suggest(wax).kind,'wait');assert.equal(suggest(wax).suggested,0);
+ assert.equal(suggest(wax,false).suggested,600);assert.equal(suggest(wax,true,'target').suggested,100);
+ assert.equal(wax.supplier,'Atelier de ensaio');assert.equal(wax.cost,.009);
+});
+test('Custo e fornecedor em falta usam a última compra recebida e identificam a origem',()=>{
+ const {db,run}=fixture();
+ db.stock[1].unitCost=0;
+ db.purchases.push({item:'Saco S',supplier:'Mais recente',date:'2090-03-01',qty:4,total:3},
+  {item:'Saco S',supplier:'Anterior',date:'2090-01-05',qty:4,total:1},
+  {item:'Saco S',supplier:'Ignorar',date:'2090-04-04',status:'ordered',qty:2,total:2});
+ const bags=run().rows[1];
+ assert.equal(bags.cost,.75);assert.equal(bags.fromHistory,true);
+ assert.equal(bags.supplier,'Mais recente');assert.equal(bags.previous,true);
+});
+test('Dados incompletos não se transformam em saldos zero. Material em falta, nome repetido, unidade incompatível e ficha por rever',()=>{
+ const {db,order,run}=fixture();
+ db.stock.pop();db.stock.push({...db.stock[1],name:'SACO S'});
+ order.items.push({code:'F',name:'Ramo',qty:1});
+ db.products.push({code:'F',name:'Ramo'});
+ db.purchases.push({item:'Cera',baseUnit:'ml',qty:10,status:'ordered'});
+ const result=run(),text=result.alerts.join(' ');
+ assert.equal(result.rows.length,0);assert.match(text,/Caixa/);assert.match(text,/Saco S/);assert.match(text,/Cera/);assert.match(text,/Ramo/);
+});
+test('Quantidades, arredondamento e simulações distinguem o saldo previsto de uma compra registada',()=>{
+ const {db,run}=fixture();
+ db.stock[1].qty=2.5;
+ const row=suggest(run().rows[1]);
+ assert.equal(row.suggested,8);
+ assert.equal(parseAmount('1,5','un'),null);assert.equal(parseAmount('','g'),null);
+ assert.equal(parseAmount('1,875','ml'),1.875);assert.equal(parseAmount('1.0001','g'),null);
+ assert.equal(parseAmount('-2','g'),null);assert.equal(parseAmount('3','un'),3);
+ assert.equal(estimate(row,0).expense,0);assert.equal(estimate(row,1).after,1.5);
+ assert.equal(estimate(row,null).expense,null);
+ assert.equal(db.stock[1].qty,2.5);
+});
+test('Filtro, agrupamento e orçamentos parciais não atribuem um preço de zero aos custos desconhecidos',()=>{
+ const {db,run}=fixture();
+ db.stock[2].preferredSupplier='Árvores';db.stock[2].unitCost=0;
+ const rows=run().rows.map(r=>estimate(suggest(r,true,'target'),1));
+ assert.equal(groups(rows,'arvores','', 'all')[0][0],'Árvores');
+ assert.deepEqual(groups(rows,'',null,'all')[0][1].map(x=>x.name),['Saco S']);
+ assert.equal(groups(rows,'','','short').length,1);
+ assert.deepEqual(totals(rows),{count:3,cents:23,unpriced:1,invalid:0});
+ assert.deepEqual(totals([estimate(rows[0],null)]),{count:0,cents:0,unpriced:0,invalid:1});
+});
+test('Sem mínimo ou alvo, só cobrir o défice real. Frações de grama mantêm precisão',()=>{
+ const {db,run}=fixture();
+ db.stock[0].min=0;db.stock[0].target=null;db.stock[0].qty=299.998;
+ assert.equal(suggest(run().rows[0]).suggested,.002);
+ db.stock[0].qty=300;
+ assert.equal(suggest(run().rows[0]).kind,'check');assert.equal(suggest(run().rows[0]).suggested,0);
+});
+test('Aviso de fragrâncias em ml usa doses e movimentos da biblioteca, separado da estimativa de materiais',()=>{
+ const {db,run}=fixture(),before=run();
+ db.settings={manualFragranceLibraryV1:[{name:'Flor',supplier:'Atelier'},{name:'Antiga',archived:true}]};
+ const ledger={fragranceCommitments:()=>new Map(),fragranceAvailability:()=>({physical:31000,committed:8500,minimum:30000})};
+ const notes=fragrances(db,ledger);
+ assert.equal(notes.length,1);assert.match(notes[0],/Flor/);assert.match(notes[0],/7,5 ml/);
+ assert.deepEqual(run(),before);
+ assert.match(fragrances(db,{fragranceCommitments:()=>null})[0],/Confirma as doses/);
+});

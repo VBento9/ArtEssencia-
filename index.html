@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.277">
+<meta name="artessencia-version" content="1.9.278">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3667,10 +3667,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 <link rel="stylesheet" href="./product-editor-guide.css">
 <link rel="stylesheet" href="./clients-compact-ui.css">
 <link rel="stylesheet" href="./purchases-compact-ui.css">
+<link rel="stylesheet" href="./purchase-planner-v1.css">
 <link rel="stylesheet" href="./cash-compact-ui.css">
 <link rel="stylesheet" href="./funds-ledger-v1.css">
 <link rel="stylesheet" href="./production-compact-ui.css">
 <link rel="stylesheet" href="./order-detail-compact-ui.css">
+<link rel="stylesheet" href="./order-profitability-v1.css">
 <link rel="stylesheet" href="./preparation-pack-v1.css">
 <style id="visual-filters-compact-20261023">
 #visualCatalogs .visual-filter-toolbar-v20261023{display:grid;gap:12px;margin-top:12px;padding:15px;border:1px solid #e8ded7;border-radius:18px;background:linear-gradient(145deg,#fffaf6,#f8f1ed);box-shadow:0 3px 16px rgba(75,50,36,.055)}
@@ -6632,7 +6634,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.277';
+const APP_VERSION='1.9.278';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -22301,6 +22303,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./purchases-compact-ui.js"></script>
 <script defer src="./cash-compact-ui.js"></script>
 <script defer src="./funds-ledger-v1.js"></script>
+<script defer src="./order-profitability-v1.js"></script>
 <script defer src="./stock-compact-ui.js" id="ae-stock-compact-script"></script>
 <script defer src="./dashboard-compact-ui.js" id="ae-dashboard-compact-script"></script>
 <script defer src="./products-compact-ui.js" id="ae-products-compact-script"></script>
@@ -22315,6 +22318,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <link rel="stylesheet" href="./fragrance-library.css">
 <script defer src="./fragrance-ledger.js"></script>
 <script defer src="./fragrance-library.js"></script>
+<script defer src="./purchase-planner-v1.js"></script>
 
 <script defer src="./catalog-contact-inbox-v1.js"></script>
 </body></html>
