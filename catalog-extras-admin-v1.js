@@ -8,7 +8,7 @@
   const euro = new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
   const clone = value => JSON.parse(JSON.stringify(value));
   let base = null, draft = null, session = null, busy = false, expanded = false;
-  const photos = new Map(), opened = new Set();
+  const photos = new Map(), opened = new Set(), parkedBags = new WeakMap();
   const id = row => row.id || 'standard';
   const dirty = () => !!base && (!!photos.size || JSON.stringify(base) !== JSON.stringify(draft));
   window.catalogExtrasEditorV1 = Object.freeze({dirty, saving:() => busy});
@@ -42,19 +42,37 @@
   const reload = button('Recarregar',() => {
     if (!dirty() || confirm('Descartar as alterações locais e carregar a última versão guardada?')) load();
   });
-  const add = button('+ Adicionar opção',() => {
+  const emptyDimensions = () => ({w:'',d:'',h:'',g:''});
+  const emptyBag = () => ({style:'',size:'',boxes:[],...emptyDimensions()});
+  function addOption(isBag) {
     if (!draft || draft.options.length >= 30) return;
     const row = {id:crypto.randomUUID(),name:'',description:'',image:'',price:'',cost:'0,00',limit:'1',stock_ref:'',replaces_box:false,active:true};
+    if(isBag) Object.assign(row,{bag:emptyBag(),limit:'99'});
     draft.options.push(row);
     opened.add(row.id);
     draw(); changed();
     boxFor(row).querySelector('input[type="text"]').focus();
+  }
+  const add = button('+ Adicionar opção',() => addOption(false));
+  const addBag = button('+ Adicionar saco',() => addOption(true));
+  const boxConfig = node('div','ce-box-config'), profiles = node('div','ce-profiles');
+  const addBox = button('+ Adicionar caixa',() => {
+    if (!draft || draft.bag_boxes.length >= 50) return;
+    const row={id:crypto.randomUUID(),name:'',refs:[],...emptyDimensions()};
+    draft.bag_boxes.push(row);
+    opened.add(row.id);
+    draw(); changed();
+    boxFor(row).querySelector('[data-key="name"]').focus();
   });
+  const boxesHead=node('div','ce-head');
+  boxesHead.append(node('strong','','Caixas dos produtos'),addBox);
+  boxConfig.append(boxesHead,node('p','ce-note','Associa uma caixa a cada produto. Conta uma caixa por unidade vendida. Sem caixa definida, o tamanho do saco fica por confirmar.'),profiles);
   header.append(intro,toggle);
   const actions = node('div','ce-actions');
   actions.append(save,reload);
-  fields.append(node('legend','','Apresentação e opções por encomenda'),rows,add);
-  panel.append(fields,node('p','ce-note','O cliente pode combinar várias opções. Os preços são por unidade e os custos são internos.'),info,actions);
+  const create = node('div','ce-actions'); create.append(addBag,add);
+  fields.append(node('legend','','Apresentação e opções por encomenda'),boxConfig,rows,create);
+  panel.append(fields,node('p','ce-note','Cria um saco por tamanho. O Catálogo seleciona o tamanho dentro do modelo escolhido. Os preços são por unidade e os custos são internos.'),info,actions);
   root.append(header,panel);
 
   function notify(message, error=false) {
@@ -68,7 +86,8 @@
     fields.hidden = !draft;
     panel.hidden = !expanded;
     save.disabled = busy || !dirty();
-    add.disabled = (draft?.options.length || 0) >= 30;
+    add.disabled = addBag.disabled = (draft?.options.length || 0) >= 30;
+    addBox.disabled = (draft?.bag_boxes.length || 0) >= 50;
     root.setAttribute('aria-busy',String(busy));
   }
   function changed() {
@@ -84,6 +103,7 @@
     for (const key of photos.keys()) forget(key);
     opened.clear();
     rows.replaceChildren();
+    profiles.replaceChildren();
     base = draft = session = null;
   }
   function checkSession() {
@@ -115,6 +135,11 @@
   }
   const decimal = cents => (cents/100).toFixed(2).replace('.',',');
   const isCents = v => Number.isSafeInteger(v) && v >= 0 && v <= 999999;
+  const cm = mm => String(mm/10).replace('.',',');
+  const mm = value => /^\d{1,3}([.,]\d)?$/.test(value.trim()) ? Math.round(Number(value.trim().replace(',','.'))*10) : 0;
+  const inRange = (v,max) => Number.isInteger(v) && v>0 && v<=max;
+  const keyOf = value => value.trim().normalize('NFC').toLocaleLowerCase('pt-PT');
+  const validText = (t,len) => typeof t==='string' && t.trim().length>0 && t.length<=len && !/[\x00-\x1f\x7f]/.test(t);
   function readConfig(data,s) {
     const fail = () => { throw Error('A configuração recebida não é válida. Volta a carregar as opções.'); };
     if (!Number.isSafeInteger(data?.revision) || data.revision < 0 ||
@@ -126,15 +151,39 @@
     }
     const standard = common(data.standard);
     const ids = new Set();
+    function readDimensions(v) {
+      if (!['w','d','h'].every(k=>inRange(v[k],3000)) || !inRange(v.g,100000)) fail();
+      return {w:cm(v.w),d:cm(v.d),h:cm(v.h),g:String(v.g)};
+    }
+    if(data.bag_boxes!==undefined && (!Array.isArray(data.bag_boxes)||data.bag_boxes.length>50))fail();
+    const mapped = new Set();
+    const bag_boxes = (data.bag_boxes||[]).map(b=>{
+      if(!b||typeof b.id!=='string'||!uuid.test(b.id)||ids.has(b.id)||!validText(b.name,80)||
+         !Array.isArray(b.refs)||!inRange(b.refs.length,100))fail();
+      ids.add(b.id);
+      for(const ref of b.refs){
+        if(!validText(ref,45)||mapped.has(keyOf(ref)))fail();
+        mapped.add(keyOf(ref));
+      }
+      return {id:b.id,name:b.name,refs:b.refs.slice(),...readDimensions(b)};
+    });
     const options = data.options.map(r => {
       if (!r || typeof r.id !== 'string' || !uuid.test(r.id) || ids.has(r.id) || typeof r.active !== 'boolean' ||
           !isCents(r.price_cents) || !isCents(r.cost_cents) || typeof r.stock_ref !== 'string' ||
           (r.replaces_box !== undefined && typeof r.replaces_box !== 'boolean') ||
           !Number.isInteger(r.max_qty) || r.max_qty < 1 || r.max_qty > 99) fail();
       ids.add(r.id);
-      return {id:r.id,...common(r),price:decimal(r.price_cents),cost:decimal(r.cost_cents),limit:String(r.max_qty),stock_ref:r.stock_ref,replaces_box:r.replaces_box === true,active:r.active};
+      const option={id:r.id,...common(r),price:decimal(r.price_cents),cost:decimal(r.cost_cents),limit:String(r.max_qty),stock_ref:r.stock_ref,replaces_box:r.replaces_box === true,active:r.active};
+      if(r.bag!==undefined){
+        const b=r.bag;
+        if(!b||!validText(b.style,50)||!validText(b.size,20)||!r.stock_ref.trim()||
+          !Array.isArray(b.boxes)||!inRange(b.boxes.length,50)||new Set(b.boxes).size!==b.boxes.length||
+          b.boxes.some(id=>!bag_boxes.some(box=>box.id===id)))fail();
+        option.bag={style:b.style,size:b.size,boxes:b.boxes.slice(),...readDimensions(b)};
+      }
+      return option;
     });
-    return {revision:data.revision,standard,options};
+    return {revision:data.revision,standard,options,bag_boxes,hasBoxKey:data.bag_boxes!==undefined};
   }
   function accept(data,s) {
     guard(s);
@@ -210,9 +259,171 @@
     const [main,fraction=''] = input.trim().split(/[.,]/);
     return Number(main)*100 + Number(fraction.padEnd(2,'0'));
   }
-  const boxFor = row => rows.querySelector('[data-id="'+id(row)+'"]');
+  const boxFor = row => fields.querySelector('[data-id="'+id(row)+'"]');
+  // Mantém a seleção dos cartões abertos atualizada sem voltar a desenhar o campo editado.
+  const refreshPicker = new WeakMap();
+  function refreshOthers(area,skip) {
+    for (const panel of area.querySelectorAll('details[open] .ce-picker')) {
+      if(panel!==skip)refreshPicker.get(panel)?.();
+    }
+  }
+  function textField(parent,row,key,labelText,max=80,refresh=()=>{},mode='text') {
+    const label=node('label'),input=node('input');
+    input.type='text';input.inputMode=mode;input.maxLength=max;input.autocomplete='off';
+    input.dataset.key=key;input.value=row[key];
+    input.oninput=()=>{
+      row[key]=input.value;
+      input.removeAttribute('aria-invalid');label.querySelector('.ce-validation')?.remove();
+      refresh();changed();
+    };
+    label.append(node('span','',labelText),input);parent.append(label);
+    return input;
+  }
+  function dimensions(parent,row,bag,refresh) {
+    const group=node('div','ce-dimensions ce-wide');
+    parent.append(node('p','ce-note ce-wide',bag?'Medidas úteis por dentro, já com a folga para as pegas.':'Medidas por fora, incluindo a decoração.'),group);
+    for (const [k,label] of [['w','Frente'],['d','Fundo'],['h','Altura']]){
+      textField(group,row,k,label+' (cm)',5,refresh,'decimal').placeholder='0,0';
+    }
+    textField(parent,row,'g',bag?'Carga máxima (g)':'Peso com o produto (g)',6,refresh,'numeric').parentElement.className='ce-wide';
+  }
+  const sizes = b => [b.w,b.d,b.h].every(v=>mm(v))?[b.w,b.d,b.h].join(' × ')+' cm':'Medidas por definir';
+  function fits(b,box) {
+    const [w,d,h,x,y,z]=[b.w,b.d,b.h,box.w,box.d,box.h].map(mm);
+    if(!w||!d||!h||!x||!y||!z||!Number(box.g)||!Number(b.g))return null;
+    return z<=h && Number(box.g)<=Number(b.g) && ((x<=w&&y<=d)||(y<=w&&x<=d));
+  }
+  function choices(parent,title,key) {
+    const panel=node('div','ce-picker ce-wide'), list=node('div','ce-choice-list');
+    panel.dataset.key=key; panel.tabIndex=-1;
+    panel.setAttribute('role','group');panel.setAttribute('aria-label',title);
+    panel.append(node('span','ce-selection-count',title),list); parent.append(panel);
+    return {panel,list};
+  }
+  function choice(list,values,value,labelText,note,disabled,onChange) {
+    const label=node('label','ce-check'),tick=node('input'),text=node('span','',labelText);
+    tick.type='checkbox';tick.value=value;tick.disabled=disabled;tick.checked=values.includes(value);
+    if(note)text.append(node('small','',note));
+    tick.onchange=()=>{
+      const i=values.indexOf(value);
+      if(tick.checked&&i<0)values.push(value);
+      if(!tick.checked&&i>=0)values.splice(i,1);
+      list.parentElement.removeAttribute('aria-invalid');list.parentElement.querySelector('.ce-validation')?.remove();
+      changed();onChange();
+    };
+    label.append(tick,text);list.append(label);
+    return text;
+  }
+  function productPicker(parent,box,update) {
+    const {panel,list}=choices(parent,'Produtos nesta caixa','refs');
+    const search=node('input');search.type='text';search.autocomplete='off';
+    search.placeholder='Pesquisar referência ou produto';search.setAttribute('aria-label',search.placeholder);
+    panel.insertBefore(search,list);
+    const count=node('span','ce-selection-count');panel.append(count);
+    const products=new Map(), conflicts=new Set();
+    for(const p of Array.isArray(db?.products)?db.products:[]){
+      const code=String(p?.code||'').trim();
+      if(!validText(code,45)||p.archivedV1803||p.active===false)continue;
+      if(products.has(code))conflicts.add(code);
+      products.set(code,String(p.name||code));
+    }
+    const simplify=t=>keyOf(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    function render() {
+      list.replaceChildren();
+      const q=simplify(search.value),used=new Map();
+      for(const row of draft.bag_boxes) if(row!==box) for(const ref of row.refs)used.set(keyOf(ref),row.name||'Outra caixa');
+      const selected=new Set(box.refs);
+      const refs=[...selected,...[...products.keys()].filter(k=>!selected.has(k))];
+      for(const ref of refs){
+        const name=products.get(ref);
+        if(q&&!simplify(ref+' '+(name||'')).includes(q))continue;
+        const current=used.get(keyOf(ref));
+        const disabled=!!current||conflicts.has(ref)||!name||selected.size>=100;
+        const note=current?'Já associado a '+current:conflicts.has(ref)?'Referência repetida':ref;
+        choice(list,box.refs,ref,name||'Produto por rever',note,disabled&&!selected.has(ref),()=>{
+          update();refreshOthers(profiles,panel);const y=list.scrollTop;
+          render();list.scrollTop=y;
+          [...list.querySelectorAll('input')].find(input=>input.value===ref)?.focus({preventScroll:true});
+        });
+      }
+      if(!list.children.length)list.append(node('p','ce-note','Sem produtos para mostrar.'));
+      count.textContent=box.refs.length+' de 100 referências selecionadas';
+    }
+    refreshPicker.set(panel,render);
+    search.oninput=render;render();
+  }
+  function boxEditor(row) {
+    const box=node('details'),summary=node('summary'),text=node('div','ce-summary');
+    const title=node('strong'),meta=node('span','ce-badge'),body=node('div','ce-body'),grid=node('div','ce-grid');
+    box.dataset.id=row.id;box.open=opened.has(row.id);
+    const update=()=>{
+      title.textContent=row.name.trim()||'Nova caixa';
+      meta.textContent=sizes(row)+' · '+row.refs.length+(row.refs.length===1?' produto':' produtos');
+    };
+    text.append(title,meta);summary.append(text);box.append(summary,body);body.append(grid);
+    function updateDimensions(){update();refreshOthers(rows)}
+    const name=textField(grid,row,'name','Nome da caixa',80,updateDimensions);
+    name.parentElement.className='ce-wide';
+    name.onchange=()=>refreshOthers(profiles,grid.querySelector('.ce-picker'));
+    dimensions(grid,row,false,updateDimensions);
+    const actions=node('div','ce-actions');
+    actions.append(button('Remover caixa',()=>{
+      if(draft.options.some(o=>o.bag?.boxes.includes(row.id))) {
+        notify('Retira esta caixa dos sacos associados antes de a remover.',true);
+        info.scrollIntoView({block:'center'});return;
+      }
+      if(!confirm('Remover a caixa e as associações aos produtos? As encomendas existentes mantêm os valores anteriores.'))return;
+      draft.bag_boxes.splice(draft.bag_boxes.indexOf(row),1);opened.delete(row.id);draw();changed();addBox.focus();
+    },'ce-danger'));
+    body.append(actions);
+    const showPicker=()=>{
+      grid.querySelector('.ce-picker')?.remove();
+      if(box.open)productPicker(grid,row,update);
+    };
+    box.ontoggle=()=>{
+      if(!box.isConnected)return;
+      box.open?opened.add(row.id):opened.delete(row.id);
+      if(box.open&&!grid.querySelector('.ce-picker'))showPicker();
+      if(!box.open)grid.querySelector('.ce-picker')?.remove();
+    };
+    if(box.open)showPicker();
+    profiles.append(box);update();
+  }
+  function bagFields(parent,row) {
+    const bag=row.bag;
+    const grid=node('div','ce-grid ce-wide ce-bag');
+    grid.append(node('strong','ce-size-heading ce-wide','Tamanho automático'));
+    const model=textField(grid,bag,'style','Modelo para o cliente',50);
+    model.placeholder='Ex. Kraft natural';
+    const list=node('datalist');list.id='ce-styles-'+row.id;
+    for(const style of new Set(draft.options.map(o=>o.bag?.style.trim()).filter(Boolean)))list.append(new Option(style,style));
+    model.setAttribute('list',list.id);model.parentElement.append(list);
+    textField(grid,bag,'size','Tamanho',20).placeholder='Ex. M';
+    grid.append(node('p','ce-note ce-wide','Usa exatamente o mesmo modelo para todos os tamanhos do mesmo saco.'));
+    dimensions(grid,bag,true,refreshBoxes);
+    const {panel,list:checks}=choices(grid,'Caixas permitidas','boxes');
+    function refreshBoxes(){
+      const focused=document.activeElement,wasFocused=checks.contains(focused);
+      const y=checks.scrollTop;
+      checks.replaceChildren();
+      for(const box of draft.bag_boxes){
+        const valid=fits(bag,box);
+        const t=choice(checks,bag.boxes,box.id,box.name.trim()||'Caixa sem nome',sizes(box)+(valid===false?' · Excede as medidas ou a carga':''),valid===false&&!bag.boxes.includes(box.id),refreshBoxes);
+        if(valid===false)t.classList.add('ce-error');
+      }
+      if(!checks.children.length)checks.append(node('p','ce-note','Adiciona primeiro uma caixa em «Caixas dos produtos».'));
+      checks.scrollTop=y;
+      if(wasFocused)[...checks.querySelectorAll('input')].find(n=>n.value===focused.value)?.focus({preventScroll:true});
+    }
+    panel.append(node('p','ce-note','Seleciona só as caixas que testaste. O Catálogo também verifica as medidas e o peso.'));
+    refreshPicker.set(panel,refreshBoxes);
+    parent.append(grid);refreshBoxes();
+    return refreshBoxes;
+  }
   function draw() {
     rows.replaceChildren();
+    profiles.replaceChildren();
+    draft.bag_boxes.forEach(boxEditor);
     const materials = stockList();
     function editor(row,index) {
       const extra = index >= 0;
@@ -232,6 +443,7 @@
       box.append(summary,body);
       const fields = node('div','ce-grid');
       body.append(fields);
+      let refreshBoxes;
       function addField(labelText,key,input,parse=value=>value) {
         const label = node('label');
         label.append(node('span','',labelText),input);
@@ -255,7 +467,27 @@
         input.autocomplete = 'off';
         return addField(label,key,input);
       }
-      field(extra ? 'Nome da opção' : 'Apresentação incluída','name').className = 'ce-wide';
+      if(extra){
+        const type=node('select');
+        type.add(new Option('Extra com quantidade à escolha','extra'));
+        type.add(new Option('Saco com tamanho automático','bag'));
+        type.value=row.bag?'bag':'extra';
+        type.dataset.key='type';
+        const label=node('label','ce-wide');
+        label.append(node('span','','Tipo de opção'),type);fields.append(label);
+        type.onchange=()=>{
+          if(type.value==='bag'){
+            row.bag=parkedBags.get(row)||emptyBag();
+            row.bag.boxes=row.bag.boxes.filter(id=>draft.bag_boxes.some(b=>b.id===id));
+          }else{
+            if(!confirm('Passar a extra de quantidade livre? Ao guardar, este artigo deixa de ter seleção automática de tamanho.')){type.value='bag';return}
+            parkedBags.set(row,row.bag);delete row.bag;
+          }
+          opened.add(key); draw();changed();
+          boxFor(row).querySelector('[data-key="name"]').focus();
+        };
+      }
+      field(row.bag?'Nome deste tamanho (ex. Kraft médio)':extra ? 'Nome da opção' : 'Apresentação incluída','name').className = 'ce-wide';
       field('Descrição para o cliente','description',220).className = 'ce-wide';
       const controls = node('div','ce-actions ce-wide');
       const file = node('input');
@@ -283,7 +515,7 @@
         mode.add(new Option('Acrescentar à embalagem','false'));
         mode.add(new Option('Substituir a embalagem','true'));
         addField('Embalagem da encomenda','replaces_box',mode,value=>value === 'true').className = 'ce-wide';
-        const modeInfo = node('p','ce-note ce-wide','A substituição aplica-se apenas à embalagem da encomenda. Os materiais da ficha técnica mantêm-se.');
+        const modeInfo = node('p','ce-note ce-wide',(row.bag?'Escolhe «Acrescentar» se a caixa vai dentro do saco. ':'')+'A substituição aplica-se apenas à embalagem da encomenda. Os materiais da ficha técnica mantêm-se.');
         modeInfo.id = 'ce-box-'+key;
         mode.setAttribute('aria-describedby',modeInfo.id);
         fields.append(modeInfo);
@@ -292,11 +524,12 @@
         for (const item of materials) stock.add(new Option(item.name+' · '+(Number.isFinite(item.qty) ? item.qty+' un.' : 'quantidade por confirmar'),item.name));
         if (row.stock_ref && !materials.some(r => r.name === row.stock_ref))
           stock.add(new Option(row.stock_ref+' · referência por rever',row.stock_ref));
-        addField('Artigo em stock (opcional)','stock_ref',stock).className = 'ce-wide';
+        addField(row.bag?'Artigo em stock para este tamanho':'Artigo em stock (opcional)','stock_ref',stock).className = 'ce-wide';
         stockInfo.id = 'ce-stock-'+key;
         stockInfo.setAttribute('aria-live','polite');
         stock.setAttribute('aria-describedby',stockInfo.id);
         fields.append(stockInfo);
+        if(row.bag)refreshBoxes=bagFields(fields,row);
         const actions = node('div','ce-actions');
         function move(step) {
           const list = draft.options;
@@ -327,13 +560,14 @@
         badge.textContent = extra ? (row.active ? 'Ativa' : 'Inativa')+' · '+(price === null ? 'Preço por definir' : euro.format(price/100)) : 'Padrão · Incluída sem custo adicional';
         if (extra) {
           if (row.replaces_box) badge.textContent += ' · Substitui a embalagem';
-          const note = !row.stock_ref ? 'Sem ligação a um artigo, esta opção não desconta stock.'
+          const note = !row.stock_ref ? (row.bag?'Liga cada tamanho ao seu próprio artigo em stock.':'Sem ligação a um artigo, esta opção não desconta stock.')
             : !materials.some(r => r.name === row.stock_ref) ? 'Confirma o artigo em stock antes de ativar esta opção.'
             : 'A confirmação da encomenda reserva as unidades escolhidas. Ao concluir a produção, o sistema desconta essas unidades. Ao anular a produção, repõe o stock.';
           if (stockInfo.textContent !== note) stockInfo.textContent = note;
         }
         badge.classList.toggle('ce-muted',extra && !row.active);
       }
+      if(refreshBoxes)box.addEventListener('toggle',()=>{if(box.open&&box.isConnected)refreshBoxes()});
       update();
       rows.append(box);
     }
@@ -346,13 +580,53 @@
     function fail(row,key,message) {
       const box = boxFor(row);
       box.open = true;
-      const field = box.querySelector('[data-key="'+key+'"]');
+      const field = box.querySelector('[data-key="'+key+'"]') || box.querySelector('input[type=text]');
       field.setAttribute('aria-invalid','true');
-      const label = field.closest('label');
+      const label = field.closest('label')||field;
       label.querySelector('.ce-validation')?.remove();
       label.append(node('small','ce-validation ce-error',message));
       field.focus();
       throw Error(message);
+    }
+    function measures(row,v){
+      const sizes={};
+      for(const key of ['w','d','h']){
+        sizes[key]=mm(v[key]);
+        if(!inRange(sizes[key],3000))fail(row,key,'Indica uma medida de 0,1 a 300 cm com, no máximo, uma casa decimal.');
+      }
+      if(!/^\d{1,6}$/.test(v.g.trim())||!inRange(Number(v.g),100000))fail(row,'g','Indica o peso em gramas, de 1 a 100 000.');
+      return {...sizes,g:Number(v.g)};
+    }
+    const boxNames=new Set(),mapped=new Set(),styles=new Map();
+    const bag_boxes=draft.bag_boxes.map(row=>{
+      if(!validText(row.name,80)||boxNames.has(keyOf(row.name))) fail(row,'name','Escolhe um nome diferente para cada caixa.');
+      boxNames.add(keyOf(row.name));
+      const dims=measures(row,row);
+      if(!inRange(row.refs.length,100))fail(row,'refs','Seleciona de 1 a 100 produtos para esta caixa.');
+      for(const ref of row.refs){
+        if(mapped.has(keyOf(ref)))fail(row,'refs','A referência '+ref+' já tem outra caixa associada.');
+        mapped.add(keyOf(ref));
+      }
+      return {id:row.id,name:row.name.trim(),refs:row.refs.slice(),...dims};
+    });
+    function pack(row) {
+      const b=row.bag,style=b.style.trim(),size=b.size.trim();
+      if(!row.stock_ref.trim())fail(row,'stock_ref','Liga este saco ao artigo correspondente em stock.');
+      if(draft.options.some(other=>other!==row&&other.stock_ref===row.stock_ref))
+        fail(row,'stock_ref','Usa um artigo de stock exclusivo para cada tamanho de saco.');
+      if(!validText(style,50))fail(row,'style','Indica o modelo do saco.');
+      if(!validText(size,20))fail(row,'size','Indica o tamanho deste saco.');
+      const model=styles.get(keyOf(style))||{style,sizes:new Set()};
+      if(model.style!==style)fail(row,'style','Usa a mesma escrita para o modelo «'+model.style+'».');
+      if(model.sizes.has(keyOf(size)))fail(row,'size','Este tamanho já existe neste modelo.');
+      model.sizes.add(keyOf(size));styles.set(keyOf(style),model);
+      const dims=measures(row,b);
+      if(!b.boxes.length)fail(row,'boxes','Associa pelo menos uma caixa compatível a este saco.');
+      for(const id of b.boxes){
+        const box=draft.bag_boxes.find(x=>x.id===id);
+        if(!box||!fits(b,box))fail(row,'boxes','Revê a caixa «'+(box?.name||'')+'». Excede as medidas úteis ou a carga do saco.');
+      }
+      return {style,size,boxes:b.boxes.slice(),...dims};
     }
     function common(row) {
       const name = row.name.trim();
@@ -371,9 +645,9 @@
       if (!/^[1-9]\d?$/.test(row.limit)) fail(row,'limit','Indica um máximo de 1 a 99 unidades por encomenda.');
       if (row.stock_ref && row.active && !materials.has(row.stock_ref))
         fail(row,'stock_ref','Confirma a ligação ao stock ou desativa a opção até reveres o artigo.');
-      return {id:row.id,...data,price_cents,cost_cents,max_qty:Number(row.limit),stock_ref:row.stock_ref,replaces_box:row.replaces_box,active:row.active};
+      return {id:row.id,...data,price_cents,cost_cents,max_qty:Number(row.limit),stock_ref:row.stock_ref,replaces_box:row.replaces_box,active:row.active,...(row.bag?{bag:pack(row)}:{})};
     });
-    return {standard,options};
+    return {standard,options,...(draft.hasBoxKey||bag_boxes.length?{bag_boxes}:{})};
   }
   async function saveConfig() {
     if (!dirty() || busy) return;

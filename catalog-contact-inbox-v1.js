@@ -256,24 +256,33 @@
  function validExtras(x){
   if(!Number.isInteger(x?.revision)||x.revision<1||typeof x.standard?.name!=='string'||!x.standard.name.trim()||!Array.isArray(x.items)||x.items.length>30)return false;
   const seen=new Set();
-  let price=0,cost=0;
+  const choice=x.bag_choice;
+  if(choice!==undefined&&(!['joint','individual','review'].includes(choice?.mode)||
+     (choice.mode!=='review'&&(typeof choice.style!=='string'||!choice.style.trim()||choice.style.length>50))))return false;
+  let price=0,cost=0,bags=0;
   for(const item of x.items){
    if(typeof item?.id!=='string'||!item.id||seen.has(item.id)||typeof item.name!=='string'||!item.name.trim()||
       (item.replaces_box!==undefined&&typeof item.replaces_box!=='boolean')||
       (item.stock_ref!==undefined&&(typeof item.stock_ref!=='string'||item.stock_ref.length>200))||
       !Number.isInteger(item.qty)||item.qty<1||item.qty>99||
       ![item.price_cents,item.cost_cents].every(v=>Number.isInteger(v)&&v>=0&&v<=999999))return false;
+   if(item.bag_size!==undefined){
+    if(typeof item.bag_size!=='string'||!item.bag_size.trim()||item.bag_size.length>20||!item.stock_ref?.trim())return false;
+    bags+=item.qty;
+   }
    seen.add(item.id);price+=item.qty*item.price_cents;cost+=item.qty*item.cost_cents;
   }
+  if(choice?.mode==='joint'?bags!==1:choice?.mode==='individual'?bags<2||bags>99:bags!==0)return false;
   return x.total_cents===price&&x.cost_cents===cost;
  }
  function extrasMatch(expected,order){
   const actual=order.catalogExtrasV1;
   if(!validExtras(actual)||actual.revision!==expected.revision||actual.standard.name!==expected.standard.name||actual.items.length!==expected.items.length)return false;
+  if(actual.bag_choice?.mode!==expected.bag_choice?.mode||actual.bag_choice?.style!==expected.bag_choice?.style)return false;
   if(!actual.items.every(item=>{
    const chosen=expected.items.find(x=>x.id===item.id);
    return chosen&&(chosen.replaces_box===true)===(item.replaces_box===true)&&
-    ['qty','price_cents','cost_cents','name','stock_ref'].every(k=>chosen[k]===item[k]);
+    ['qty','price_cents','cost_cents','name','stock_ref','bag_size'].every(k=>chosen[k]===item[k]);
   }))return false;
   if(!Number.isFinite(order.total)||!Array.isArray(order.items))return false;
   const articles=order.items.reduce((s,i)=>s+Math.round(i.qty*i.price*100),0);
@@ -285,8 +294,11 @@
   if(!validExtras(extras)){parent.append(element('p','Embalagens e extras por verificar. Atualiza os pedidos antes de confirmar.','color:#a12727'));return;}
   const panel=element('section',undefined,'border:1px solid #d8cbbd;border-radius:8px;padding:10px;margin:8px 0;background:#f8f6f1;min-width:0');
   panel.append(element('strong','Embalagens e extras'));
+  const choice=extras.bag_choice;
+  if(choice?.mode==='review')panel.append(element('p','Pedido de avaliação de saco conjunto. Nenhum saco cobrado ou reservado. Combina a embalagem com o cliente antes de confirmar.','color:#79421d;font-weight:600'));
+  else if(choice)line(panel,choice.mode==='joint'?'Saco conjunto':'Sacos individuais',choice.style);
   if(!extras.items.length)line(panel,extras.standard.name,'Incluída no preço');
-  for(const item of extras.items)line(panel,item.qty+' × '+item.name,euro(item.price_cents/100)+' por unidade · '+euro(item.qty*item.price_cents/100));
+  for(const item of extras.items)line(panel,item.qty+' × '+item.name+(item.bag_size?' · tamanho '+item.bag_size:''),euro(item.price_cents/100)+' por unidade · '+euro(item.qty*item.price_cents/100));
   if(extras.items.length)line(panel,'Total dos extras',euro(extras.total_cents/100));
   if(!showTotal){
    // A cópia local pode estar desatualizada. Só a Cloud decide se a reserva é possível.
@@ -417,7 +429,9 @@
   for(const c of controls){c.qty.addEventListener('input',refreshTotal);c.price.addEventListener('input',refreshTotal);c.select.addEventListener('change',refreshTotal);}
   form.append(total);refreshTotal();
   const consent=element('input');consent.type='checkbox';consent.required=true;
-  const label=element('label',undefined,'display:flex;align-items:center;gap:8px');label.append(consent,document.createTextNode('Confirmei com o cliente os artigos, personalização, preço, pagamento e entrega.'));form.append(label);
+  const label=element('label',undefined,'display:flex;align-items:center;gap:8px');
+  const bagAgreement=extras?.bag_choice?.mode==='review'?' Acordámos a embalagem sem acrescentar um saco pago a esta encomenda.':'';
+  label.append(consent,document.createTextNode('Confirmei com o cliente os artigos, personalização, preço, pagamento e entrega.'+bagAgreement));form.append(label);
   const result=element('p');result.setAttribute('role','status');form.append(result);
   const actions=element('div');actions.className='ae-catalog-action-group';actions.setAttribute('role','group');actions.setAttribute('aria-label','Decisão sobre a encomenda');
   const cancel=element('button','Cancelar');cancel.type='button';cancel.className='btn';cancel.onclick=()=>dialog.close();

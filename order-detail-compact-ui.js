@@ -78,10 +78,14 @@ async function customerOrderPdf(order){
   await writeEntry(box.box||box.name||('Conjunto '+(index+1)),box.qty||1,options);
  }
  if(extras?.items.length){
-  for(const item of extras.items)await writeEntry('Extra · '+item.name,item.qty,[],item.price_cents/100);
+  for(const item of extras.items){
+   const options=item.bag_size?[catalogBagChoiceTextV1(extras),'Tamanho '+item.bag_size]:[];
+   await writeEntry('Extra · '+item.name,item.qty,options,item.price_cents/100);
+  }
  }else if(extras){
   await writeEntry(extras.standard.name,'—',['Incluída no preço']);
  }
+ if(extras?.bag_choice?.mode==='review')await writeEntry('Pedido de avaliação de saco conjunto','—',['Sem cobrança de saco']);
  const summaryLines=(discount>0||extras?.items.length?1:0)+(discount>0?1:0)+(extras?.items.length?1:0);
  if(y+125+42*summaryLines>1590){await finishPage();await startPage()}
  ctx.fillStyle='#5a240b';ctx.fillRect(70,y,1100,2);

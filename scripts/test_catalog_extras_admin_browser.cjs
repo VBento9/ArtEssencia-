@@ -51,7 +51,7 @@ async function run() {
     await page.addScriptTag({path:'catalog-extras-admin-v1.js'});
     const root = page.locator('#catalogExtrasV1');
     const btn = name=>root.getByRole('button',{name,exact:true});
-    const options = root.locator('details:not([data-id="standard"])'), first=options.first();
+    const options = root.locator('.ce-rows details:not([data-id="standard"])'), first=options.first();
     const status = root.locator('.ce-status');
     const field = (row,key) => row.locator('[data-key="'+key+'"]');
     const state = () => page.evaluate(()=>({calls,remote,uploads,dirty:catalogExtrasEditorV1.dirty()}));
@@ -173,6 +173,68 @@ async function run() {
     page.once('dialog',d=>d.dismiss());
     await btn('Recarregar').click();
     assert.equal(await options.count(),1);
+    // O extra já guardado continua livre. Uma caixa e um tamanho novo fazem parte da mesma revisão.
+    await page.evaluate(()=>{
+      db.products=[{code:'ENS-1',name:'Rena grande'},{code:'ENS-2',name:'Vela pinheiro'}];
+      db.stock.push({name:'Saco kraft M',unit:'un',qty:5});
+    });
+    const oneBox=root.locator('.ce-profiles details').first(),sack=options.last();
+    const fill=async (row,values)=>{for(const [k,v] of Object.entries(values))await field(row,k).fill(v)};
+    await btn('+ Adicionar caixa').click();
+    await fill(oneBox,{name:'Caixa de 10 cm',w:'10',d:'10',h:'10',g:'280'});
+    await oneBox.getByPlaceholder('Pesquisar referência ou produto').fill('ENS-1');
+    await oneBox.getByRole('checkbox',{name:/Rena grande/}).check();
+    assert.equal(await oneBox.getByRole('checkbox').count(),1);
+    await oneBox.locator('summary').click();
+    await btn('+ Adicionar saco').click();
+    await fill(sack,{name:'Saco kraft médio',price:'0,50',cost:'0,25',style:'Kraft natural',size:'M',w:'22',d:'12,5',h:'27',g:'250'});
+    await save.click();
+    assert.match(await status.textContent(),/Liga este saco/);
+    await field(sack,'stock_ref').selectOption({value:'Saco A'});
+    await save.click();
+    assert.match(await status.textContent(),/exclusivo/);
+    await field(sack,'stock_ref').selectOption({value:'Saco kraft M'});
+    const allowed=sack.getByRole('checkbox',{name:/Caixa de 10/});
+    assert.equal(await allowed.isDisabled(),true);
+    await field(sack,'g').fill('500');
+    await allowed.check();
+    await field(sack,'d').fill('9');
+    await save.click();
+    assert.match(await status.textContent(),/Excede as medidas/);
+    await field(sack,'d').fill('12,5');
+    assert.equal((await state()).remote.revision,2);
+    for (const width of [320,390,800,1280]){
+      await page.setViewportSize({width,height:900});
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
+    }
+    await save.click();
+    await root.getByText('Embalagens e extras guardados na Cloud.').waitFor();
+    const bags=(await state()).remote;
+    assert.equal(bags.revision,3); assert.ok(!('bag' in bags.options[0]));
+    const boxId=bags.bag_boxes[0].id;
+    assert.deepEqual(bags.bag_boxes,[{id:boxId,name:'Caixa de 10 cm',refs:['ENS-1'],w:100,d:100,h:100,g:280}]);
+    assert.deepEqual(bags.options[1].bag,{style:'Kraft natural',size:'M',boxes:[boxId],w:220,d:125,h:270,g:500});
+    await btn('Recarregar').click();
+    await root.getByText('Opções carregadas.').waitFor();
+    await sack.locator('summary').click();
+    assert.equal(await allowed.isChecked(),true);
+    assert.equal(await field(sack,'d').inputValue(),'12,5');
+    assert.equal((await state()).dirty,false);
+    await oneBox.locator('summary').click();
+    await field(oneBox,'g').fill('600');
+    assert.match(await field(sack,'boxes').innerText(),/Excede as medidas/);
+    await field(oneBox,'g').fill('280');
+    assert.doesNotMatch(await field(sack,'boxes').innerText(),/Excede as medidas/);
+    await btn('+ Adicionar caixa').click();
+    const nextBox=root.locator('.ce-profiles details').last();
+    assert.equal(await nextBox.getByRole('checkbox',{name:/Rena grande/}).isDisabled(),true);
+    await oneBox.getByRole('checkbox',{name:/Rena grande/}).uncheck();
+    assert.equal(await nextBox.getByRole('checkbox',{name:/Rena grande/}).isDisabled(),false);
+    page.once('dialog',d=>d.accept());
+    await btn('Recarregar').click();
+    await root.getByText('Opções carregadas.').waitFor();
+    await sack.locator('summary').click();
+    await field(sack,'size').fill('Médio');
     await page.evaluate(()=>{window.delay=true});
     await save.click();
     await page.waitForFunction(()=>!!window.resumeSave);
@@ -186,7 +248,7 @@ async function run() {
     assert.equal(await root.locator('details').count(),0);
     assert.ok(await btn('Gerir opções').isVisible());
     assert.deepEqual(errors,[]);
-    console.log('OK · Configuração, fotos, ordenação, ligação ao stock, embalagem adicional ou de substituição, formato anterior, validação, conflito, rascunho e troca de conta.');
+    console.log('OK · Configuração, fotos, ordenação, caixas por referência, dimensões, carga, sacos automáticos, stock, embalagem adicional ou de substituição, formato anterior, validação, conflito, rascunho e troca de conta.');
   } finally { await browser.close(); }
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

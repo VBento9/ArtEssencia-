@@ -9144,13 +9144,20 @@ function handleSaleClientInputV1756(){fillClientContact();renderSaleClientMatche
 function chooseSaleClientV1756(id){const c=(db.clients||[]).find(x=>String(x.id||'')===String(id));if(!c)return;const n=document.getElementById('saleClient'),p=document.getElementById('saleContact'),e=document.getElementById('saleEmail'),box=document.getElementById('saleClientMatchesV1756');if(n)n.value=c.name||'';if(p)p.value=c.phone||'';if(e)e.value=c.email||'';if(box)box.classList.add('hidden');invalidateSalePromoIfContextChangedV1813()}
 function hideSaleClientMatchesV1756(){setTimeout(()=>document.getElementById('saleClientMatchesV1756')?.classList.add('hidden'),140)}
 function fillQuoteClientContact(){const c=clientByUniqueName(document.getElementById('quoteClient')?.value);if(!c)return;const p=document.getElementById('quoteContact'),e=document.getElementById('quoteEmail');if(p&&!p.value)p.value=c.phone||'';if(e&&!e.value)e.value=c.email||''}
+function catalogBagChoiceTextV1(extras){
+ const choice=extras?.bag_choice;
+ if(choice?.mode==='review')return 'Pedido de avaliação de saco conjunto · sem cobrança de saco';
+ if(!choice)return '';
+ return (choice.mode==='joint'?'Saco conjunto':'Sacos individuais')+' · '+choice.style;
+}
 function orderMessage(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return'';const c=calcOrder(o),remaining=Math.max(c.total-(+o.paid||0),0),s=db.settings||{};let pay='';
  if(remaining>0){pay=`\nValor a pagar: ${euro(remaining)}.`;if(mbWayInstructionsForOrderV1800(o))pay+=`\nMB WAY (opção de pagamento): ${String(s.businessPhone||'').replace(/\D/g,'')}`;if(o.payment==='Transferência'&&s.iban)pay+=`\nIBAN: ${s.iban}`;if(s.paymentNote)pay+=`\n${s.paymentNote}`}
  const items=o.items.map(i=>`${i.qty}x ${i.name}`).join(', ');
  const extras=o.catalogExtrasV1;
- const presentation=!extras?'':extras.items.length?'\nEmbalagens e extras · '+extras.items.map(i=>i.qty+' × '+i.name+' ('+euro(i.qty*i.price_cents/100)+')').join(', '):'\n'+extras.standard.name+' · incluída no preço';
- return `Olá ${o.client||''}! 👋\nA sua encomenda ${o.id} da ${s.businessName||'ArtEssencia'} está registada.\nEntrega: ${o.delivery||'a combinar'}\nEncomenda: ${items}${presentation}\nTotal: ${euro(c.total)}.${pay}\nObrigada!`;
+ const bags=extras?.bag_choice?'\n'+catalogBagChoiceTextV1(extras):'';
+ const presentation=!extras?'':extras.items.length?'\nEmbalagens e extras · '+extras.items.map(i=>i.qty+' × '+i.name+(i.bag_size?' · tamanho '+i.bag_size:'')+' ('+euro(i.qty*i.price_cents/100)+')').join(', '):'\n'+extras.standard.name+' · incluída no preço';
+ return `Olá ${o.client||''}! 👋\nA sua encomenda ${o.id} da ${s.businessName||'ArtEssencia'} está registada.\nEntrega: ${o.delivery||'a combinar'}\nEncomenda: ${items}${bags}${presentation}\nTotal: ${euro(c.total)}.${pay}\nObrigada!`;
 }
 function openWhatsAppBusinessV1801(phone,message){
  const destination=String(phone||'').replace(/\D/g,'');
@@ -10779,7 +10786,8 @@ function productionOrderBoxesV12653(o){
 function productionOrderPersonalizationV12653(o){
  const arr=[];
  const extras=o.catalogExtrasV1;
- if(extras)arr.push(extras.items.length?'Embalagens e extras · '+extras.items.map(i=>i.qty+' × '+i.name).join(' · '):extras.standard.name+' · incluída');
+ if(extras?.bag_choice)arr.push(catalogBagChoiceTextV1(extras));
+ if(extras)arr.push(extras.items.length?'Embalagens e extras · '+extras.items.map(i=>i.qty+' × '+i.name+(i.bag_size?' · tamanho '+i.bag_size:'')).join(' · '):extras.standard.name+' · incluída');
  (Array.isArray(o.items)?o.items:[]).filter(i=>!['quote_discount','quote_adjustment'].includes(i.type)).forEach(i=>{
   const parts=directOrderLineInstructionsV19158(i);
   if(parts.length)arr.push((Number(i.qty)||0)+' × '+(i.name||i.code||'Produto')+' — '+parts.join(' · '));
@@ -12384,11 +12392,12 @@ function directOrderLineInstructionsV19158(line){
 function catalogOrderExtrasHtmlV1(o){
  const extras=o.catalogExtrasV1;
  if(!extras)return '';
- if(!extras.items.length)return '<p>'+escapeHtml(extras.standard.name)+' · incluída no preço</p>';
- const rows=extras.items.map(i=>`<div style="overflow-wrap:anywhere">${escapeHtml(String(i.qty))} × ${escapeHtml(i.name)} · ${euro(i.price_cents/100)} por unidade · <b>${euro(i.qty*i.price_cents/100)}</b></div>`).join('');
+ const label=extras.bag_choice?'<p><b>'+escapeHtml(catalogBagChoiceTextV1(extras))+'</b></p>':'';
+ if(!extras.items.length)return label+'<p>'+escapeHtml(extras.standard.name)+' · incluída no preço</p>';
+ const rows=extras.items.map(i=>`<div style="overflow-wrap:anywhere">${escapeHtml(String(i.qty))} × ${escapeHtml(i.name+(i.bag_size?' · tamanho '+i.bag_size:''))} · ${euro(i.price_cents/100)} por unidade · <b>${euro(i.qty*i.price_cents/100)}</b></div>`).join('');
  const c=calcOrder(o);
  const summary='Artigos '+euro(c.subtotal)+(c.discountTotal?' · Desconto −'+euro(c.discountTotal):'')+' · Extras +'+euro(c.catalogExtraTotal);
- return rows+'<div style="margin-top:5px">'+summary+'<br><b>Total da encomenda · '+euro(c.total)+'</b></div>';
+ return label+rows+'<div style="margin-top:5px">'+summary+'<br><b>Total da encomenda · '+euro(c.total)+'</b></div>';
 }
 function printOrderCompleteV12634(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return toast('Encomenda não encontrada');
@@ -13121,6 +13130,7 @@ function refreshCatalogItemAmountsV1(o){
  o.total=c.total;
 }
 function catalogPromoLineLockV1(o){
+ if(['joint','individual'].includes(o?.catalogExtrasV1?.bag_choice?.mode))return 'Os sacos foram dimensionados para estes artigos e quantidades. A seleção ficou reservada ao confirmar a encomenda.';
  // A confirmação da reserva fixa as linhas na Cloud. Um código indicado por si só não as fixa.
  return o?.catalogExtrasV1&&o.campaignPromo?.code?'A promoção aplicada fixa os artigos, as quantidades e os preços desta encomenda.':'';
 }
