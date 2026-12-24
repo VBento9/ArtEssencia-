@@ -130,10 +130,10 @@ function orderReserveCosts(o){
   if(p.estimated)sums.estimated=true;
   sums.adjusted+=p.adjusted||0;cost+=p.total;
  }
- const boxes=Number(o.boxes)||0;
+ const calculated=calcOrder(o);
+ const boxes=calculated.boxReplaced?0:Number(o.boxes)||0;
  if(!Number.isFinite(boxes)||boxes<0)return null;
  if(boxes>0&&(o.boxCostSnapshot==null||!Number.isFinite(Number(o.boxCostSnapshot))||Number(o.boxCostSnapshot)<0))return null;
- const calculated=calcOrder(o);
  const packaging=Math.max(0,Number(o.boxCostSnapshot)||0)*boxes+(calculated.catalogExtraCost||0);
  sums.materials+=packaging;cost+=packaging;
  if(Math.abs(calculated.cost-cost)>0.04)return null;

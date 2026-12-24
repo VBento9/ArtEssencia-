@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
-const extrasPreview = process.env.VERCEL_GIT_COMMIT_REF === 'ensaio/embalagens-extras-20261223';
+const extrasPreview = ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('O ensaio das embalagens exige um ambiente de pré-visualização.');
 

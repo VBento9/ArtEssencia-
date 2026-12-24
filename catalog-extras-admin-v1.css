@@ -39,6 +39,24 @@
 #catalogExtrasV1 .ce-note { font-size:13px }
 #catalogExtrasV1 .ce-status { color:#285f48; margin:14px 0 10px }
 #catalogExtrasV1 .ce-error { color:#982f19 }
+#catalogExtrasV1 .ce-box-config { margin-top:12px; padding:12px; border:1px solid #dfcfbe; border-radius:14px; background:#f7f1e8 }
+#catalogExtrasV1 .ce-box-config > p { margin:5px 0 10px }
+#catalogExtrasV1 .ce-box-config > .ce-head > strong, #catalogExtrasV1 .ce-size-heading { font:650 15px/1.35 system-ui,sans-serif; color:#513522 }
+#catalogExtrasV1 .ce-box-config .ce-profiles { display:grid; gap:9px; margin-top:10px }
+#catalogExtrasV1 .ce-box-config .ce-profiles:empty { display:none }
+#catalogExtrasV1 .ce-dimensions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; align-items:end }
+#catalogExtrasV1 .ce-picker { display:grid; gap:6px; align-content:start }
+#catalogExtrasV1 .ce-choice-list { padding:2px 9px; border-radius:10px; border:1px solid #d5c6b7; background:white; max-height:218px; overflow:auto }
+#catalogExtrasV1 .ce-choice-list > label + label { border-top:1px solid #efe6dd }
+#catalogExtrasV1 .ce-choice-list .ce-check { padding:7px 0; cursor:pointer }
+#catalogExtrasV1 .ce-choice-list input[type=checkbox] { flex:none }
+#catalogExtrasV1 .ce-choice-list .ce-check:has(input:checked) { color:#285f48 }
+#catalogExtrasV1 .ce-choice-list small { font:400 12px/1.4 system-ui,sans-serif; display:block; margin-top:3px; color:#705747 }
+#catalogExtrasV1 .ce-choice-list p { padding:8px 0; margin:0 }
+#catalogExtrasV1 .ce-size-heading { padding-top:10px; border-top:1px solid #e6d9cd }
+#catalogExtrasV1 .ce-box-config details { background:#fffefa }
+#catalogExtrasV1 .ce-selection-count { font:500 13px/1.35 system-ui,sans-serif; color:#285f48 }
+#catalogExtrasV1 .ce-validation { display:block; font:500 13px/1.35 system-ui,sans-serif }
 @container (max-width:470px) {
   #catalogExtrasV1 .ce-grid { grid-template-columns:minmax(0,1fr) }
   #catalogExtrasV1 button { flex:auto; padding-inline:10px }
