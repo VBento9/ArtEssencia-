@@ -1,0 +1,318 @@
+/* A encomenda, a reserva e o primeiro recebimento são confirmados numa única
+   operação na Cloud. Para recuperação local guarda-se apenas o identificador. */
+(()=>{
+ 'use strict';
+ const host=document.querySelector('#orders .orders-new-wrap-v1728')||document.querySelector('#orders .orders-toolbar-title');
+ if(!host||document.getElementById('readyOrderOpenV1'))return;
+ const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+ const button=el('button','Reservar peças','btn');button.type='button';button.id='readyOrderOpenV1';
+ button.setAttribute('aria-haspopup','dialog');host.append(button);
+ const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(x);
+ const labels={READY_STOCK_UNAVAILABLE:'O stock livre mudou. Atualiza o stock e revê as quantidades.',
+  READY_ORDER_CHANGED:'A referência da encomenda já existe. Revê os dados antes de voltar a reservar.',
+  READY_CLIENT_CHANGED:'O cliente mudou. Sincroniza antes de voltar a escolher o cliente.',
+  READY_PRODUCT_CHANGED:'Os dados ou o preço do produto mudaram. Sincroniza antes de continuar.',
+  READY_PAYMENT_INVALID:'Revê o montante recebido e o meio de pagamento.',
+  READY_PRODUCTION_UNAVAILABLE:'Não é possível fabricar estas unidades. Revê a fragrância e as quantidades.',
+  READY_INVALID:'Revê as peças, a data e os dados da encomenda.'};
+ const unavailable='Confirma a ligação e aguarda a sincronização das alterações antes de reservar.';
+ const byName=(a,b)=>a.name.localeCompare(b.name,'pt-PT');
+ const money=amount=>euro(amount/100);
+ const cents=value=>Math.round(Number(value)*100);
+ const key=owner=>'ae.ready.order.v1.'+owner;
+ const available=()=>unlocked&&cloudUser?.id&&cloudClient&&navigator.onLine!==false&&!localAccountMismatchV1()&&
+  cloudStartupDone&&!cloudHydrating&&!cloudBusy&&!cloudApplying&&!cloudForegroundRunningV19231&&
+  !cloudValidationFailureV19131&&!orderWritesV1&&!productSyncBusyV19104&&!productionBlockedV1926()&&
+  !operationalLocalPendingV1949()&&!relOrderPendingSet().size&&!db.orders.some(o=>o.promoReconciliationPending)&&
+  cloudMeta().verified===true&&!aeStockReadPendingV1()&&!stockReadActiveV1();
+ let active=null;
+ function open(){
+  if(active)return;
+  if(!available())return toast(unlocked&&cloudUser?.id&&aeStockReadPendingV1()?
+   'Em Produtos acabados, usa «Atualizar disponibilidade» antes de reservar.':unavailable);
+  const c=cloudClient,owner=cloudUser.id,storageKey=key(owner);
+  let rows=[],busy=false,dirty=false,loaded=false,pending=false;
+  const dialog=el('dialog');active=dialog;dialog.id='readyOrderV1';
+  dialog.setAttribute('aria-labelledby','roTitleV1');
+  dialog.innerHTML=`
+   <header><div><small>Encomendas</small><h2 id="roTitleV1">Reservar peças</h2></div>
+    <button class="btn" type="button" id="roClose" autofocus>Fechar</button></header>
+   <form>
+    <fieldset id="roFields" disabled>
+     <div class="ro-pair">
+      <label>Cliente<select id="roClient" required></select></label>
+      <label>Data de levantamento<input id="roDate" type="date" required></label>
+     </div>
+     <div class="ro-tools"><h3>Artigos</h3><button type="button" id="roRefresh" class="btn">Atualizar stock</button></div>
+     <div id="roLines"></div>
+     <div class="ro-pair ro-add">
+      <button type="button" class="btn" id="roMore">+ Peça pronta</button>
+      <button type="button" class="btn" id="roMake">+ Artigo por fabricar</button>
+     </div>
+     <h3>Pagamento</h3>
+     <div class="ro-pair">
+      <label>Recebimento<select id="roPaid">
+       <option value="none">Pendente</option><option value="part">Parcial</option><option value="full">Integral</option>
+      </select></label>
+      <label>Meio de pagamento<select id="roMethod" required>
+       <option value="">Escolher meio</option><option>Dinheiro</option><option>MB Way</option><option>Transferência</option><option>Outro</option>
+      </select></label>
+      <label hidden>Recebido (€)<input id="roPaidValue" inputmode="decimal" type="number" step="0.01" min="0.01" required disabled></label>
+     </div>
+     <label>Notas (opcional)<textarea rows="2" maxlength="1000" id="roNotes"></textarea></label>
+    </fieldset>
+    <footer>
+     <div id="roSummary" aria-live="polite"></div>
+     <p id="roMessage" role="status" aria-live="polite"></p>
+     <button id="roSubmit" class="btn primary" type="submit" disabled>Confirmar reserva</button>
+     <button id="roCheck" class="btn" type="button" hidden>Verificar gravação</button>
+    </footer>
+   </form>`;
+  const $=id=>dialog.querySelector('#'+id),form=dialog.querySelector('form');
+  const current=()=>active===dialog&&cloudClient===c&&cloudUser?.id===owner&&unlocked;
+  const lines=()=>[...$('roLines').children];
+  const msg=s=>{$('roMessage').textContent=s};
+  const guard=()=>{if(!current()||!available())throw Error(unavailable)};
+  const controls=()=>{
+   $('roFields').disabled=busy||pending||!loaded;
+   $('roSubmit').hidden=pending||!loaded;
+   $('roSubmit').disabled=busy||pending||!loaded;
+   $('roCheck').hidden=loaded&&!pending;
+   $('roCheck').disabled=busy;
+   $('roCheck').textContent=pending?'Verificar gravação':'Voltar a consultar';
+   $('roClose').disabled=busy;
+  };
+  function close(){
+   if(busy||dirty&&!pending&&!confirm('Fechar e perder as alterações desta reserva?'))return;
+   dialog.close();
+  }
+  dialog.oncancel=e=>{e.preventDefault();close()};
+  dialog.onclose=()=>{dialog.remove();if(active===dialog)active=null};
+  $('roClose').onclick=close;
+  const checkedCustomer=()=>db.clients.filter(x=>uuid(x._rid)&&x.name?.trim()&&!isQuarantinedProductClient(x)&&!x.archived&&!x.deletedAt);
+  const customers=checkedCustomer().sort(byName);
+  $('roClient').add(new Option('Selecionar cliente',''));
+  for(const x of customers)$('roClient').add(new Option(x.name+' · '+(x.phone||x.email||x.id),x._rid));
+  $('roDate').min=todayISO();
+  const ledger=window.FragranceLedger;
+  const library=()=>db.settings?.manualFragranceLibraryV1||[];
+  const products=()=>db.products.filter(p=>productUsableV1803(p)&&p.name&&p.code);
+  function optionsFor(p,ready,held){
+   if(ready)return rows.filter(x=>x.code===p.code).sort(byName);
+   const recipe=db.productRecipes?.[p.code];
+   if(!Array.isArray(recipe)||!recipe.length)throw Error('Falta a ficha técnica para fabricar este artigo.');
+   const dose=ledger.recipeFragrance(recipe,db.stock);
+   if(!dose)return [{id:'',name:''}];
+   if(dose.unit!=='ml')throw Error('Revê a unidade da fragrância na ficha técnica.');
+   return library().filter(x=>ledger.fragranceAvailability(x,library(),held).eligible).sort(byName);
+  }
+  function lineFields(line){
+   const get=k=>line.querySelector('[data-ro="'+k+'"]');
+   return {ready:line.dataset.mode==='ready',select:get('code'),aroma:get('aroma'),quantity:get('qty'),balance:get('balance'),price:get('price')};
+  }
+  function fillAromas(line,keep=false){
+   const {ready,select,aroma}=lineFields(line),p=products().find(x=>x.code===select.value);
+   const previous=aroma.selectedOptions[0]?.row;
+   if(p&&!keep)line.dataset.quote=JSON.stringify([p.name,p.price]);
+   aroma.replaceChildren(new Option('Escolher fragrância',''));
+   aroma.disabled=true;
+   let options=[];
+   if(p)try{options=optionsFor(p,ready,ready?null:ledger.fragranceCommitments(db,db.orders))}
+   catch(error){aroma.options[0].textContent=error.message;return}
+   if(!options.length){if(p)aroma.options[0].textContent='Sem opções disponíveis';return}
+   for(const row of options){
+    const option=new Option(row.name||'Sem fragrância',String(aroma.length));
+    option.row=row;aroma.add(option);
+    if(keep&&previous?.id===row.id&&previous.name===row.name)option.selected=true;
+   }
+   if(options.length===1&&(!keep||!previous))aroma.selectedIndex=1;
+   aroma.disabled=false;
+  }
+  function add(mode){
+   if(lines().length>=50){msg('São permitidas até 50 linhas por encomenda.');return}
+   const ready=mode==='ready',card=el('section',null,'ro-line');
+   card.dataset.mode=mode;
+   card.innerHTML=`<div class="ro-tools"><strong></strong><button class="btn" type="button">Retirar</button></div>
+    <label>Produto<select data-ro="code" required><option value="">Selecionar produto</option></select></label>
+    <div class="ro-pair ro-qty"><label>Fragrância<select data-ro="aroma" required></select></label>
+    <label>Quantidade<input data-ro="qty" value="1" min="1" max="9999" type="number" step="1" required inputmode="numeric"></label></div>
+    <div data-ro="balance" role="status"></div><div data-ro="price"></div>`;
+   card.querySelector('strong').textContent=ready?'Peça pronta':'Por fabricar';
+   const {select}=lineFields(card);
+   const codes=new Set(rows.map(r=>r.code));
+   for(const p of products().filter(x=>!ready||codes.has(x.code)).sort(byName))
+    select.add(new Option(p.name+' · '+p.code,p.code));
+   select.onchange=()=>fillAromas(card);
+   card.querySelector('button').onclick=()=>{card.remove();dirty=true;preview();$('roMore').focus()};
+   $('roLines').append(card);fillAromas(card);preview();
+   if(lines().length>1)select.focus();
+  }
+  function calculate(){
+   const items=[],needed=new Map(),makes=new Map(),errors=[];
+   const held=ledger.fragranceCommitments(db,db.orders);
+   const list=lines(),count=list.filter(n=>n.dataset.mode==='ready').length;
+   let total=0;
+   for(const card of list){
+    const {ready,select,aroma,quantity,balance,price}=lineFields(card);
+    card.querySelector('button').hidden=ready&&count===1;
+    const qty=quantity.valueAsNumber,option=aroma.selectedOptions[0]?.row;
+    const p=products().find(x=>x.code===select.value);
+    balance.textContent='';price.textContent='';price.className='';
+    try{
+     if(!p)throw Error('Seleciona o produto.');
+     if(card.dataset.quote!==JSON.stringify([p.name,p.price]))throw Error('O produto mudou. Volta a selecioná-lo para rever o preço.');
+     if(!option)throw Error(aroma.disabled?aroma.options[0].text:'Seleciona a fragrância.');
+     if(!Number.isSafeInteger(qty)||qty<1||qty>9999)throw Error('Indica uma quantidade inteira de 1 a 9999.');
+     if(!Number.isSafeInteger(cents(p.price))||cents(p.price)<1||Math.abs(cents(p.price)/100-Number(p.price))>1e-8)
+      throw Error('Confirma o preço de venda na ficha do produto.');
+     const x=optionsFor(p,ready,held).find(r=>r.id===option.id&&r.name===option.name);
+     if(!x)throw Error('Esta opção já não está disponível.');
+     const item={code:p.code,name:p.name,price:Number(p.price),qty,fulfillment:card.dataset.mode,fragrance:x.name,fragranceSelectionV1:[]};
+     if(ready){
+      const key=JSON.stringify([p.code,x.id]),n=(needed.get(key)||0)+qty;needed.set(key,n);
+      balance.textContent='Físico '+x.physical+' · Reservado '+x.reserved+' · Livre '+x.free;
+      if(n>x.free)throw Error('O pedido de '+n+' excede o stock livre de '+x.free+'.');
+      item.fragranceLibraryPolicyV1='already_accounted';item.readyStockTracked=true;
+      if(x.id)item.fragranceSelectionV1=[{id:x.id,name:x.name,qty}];
+     }else if(x.id){
+      const recipe=ledger.recipeFragrance(db.productRecipes[p.code],db.stock);
+      item.fragranceSelectionV1=ledger.captureSelection(library(),[{id:x.id,qty}],qty,recipe);
+      const n=(makes.get(x.id)||0)+qty*recipe.quantity*1000;makes.set(x.id,n);
+      if(Math.abs(Math.round(n)-n)>1e-6||Math.round(n)>ledger.fragranceAvailability(x,library(),held).free)
+       throw Error('A fragrância disponível não chega para fabricar estas unidades.');
+     }
+     total+=cents(p.price)*qty;items.push(item);
+     price.textContent=qty+' × '+money(cents(p.price))+' · '+money(cents(p.price)*qty);
+    }catch(error){
+     errors.push(error.message);
+     if(select.value&&(aroma.disabled||option)){price.textContent=error.message;price.className='ro-error'}
+    }
+   }
+   const paid=$('roPaid').value==='full'?total:$('roPaid').value==='part'?cents($('roPaidValue').valueAsNumber):0;
+   if(!count)errors.push('Inclui pelo menos uma peça pronta.');
+   if($('roPaid').value==='part'&&(!Number.isSafeInteger(paid)||paid<=0||paid>=total))
+    errors.push('Indica um montante parcial inferior ao total.');
+   return {items,total,paid,errors};
+  }
+  function preview(){
+   const partial=$('roPaid').value==='part',input=$('roPaidValue');
+   input.disabled=!partial;input.parentElement.hidden=!partial;
+   const {total,paid,errors}=calculate();
+   input.max=Math.max(0,(total-1)/100).toFixed(2);
+   $('roSummary').textContent=errors.length?'Revê os artigos e o pagamento.':
+    'Total '+money(total)+' · Recebido '+money(paid)+' · Falta '+money(total-paid);
+   msg('');
+  }
+  $('roMore').onclick=()=>{dirty=true;add('ready')};
+  $('roMake').onclick=()=>{dirty=true;add('make')};
+  form.onchange=()=>{dirty=true;preview()};
+  form.oninput=e=>{dirty=true;if(e.target.tagName==='INPUT')preview()};
+  form.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()};
+  async function finish(result,token,expected){
+   if(!current())return;
+   if(!result?.order?.id||result.order.readyTokenV1!==token||expected&&result.order.id!==expected)throw Error('INVALID_RECEIPT');
+   const id=result.order.id;
+   let updated=false;
+   try{updated=await window.refreshReadyOrdersV1(result)}catch{}
+   if(!current())return;
+   if(!updated){msg('Reserva '+id+' guardada na Cloud. Verifica a gravação para atualizar este dispositivo.');return}
+   if(localStorage.getItem(storageKey)===token)localStorage.removeItem(storageKey);
+   dirty=false;dialog.close();toast('Reserva '+id+' confirmada.');
+  }
+  async function verifySession(){
+   guard();
+   const {data,error}=await c.auth.getUser();
+   if(error||data?.user?.id!==owner)throw Error(unavailable);
+   guard();
+  }
+  async function load(){
+   if(busy)return;
+   busy=true;controls();msg('A confirmar disponibilidade…');
+   try{
+    await verifySession();
+    const token=localStorage.getItem(storageKey);
+    if(token){
+     pending=true;
+     if(!uuid(token))throw Error('INVALID_RECEIPT');
+     const {data,error}=await c.rpc('artessencia_ready_order_result_v1',{p_token:token});
+     if(!current())return;
+     if(error)throw error;
+     if(data){await finish(data,token);return}
+     if(localStorage.getItem(storageKey)!==token)throw Error('INVALID_RECEIPT');
+     localStorage.removeItem(storageKey);pending=false;
+    }
+    guard();
+    const {data,error}=await c.rpc('artessencia_ready_options_v1',{});
+    if(!current())return;
+    if(error||!Array.isArray(data)||data.some(r=>!r?.code||typeof r.id!=='string'||typeof r.name!=='string'||
+     ![r.physical,r.reserved,r.free].every(n=>Number.isSafeInteger(n)&&n>=0)||r.reserved+r.free>r.physical))
+     throw Error('INVALID_OPTIONS');
+    guard();rows=data;loaded=true;
+    if(!lines().length)add('ready');
+    else for(const card of lines()){
+     if(card.dataset.mode==='ready'){
+      const {select}=lineFields(card),codes=new Set([...select.options].map(o=>o.value));
+      for(const p of products().filter(p=>!codes.has(p.code)&&rows.some(r=>r.code===p.code)).sort(byName))
+       select.add(new Option(p.name+' · '+p.code,p.code));
+     }
+     fillAromas(card,true);
+    }
+    preview();
+    if(!customers.length)msg('Cria e sincroniza primeiro um cliente em Clientes.');
+    else if(!rows.some(r=>r.free>0))msg('Não há peças livres para reservar.');
+    else if(token)msg('Nenhuma reserva foi gravada. Revê os dados antes de confirmar.');
+   }catch(error){
+    loaded=false;
+    msg(pending?'Gravação por verificar. Não cries outra encomenda.':error.message===unavailable?unavailable:'Não foi possível confirmar o stock. Tenta novamente.');
+   }finally{busy=false;controls()}
+  }
+  $('roRefresh').onclick=$('roCheck').onclick=load;
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   if(busy||pending||!loaded||!form.reportValidity())return;
+   const {items,paid,total,errors}=calculate();
+   if(errors.length){msg(errors[0]);return}
+   const selected=$('roClient').value,customer=checkedCustomer().find(x=>x._rid===selected);
+   if(!customer){msg('Seleciona um cliente sincronizado.');return}
+   const day=$('roDate').value;
+   if(day<todayISO()||deliveryClosureIsClosed(day)){msg('Escolhe um dia de levantamento disponível.');return}
+   const payment=$('roMethod').value;
+   if(paid&&!confirm('Reservar para '+customer.name+' · '+money(total)+'?\nRegistar uma única entrada na Caixa de '+money(paid)+' por '+payment+'.'))return;
+   busy=true;controls();msg('A confirmar a reserva…');
+   try{
+    await verifySession();
+    if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return}
+    const orderId=await nextManualOrderId();
+    guard();
+    if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return}
+    const revised=calculate();
+    if(revised.errors.length||revised.paid!==paid||JSON.stringify(revised.items)!==JSON.stringify(items)||
+      !checkedCustomer().some(x=>x._rid===selected&&x.name===customer.name)){
+     msg('Os dados mudaram. Revê a reserva antes de confirmar.');return;
+    }
+    const p_order={id:orderId,client_id:selected,client:customer.name,delivery:day,payment,paid:paid/100,notes:$('roNotes').value.trim(),
+     items:items.map(x=>x.fulfillment==='ready'?x:ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134(x,'ready_order'),'ready_order'))};
+    if(items.some(x=>x.fulfillment==='make')&&typeof captureOrderTechnicalSnapshotV1757==='function')captureOrderTechnicalSnapshotV1757(p_order,false);
+    const token=crypto.randomUUID();
+    localStorage.setItem(storageKey,token);pending=true;
+    if(localStorage.getItem(storageKey)!==token)throw Error('INVALID_RECEIPT');
+    const {data,error}=await c.rpc('artessencia_reserve_ready_v1',{p_token:token,p_order});
+    if(!current())return;
+    if(error){
+     const known=Object.keys(labels).find(code=>error.message===code);
+     if(known&&localStorage.getItem(storageKey)===token){
+      localStorage.removeItem(storageKey);pending=false;msg(labels[known]);return;
+     }
+     throw error;
+    }
+    if(localStorage.getItem(storageKey)!==token)throw Error('INVALID_RECEIPT');
+    await finish(data,token,orderId);
+   }catch{
+    msg(pending?'Gravação por verificar. Confirma o resultado antes de repetir.':'A reserva não foi enviada. '+unavailable);
+   }finally{busy=false;controls()}
+  };
+  document.body.append(dialog);dialog.showModal();load();
+ }
+ window.ReadyOrdersV1=Object.freeze({open,close:()=>active?.close()});
+ button.onclick=open;
+})();

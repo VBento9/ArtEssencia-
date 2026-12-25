@@ -38,11 +38,12 @@ function prepareOrder(o,api){
   if(!line)return;
   const qty=units(line.qty),name=clean(line.name)||clean(line.code);
   if(line.type==='quote_extra'){add(name,qty,'Extra do orçamento');return}
-  if(api.ignored(line))return;
+  const reserved=line.fulfillment==='ready';
+  if(!reserved&&api.ignored(line))return;
   if(!name||!qty){warning('Revê a identificação e a quantidade do artigo '+(i+1)+'.');return}
   const p=api.product(line),code=clean(line.code)||clean(p?.code);
   const known=!!p&&(!code||p.code===code),snapshot=api.snapshot(o,line,i);
-  const make=known&&(snapshot?.manufactured??api.manufactured(p));
+  const make=!reserved&&known&&(snapshot?.manufactured??api.manufactured(p));
   const groups=fragrances(line,qty);
   const detail=api.instructions(line).map(clean).filter(Boolean);
   if(groups.length>1)detail.push(groups.map(g=>g.qty+' × '+g.name).join(' · '));

@@ -49,8 +49,10 @@ begin
         and coalesce(r->'archived','false')='false' and r->>'voidedAt' is null
         and r->>'archivedAt' is null and r->>'deletedAt' is null
         and (not (r?'fragranceLibraryPolicyV1') or r->>'fragranceLibraryPolicyV1' =
-             case kind when 'already' then 'already_accounted' else 'consume_on_production' end)
-      then r->'fragranceSelectionV1' end as groups
+             case when kind='already' or (kind='consume' and r->>'partialMaterialsV1'='fragrance') then 'already_accounted' else 'consume_on_production' end)
+      then r->'fragranceSelectionV1'
+           when kind='correct_down' and copies=1 and r?'readyIssueV1' and jsonb_array_length(r->'products')=1
+           then r->'fragranceSelectionV1' end as groups
     from runs cross join lateral jsonb_array_elements(r->'products') p
     union all
     -- Uma devolução só repõe a peça se a venda anulada o disser explicitamente.
@@ -69,7 +71,8 @@ begin
             and not (coalesce(o->>'voidedAt','')<>''
                      and coalesce(o->'readyRestocked','false')='true')
           else coalesce(o->>'status','') not in ('Cancelado','Cancelada')
-               and (o->>'status' is distinct from 'Entregue' or line->>'fulfillment'='ready')
+               and (o->>'status' is distinct from 'Entregue' or
+                   (line->>'fulfillment'='ready' and not (o?'readyIssueV1')))
                and line->>'fulfillment' is distinct from 'make'
                and coalesce(line->>'type','') not in ('quote_discount','quote_adjustment','quote_extra')
           end
@@ -105,8 +108,8 @@ begin
   ), balances as (
     select code,
       sum(case when kind in ('consume','already','correct_up') then qty else -qty end) as free,
-      sum(case when kind in ('loss','damage','correct_down','held','shop')
-                 or (kind in ('sold','damaged_return','allocated') and units is null)
+      sum(case when kind in ('loss','damage','held','shop')
+                 or (kind in ('sold','damaged_return','allocated','correct_down') and units is null)
                then qty else 0 end) as uncertain,
       min(signature) as signature,
       -- Mesmo critério de conferência de locais de ready-stock.js (shopRows).

@@ -240,4 +240,104 @@ test('Do pedido à confirmação das peças prontas',{
   assert.equal(await one(`select public.artessencia_catalog_fragrance_usable_v1(
    s.data,(select jsonb_agg(data) from artessencia_v1_orders),'b')::int v from artessencia_v1_state s`),45000);
  });
+ // O mesmo contrato de leitura e os mesmos pedidos, agora com a gestão de reservas instalada.
+ const migration=name=>db.exec(sql(path.join(__dirname,'../supabase/sql'),name));
+ await db.exec(`
+  alter table artessencia_v1_state add column updated_at timestamptz;
+  create table artessencia_v1_clients(user_id uuid,id uuid,name text,phone text,email text,data jsonb);
+  insert into artessencia_v1_clients values ('${owner}','33333333-3333-4333-8333-333333333333','Cliente de ensaio','','','{"id":"C-01"}');
+  update artessencia_v1_products set data=data||'{"name":"Vela","price":9}';
+  update artessencia_v1_state set data=jsonb_set(data,'{productionRuns,0,createdAt}','"2020-01-02T10:00:00Z"');
+ `);
+ for(const name of ['artessencia_ready_balance_v1','artessencia_fifo_cost_v20261202','artessencia_ready_state_guard_v1','artessencia_state_revision_guard_v1'])
+  await db.exec(sql(AE_ORDER_SQL_DIR,name));
+ await db.exec('create trigger protect_stock before update on artessencia_v1_state for each row execute function artessencia_ready_state_guard_v1();create trigger revision before update on artessencia_v1_state for each row execute function artessencia_state_revision_guard_v1();');
+ await migration('ready_reservations_v1');
+ const service=(s,...params)=>inRole('authenticated',s,...params);
+ const balances=()=>service('select public.artessencia_ready_options_v1() v');
+ const hold=(token,doc)=>service('select public.artessencia_reserve_ready_v1($1,$2) v',token,doc);
+ const action=(doc,kind,amount=0,token=randomUUID())=>service('select public.artessencia_ready_action_v1($1,$2,$3,$4,$5,$6,$7) v',doc._rid,token,kind,amount,'MB Way',doc.paid,doc.status);
+ const snapshot=()=>one('select data v from artessencia_v1_state');
+ const request=(paid=0,...items)=>({...order(...(items.length?items:[ready(a)])),client_id:'33333333-3333-4333-8333-333333333333',client:'Cliente de ensaio',paid});
+ const undoReservations=()=>migration('ready_reservations_rollback_v1');
+ await scenario('Titular, reserva pendente e saldo livre por aroma',async()=>{
+  await reject(()=>inRole('anon','select public.artessencia_ready_options_v1() v'),/permission denied/);
+  const input=request(),tid=randomUUID(),r=await hold(tid,input);
+  assert.equal(r.order.status,'Pronta');assert.equal(r.order.paid,0);
+  assert.equal((await hold(tid,input)).reused,true);
+  assert.equal((await service('select public.artessencia_ready_order_result_v1($1) v',tid)).order.id,input.id);
+  assert.deepEqual((await balances()).find(x=>x.id==='a'),{code:'VEL',...a,physical:1,reserved:1,free:0});
+  assert.deepEqual(await stock(),[c]);
+  await reject(()=>hold(randomUUID(),request()),/READY_STOCK_UNAVAILABLE/);
+  await reject(()=>hold(tid,request(9)),/READY_TOKEN_CHANGED/);
+  await reject(undoReservations,/REVIEW_RESERVATIONS/);
+  await action(r.order,'cancel');
+  assert.equal((await balances()).find(x=>x.id==='a').free,1);
+  assert.deepEqual(await stock(),[c,a]);assert.equal((await snapshot()).cash,undefined);
+ });
+ await scenario('Entrada parcial, saldo no levantamento e repetição depois de perda da resposta',async()=>{
+  const token=randomUUID(),input=request(3),o=(await hold(token,input)).order;
+  assert.equal(o.paid,3);assert.equal((await hold(token,input)).order.paid,3);
+  await reject(()=>db.exec("update artessencia_v1_state set data=data-'cash',revision=revision+1"),/READY_CASH_HISTORY_PROTECTED/);
+  await reject(()=>db.exec("update artessencia_v1_orders set data=data-'readyActionsV1'"),/READY_HISTORY_PROTECTED/);
+  const t=randomUUID(),r=(await action(o,'collect',6,t)).order;
+  assert.equal(r.status,'Entregue');assert.equal(r.paid,9);
+  assert.equal((await action(o,'collect',6,t)).reused,true);
+  await reject(()=>action(o,'collect',6),/READY_ORDER_CHANGED/);
+  const after=await snapshot();
+  assert.equal(after.productionRuns.length,2);
+  assert.equal(after.productionRuns[1].readyIssueV1,r.readyIssueV1);
+  assert.deepEqual(after.cash.map(x=>x.value),[3,6]);
+  assert.deepEqual(after.cash.map(x=>x.paymentId),r.paymentHistory.map(x=>x.id));
+  assert.deepEqual(after.stock,state.stock);assert.deepEqual(after.settings,state.settings);
+  assert.deepEqual(await stock(),[c]);
+  assert.equal((await balances()).some(x=>x.id==='a'),false);
+ });
+ await scenario('Pagamento integral, anulação sem estorno automático, quantidade total e dados alterados',async()=>{
+  await reject(()=>hold(randomUUID(),request(0,ready(a),ready(a))),/READY_STOCK_UNAVAILABLE/);
+  await reject(()=>hold(randomUUID(),request(10)),/READY_PAYMENT_INVALID/);
+  await reject(()=>hold(randomUUID(),{...request(),client:'Cliente errado'}),/READY_CLIENT_CHANGED/);
+  const o=(await hold(randomUUID(),request(9))).order;
+  assert.equal(o.paid,9);await reject(()=>action(o,'pay',1),/READY_PAYMENT_INVALID/);
+  await action(o,'cancel');assert.deepEqual(await stock(),[c,a]);
+  assert.deepEqual((await snapshot()).cash.map(m=>m.value),[9]);
+ });
+ await scenario('Venda direta e saída por perda não podem utilizar a unidade reservada',async()=>{
+  const o=(await hold(randomUUID(),request())).order;
+  const sale={source:'direct_sale',items:[{code:'VEL',qty:1,readyStockTracked:true,fragranceSelectionV1:[{...a,qty:1}]}]};
+  await reject(()=>db.query("insert into artessencia_v1_orders(id,user_id,status,data) values(gen_random_uuid(),$1,'Entregue',$2)",[owner,sale]),unavailable);
+  await db.exec("set local artessencia.ready_writer='stock'");
+  await reject(()=>db.query("update artessencia_v1_state set revision=revision+1,data=jsonb_set(data,'{productionRuns}',(data->'productionRuns')||$1::jsonb)",[[{kind:'ready_stock',mode:'loss',id:'loss',products:[{qty:1,code:'VEL'}]}]]),unavailable);
+  assert.deepEqual(await stock(),[c]);assert.equal(o.paid,0);
+ });
+ await scenario('Mista exige produção e só admite matéria-prima disponível',async()=>{
+  await reject(()=>hold(randomUUID(),request(0,ready(a),make(a))),/READY_PRODUCTION_UNAVAILABLE/);
+  const o=(await hold(randomUUID(),request(0,ready(a),make(b)))).order;
+  assert.equal(o.status,'Confirmada');
+  assert.deepEqual(o.technicalSnapshotV1757.lines.map(l=>[l.index,l.materials[0].qtyPerUnit]),[[1,5]]);
+  await reject(()=>action(o,'collect'),/READY_PRODUCTION_REQUIRED/);
+  await reject(()=>action(o,'pack'),/READY_ORDER_CHANGED/);
+  assert.deepEqual(await stock(),[c]);
+ });
+ await scenario('Pedido do catálogo confirmado, marcado pronto e levantado sem duplicar o pagamento',async()=>{
+  const r=await submit(payload(ready(a))),o=(await confirm(r,order(ready(a)))).order;
+  const packed=(await action(o,'pack')).order;
+  assert.equal(packed.status,'Pronta');
+  const settled=(await action(packed,'pay',9)).order;
+  await action(settled,'collect');
+  assert.deepEqual((await snapshot()).cash.map(m=>m.value),[9]);
+  assert.deepEqual(await stock(),[c]);
+ });
+ await scenario('Sem fragrância quando a receita não tem fragrância',async()=>{
+  await db.exec("set local artessencia.ready_writer='stock';update artessencia_v1_state set data=jsonb_set(jsonb_set(data,'{productRecipes,VEL}','[]'),'{productionRuns,0,fragranceSelectionV1}','[]'),revision=revision+1;set local artessencia.ready_writer=''");
+  const input=request();input.items[0].fragrance='';input.items[0].fragranceSelectionV1=[];
+  const held=(await hold(randomUUID(),input)).order;
+  assert.deepEqual(await balances(),[{code:'VEL',id:'',name:'',physical:3,reserved:1,free:2}]);
+  await action(held,'collect');
+  assert.deepEqual(await balances(),[{code:'VEL',id:'',name:'',physical:2,reserved:0,free:2}]);
+ });
+ await scenario('Reversão das reservas sem atividade',async()=>{
+  await undoReservations();await undo();
+  assert.equal(await one("select to_regprocedure('public.artessencia_ready_options_v1()') v"),null);
+ });
 });

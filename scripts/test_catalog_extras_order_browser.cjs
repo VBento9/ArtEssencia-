@@ -138,7 +138,7 @@ function extract(name){
     });
     assert.equal(result.header,'%PDF-1.4');assert.ok(result.drawn.includes(amount+' €'));
     assert.ok(result.drawn.includes(standard?'Embalagem habitual':'Extra · Saco <kraft>'));
-    assert.equal(result.locked,['joint','individual','promo'].includes(mode));
+    assert.equal(result.locked,['joint','individual','promo','ready'].includes(mode));
     if(mode==='review')assert.match(result.drawn.join(' '),/Sem cobrança de saco/);
     if(mode==='individual')assert.match(result.drawn.join(' '),/Sacos individuais · Kraft natural.*Tamanho S/);
     if(mode==='joint')assert.match(result.drawn.join(' '),/Saco conjunto · Kraft natural.*Tamanho M/);
