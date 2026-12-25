@@ -3814,11 +3814,13 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 </div>
 <div class="dashboard-section-head"><div><span>ATALHOS</span><h3>Acesso rápido</h3></div></div>
     <div class="dashboard-actions">
-      <button class="dashboard-action primary" onclick="go('sale')"><span>➕</span><b>Nova venda</b><small>Criar encomenda</small></button>
+      <button class="dashboard-action primary" onclick="go('sale')"><span>➕</span><b>Nova venda</b><small>Venda ou encomenda</small></button>
+      <button class="dashboard-action" type="button" aria-haspopup="dialog" onclick="window.ReadyOrdersV1 ? ReadyOrdersV1.open() : go('orders')"><span>📌</span><b>Reservar peças</b><small>Produtos acabados</small></button>
       <button class="dashboard-action" onclick="go('orders')"><span>🧾</span><b>Encomendas</b><small>Ver e gerir</small></button>
       <button class="dashboard-action" onclick="go('production')"><span>🕯️</span><b>Produção</b><small>Preparar encomendas</small></button>
       <button class="dashboard-action" onclick="go('catalogDigital')"><span>📅</span><b>Capacidade</b><small>Agenda mensal</small></button>
-      <button class="dashboard-action" onclick="go('stock')"><span>📦</span><b>Stock</b><small>Matérias e alertas</small></button>
+      <button class="dashboard-action" onclick="go('stock')"><span>📦</span><b>Stock</b><small>Materiais e peças</small></button>
+      <button class="dashboard-action" type="button" onclick="go('purchases')"><span>🛒</span><b>Compras</b><small>Receber materiais</small></button>
       <button class="dashboard-action" onclick="go('cash')"><span>💶</span><b>Caixa</b><small>Entradas e saídas</small></button>
       <button class="dashboard-action" onclick="go('clients')"><span>👥</span><b>Clientes</b><small>Base de clientes</small></button>
       <button class="dashboard-action" onclick="go('reports')"><span>📊</span><b>Relatórios</b><small>Análise de gestão</small></button>
@@ -7833,7 +7835,7 @@ installTapFeedback();
 
 function installNavKeyboard(){
  document.getElementById('nav')?.addEventListener('keydown',e=>{
-   const buttons=[...document.querySelectorAll('#nav button')];
+   const buttons=[...document.querySelectorAll('#nav button')].filter(b=>!b.hidden&&!b.disabled&&b.getClientRects().length);
    const i=buttons.indexOf(document.activeElement);if(i<0)return;
    if(e.key==='ArrowDown'){e.preventDefault();buttons[(i+1)%buttons.length]?.focus();}
    if(e.key==='ArrowUp'){e.preventDefault();buttons[(i-1+buttons.length)%buttons.length]?.focus();}
@@ -7843,6 +7845,20 @@ function installNavKeyboard(){
 setTimeout(installNavKeyboard,0);
 
 function moduleTermV1(s){return String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT')}
+// A mesma pesquisa serve o menu, a janela móvel e a barra superior.
+function taskMatchV1(id,name,q){
+ const terms={
+  dashboard:'início resumo hoje',sale:'vender nova venda registar venda',orders:'reservar peças reservas pré-encomendas levantamentos levantar receber pagamento receber sinal',
+  production:'fabricar preparar produzir',technicalLibrary:'aromas perfumes',stock:'produtos acabados materiais matérias-primas embalagens inventário peças prontas',
+  purchases:'receber materiais receção de materiais fornecedor fornecedores',cash:'despesas pagamentos entradas e saídas movimentos',funds:'saldo',
+  quotes:'orçamentar',clients:'contactos',reports:'resultados',commercialCalendar:'sazonal',specialEditions:'coleção'
+ };
+ return moduleTermV1(name).includes(q)||moduleTermV1(terms[id]).includes(q);
+}
+function moduleEnterV1(e,buttons){
+ if(e.key!=='Enter'||e.isComposing||!moduleTermV1(e.currentTarget.value))return;
+ if(buttons.length===1){e.preventDefault();buttons[0].click()}
+}
 const pages=[['dashboard','Dashboard'],['sale','Vendas'],['orders','Encomendas'],['quotes','Orçamentos'],['production','Produção'],['costs','Custos'],['technicalLibrary','Biblioteca de Fragrâncias'],['stock','Stock'],['purchases','Compras'],['cash','Caixa'],['funds','Mapa de Fundos'],['clients','Clientes'],['email','Comunicações · Email'],['digitalStats','Estatísticas Digitais'],['reports','Relatórios'],['quantityPricing','Precificação em quantidade'],['products','Produtos'],['commercialCalendar','Calendário Comercial'],['catalogDigital','Catálogo Digital'],['publication','Publicação'],['homepage','Página inicial'],['specialEditions','Edições Especiais'],['visualCatalogs','Catálogos Visuais'],['catalogs','Catálogos e caixas'],['socialAI','Redes Sociais / IA'],['campaigns','Campanhas'],['delivery','Entregas'],['legal','Informação Legal pública'],['settings','Configuração'],['cloud','Cloud Sync'],['backup','Backup']];
 const pageIcons={
  dashboard:'🏠',sale:'➕',orders:'🧾',quotes:'📄',production:'🛠️',costs:'🧮',technicalLibrary:'🌿',stock:'📦',purchases:'🛒',cash:'💶',funds:'📊',
@@ -7855,7 +7871,7 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  const nav=document.getElementById('nav');if(!nav)return;
  const buttons=[...nav.querySelectorAll(':scope > button[data-page]')];if(buttons.length!==pages.length)return;
  // Use explicit start pages rather than inferred counts, so all existing destinations stay accessible.
- const starts={dashboard:'Visão geral',sale:'Operação',costs:'Gestão de materiais',clients:'Clientes e comunicação',digitalStats:'Análise',products:'Produtos e conteúdo',campaigns:'Marketing',delivery:'Entregas e informação legal',settings:'Sistema'};
+ const starts={dashboard:'Visão geral',sale:'Vendas e produção',costs:'Custos e materiais',cash:'Caixa e fundos',clients:'Clientes e comunicação',digitalStats:'Análise',products:'Produtos e conteúdo',campaigns:'Marketing',delivery:'Entregas e informação legal',settings:'Sistema'};
  const fragment=document.createDocumentFragment();let group=null;
  for(const button of buttons){
   const id=button.dataset.page;
@@ -7868,10 +7884,18 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  nav.replaceChildren(fragment);
  // Desktop module search filters only the visible navigation, never modules or application data.
  const search=document.createElement('input');search.type='search';search.className='ae-ux-nav-search';
- search.placeholder='Encontrar módulo…';search.setAttribute('aria-label','Encontrar módulo no menu');
+ search.placeholder='Módulo ou tarefa…';search.setAttribute('aria-label','Encontrar módulo no menu');
  search.autocomplete='off';nav.prepend(search);
+ const empty=document.createElement('small');empty.role='status';empty.hidden=true;
+ empty.textContent='Sem resultados. Tenta outra tarefa.';search.after(empty);
+ let previousGroups=null;
+ const restoreGroups=()=>{if(previousGroups)previousGroups.forEach(([g,open])=>g.open=open);previousGroups=null};
+ search.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();clearNavFilter();return}
+  moduleEnterV1(e,[...nav.querySelectorAll('button[data-page]')].filter(b=>!b.hidden&&!b.disabled));
+ });
  const clearNavFilter=()=>{
-  search.value='';
+  search.value='';empty.hidden=true;restoreGroups();
   nav.querySelectorAll('details.ae-ux-nav-group').forEach(g=>{
    g.hidden=false;g.style.display='';
    g.querySelectorAll('button[data-page]').forEach(b=>{b.hidden=false;b.style.display=''});
@@ -7879,15 +7903,19 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  };
  search.addEventListener('input',()=>{
   const term=moduleTermV1(search.value);
+  if(!term){clearNavFilter();return}
+  if(!previousGroups)previousGroups=[...nav.querySelectorAll('details.ae-ux-nav-group')].map(g=>[g,g.open]);
+  let total=0;
   nav.querySelectorAll('details.ae-ux-nav-group').forEach(g=>{
    let visible=0;
    g.querySelectorAll('button[data-page]').forEach(b=>{
-    const match=!term||moduleTermV1(b.textContent).includes(term);
+    const match=taskMatchV1(b.dataset.page,b.textContent,term);
     b.hidden=!match;b.style.display=match?'':'none';if(match)visible++;
    });
    g.hidden=!!term&&!visible;g.style.display=term&&!visible?'none':'';
-   if(term&&visible)g.open=true;
+   if(term&&visible)g.open=true;total+=visible;
   });
+  empty.hidden=total>0;
  });
  const expandMobileGroups=()=>{if(window.matchMedia('(max-width:650px)').matches){clearNavFilter();nav.querySelectorAll('details.ae-ux-nav-group').forEach(d=>d.open=true)}};
  expandMobileGroups();window.addEventListener('resize',expandMobileGroups,{passive:true});
@@ -7900,9 +7928,9 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  const sidebar=document.querySelector('.sidebar');if(!sidebar)return;
  const bar=document.createElement('div');bar.className='ae-ux-quickbar';bar.setAttribute('aria-label','Navegação rápida');
  const panel=document.createElement('dialog');panel.className='ae-ux-module-panel';panel.setAttribute('aria-label','Escolher módulo');
- panel.innerHTML='<div class="ae-ux-module-panel-inner"><div class="ae-ux-module-panel-head"><h2>Escolher módulo</h2><button type="button" data-close>Fechar</button></div><input type="search" aria-label="Pesquisar módulo" placeholder="Pesquisar módulo…"><div class="ae-ux-module-list"></div></div>';
+ panel.innerHTML='<div class="ae-ux-module-panel-inner"><div class="ae-ux-module-panel-head"><h2>Escolher módulo</h2><button type="button" data-close>Fechar</button></div><input type="search" aria-label="Pesquisar módulo" placeholder="Módulo ou tarefa…"><div class="ae-ux-module-list"></div></div>';
  const list=panel.querySelector('.ae-ux-module-list'),search=panel.querySelector('input');
- const labels=[...document.querySelectorAll('#nav button[data-page]')].map(b=>({id:b.dataset.page,name:b.querySelector('.nav-label')?.textContent?.trim()||b.dataset.page}));
+ const labels=[...document.querySelectorAll('#nav button[data-page]')].map(b=>({id:b.dataset.page,group:b.closest('details')?.querySelector('summary')?.textContent,name:b.querySelector('.nav-label')?.textContent?.trim()||b.dataset.page}));
  let previous=null,current='dashboard',opener=null;
  let previousOverflow='';
  function close(){
@@ -7912,7 +7940,24 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  }
  const mobileView=window.matchMedia('(max-width:650px)');
  mobileView.addEventListener('change',()=>{if(!mobileView.matches)close()});
- function render(){const q=moduleTermV1(search.value);list.replaceChildren();labels.filter(p=>moduleTermV1(p.name).includes(q)).forEach(p=>{const b=document.createElement('button');b.type='button';b.textContent=p.name;if(p.id===current)b.setAttribute('aria-current','page');b.onclick=()=>{close();go(p.id);const heading=document.getElementById('pageTitle');if(heading){heading.tabIndex=-1;heading.focus()}};list.append(b)})}
+ function render(){
+  const q=moduleTermV1(search.value);
+  list.replaceChildren();list.scrollTop=0;
+  let group='';
+  labels.filter(p=>taskMatchV1(p.id,p.name,q)).forEach(p=>{
+   if(!q&&p.group&&group!==p.group){
+    group=p.group;const title=document.createElement('h3');title.textContent=group;list.append(title);
+   }
+   const b=document.createElement('button');b.type='button';b.textContent=p.name;
+   if(p.id===current)b.setAttribute('aria-current','page');
+   b.onclick=()=>{close();go(p.id);const heading=document.getElementById('pageTitle');if(heading){heading.tabIndex=-1;heading.focus()}};
+   list.append(b);
+  });
+  if(!list.children.length){
+   const empty=document.createElement('p');empty.role='status';empty.textContent='Sem resultados. Tenta outra tarefa.';list.append(empty);
+  }
+ }
+ search.addEventListener('keydown',e=>moduleEnterV1(e,list.querySelectorAll('button')));
  [['Início',()=>go('dashboard')],['Voltar',()=>previous&&go(previous)],['Módulos',()=>{opener=bar.lastElementChild;render();previousOverflow=document.body.style.overflow;panel.showModal();document.body.style.overflow='hidden';search.focus()}]].forEach(([label,fn])=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.addEventListener('click',fn);bar.append(b)});
  function sync(){bar.children[1].disabled=!previous;bar.children[1].setAttribute('aria-label',previous?'Voltar ao módulo anterior':'Sem módulo anterior')}
  panel.querySelector('[data-close]').onclick=close;
@@ -22186,7 +22231,8 @@ function globalSearchKeyV142(ev){
   if(ev.key!=='Enter')return;
   const q=moduleTermV1(ev.currentTarget?.value);
   if(!q)return;
-  const hit=(pages||[]).find(([id,label])=>moduleTermV1(label).includes(q)||moduleTermV1(id).includes(q));
+  const hit=(pages||[]).find(([id,label])=>moduleTermV1(label).includes(q)||moduleTermV1(id).includes(q))
+   ||(pages||[]).find(([id,label])=>taskMatchV1(id,label,q));
   if(hit){go(hit[0]);ev.currentTarget.value='';return;}
   const aliases={venda:'sale',vendas:'sale',encomenda:'orders',encomendas:'orders',orçamento:'quotes',orcamento:'quotes',orçamentos:'quotes',producao:'production','produção':'production',materia:'stock','matéria':'stock',fornecedor:'purchases',cliente:'clients',relatorio:'reports','relatório':'reports',precificacao:'quantityPricing','precificação':'quantityPricing',quantidade:'quantityPricing',lote:'quantityPricing',produto:'products',calendario:'commercialCalendar','calendário':'commercialCalendar',sazonal:'commercialCalendar',publicacao:'publication','publicação':'publication',catalogo:'catalogDigital','catálogo':'catalogDigital',colecao:'specialEditions','coleção':'specialEditions',entrega:'delivery',legal:'legal',configuracao:'settings','configuração':'settings'};
   const key=Object.keys(aliases).find(k=>k.includes(q)||q.includes(k));

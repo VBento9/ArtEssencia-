@@ -1557,3 +1557,46 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
 #sale .sale-actions-v1727>.btn:not(.primary){
  background:#fbf4eb!important;border:1px solid #d5bdab!important;color:#5a3825!important;box-shadow:none!important
 }
+
+/* Fluxo diário. Limitar as alterações aos controlos de ecrã, fora da impressão. */
+@media screen {
+ .app #dashboard .dashboard-actions .dashboard-action {min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:48px}
+ .app #dashboard .dashboard-action :is(b,small) {white-space:normal;overflow-wrap:anywhere;max-width:100%}
+ .app :is(#stock .stock-tools,#purchases .purchase-tools,#orders .orders-toolbar-controls-v1728) :is(select,input:not([type=checkbox],[type=radio]),button.btn),
+ .app .sidebar #nav .ae-ux-nav-search,.ae-ux-module-panel :is(button,input){
+  box-sizing:border-box;min-height:44px;min-width:0;max-width:100%;border-radius:11px
+ }
+ .app :is(#stock,#purchases,#orders,#dashboard) .tablewrap {max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-inline:contain}
+ .app :is(#stock,#purchases,#orders,#dashboard) .tablewrap :is(th,td) {font-variant-numeric:tabular-nums}
+ .app :is(#stock,#purchases,#orders,#dashboard) :is(button,select,input,.tablewrap):focus-visible,
+ .ae-ux-module-panel :is(input,button):focus-visible,#readyOrderV1 :is(button,input,select):focus-visible {outline:3px solid #0b7285;outline-offset:1px}
+ .app #nav .ae-ux-nav-search + small:not([hidden]) {display:block;padding:8px;line-height:1.45}
+}
+@media screen and (min-width:1251px) {
+ .app #dashboard .dashboard-actions {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+}
+@media screen and (max-width:900px){
+ .app :is(#stock .stock-tools,#purchases .purchase-tools,#orders .orders-toolbar-controls-v1728) :is(select,input:not([type=checkbox],[type=radio])) {font-size:16px}
+ .app #orders .orders-new-wrap-v1728 {grid-column:1/-1;min-width:0;justify-self:stretch}
+ .app #orders .orders-new-wrap-v1728 button.btn {flex:1 1 152px;white-space:normal;overflow-wrap:anywhere}
+}
+@media screen and (max-width:650px){
+ .app #dashboard .dashboard-actions {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .ae-ux-module-panel[open] {height:100dvh!important}
+ .ae-ux-module-panel-inner {box-sizing:border-box;display:flex;flex-direction:column;min-width:0}
+ .ae-ux-module-panel-head,.ae-ux-module-panel-inner>input {flex:none}
+ .ae-ux-module-panel-inner>input {font-size:16px}
+ .ae-ux-module-list {overflow-y:auto;overscroll-behavior:contain;min-height:0;align-content:start;padding:4px;scroll-padding-block:5px}
+ .ae-ux-module-list :is(h3,p){grid-column:1/-1;margin:6px 0 0;font-size:14px;line-height:1.45;color:#664331}
+ .ae-ux-module-list button {padding:10px;font-size:14px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+}
+@media screen {
+ .app .sidebar #nav button[data-page][hidden],.app .sidebar #nav details.ae-ux-nav-group[hidden] {display:none!important}
+}
+@media screen and (min-width:651px) {
+ .app .sidebar #nav,.app .sidebar #nav details.ae-ux-nav-group {grid-template-columns:minmax(0,1fr)!important;min-width:0!important}
+ .app .sidebar #nav summary,.app .sidebar #nav button {min-width:0!important;overflow-wrap:anywhere;white-space:normal!important;min-height:44px!important}
+ .app .sidebar #nav details.ae-ux-nav-group>summary,.app .sidebar #nav .ae-ux-nav-search + small {color:#ebd9c8;font-size:12px}
+ .app .sidebar #nav :is(summary,button):focus-visible {outline:2px solid #ffdcad;outline-offset:-2px}
+ .app .sidebar #nav .nav-label {white-space:normal!important;line-height:1.28!important}
+}
