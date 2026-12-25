@@ -1,7 +1,7 @@
 -- Projeção interna. O chamador fornece o estado e um array de encomendas (data)
 -- do mesmo titular, incluindo as vendas diretas, e filtra os produtos publicados.
 -- Não infere o aroma a partir do custo FIFO, do texto livre ou dos ml disponíveis.
-create function ae_promo_private.catalog_ready_fragrances_v1(p_state jsonb, p_orders jsonb)
+create function ae_promo_private.catalog_ready_units_v1(p_state jsonb, p_orders jsonb)
 returns jsonb language plpgsql stable security invoker set search_path='' as $ready$
 declare
   shops jsonb := coalesce(p_state #> '{settings,readyShopsV1}', '[]');
@@ -55,10 +55,11 @@ begin
     union all
     -- Uma devolução só repõe a peça se a venda anulada o disser explicitamente.
     -- Tratar pedidos em aberto como possíveis compromissos, mesmo sem data.
-    select case when o->>'source' is distinct from 'direct_sale' then 'held'
+    select case when o->>'source' is distinct from 'direct_sale' then
+                  case when line->>'fulfillment'='ready' then 'allocated' else 'held' end
                 when coalesce(o->>'voidedAt','')<>'' then 'damaged_return' else 'sold' end,
            line, null, null,
-           case when o->>'source'='direct_sale' and line->'readyStockTracked'='true'
+           case when (o->>'source'='direct_sale' or line->>'fulfillment'='ready') and line->'readyStockTracked'='true'
                 then line->'fragranceSelectionV1' end
     from jsonb_array_elements(p_orders) o
     cross join lateral jsonb_array_elements(case when jsonb_typeof(o->'items')='array'
@@ -67,7 +68,9 @@ begin
             coalesce(line->'readyStockTracked','false')<>'false'
             and not (coalesce(o->>'voidedAt','')<>''
                      and coalesce(o->'readyRestocked','false')='true')
-          else coalesce(o->>'status','') not in ('Cancelado','Cancelada','Entregue')
+          else coalesce(o->>'status','') not in ('Cancelado','Cancelada')
+               and (o->>'status' is distinct from 'Entregue' or line->>'fulfillment'='ready')
+               and line->>'fulfillment' is distinct from 'make'
                and coalesce(line->>'type','') not in ('quote_discount','quote_adjustment','quote_extra')
           end
     union all
@@ -103,7 +106,7 @@ begin
     select code,
       sum(case when kind in ('consume','already','correct_up') then qty else -qty end) as free,
       sum(case when kind in ('loss','damage','correct_down','held','shop')
-                 or (kind in ('sold','damaged_return') and units is null)
+                 or (kind in ('sold','damaged_return','allocated') and units is null)
                then qty else 0 end) as uncertain,
       min(signature) as signature,
       -- Mesmo critério de conferência de locais de ready-stock.js (shopRows).
@@ -114,7 +117,7 @@ begin
     from checked
     group by code
     having count(*)=count(qty) and bool_and((kind in ('consume','already','correct_up',
-      'correct_down','loss','damage','held','shop','sold','damaged_return')) is true)
+      'correct_down','loss','damage','held','shop','sold','damaged_return','allocated')) is true)
       and count(*) filter (where kind='shop')=count(distinct nullif(btrim(shop),''))
       and count(*) filter (where kind='shop')=count(signature)
       and count(distinct signature)<=1
@@ -123,7 +126,7 @@ begin
       sum(case when kind in ('consume','already') then part.value::bigint else -part.value::bigint end) as qty
     from checked cross join lateral jsonb_each_text(units) part group by 1,2
   ), named as (
-    select n.code, jsonb_agg(jsonb_build_object('id',l.id,'name',l.name) order by l.name,l.id) as options
+    select n.code, jsonb_agg(jsonb_build_object('id',l.id,'name',l.name,'qty',least(b.free,n.qty-b.uncertain)) order by l.name,l.id) as options
     from net n join library l using(id) join balances b using(code)
     where b.free>0 and (b.signature is null or b.signature=b.expected)
       and n.qty>b.uncertain
@@ -135,5 +138,18 @@ begin
   return answer;
 end
 $ready$;
-revoke all on function ae_promo_private.catalog_ready_fragrances_v1(jsonb,jsonb)
+revoke all on function ae_promo_private.catalog_ready_units_v1(jsonb,jsonb)
   from public, anon, authenticated;
+
+-- Só os cálculos privados utilizam os saldos. O contrato de leitura mantém-se.
+create function ae_promo_private.catalog_ready_fragrances_v1(p_state jsonb,p_orders jsonb)
+returns jsonb language sql stable security invoker set search_path='' as $names$
+ select coalesce(jsonb_object_agg(code,aromas),'{}'::jsonb) from (
+   select code,jsonb_agg(a-'qty' order by pos) as aromas
+   from jsonb_each(ae_promo_private.catalog_ready_units_v1(p_state,p_orders)) as m(code,items)
+   cross join lateral jsonb_array_elements(items) with ordinality as x(a,pos)
+   group by code
+ ) lists
+$names$;
+revoke all on function ae_promo_private.catalog_ready_fragrances_v1(jsonb,jsonb)
+ from public,anon,authenticated;

@@ -21,6 +21,14 @@ all_editions as ($edit$);
   after_sql:=replace(before_sql,$marker$    'characteristics',coalesce(p.backoffice_data$marker$,
 $edit$    'readyFragrancesV1',case
       when p.customizable is true and p.backoffice_data->>'code'=p.code
+        and coalesce(p.name,'') !~* '(^|[[:space:]])teste([[:space:]]|$)'
+        and (p.category_id is null or exists(select from categories c where c.id=p.category_id))
+        and concat_ws(' ',p.name,p.slug,p.description,p.category_id,
+          (select c.name from categories c where c.id=p.category_id),
+          p.backoffice_data->>'catalogGroupV191',p.backoffice_data->>'catalogSubgroupV191',
+          p.backoffice_data->>'catalogNavigationV1',p.backoffice_data->>'publicCharacteristics',
+          p.personalization#>>'{public_info,characteristics}')
+          !~* '(^|[^[:alnum:]])(gessos?|gypsum|plaster|estuque)([^[:alnum:]]|$)'
         and p.personalization#>'{fragrance,enabled}'='true'::jsonb
         and p.backoffice_data#>'{personalizationV1773,fragrance,enabled}'='true'::jsonb
         and p.backoffice_data#>>'{publicCharacteristics,publicStatus}' in ('available','last_units','made_to_order')
