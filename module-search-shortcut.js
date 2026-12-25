@@ -151,7 +151,7 @@
   results.className='ae-module-palette-results';results.setAttribute('role','listbox');
   results.setAttribute('aria-label','Módulos disponíveis');
   const help=document.createElement('p');help.className='ae-module-palette-help';
-  help.textContent='Escreve o nome do módulo. Enter para abrir · Esc para fechar.';
+  help.textContent='Pesquisa por módulo ou tarefa. Enter para abrir · Esc para fechar.';
   dialog.append(header,search,results,help);backdrop.append(dialog);document.body.append(backdrop);
   let returnFocus=null;
   const items=()=>[...document.querySelectorAll('.sidebar .nav button, .sidebar .nav-btn, .app .nav button')]
@@ -172,7 +172,8 @@
   const term=s=>String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT');
   function renderPalette(){
    const query=term(search.value);
-   const matches=items().filter(x=>term(x.label).includes(query)).slice(0,30);
+   const matches=items().filter(x=>typeof taskMatchV1==='function'
+    ?taskMatchV1(x.item.dataset.page,x.label,query):term(x.label).includes(query));
    results.replaceChildren();
    if(!matches.length){
     const empty=document.createElement('p');empty.className='ae-palette-empty';

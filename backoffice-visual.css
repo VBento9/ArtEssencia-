@@ -1600,3 +1600,7 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
  .app .sidebar #nav :is(summary,button):focus-visible {outline:2px solid #ffdcad;outline-offset:-2px}
  .app .sidebar #nav .nav-label {white-space:normal!important;line-height:1.28!important}
 }
+@media screen {
+ #aeModulePaletteResults button.ae-palette-result {min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ #aeModulePaletteResults button.ae-palette-result:focus-visible {outline:3px solid #0b7285;outline-offset:-3px}
+}

@@ -84,6 +84,15 @@ const markup='<!doctype html><html lang="pt-PT"><meta charset="utf-8"><meta name
      assert.equal(await page.evaluate(()=>document.activeElement.id),'pageTitle');
     }
    }
+   await page.addScriptTag({content:read('module-search-shortcut.js')});
+   await page.evaluate(()=>document.getElementById('aeJumpModule').click());
+   const results=page.locator('#aeModulePaletteResults [role=option]');
+   assert.equal(await results.count(),31);
+   const jump=page.locator('#aeModulePaletteInput');
+   await jump.fill('receber materiais');
+   assert.equal(await results.count(),1);
+   await jump.press('Enter');expected.push('purchases');
+   assert.deepEqual(await page.evaluate(()=>opened),expected);
    const shortcuts=page.locator('#dashboard .dashboard-actions button');
    assert.equal(await shortcuts.count(),10);
    await page.evaluate(()=>{window.ReadyOrdersV1={open:()=>opened.push('ready')}});
