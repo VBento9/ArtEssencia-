@@ -336,6 +336,22 @@
  }
  window.readySaleLocationsV1=lines=>saleLocations(db,db.settings?.readyShopsV1,lines);
  window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);
+ // Indícios do histórico local. A quantidade elegível vem sempre da consulta de reserva.
+ window.readyStockNotesV1=()=>{
+  const notes=new Map(),shops=db.settings?.readyShopsV1||[];
+  for(const r of db.productionRuns||[]){
+   if(r.kind!=='ready_stock'||r.mode!=='correct_up')continue;
+   for(const p of r.products||[])if(p.code&&p.qty>0)
+    notes.set(p.code,'Há entradas por ajuste. O ajuste, por si só, não identifica a fragrância. Confere o lote original sem repetir a entrada ou o consumo.');
+  }
+  if(shops.length)for(const r of shopRows(db,shops,'all')){
+   if(!r.assigned)continue;
+   const review=r.pendingShops.length||r.assigned>r.available;
+   const text='Distribuição por lojas · '+r.assigned+(review?' un. · Por conferir.':' un.');
+   notes.set(r.code,[text,notes.get(r.code)].filter(Boolean).join(' '));
+  }
+  return notes;
+ };
  window.readyStockValuationV20261202=code=>fifoValuation(db.productionRuns,db.orders,code);
  window.readyStockSaleCostV20261202=(code,qty)=>allocateSaleCost(window.readyStockValuationV20261202(code),qty);
  let dialog,busy=false,fragranceDraft=null;
@@ -613,7 +629,7 @@
  function mount(){
   if(dialog)return;
   dialog=document.createElement('dialog');dialog.id='readyStockDialog';dialog.className='ae-edit-dialog';
-  dialog.innerHTML='<header><div><small>PRODUÇÃO PARA STOCK</small><h2>Produtos acabados</h2></div><button type="button" class="btn" id="readyClose">Fechar</button></header><div class="ready-body"><nav><button type="button" id="readyRegisterTab" class="btn">Registar movimento</button> <button type="button" id="readyInventoryTab" class="btn">Inventário e histórico</button></nav><section id="readyForm"><p>Regista a produção ou um ajuste à contagem física.</p><label>Pesquisar produto<input id="readySearch" placeholder="Nome ou código"></label><label>Produto<select id="readyProduct"></select></label><label>Data do movimento<input type="date" id="readyDate" required></label><label>Unidades<input id="readyQty" type="number" min="1" step="1" value="1"></label><label>Movimento<select id="readyMode"><option value="consume">Descontar pela ficha técnica</option><option value="already">Materiais já contabilizados</option><option value="damage">Peças danificadas</option><option value="loss">Perda</option><option value="correct_down">Correção de contagem (retirar)</option><option value="correct_up">Correção de contagem (adicionar)</option></select></label><label id="readyReasonLabel" hidden>Motivo do ajuste<input id="readyReason" maxlength="250"></label><div id="readyPreview" role="status"></div><label class="ready-confirm"><input id="readyConfirm" type="checkbox"> Confirmo a quantidade física e o estado dos materiais.</label><button id="readySubmit" type="button" class="btn primary">Confirmar registo</button></section><section id="readyInventory"><h3>Produtos acabados</h3><label>Pesquisar no inventário<input id="readyFilter" placeholder="Nome, referência ou categoria"></label><label>Disponibilidade<select id="readyAvailability"><option value="">Todas</option><option value="yes">Disponíveis</option><option value="no">Esgotados</option></select></label><div id="readyList"></div></section></div>';
+  dialog.innerHTML='<header><div><small>PRODUÇÃO PARA STOCK</small><h2>Produtos acabados</h2></div><button type="button" class="btn" id="readyClose">Fechar</button></header><div class="ready-body"><nav><button type="button" id="readyRegisterTab" class="btn">Registar movimento</button> <button type="button" id="readyInventoryTab" class="btn">Inventário e histórico</button></nav><section id="readyForm"><p>Regista a produção ou um ajuste à contagem física.</p><label>Pesquisar produto<input id="readySearch" placeholder="Nome ou código"></label><label>Produto<select id="readyProduct"></select></label><label>Data do movimento<input type="date" id="readyDate" required></label><label>Unidades<input id="readyQty" type="number" min="1" step="1" value="1"></label><label>Movimento<select id="readyMode"><option value="consume">Descontar pela ficha técnica</option><option value="already">Materiais já contabilizados</option><option value="damage">Peças danificadas</option><option value="loss">Perda</option><option value="correct_down">Correção de contagem (retirar)</option><option value="correct_up">Correção de contagem (adicionar)</option></select></label><label id="readyReasonLabel" hidden>Motivo do ajuste<input id="readyReason" maxlength="250"></label><div id="readyPreview" role="status"></div><label class="ready-confirm"><input id="readyConfirm" type="checkbox"> Confirmo a quantidade física e o estado dos materiais.</label><button id="readySubmit" type="button" class="btn primary">Confirmar registo</button></section><section id="readyInventory"><h3>Inventário e histórico</h3><p>O saldo livre é o stock físico menos as reservas. Para ver as peças elegíveis por fragrância, abre Encomendas › Reservar peças.</p><label>Pesquisar no inventário<input id="readyFilter" placeholder="Nome, referência ou categoria"></label><label>Saldo no inventário<select id="readyAvailability"><option value="">Todos</option><option value="yes">Com saldo livre</option><option value="no">Sem saldo livre</option></select></label><div id="readyList"></div></section></div>';
   document.body.append(dialog);mountShops();mountSync();el('readyRegisterTab').onclick=()=>showArea(false);el('readyInventoryTab').onclick=()=>showArea(true);el('readyClose').onclick=()=>{if(!busy)dialog.close()};
   el('readyMode').add(new Option('Fragrância já descontada · descontar restantes materiais','partial'),1);
   const lot=document.createElement('label');
@@ -719,6 +735,8 @@
  }
  function renderList(){
   const host=el('readyList');host.replaceChildren();
+  let notes;
+  try{notes=window.readyStockNotesV1()}catch{} // Uma falha nos locais não apaga o histórico.
   for(const [code,x] of window.readyStockInventory()){
    const p=(db.products||[]).find(p=>p.code===code);
    const label=[p?.name,code,p?.category].filter(Boolean).join(' · ');
@@ -742,9 +760,12 @@
    const img=visualProductImageV192(p);
    if(img){const photo=new Image();photo.src=img;photo.alt='';photo.loading='lazy';summary.append(photo)}
    const name=document.createElement('strong');name.textContent=label;
-   summary.append(name,document.createTextNode(' · '+(x.physical??x.available)+' físicas · '+(x.reserved||0)+' reservadas · '+x.available+' livres'));
+   summary.append(name,document.createTextNode(' · Físico '+(x.physical??x.available)+' · Reservado '+(x.reserved||0)+' · Livre '+x.available+' no inventário'));
    const stats=document.createElement('small');stats.textContent='Produzidas '+x.made+' un. · Vendidas '+x.sold+' un. · Devolvidas sem reposição '+(x.damagedReturns||0)+' un. · Ajustes '+(x.adjusted||0)+' un. · Última produção '+(last||'—');
    summary.append(stats);details.append(summary);
+   if(notes?.has(code)){
+    const note=document.createElement('p');note.textContent=notes.get(code);details.append(note);
+   }
    const valuation=window.readyStockValuationV20261202(code),costLine=document.createElement('p');costLine.textContent=valuation.unitCost===null?'Custo histórico: N/D'+(valuation.unknownUnits?' · '+valuation.unknownUnits+' un. sem valorização verificável':''):'Custo médio do stock produzido (estimado à data do fabrico): '+euro(valuation.unitCost)+' / un.';details.append(costLine);
    for(const event of events.sort((a,b)=>String(b.date).localeCompare(String(a.date)))){const line=document.createElement('p');line.textContent=event.date+' · '+event.text;details.append(line)}
    host.append(details);

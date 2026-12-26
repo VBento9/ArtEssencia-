@@ -85,7 +85,8 @@ test('Sem fragrância, erro de stock na Cloud e repetição após revisão',asyn
  set('#roDate','2098-01-03');await send();assert.match($('#roMessage').textContent,/levantamento/);
  set('#roDate','2098-01-02');w.reject='READY_STOCK_UNAVAILABLE';await send();
  assert.equal(updates.length,0);assert.equal(w.localStorage.length,0);assert.match($('#roMessage').textContent,/stock livre/);
- w.reject='';$('#roRefresh').click();await tick();await send();
+ assert.ok($('#roSubmit').disabled);assert.ok(!$('#roCheck').hidden);
+ w.reject='';$('#roCheck').click();await tick();await send();
  assert.equal(updates[0].order.items[0].fragranceSelectionV1.length,0);
 });
 test('Uma resposta perdida guarda apenas o token e consulta a reserva sem repetir o recebimento',async t=>{
@@ -109,4 +110,192 @@ test('Bloqueios de sessão, alterações locais e stock por confirmar impedem gr
  w.cloudBusy=true;await form();w.cloudBusy=false;w.aeStockReadPendingV1=()=>true;await form();
  w.aeStockReadPendingV1=()=>false;w.operationalLocalPendingV1949=()=>true;await form();assert.equal(calls.length,0);
  w.operationalLocalPendingV1949=()=>false;await form();fill();w.cloudUser={id:'outra'};await send();assert.equal(calls.length,1);
+});
+
+async function inventoryExample(t,options){
+ const ctx=await setup(t,false),{w,calls}=ctx;
+ w.visualProductImageV192=()=>'';
+ w.productionOtherCommitmentsV20261021=()=>({});
+ w.db.productionRuns=[{id:'exemplo',date:'2098-01-01',kind:'ready_stock',mode:'correct_up',products:[{code:'LT',qty:3}]}];
+ w.eval(source('ready-stock.js'));
+ w.cloudClient.rpc=async(name,args)=>{
+  calls.push({name,args});
+  assert.equal(name,'artessencia_ready_options_v1');
+  return typeof options==='function'?options():{data:options};
+ };
+ return ctx;
+}
+test('O inventário identifica o saldo livre e preserva o bloqueio de stock por confirmar',async t=>{
+ const {w,$,calls}=await inventoryExample(t,[]);
+ w.db.orders=[{status:'Pedido',items:[{code:'LT',fulfillment:'ready',readyStockTracked:true,qty:1}]}];
+ const before=JSON.stringify(w.db);
+ w.openReadyStock(true);
+ assert.match($('#readyList summary').textContent,/Físico 3 · Reservado 1 · Livre 2 no inventário/);
+ assert.match($('#readyInventory').textContent,/Reservar peças/);
+ assert.match($('#readyAvailability').textContent,/Sem saldo livre/);
+ w.aeStockReadPendingV1=()=>true;
+ w.dispatchEvent(new w.Event('ae-stock-read-change'));
+ assert.ok($('#readyStockDialog .ready-body').hidden);assert.ok(!$('#readySyncNotice').hidden);
+ assert.equal(JSON.stringify(w.db),before);assert.equal(calls.length,0);
+});
+test('Três livres por ajuste sem opção elegível não dão origem a uma reserva',async t=>{
+ const {w,$,calls,form,set}=await inventoryExample(t,[]);
+ const before=JSON.stringify(w.db);
+ await form();set('#roClient',uuid);
+ assert.match($('#roEligibility').textContent,/Sem peças elegíveis/);
+ assert.ok(!$('#roComparison').hidden);
+ const line=$('#roComparison li').textContent;
+ assert.match(line,/Lata · LT/);assert.match(line,/Físico 3 · Reservado 0 · Livre 3/);
+ assert.match(line,/Sem opção confirmada/);assert.doesNotMatch(line,/falta de|sem aroma|sem fragrância/i);
+ assert.ok($('#roSubmit').disabled);$('#roSubmit').click();
+ assert.equal(JSON.stringify(w.db),before);assert.equal(calls.length,1);assert.equal(w.localStorage.length,0);
+});
+test('O saldo elegível vem da consulta por aroma, mesmo se for menor que o saldo físico',async t=>{
+ const {w,$,form,fill,set,send,calls}=await inventoryExample(t,[{...standard[0],free:1}]);
+ w.db.orders=[{status:'Pedido',items:[{code:'LT',fulfillment:'ready',readyStockTracked:true,qty:1}]}];
+ await form();fill();set('[data-ro=qty]','2');await send();
+ assert.match($('#roComparison li').textContent,/Livre 2 no inventário/);
+ assert.match($('#roComparison li').textContent,/Lavanda · 1/);
+ assert.match($('[data-ro=balance]').textContent,/Livre 1 para reserva/);
+ assert.match($('#roMessage').textContent,/excede/);assert.equal(calls.length,1);
+});
+test('Uma opção esgotada, uma ficha arquivada e um erro de leitura têm mensagens distintas',async t=>{
+ let response={data:[{...standard[0],reserved:0,free:0}]};
+ const {w,$,calls,form}=await inventoryExample(t,()=>response);
+ await form();
+ assert.match($('#roEligibility').textContent,/Sem peças elegíveis/);
+ assert.match($('#roComparison li').textContent,/Lavanda · 0/);
+ assert.ok($('#roSubmit').disabled);
+ w.db.products[0].archivedV1803=true;response={data:[standard[0]]};
+ $('#roRefresh').click();await tick();
+ assert.match($('#roEligibility').textContent,/fichas/i);
+ assert.match($('#roComparison li').textContent,/Ficha indisponível/);
+ assert.ok($('#roSubmit').disabled);
+ response={error:{message:'ERRO FICTÍCIO'}};
+ $('#roRefresh').click();await tick();
+ assert.match($('#roMessage').textContent,/Não foi possível confirmar/);
+ assert.ok($('#roComparison').hidden);assert.equal($('#roEligibility').textContent,'');
+ w.db.products[0].archivedV1803=false;response={data:[standard[0]]};
+ $('#roCheck').click();await tick();
+ assert.ok(!$('#roSubmit').disabled);
+ assert.ok(!$('#roComparison').hidden);assert.match($('#roComparison li').textContent,/Lavanda · 2/);
+ assert.equal(calls.length,4);
+});
+test('O comparador usa texto simples e conserva as opções sem aroma e por fragrância',async t=>{
+ const options=[...standard,{...standard[0],physical:1,reserved:0,free:1,name:'<img src=x>',id:'outro'}];
+ const {w,form,$}=await inventoryExample(t,options);
+ w.db.productionRuns.push({id:'extra',date:'2098-01-01',kind:'ready_stock',mode:'already',products:[{code:'AN',qty:2}]});
+ await form();
+ assert.match($('#roComparison').textContent,/Sem fragrância · 1/);
+ assert.match($('#roComparison').textContent,/<img src=x> · 1/);
+ assert.equal($('#roComparison img'),null);
+});
+test('Stock por confirmar oculta quantidades sem apagar o pedido ou repetir a consulta',async t=>{
+ const {w,form,$,calls,fill}=await inventoryExample(t,standard);
+ await form();fill();
+ assert.match($('[data-ro=balance]').textContent,/Livre 2/);
+ w.aeStockReadPendingV1=()=>true;
+ w.dispatchEvent(new w.Event('ae-stock-read-change'));
+ assert.ok($('#roComparison').hidden);assert.equal($('[data-ro=balance]').textContent,'');
+ assert.ok($('#roSubmit').disabled);assert.match($('#roMessage').textContent,/Stock por confirmar/);
+ assert.equal(calls.length,1);assert.equal($('#roClient').value,uuid);
+ w.aeStockReadPendingV1=()=>false;
+ w.dispatchEvent(new w.Event('ae-stock-read-change'));
+ assert.equal(calls.length,1);
+ $('#roCheck').click();await tick();
+ assert.equal(calls.length,2);assert.equal($('#roClient').value,uuid);
+ assert.equal($('[data-ro=code]').value,'LT');assert.match($('[data-ro=balance]').textContent,/Livre 2/);
+ assert.ok(!$('#roComparison').hidden);
+});
+test('O comparador opcional não interfere com opções confirmadas pela Cloud',async t=>{
+ const {w,form,$,calls,fill}=await inventoryExample(t,standard);
+ w.readyStockInventory=()=>{throw Error('Inventário local indisponível')};
+ await form();fill();
+ assert.ok($('#roComparison').hidden);assert.match($('[data-ro=balance]').textContent,/Livre 2 para reserva/);
+ assert.equal(calls.length,1);assert.ok(!$('#roSubmit').disabled);
+});
+
+function changeStock(w){
+ w.aeStockReadPendingV1=()=>true;
+ w.dispatchEvent(new w.Event('ae-stock-read-change'));
+ w.aeStockReadPendingV1=()=>false;
+ w.dispatchEvent(new w.Event('ae-stock-read-change'));
+}
+test('Uma resposta anterior à mudança de stock fica inválida mesmo que a confirmação já tenha terminado',async t=>{
+ let response={data:standard},resolve;
+ const {w,$,form,fill,set,calls}=await inventoryExample(t,()=>response);
+ await form();fill();set('#roNotes','Em preparação');
+ response=new Promise(r=>{resolve=r});
+ $('#roRefresh').click();await tick();
+ changeStock(w);resolve({data:standard});await tick();
+ assert.ok($('#roComparison').hidden);assert.ok($('#roSubmit').disabled);
+ assert.ok(!$('#roCheck').hidden);assert.match($('#roMessage').textContent,/stock/i);
+ assert.equal($('[data-ro=balance]').textContent,'');assert.equal(calls.length,2);
+ response={data:[{...standard[0],free:1}]};
+ $('#roCheck').click();await tick();
+ assert.equal($('#roNotes').value,'Em preparação');assert.equal($('#roClient').value,uuid);
+ assert.match($('[data-ro=balance]').textContent,/Livre 1 para reserva/);
+ assert.equal(calls.length,3);assert.equal(w.localStorage.length,0);
+});
+test('Uma alteração tardia de um campo não volta a mostrar o saldo depois do bloqueio',async t=>{
+ const {w,$,form,fill,set,calls}=await inventoryExample(t,standard);
+ await form();fill();changeStock(w);set('#roNotes','Manter esta nota');
+ assert.equal($('[data-ro=balance]').textContent,'');assert.ok($('#roComparison').hidden);
+ assert.ok($('#roSubmit').disabled);assert.match($('#roMessage').textContent,/Stock por confirmar/);
+ assert.equal(calls.length,1);
+});
+test('Recusa por indisponibilidade invalida o saldo, sem perder o rascunho nem repetir o pagamento',async t=>{
+ const {w,$,calls,set,fill,send}=await setup(t);
+ fill();set('#roNotes','Nota de ensaio');set('#roPaid','part');set('#roPaidValue','2.50');
+ w.reject='READY_STOCK_UNAVAILABLE';await send();await send();
+ assert.equal(calls.filter(x=>x.name==='artessencia_reserve_ready_v1').length,1);
+ assert.ok($('#roSubmit').disabled);assert.ok(!$('#roCheck').hidden);
+ assert.equal($('[data-ro=balance]').textContent,'');assert.equal(w.localStorage.length,0);
+ $('#roCheck').click();await tick();
+ assert.equal($('#roNotes').value,'Nota de ensaio');assert.equal($('#roPaidValue').valueAsNumber,2.5);
+ assert.equal($('[data-ro=code]').value,'LT');assert.equal($('[data-ro=aroma]').selectedOptions[0].row.id,'lav');
+ assert.equal(calls.filter(x=>x.name==='artessencia_reserve_ready_v1').length,1);
+});
+test('Uma alteração de stock enquanto se obtém o número impede enviar uma reserva ultrapassada',async t=>{
+ const {w,$,calls,fill,send}=await setup(t);fill();
+ w.nextManualOrderId=async()=>{changeStock(w);return 'AS-2098-0124'};
+ await send();
+ assert.ok($('#roSubmit').disabled);assert.equal(calls.length,1);
+ assert.equal($('#roClient').value,uuid);assert.equal(w.localStorage.length,0);
+});
+test('A comparação distingue inventário em falta, ajustes e distribuição, sem inventar quantidades ou causas',async t=>{
+ const {w,$,all,calls,form}=await inventoryExample(t,[standard[1]]);
+ w.db.settings.readyShopsV1=[{id:'loja',name:'Local de ensaio',items:[{code:'LT',qty:1,signature:'0/3/0'}]}];
+ const before=JSON.stringify(w.db);
+ await form();
+ const lines=all('#roComparison li');
+ const lt=lines.find(n=>n.textContent.includes('Lata · LT'));
+ const an=lines.find(n=>n.textContent.includes('Anjo · AN'));
+ assert.match(lt.textContent,/Sem opção confirmada/);assert.match(lt.textContent,/ajuste/i);
+ assert.match(lt.textContent,/lojas · 1/i);assert.match(lt.textContent,/Livre 3 no inventário/);
+ assert.match(an.textContent,/Sem registo no inventário local/);assert.doesNotMatch(an.textContent,/Físico 0/);
+ assert.match(an.textContent,/Sem fragrância · 1/);assert.match($('#roComparison').textContent,/Cloud/);
+ assert.equal(calls.length,1);assert.equal(JSON.stringify(w.db),before);
+});
+test('Uma opção esgotada não pode ser escolhida por existir outra opção elegível',async t=>{
+ const {w,$,form,fill}=await inventoryExample(t,[{...standard[0],free:0},{...standard[0],name:'Figo',id:'fig',free:1}]);
+ await form();fill();
+ const aroma=$('[data-ro=aroma]');
+ assert.ok(![...aroma.options].some(o=>o.row?.id==='lav'&&!o.disabled));
+ assert.match($('#roComparison').textContent,/Lavanda · 0/);
+ assert.match($('#roComparison').textContent,/Figo · 1/);
+ assert.equal(w.localStorage.length,0);
+});
+test('Duas consultas sem a fragrância escolhida nunca selecionam outra automaticamente',async t=>{
+ let options=standard;
+ const {w,$,form,fill,set,calls}=await inventoryExample(t,()=>({data:options}));
+ await form();fill();set('#roNotes','Só Lavanda');
+ options=[{...standard[0],name:'Figo',id:'fig'}];
+ for(let i=0;i<2;i++){
+  $('#roRefresh').click();await tick();assert.equal($('[data-ro=aroma]').value,'');
+  assert.equal($('#roNotes').value,'Só Lavanda');assert.equal($('[data-ro=code]').value,'LT');
+  assert.equal(w.document.activeElement.id,'roEligibility');
+ }
+ $('#roSubmit').click();await tick();
+ assert.equal(calls.length,3);assert.equal(w.localStorage.length,0);
 });

@@ -24,6 +24,13 @@
  #readyOrderV1 .ro-pair { grid-template-columns:minmax(0,3fr) minmax(0,2fr); }
  #readyOrderV1 .ro-add { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch; }
  #readyOrderV1 .ro-qty { grid-template-columns:minmax(0,1fr) 106px; }
+ #readyOrderV1 :is(#roEligibility,#roComparison) { color:#59483b; min-width:0; overflow-wrap:anywhere; }
+ #readyOrderV1 #roEligibility:empty { display:none; }
+ #readyOrderV1 #roComparison summary { cursor:pointer; padding:12px 0; font-weight:650; }
+ #readyOrderV1 #roComparison ul { padding:0; margin:4px 0 0; list-style:none; font-variant-numeric:tabular-nums; }
+ #readyOrderV1 #roComparison li { border-top:1px solid #e6ddd2; padding:9px 0; }
+ #readyOrderV1 #roComparison .ro-note { margin-top:4px; font-size:13px; }
+ #readyOrderV1 #roEligibility:focus-visible { outline:2px solid #286043; outline-offset:3px; }
  #readyOrderV1 .ro-line { background:#f2f6ec; border:1px solid #d5dfcc; padding:12px; border-radius:12px; gap:8px; }
  #readyOrderV1 .ro-line[data-mode=make] { background:#f8f4ee; border-color:#dfd2c5; }
  #readyOrderV1 .ro-line [data-ro=balance] { font-size:14px; color:#32492a; }

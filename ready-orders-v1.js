@@ -31,7 +31,7 @@
   if(!available())return toast(unlocked&&cloudUser?.id&&aeStockReadPendingV1()?
    'Em Produtos acabados, usa «Atualizar disponibilidade» antes de reservar.':unavailable);
   const c=cloudClient,owner=cloudUser.id,storageKey=key(owner);
-  let rows=[],busy=false,dirty=false,loaded=false,pending=false;
+  let rows=[],busy=false,dirty=false,loaded=false,pending=false,eligible=false,stockRevision=0;
   const dialog=el('dialog');active=dialog;dialog.id='readyOrderV1';
   dialog.setAttribute('aria-labelledby','roTitleV1');
   dialog.innerHTML=`
@@ -44,6 +44,12 @@
       <label>Data de levantamento<input id="roDate" type="date" required></label>
      </div>
      <div class="ro-tools"><h3>Artigos</h3><button type="button" id="roRefresh" class="btn">Atualizar stock</button></div>
+     <p id="roEligibility" role="status" tabindex="-1"></p>
+     <details id="roComparison" hidden>
+      <summary>Comparar inventário e reserva</summary>
+      <p>O inventário local mostra o saldo após reservas. A Cloud confirma a quantidade elegível por opção, tendo em conta lotes, lojas e outros compromissos. Confere o histórico em Stock › Produtos acabados.</p>
+      <ul></ul>
+     </details>
      <div id="roLines"></div>
      <div class="ro-pair ro-add">
       <button type="button" class="btn" id="roMore">+ Peça pronta</button>
@@ -76,7 +82,7 @@
   const controls=()=>{
    $('roFields').disabled=busy||pending||!loaded;
    $('roSubmit').hidden=pending||!loaded;
-   $('roSubmit').disabled=busy||pending||!loaded;
+   $('roSubmit').disabled=busy||pending||!loaded||!eligible;
    $('roCheck').hidden=loaded&&!pending;
    $('roCheck').disabled=busy;
    $('roCheck').textContent=pending?'Verificar gravação':'Voltar a consultar';
@@ -87,7 +93,28 @@
    dialog.close();
   }
   dialog.oncancel=e=>{e.preventDefault();close()};
-  dialog.onclose=()=>{dialog.remove();if(active===dialog)active=null};
+  function clearAvailability(){
+   eligible=false;$('roComparison').hidden=true;$('roEligibility').textContent='';
+   for(const line of lines()){
+    const {balance,price,ready}=lineFields(line);
+    balance.textContent='';
+    if(ready&&price.classList.contains('ro-error'))price.textContent='';
+   }
+  }
+  function invalidateStock(message){
+   loaded=false;clearAvailability();controls();
+   if(!pending)msg(message);
+  }
+  function stockChanged(){
+   if(!current()||!aeStockReadPendingV1())return;
+   stockRevision++;
+   invalidateStock('Stock por confirmar. Volta a consultar quando terminar a sincronização.');
+  }
+  window.addEventListener('ae-stock-read-change',stockChanged);
+  dialog.onclose=()=>{
+   window.removeEventListener('ae-stock-read-change',stockChanged);
+   dialog.remove();if(active===dialog)active=null;
+  };
   $('roClose').onclick=close;
   const checkedCustomer=()=>db.clients.filter(x=>uuid(x._rid)&&x.name?.trim()&&!isQuarantinedProductClient(x)&&!x.archived&&!x.deletedAt);
   const customers=checkedCustomer().sort(byName);
@@ -97,8 +124,43 @@
   const ledger=window.FragranceLedger;
   const library=()=>db.settings?.manualFragranceLibraryV1||[];
   const products=()=>db.products.filter(p=>productUsableV1803(p)&&p.name&&p.code);
+  // Comparação informativa. Só a consulta de opções determina as unidades elegíveis.
+  function showAvailability(){
+   const usable=new Set(products().map(p=>p.code)),options=new Map();
+   for(const r of rows){
+    if(!options.has(r.code))options.set(r.code,[]);
+    options.get(r.code).push(r);
+   }
+   eligible=rows.some(r=>r.free>0&&usable.has(r.code));
+   $('roEligibility').textContent=eligible?'Escolhe uma peça para ver a quantidade elegível para reserva.':
+    rows.some(r=>r.free>0)?'Há opções na Cloud, mas as fichas correspondentes estão indisponíveis neste dispositivo. Revê os produtos.':
+    'Sem peças elegíveis para reserva neste momento. Verifica os lotes e a distribuição em Produtos acabados.';
+   const comparison=$('roComparison'),list=comparison.querySelector('ul');
+   list.replaceChildren();
+   let inventory;
+   try{inventory=window.readyStockInventory?.()}catch{return}
+   if(!inventory)return;
+   const byCode=new Map(db.products.map(p=>[p.code,p]));
+   let notes;
+   try{notes=window.readyStockNotesV1?.()}catch{} // Informação local complementar.
+   for(const code of new Set([...inventory.keys(),...options.keys()])){
+    const x=inventory.get(code);
+    if(!x?.available&&!x?.reserved&&!options.has(code))continue;
+    const line=el('li'),p=byCode.get(code),choices=options.get(code);
+    line.append(el('strong',[p?.name,code].filter(Boolean).join(' · ')),
+     el('div',x?'Físico '+(x.physical??x.available)+' · Reservado '+(x.reserved||0)+' · Livre '+x.available+' no inventário local':
+      'Sem registo no inventário local.'));
+    const detail=!usable.has(code)?'Ficha indisponível neste dispositivo.':
+     !choices?'Sem opção confirmada para reserva. Confere a ficha e os lotes.':
+     'Elegível na Cloud · '+choices.map(r=>(r.name||'Sem fragrância')+' · '+r.free).join(' / ');
+    line.append(el('div',detail));
+    if(notes?.has(code))line.append(el('div',notes.get(code),'ro-note'));
+    list.append(line);
+   }
+   comparison.hidden=!list.childElementCount;
+  }
   function optionsFor(p,ready,held){
-   if(ready)return rows.filter(x=>x.code===p.code).sort(byName);
+   if(ready)return rows.filter(x=>x.code===p.code&&x.free>0).sort(byName);
    const recipe=db.productRecipes?.[p.code];
    if(!Array.isArray(recipe)||!recipe.length)throw Error('Falta a ficha técnica para fabricar este artigo.');
    const dose=ledger.recipeFragrance(recipe,db.stock);
@@ -125,7 +187,8 @@
     option.row=row;aroma.add(option);
     if(keep&&previous?.id===row.id&&previous.name===row.name)option.selected=true;
    }
-   if(options.length===1&&(!keep||!previous))aroma.selectedIndex=1;
+   // Uma nova consulta nunca troca a escolha anterior por outro aroma.
+   if(options.length===1&&!keep)aroma.selectedIndex=1;
    aroma.disabled=false;
   }
   function add(mode){
@@ -139,7 +202,7 @@
     <div data-ro="balance" role="status"></div><div data-ro="price"></div>`;
    card.querySelector('strong').textContent=ready?'Peça pronta':'Por fabricar';
    const {select}=lineFields(card);
-   const codes=new Set(rows.map(r=>r.code));
+   const codes=new Set(rows.filter(r=>r.free>0).map(r=>r.code));
    for(const p of products().filter(x=>!ready||codes.has(x.code)).sort(byName))
     select.add(new Option(p.name+' · '+p.code,p.code));
    select.onchange=()=>fillAromas(card);
@@ -170,7 +233,7 @@
      const item={code:p.code,name:p.name,price:Number(p.price),qty,fulfillment:card.dataset.mode,fragrance:x.name,fragranceSelectionV1:[]};
      if(ready){
       const key=JSON.stringify([p.code,x.id]),n=(needed.get(key)||0)+qty;needed.set(key,n);
-      balance.textContent='Físico '+x.physical+' · Reservado '+x.reserved+' · Livre '+x.free;
+      balance.textContent='Nesta opção · Físico '+x.physical+' · Reservado '+x.reserved+' · Livre '+x.free+' para reserva na Cloud';
       if(n>x.free)throw Error('O pedido de '+n+' excede o stock livre de '+x.free+'.');
       item.fragranceLibraryPolicyV1='already_accounted';item.readyStockTracked=true;
       if(x.id)item.fragranceSelectionV1=[{id:x.id,name:x.name,qty}];
@@ -205,8 +268,9 @@
   }
   $('roMore').onclick=()=>{dirty=true;add('ready')};
   $('roMake').onclick=()=>{dirty=true;add('make')};
-  form.onchange=()=>{dirty=true;preview()};
-  form.oninput=e=>{dirty=true;if(e.target.tagName==='INPUT')preview()};
+  // Ao desativar um campo em edição, o navegador ainda pode emitir change.
+  form.onchange=()=>{if(loaded&&!busy&&!pending){dirty=true;preview()}};
+  form.oninput=e=>{if(loaded&&!busy&&!pending){dirty=true;if(e.target.tagName==='INPUT')preview()}};
   form.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.preventDefault()};
   async function finish(result,token,expected){
    if(!current())return;
@@ -227,7 +291,9 @@
   }
   async function load(){
    if(busy)return;
+   const revision=stockRevision,refreshing=lines().length>0;
    busy=true;controls();msg('A confirmar disponibilidade…');
+   clearAvailability();
    try{
     await verifySession();
     const token=localStorage.getItem(storageKey);
@@ -244,6 +310,10 @@
     guard();
     const {data,error}=await c.rpc('artessencia_ready_options_v1',{});
     if(!current())return;
+    if(revision!==stockRevision){
+     invalidateStock('O stock mudou durante a consulta. Volta a consultar para confirmar as quantidades.');
+     return;
+    }
     if(error||!Array.isArray(data)||data.some(r=>!r?.code||typeof r.id!=='string'||typeof r.name!=='string'||
      ![r.physical,r.reserved,r.free].every(n=>Number.isSafeInteger(n)&&n>=0)||r.reserved+r.free>r.physical))
      throw Error('INVALID_OPTIONS');
@@ -251,25 +321,36 @@
     if(!lines().length)add('ready');
     else for(const card of lines()){
      if(card.dataset.mode==='ready'){
-      const {select}=lineFields(card),codes=new Set([...select.options].map(o=>o.value));
-      for(const p of products().filter(p=>!codes.has(p.code)&&rows.some(r=>r.code===p.code)).sort(byName))
+      const {select}=lineFields(card),previous=select.value,label=select.selectedOptions[0]?.text;
+      const codes=new Set(rows.filter(r=>r.free>0).map(r=>r.code));
+      select.replaceChildren(new Option('Selecionar produto',''));
+      for(const p of products().filter(p=>codes.has(p.code)).sort(byName))
        select.add(new Option(p.name+' · '+p.code,p.code));
+      if(previous&&![...select.options].some(o=>o.value===previous)){
+       const old=new Option(label,previous);old.disabled=true;select.add(old);
+      }
+      select.value=previous;
      }
      fillAromas(card,true);
     }
-    preview();
+    preview();showAvailability();
     if(!customers.length)msg('Cria e sincroniza primeiro um cliente em Clientes.');
-    else if(!rows.some(r=>r.free>0))msg('Não há peças livres para reservar.');
     else if(token)msg('Nenhuma reserva foi gravada. Revê os dados antes de confirmar.');
    }catch(error){
     loaded=false;
     msg(pending?'Gravação por verificar. Não cries outra encomenda.':error.message===unavailable?unavailable:'Não foi possível confirmar o stock. Tenta novamente.');
-   }finally{busy=false;controls()}
+   }finally{
+    busy=false;controls();
+    if(refreshing&&current()&&dialog.open&&!pending){
+     if(loaded)$('roEligibility').focus();
+     else $('roCheck').focus();
+    }
+   }
   }
   $('roRefresh').onclick=$('roCheck').onclick=load;
   form.onsubmit=async e=>{
    e.preventDefault();
-   if(busy||pending||!loaded||!form.reportValidity())return;
+   if(busy||pending||!loaded||!eligible||!form.reportValidity())return;
    const {items,paid,total,errors}=calculate();
    if(errors.length){msg(errors[0]);return}
    const selected=$('roClient').value,customer=checkedCustomer().find(x=>x._rid===selected);
@@ -281,9 +362,11 @@
    busy=true;controls();msg('A confirmar a reserva…');
    try{
     await verifySession();
+    if(!loaded)return;
     if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return}
     const orderId=await nextManualOrderId();
     guard();
+    if(!loaded)return;
     if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return}
     const revised=calculate();
     if(revised.errors.length||revised.paid!==paid||JSON.stringify(revised.items)!==JSON.stringify(items)||
@@ -301,7 +384,10 @@
     if(error){
      const known=Object.keys(labels).find(code=>error.message===code);
      if(known&&localStorage.getItem(storageKey)===token){
-      localStorage.removeItem(storageKey);pending=false;msg(labels[known]);return;
+      localStorage.removeItem(storageKey);pending=false;
+      if(known==='READY_STOCK_UNAVAILABLE')invalidateStock(labels[known]+' Volta a consultar.');
+      else msg(labels[known]);
+      return;
      }
      throw error;
     }
