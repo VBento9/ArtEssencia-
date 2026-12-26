@@ -21123,6 +21123,10 @@ async function receiveCloudForegroundV19231(){
  finally{
   cloudForegroundRunningV19231=false;
   if(cloudForegroundAgainV19231){cloudForegroundAgainV19231=false;scheduleCloudForegroundV19231()}
+  // Durante a leitura automática o botão de recuperação fica bloqueado.
+  // Atualizar o aviso quando a releitura manual já for segura, sem iniciar outra consulta.
+  if(userId===cloudUser?.id&&typeof canRepeatReadV1==='function'&&canRepeatReadV1())
+   renderCloudUICore(cloudPresentationV1(cloudMeta()));
  }
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCloudForegroundV19231()});

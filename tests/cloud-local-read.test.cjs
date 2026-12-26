@@ -5,10 +5,11 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict'),{test}=require('node:test');
 const html=fs.readFileSync(process.env.AE_SYNC_FIXTURE||path.resolve(__dirname,'../index.html'),'utf8');
 const parts=[
- ["function cloudPresentationV1(m){", "function renderCloudUICore("],
+ ["function cloudPresentationV1(m){", "function renderCloudUI(){"],
  ["function cloudErrText(e){", "async function cloudApiDiagnostic("],
  ["function operationalLocalPendingV1949(){", "function finalizeCloudCleanV1739("],
  ["let cloudReadErrorV1=null;", "async function revalidateCloudConflictV19106("],
+ ["async function receiveCloudForegroundV19231(){", "document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')scheduleCloudForegroundV19231()"],
  ["async function cloudStartup(){", "function relUuid("],
  ["function orderNumberConflictV1(", "function requireOrderIdentityV1("],
  ["function requireDistinctOrderRowsV1(", "async function bindOrderRidFromCloud("],
@@ -176,4 +177,113 @@ test('A fila partilhada tem de ser legível e vazia, inclusive ao tocar no botã
    assert.ok(f.aeStockReadPendingV1());
   });
  }
+});
+
+// No regresso à aplicação o aviso é desenhado antes de terminar a leitura automática.
+function foreground(){
+ const f=fixture();
+ f.cloudStartupDone=true;f.document.visibilityState='visible';f.cloudForegroundAgainV19231=false;
+ f.cloudChannel={};f.cloudCfg=()=>({});
+ const stateBox={};
+ const get=f.document.getElementById;
+ f.document.getElementById=id=>id==='cloudStateBox'?stateBox:get(id);
+ f.renderCloudUI=()=>f.renderCloudUICore(f.cloudPresentationV1(f.m));
+ f.stateBox=stateBox;
+ f.receiveProductsV19107=async()=>true;
+ f.refreshVisualCatalogsFromCloudV1944=async()=>true;
+ f.setTimeout=(fn,ms)=>ms===900?0:setTimeout(fn,ms);
+ return f;
+}
+for(const stage of ['stock','histórico','alteração durante o histórico']){
+ test('Regresso à aplicação · releitura manual depois de interrupção em '+stage,async()=>{
+  const f=foreground();
+  const fetchStock=f.fetchCloudRowAuthoritative;
+  if(stage==='stock')f.fetchCloudRowAuthoritative=async()=>{f.calls.push('stock');throw Error('Leitura de ensaio indisponível')};
+  else f.onHistory=()=>{
+   if(stage==='histórico')throw Error('Histórico de ensaio indisponível');
+   f.localStorage.setItem('data',JSON.stringify({...f.db,stock:[{name:'Material de ensaio',qty:7}]}));
+  };
+  let during;
+  f.refreshVisualCatalogsFromCloudV1944=async()=>{
+   during={safe:f.canRepeatReadV1(),button:!!f.notice.button};
+  };
+  await f.receiveCloudForegroundV19231();
+  assert.deepEqual(during,{safe:false,button:false});
+  assert.ok(f.canRepeatReadV1());
+  assert.equal(f.calls.filter(c=>c==='stock').length,1);
+  assert.equal(f.calls.includes('subscribe'),false);
+  if(stage!=='stock')assert.ok(f.aeStockReadPendingV1());
+  if(stage.startsWith('alteração'))assert.equal(JSON.parse(f.localStorage.getItem('data')).stock[0].qty,7);
+  assert.equal(f.notice.button?.textContent,'Voltar a receber dados',f.notice.firstChild?.nodeValue);
+  if(stage!=='stock'){
+   assert.match(f.notice.firstChild.nodeValue,/Leitura interrompida/);
+   assert.match(f.stateBox.textContent,/Leitura interrompida/);
+  }
+  if(stage.startsWith('alteração'))return;
+  f.fetchCloudRowAuthoritative=fetchStock;f.onHistory=null;f.calls.length=0;
+  assert.equal(await f.notice.button.onclick(),true);
+  assert.deepEqual(f.calls,['stock','clients','orders','quotes','history']);
+  assert.equal(f.aeStockReadPendingV1(),false);
+  assert.equal(f.cloudPresentationV1(f.m).label,'Sincronizado');
+  assert.ok(!f.notice.button);
+ });
+}
+test('Regresso à aplicação · não oferece a releitura se entretanto surgirem impedimentos',async t=>{
+ for(const [name,block] of Object.entries({
+  'edição pendente':f=>f.m.dirty=true,'outra sessão':f=>f.cloudClient={},
+  'outra conta':f=>f.cloudUser={id:'outra'},'conflito':f=>f.m.conflict=true,
+  'fila ilegível':f=>f.localStorage.setItem('orders','['),'dispositivo bloqueado':f=>f.unlocked=false
+ }))await t.test(name,async()=>{
+  const f=foreground();
+  f.onHistory=()=>{throw Error('Histórico de ensaio indisponível')};
+  f.refreshVisualCatalogsFromCloudV1944=async()=>block(f);
+  await f.receiveCloudForegroundV19231();
+  assert.equal(f.canRepeatReadV1(),false);assert.ok(!f.notice.button);
+  assert.equal(f.calls.filter(c=>c==='stock').length,1);
+  assert.ok(f.localStorage.getItem('test.stock-read.test'));
+ });
+});
+test('Regresso à aplicação · uma leitura completa não pede outra nem oferece o botão',async()=>{
+ const f=foreground();
+ await f.receiveCloudForegroundV19231();
+ assert.equal(f.cloudPresentationV1(f.m).label,'Sincronizado');
+ assert.ok(!f.notice.button);
+ assert.deepEqual(f.calls,['stock','clients','orders','quotes','history']);
+});
+test('Regresso à aplicação · queda de rede mantém o botão inativo e a proteção de stock',async()=>{
+ const f=foreground();
+ f.onHistory=()=>{f.navigator.onLine=false;throw Error('Sem rede')};
+ await f.receiveCloudForegroundV19231();
+ const button=f.notice.button;
+ assert.equal(button?.disabled,true);
+ const saved=f.localStorage.getItem('data');
+ f.calls.length=0;
+ assert.equal(await button.onclick(),false);
+ assert.deepEqual(f.calls,[]);
+ assert.equal(f.localStorage.getItem('data'),saved);
+ assert.ok(f.aeStockReadPendingV1());
+});
+test('Regresso à aplicação · uma edição após o aviso impede a ação do botão antigo',async()=>{
+ const f=foreground();
+ f.onHistory=()=>{throw Error('Interrupção de ensaio')};
+ await f.receiveCloudForegroundV19231();
+ const button=f.notice.button;
+ assert.equal(button?.textContent,'Voltar a receber dados');
+ const pending=JSON.stringify(['PENDENTE']);
+ f.localStorage.setItem('orders',pending);
+ f.calls.length=0;
+ assert.equal(await button.onclick(),false);
+ assert.deepEqual(f.calls,[]);
+ assert.equal(f.localStorage.getItem('orders'),pending);
+ assert.ok(f.aeStockReadPendingV1());
+});
+test('Regresso à aplicação · mantém o reagendamento existente sem duplicar a consulta',async()=>{
+ const f=foreground();
+ let scheduled=0;
+ f.scheduleCloudForegroundV19231=()=>{scheduled++};
+ f.onHistory=()=>{f.cloudForegroundAgainV19231=true;throw Error('Interrupção de ensaio')};
+ await f.receiveCloudForegroundV19231();
+ assert.equal(scheduled,1);
+ assert.equal(f.calls.filter(c=>c==='stock').length,1);
+ assert.equal(f.notice.button?.textContent,'Voltar a receber dados');
 });
