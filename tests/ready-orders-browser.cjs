@@ -11,7 +11,8 @@ const sample=read('tests/ready-orders-ui.test.cjs');
 const init=sample.slice(sample.indexOf('const uuid='),sample.indexOf('const tick='))+
  sample.slice(sample.indexOf('const standard='),sample.indexOf('async function setup'))+
  'const w=window;'+sample.slice(sample.indexOf(' const calls='),sample.indexOf(' w.eval('));
-(async()=>{
+module.exports={init,css};
+if(require.main===module)(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
   for(const width of [320,390,1280]){

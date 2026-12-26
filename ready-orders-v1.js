@@ -311,7 +311,7 @@
     msg(pending?'Gravação por verificar. Confirma o resultado antes de repetir.':'A reserva não foi enviada. '+unavailable);
    }finally{busy=false;controls()}
   };
-  document.body.append(dialog);dialog.showModal();load();
+  document.body.append(dialog);dialog.showModal();window.aeFitEditorV1?.(dialog);load();
  }
  window.ReadyOrdersV1=Object.freeze({open,close:()=>active?.close()});
  button.onclick=open;

@@ -2,6 +2,13 @@
  .app #orders .orders-new-wrap-v1728 { display:flex; flex-wrap:wrap; gap:8px; }
  #orders #readyOrderOpenV1 { min-height:46px; }
  #readyOrderV1 { position:fixed; margin:auto; inset:0; border:1px solid #dfd2c5; border-radius:18px; width:min(660px,96vw); max-width:96vw; max-height:94vh; max-height:94dvh; padding:0; background:#fffdf9; color:#352c25; box-shadow:0 12px 48px #291b1533; font:14px/1.45 var(--ae-ui-font,system-ui); overflow:auto; overscroll-behavior:contain; }
+ #readyOrderV1[data-ae-short] {
+  inset:var(--ae-editor-middle) 0 auto; margin:0 auto; transform:translateY(-50%);
+  max-height:calc(var(--ae-editor-height) - 18px);
+ }
+ #readyOrderV1[data-ae-short] > header { position:sticky; top:0; z-index:2; padding:6px 10px; }
+ #readyOrderV1[data-ae-short] > header small { display:none; }
+ #readyOrderV1[data-ae-short] > header h2 { font-size:17px; }
  #readyOrderV1::backdrop { background:#271d1966; }
  #readyOrderV1 *, #readyOrderV1 { box-sizing:border-box; }
  #readyOrderV1 [hidden] { display:none !important; }

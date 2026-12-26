@@ -1,6 +1,7 @@
 // Local synthetic purchases only; external requests and real Cloud writes are blocked.
 const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({headless:true});try{
+ await require('../tests/daily-keyboard-browser.cjs')(browser);
  for(const width of [1680,1000,390]){
  const context=await browser.newContext({viewport:{width,height:1000},serviceWorkers:'block',hasTouch:true}),page=await context.newPage();
  await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());page.on('dialog',d=>d.accept());

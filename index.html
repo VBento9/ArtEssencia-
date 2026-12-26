@@ -3590,6 +3590,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
  #purchaseReceiptV1 :is(p,h2){margin:0;line-height:1.45}
  #purchaseReceiptV1 :is(select,input){width:100%;min-height:44px;font-size:16px}
  #purchaseReceiptV1 .ae-edit-actions{position:static;display:flex;flex-wrap:wrap;gap:8px;padding:4px 0}
+ #purchaseReceiptV1[data-ae-short] .ae-edit-actions{position:sticky;bottom:0}
 }
 </style>
 <style id="ae-ux-groups-20261019">
@@ -11028,12 +11029,25 @@ function aeFitEditorV1(d){
  d.dataset.fittedEditor='1';
  // Na ficha e no ponto de venda é a própria janela que se desloca.
  // O teclado pode reduzir só a área visível, sem mudar a altura da página.
- const panel=d.id==='orderDialog'||d.id==='directSalePOS'||d.id==='readyStockDialog';
+ const daily=d.id==='readyOrderV1'||d.id==='purchaseReceiptV1';
+ // Alguns teclados Android reduzem também a altura da página.
+ const initialHeight=daily?innerHeight:0;
+ const panel=daily||d.id==='orderDialog'||d.id==='directSalePOS'||d.id==='readyStockDialog';
  let frame=0;
  const reveal=()=>{
   if(!d.open||!panel||!d.hasAttribute('data-ae-short'))return;
   const field=document.activeElement;
   if(!d.contains(field)||!field.matches('input:not([type=checkbox],[type=radio]),select,textarea'))return;
+  if(daily){
+   // Mantém o campo entre o cabeçalho da reserva e o rodapé da receção, sem deslocar campos já visíveis.
+   const box=d.getBoundingClientRect(),r=field.getBoundingClientRect();
+   const top=(d.querySelector(':scope > header')?.getBoundingClientRect().bottom??box.top)+7;
+   const bottom=(d.querySelector('.ae-edit-actions')?.getBoundingClientRect().top??box.bottom)-7;
+   const alignTop=r.top<top||r.bottom-r.top>bottom-top;
+   const delta=alignTop?r.top-top:Math.max(0,r.bottom-bottom);
+   if(delta)d.scrollBy({top:delta,behavior:'instant'});
+   return;
+  }
   const header=d.querySelector(':scope > header,:scope > .card > div:first-child');
   if(!header)return;
   const label=field.closest('.field,label')||field;
@@ -11050,7 +11064,7 @@ function aeFitEditorV1(d){
   d.style.setProperty('--ae-editor-height',viewport.height+'px');
   d.style.setProperty('--ae-editor-middle',(viewport.offsetTop+viewport.height/2)+'px');
   if(panel){
-   d.toggleAttribute('data-ae-short',viewport.height<innerHeight-60||viewport.height<480);
+   d.toggleAttribute('data-ae-short',viewport.height<Math.max(innerHeight,initialHeight)-60||viewport.height<480);
    onFocus();return;
   }
   const field=document.activeElement,body=d.querySelector('.ae-edit-scroll');
@@ -13297,7 +13311,7 @@ function receivePurchaseV135(id){
    dialog.close();if(editingPurchaseId===id)cancelPurchaseEdit();toast('Receção guardada neste dispositivo.');
   }catch(error){status.textContent=error.message}
  };
- document.body.append(dialog);preview();dialog.showModal();
+ document.body.append(dialog);preview();dialog.showModal();window.aeFitEditorV1?.(dialog);
 }
 
 function updatePurchasePreview(){

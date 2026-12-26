@@ -31,7 +31,8 @@ function persistManualMovementV1(changes){
  saves++;Object.assign(db,changes);localStorage.setItem(KEY,JSON.stringify(db));return true;
 }
 `;
-(async()=>{
+module.exports={fixture,purchases,markup,css};
+if(require.main===module)(async()=>{
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
  try{
   for(const width of [320,390,800,1280]){
