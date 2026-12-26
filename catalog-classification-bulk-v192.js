@@ -114,10 +114,69 @@ function count(){
   selected.size&&target()?'A seleção já tem esta classificação.':'';
  E('bulkPreview192').hidden=!E('bulkPreview192').textContent;
 }
+// Diagnóstico local de leitura. As referências são comparadas sem unir registos
+// nem alterar a seleção, a paginação ou as regras de confirmação do lote.
+function resetBulkScope192(){
+ E('bulkProgress192').textContent='';
+ const details=E('bulkCompare192');
+ details.hidden=true;details.open=false;E('bulkDifferences192').textContent='';
+}
+function checkCatalogBulkSessionV1(){
+ if(session?.uid&&session.client&&session.uid===cloudUser?.id&&session.client===cloudClient&&!globalThis.localAccountMismatchV1?.())return true;
+ resetBulkScope192();
+ // Ocultar também a lista anterior, sem interferir numa confirmação em curso.
+ E('bulkFields192').hidden=true;
+ if(session)status('Confirma a conta e volta a carregar a lista.');
+ return false;
+}
+function bulkScope192(rows){
+ if(!checkCatalogBulkSessionV1())return false;
+ const progress=E('bulkProgress192'),details=E('bulkCompare192'),body=E('bulkDifferences192');
+ const localProducts=typeof db!=='undefined'&&Array.isArray(db?.products)?db.products:null;
+ const summaryOf=products=>products.filter(p=>p&&assignment(p)).length+'/'+products.length+
+  ' classificados · '+products.filter(p=>p?.archivedV1803).length+' em arquivo';
+ progress.textContent='Cloud · '+summaryOf(rows.map(r=>r.data))+
+  (localProducts?' | Neste dispositivo · '+summaryOf(localProducts):'')+' · Totais antes dos filtros, com arquivo incluído';
+ E('bulkFields192').hidden=false;
+ details.hidden=true;body.textContent='';
+ if(!localProducts)return true;
+ const local=new Map(),remote=new Map(rows.map(r=>[r.data.code,r]));
+ const remoteIds=new Set(rows.map(r=>r.id)),localIds=new Set(),repeatedIds=new Set();
+ const localOnly=[],cloudOnly=[],ambiguous=[],different=[],archive=[];
+ let missing=0;
+ for(const p of localProducts){
+  if(p?._rid){
+   if(localIds.has(p._rid))repeatedIds.add(p._rid);
+   localIds.add(p._rid);
+  }
+  if(!String(p?.code||'').trim()){missing++;continue}
+  if(local.has(p.code))local.set(p.code,null);
+  else local.set(p.code,p);
+ }
+ // Só comparar classificações quando a referência e a identidade coincidem.
+ // Uma referência renomeada não representa duas fichas em falta.
+ for(const [code,p] of local){
+  const r=remote.get(code);
+  if(!p||repeatedIds.has(p._rid)){ambiguous.push(code);continue}
+  if(!r){(remoteIds.has(p._rid)?ambiguous:localOnly).push(code);continue}
+  if(p._rid!==r.id){ambiguous.push(code);continue}
+  const here=assignment(p),there=assignment(r.data);
+  if(here?.category_id!==there?.category_id||here?.subcategory_id!==there?.subcategory_id)different.push(code);
+  if(!!p.archivedV1803!==!!r.data.archivedV1803)archive.push(code);
+ }
+ for(const [code,r] of remote){
+  if(!local.has(code))(localIds.has(r.id)?ambiguous:cloudOnly).push(code);
+ }
+ const lines=[['Só neste dispositivo',localOnly],['Só na Cloud',cloudOnly],['Identidade a confirmar',ambiguous],['Classificação diferente',different],['Arquivo diferente',archive]]
+  .filter(([,codes])=>codes.length).map(([label,codes])=>label+' · '+codes.join(', '));
+ if(missing)lines.push('Sem referência local · '+missing);
+ body.textContent=lines.join('\n');details.hidden=!lines.length;
+ return true;
+}
 function draw(){
- const all=[...session.rows.values()],arr=list();page=Math.min(page,Math.max(0,Math.ceil(arr.length/PAGE)-1));
+ if(!bulkScope192([...session.rows.values()]))return;
+ const arr=list();page=Math.min(page,Math.max(0,Math.ceil(arr.length/PAGE)-1));
  const shown=arr.slice(page*PAGE,(page+1)*PAGE);
- E('bulkProgress192').textContent=all.filter(r=>assignment(r.data)).length+'/'+all.length+' classificados comercialmente';
  E('bulkRows192').innerHTML=shown.length?shown.map(({data:p,id})=>'<label class="ae-bulk-row"><input type="checkbox" data-id="'+HT(id)+'" '+(selected.has(id)?'checked':'')+'><span><b>'+HT(p.name)+'</b><small>'+HT(p.code)+' · '+HT(p.category)+'</small></span><em>'+HT(label(p))+'</em></label>').join(''):'<p class="ae-bulk-empty">Nenhum produto com estes filtros.</p>';
  E('bulkRows192').querySelectorAll('[data-id]').forEach(input=>input.onchange=()=>{
   if(input.checked&&selected.size>=LIMIT){input.checked=false;return status('Seleciona até 25 produtos por lote.')}
@@ -128,6 +187,7 @@ function draw(){
  count();
 }
 function lock(value){
+ if(!value)checkCatalogBulkSessionV1();
  busy=value;E('bulkFields192').disabled=value||!session;E('bulkClose192').disabled=value;
  E('bulkReload192').disabled=value;count();
 }
@@ -158,7 +218,7 @@ async function open(){
  if(busy)return;
  session=null;undo=null;selected.clear();page=0;query='';filter='missing';technical='all';
  E('bulkSearch192').value='';E('bulkState192').value='missing';E('bulkRows192').innerHTML='';
- E('bulkProgress192').textContent='';E('bulkPage192').textContent='';
+ resetBulkScope192();E('bulkPage192').textContent='';
  E('bulkFamily192').innerHTML=E('bulkTechnical192').innerHTML='';drawSub();
  if(!E('bulkDialog192').open)E('bulkDialog192').showModal();
  lock(true);status('A confirmar os produtos e as categorias do Catálogo…');
@@ -363,6 +423,7 @@ function init(){
  dialog.innerHTML=`
   <div class="ae-bulk-content">
   <div class="ae-bulk-head"><div><strong>Classificação comercial em lote</strong><small id="bulkProgress192"></small></div><button type="button" class="btn ghost" id="bulkClose192">Fechar</button></div>
+  <details id="bulkCompare192" hidden><summary>Conferir referências deste dispositivo e da Cloud</summary><p id="bulkDifferences192" style="white-space:pre-line;overflow-wrap:anywhere"></p></details>
   <div class="ae-bulk-choices"><p class="ae-bulk-hint" id="bulkStatus192" role="status"></p><button id="bulkReload192" type="button" class="btn ghost">Recarregar</button></div><fieldset id="bulkFields192">
   <div class="ae-bulk-controls"><input id="bulkSearch192" type="search" placeholder="Pesquisar nome ou código" aria-label="Pesquisar"><select id="bulkState192" aria-label="Estado da classificação"><option value="missing">Por classificar</option><option value="complete">Classificados</option><option value="all">Todos</option></select><select id="bulkTechnical192" aria-label="Categoria técnica"></select></div>
   <div class="ae-bulk-choices"><b id="bulkCount192">0 selecionados</b><button type="button" id="bulkSelectPage192" class="btn ghost">Selecionar página</button><button type="button" id="bulkClear192" class="btn ghost">Limpar</button></div>
@@ -371,6 +432,7 @@ function init(){
   <div class="ae-bulk-target"><label>Categoria do Catálogo<select id="bulkFamily192"></select></label><label>Subcategoria<select id="bulkSub192" disabled></select></label></div><div id="bulkPreview192" aria-live="polite" hidden></div>
   <div class="ae-bulk-foot"><button type="button" class="btn ghost" id="bulkUndo192" disabled>Desfazer último lote</button><button type="button" class="btn primary" id="bulkApply192" disabled>Guardar seleção</button></div></fieldset></div>`;
  document.body.append(dialog);
+ window.checkCatalogBulkSessionV1=()=>{if(session&&dialog.open)checkCatalogBulkSessionV1()};
  dialog.oncancel=e=>{if(busy)e.preventDefault()};
  E('bulkFamily192').onchange=()=>{drawSub();count()};
  E('bulkSub192').onchange=count;
