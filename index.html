@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.280">
+<meta name="artessencia-version" content="1.9.281">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6648,7 +6648,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.280';
+const APP_VERSION='1.9.281';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -20830,6 +20830,15 @@ function readyStockInputsV1(state,orders){
  return stableStringify({runs,sales,commitments,materials,recipes:state.productRecipes??{},shops:state.settings?.readyShopsV1??[]});
 }
 
+// Uma fila ilegível não confirma a ausência de edições por enviar.
+function stockReadQueuesEmptyV1(){
+ try{
+  const products=JSON.parse(localStorage.getItem(PRODUCT_PENDING_V19102)??'{}');
+  const orders=JSON.parse(localStorage.getItem(REL_ORDER_PENDING)??'[]');
+  return products&&typeof products==='object'&&!Array.isArray(products)&&!Object.keys(products).length&&
+   Array.isArray(orders)&&!orders.length;
+ }catch{return false}
+}
 async function confirmReadyAvailabilityV1(){
  const user=cloudUser,client=cloudClient,owner=user?.id;
  const hold='Existem alterações ou operações por confirmar. A disponibilidade continua bloqueada.';
@@ -20837,15 +20846,9 @@ async function confirmReadyAvailabilityV1(){
  const incomplete='Não foi possível verificar todas as quantidades. A disponibilidade continua bloqueada.';
  const current=()=>owner&&cloudUser?.id===owner&&cloudClient===client&&client&&unlocked&&
   !localAccountMismatchV1()&&navigator.onLine!==false&&cloudStartupDone&&!cloudHydrating;
- const queuesEmpty=()=>{
-  const products=JSON.parse(localStorage.getItem(PRODUCT_PENDING_V19102)??'{}');
-  const orders=JSON.parse(localStorage.getItem(REL_ORDER_PENDING)??'[]');
-  return products&&typeof products==='object'&&!Array.isArray(products)&&!Object.keys(products).length&&
-   Array.isArray(orders)&&!orders.length;
- };
  const clear=()=>current()&&!cloudBusy&&!cloudApplying&&!cloudForegroundRunningV19231&&!cloudValidationFailureV19131&&
   !orderWritesV1&&!productSyncBusyV19104&&!productionBlockedV1926()&&!operationalLocalPendingV1949()&&
-  queuesEmpty()&&Array.isArray(db.orders)&&!db.orders.some(o=>o.promoReconciliationPending)&&cloudMeta().verified===true;
+  stockReadQueuesEmptyV1()&&Array.isArray(db.orders)&&!db.orders.some(o=>o.promoReconciliationPending)&&cloudMeta().verified===true;
  if(!current()||!aeStockReadPendingV1())return incomplete;
  if(!clear()||stockReadActiveV1()){renderCloudUI();return hold}
  const read={owner,client,verifyOnly:true},check=stockCheckV1(user);
@@ -20909,7 +20912,8 @@ function canRepeatReadV1(){
    !!cloudClient&&e.client===cloudClient&&unlocked&&!localAccountMismatchV1()&&cloudStartupDone&&
    !cloudHydrating&&!cloudBusy&&!cloudApplying&&!stockReadActiveV1()&&!cloudForegroundRunningV19231&&
    !orderWritesV1&&!productSyncBusyV19104&&!localSaveFailedV1926&&!productionBlockedV1926()&&
-   !operationalLocalPendingV1949()&&!relOrderPendingSet().size&&!Object.keys(pendingProductEditsV19102()).length&&
+   !operationalLocalPendingV1949()&&stockReadQueuesEmptyV1()&&
+   !relOrderPendingSet().size&&!Object.keys(pendingProductEditsV19102()).length&&
    Array.isArray(db.orders)&&!db.orders.some(o=>o.promoReconciliationPending);
  }catch{return false}
 }
@@ -22027,6 +22031,13 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      hasPendingProductEditsV19102()
    )){
      cloudLogMsg('Receção relacional adiada: alterações locais surgiram durante a consulta');
+     // Outra janela pode ter concluído uma leitura sem deixar edições pendentes.
+     // Manter o stock bloqueado. O botão revalida as filas sem agendar uma leitura.
+     if(initial&&cloudHydrating&&!cloudStartupDone&&aeStockReadPendingV1()&&
+        !cloudValidationFailureV19131&&!localSaveFailedV1926&&!operationalLocalPendingV1949()&&
+        !orderWritesV1&&!productSyncBusyV19104&&!relOrderPendingSet().size&&stockReadQueuesEmptyV1()){
+       noteCloudReadErrorV1(u,new Error('A cópia local mudou durante a leitura das fichas.'));
+     }
      return false;
    }
    cloudApplying=true;
