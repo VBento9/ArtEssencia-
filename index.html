@@ -895,9 +895,9 @@ if (businessAccountMode) {
 .products-tools input{min-width:190px}
 .products-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:9px}
 .products-kpi{padding:10px 12px;display:flex;flex-direction:column;gap:2px}
-.products-kpi span{font-size:8px;font-weight:800;text-transform:uppercase;color:#8b746c}
+.products-kpi span{font-size:12px;line-height:1.3;font-weight:800;color:#60493f;overflow-wrap:anywhere}
 .products-kpi strong{font-size:19px;color:#503833}
-.products-kpi small{font-size:7.5px;color:#94837c}
+.products-kpi small{font-size:11px;line-height:1.35;color:#705b51;overflow-wrap:anywhere}
 .products-kpi-warn{background:#fffaf0;border-color:#ead3a1}
 .products-form-card,.products-list-card{padding:10px 12px}
 .product-tools-advanced-v1854{margin-top:10px;padding:0;overflow:hidden}
@@ -936,7 +936,7 @@ if (businessAccountMode) {
 .product-card p{font-size:8px;color:#6f5b54;margin:0;line-height:1.35}
 .product-card-status-v1852{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:2px}
 .product-card-status-v1852>div{padding:6px 7px;border:1px solid #eee5e1;border-radius:9px;background:#fcfaf9;min-width:0}
-.product-card-status-v1852 span{display:block;font-size:6.5px;text-transform:uppercase;font-weight:900;color:#8b766d}.product-card-status-v1852 b{display:block;margin-top:2px;font-size:8px;color:#513e36;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.product-card-status-v1852 span,.product-card-status-v1852 b{display:block;font-size:11px;line-height:1.3;overflow-wrap:anywhere;color:#715950}.product-card-status-v1852 b{margin-top:2px;color:#513e36}
 .product-card-status-v1852 .ok{background:#f3faf5;border-color:#d4e7d9}.product-card-status-v1852 .warn{background:#fff9ef;border-color:#ead9b7}
 @media(max-width:620px){.product-card-status-v1852{grid-template-columns:1fr 1fr}}
 .product-card-metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
@@ -4281,9 +4281,11 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <input id="stockSearch" aria-label="Pesquisar material ou embalagem" placeholder="Pesquisar material ou embalagem…" oninput="renderStock()">
         <select id="stockStateFilter" aria-label="Estado do stock" onchange="renderStock()">
           <option value="all">Todos</option>
-          <option value="replenish">A repor (sem stock + baixo)</option>
+          <option value="replenish">A repor (sem stock + stock baixo)</option>
+          <option value="minimum">A repor com mínimo definido</option>
+          <option value="no-minimum">Sem mínimo definido</option>
           <option value="out">Sem stock</option>
-          <option value="low">Stock baixo</option>
+          <option value="low">Stock baixo (saldo positivo até ao mínimo)</option>
           <option value="ok">Stock OK</option>
         </select>
       </div>
@@ -4435,7 +4437,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="tablewrap stock-tablewrap">
         <table class="stock-table">
-          <thead><tr><th>Material</th><th>Stock físico</th><th>Unidade</th><th>Mínimo</th><th>Alvo</th><th>Comprar</th><th>Custo unitário</th><th>Valor em stock</th><th>Estado</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Material</th><th>Stock físico</th><th>Unidade</th><th>Mínimo</th><th>Alvo</th><th>Até ao alvo</th><th>Custo unitário</th><th>Valor em stock</th><th>Estado</th><th>Ações</th></tr></thead>
           <tbody id="stockBody"></tbody>
         </table>
       </div>
@@ -4799,23 +4801,24 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   </div>
   <details class="publication-note-v1812"><summary>Onde altero a visibilidade?</summary><p>Em Produtos, abre a ficha e procura «Mostrar este produto no Catálogo Digital». Neste painel, «Verificar estado» apenas consulta os dados.</p></details>
   <div id="publicationKpisV1812" class="publication-kpis-v1812"></div>
-  <section class="card publication-sync-v1812"><div><b id="publicationSyncTitleV1812">A verificar sincronização…</b><small id="publicationSyncDetailV1812">Comparação entre o Backoffice e a camada pública.</small></div><span id="publicationSyncBadgeV1812" class="badge warn">A verificar</span></section>
+  <section class="card publication-sync-v1812"><div><b id="publicationSyncTitleV1812">A verificar sincronização…</b><small id="publicationSyncDetailV1812" aria-live="polite">Comparação entre o Backoffice e a camada pública.</small></div><span id="publicationSyncBadgeV1812" class="badge warn">A verificar</span></section>
+  <details class="publication-note-v1812" id="publicationUnmatchedV1" hidden><summary>Referências públicas sem par neste dispositivo</summary><small style="overflow-wrap:anywhere"></small></details>
   <section class="card publication-search-card-v1925">
    <div class="publication-tools-v1812">
     <div class="field search"><label for="publicationSearchV1812">Pesquisar produto</label><input id="publicationSearchV1812" placeholder="Nome, código, categoria ou coleção…" oninput="publicationFilterChangedV1925()"></div>
     <details class="publication-filter-drawer-v1925"><summary>Filtros avançados</summary>
      <div class="publication-filter-fields-v1925">
-      <div class="field"><label for="publicationFilterV1812">Estado</label><select id="publicationFilterV1812" onchange="publicationFilterChangedV1925()"><option value="all">Todos</option><option value="published">Publicados</option><option value="hidden">Ocultos</option><option value="issues">Com problemas</option><option value="photo">Sem fotografia</option><option value="price">Sem PVP</option><option value="tech">Ficha incompleta</option><option value="pending">Publicação pendente</option><option value="archived">Arquivados</option><option value="archived-public">Arquivados inconsistentes</option></select></div>
+      <div class="field"><label for="publicationFilterV1812">Estado</label><select id="publicationFilterV1812" onchange="publicationFilterChangedV1925()"><option value="all">Ativos</option><option value="inactive">Inativos sem arquivo</option><option value="published">Associados</option><option value="hidden">Não associados</option><option value="issues">Com problemas</option><option value="divergent">Divergências locais (inclui arquivo)</option><option value="visible">Visíveis na consulta (inclui edições)</option><option value="outside">Fora de edição</option><option value="concealed">Ocultos na consulta</option><option value="absent">Fora da lista pública</option><option value="photo">Associados sem fotografia</option><option value="price">Sem PVP</option><option value="tech">Ficha incompleta</option><option value="pending">Publicação pendente</option><option value="archived">Arquivados</option><option value="archived-public">Arquivados inconsistentes</option></select></div>
       <div class="field"><label for="publicationCollectionV1812">Coleção</label><select id="publicationCollectionV1812" onchange="publicationFilterChangedV1925()"><option value="all">Todas</option><option value="none">Sem coleção</option></select></div>
      </div>
     </details>
    </div>
    <div class="publication-shortcuts-v1926" role="group" aria-label="Filtros rápidos de publicação">
     <span class="publication-shortcuts-label-v1926">Vista rápida:</span>
-    <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="all" aria-pressed="true" onclick="document.getElementById('publicationFilterV1812').value='all';publicationFilterChangedV1925()">Todos</button>
+    <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="all" aria-pressed="true" onclick="document.getElementById('publicationFilterV1812').value='all';publicationFilterChangedV1925()">Ativos</button>
     <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="issues" aria-pressed="false" onclick="document.getElementById('publicationFilterV1812').value='issues';publicationFilterChangedV1925()">Com problemas</button>
-    <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="published" aria-pressed="false" onclick="document.getElementById('publicationFilterV1812').value='published';publicationFilterChangedV1925()">Publicados</button>
-    <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="hidden" aria-pressed="false" onclick="document.getElementById('publicationFilterV1812').value='hidden';publicationFilterChangedV1925()">Ocultos</button>
+    <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="published" aria-pressed="false" onclick="document.getElementById('publicationFilterV1812').value='published';publicationFilterChangedV1925()">Associados</button>
+    <button class="btn publication-filter-shortcut-v1926" type="button" data-filter="hidden" aria-pressed="false" onclick="document.getElementById('publicationFilterV1812').value='hidden';publicationFilterChangedV1925()">Não associados</button>
    </div>
   </section>
   <section class="card publication-table-v1812" id="publicationResultsHeadingV1925">
@@ -6093,12 +6096,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="products-filter-group-v1853 products-state-v1101" id="productsStateFiltersV1101">
           <div class="products-filter-title-v1853">Estado e publicação</div>
           <label class="products-filter-field-v1101"><span>Estado do produto</span><select id="productArchiveFilterV1803" onchange="renderProducts()" aria-label="Filtrar por estado do produto">
-            <option value="active">Estado: ativos</option><option value="archived">Estado: arquivados</option><option value="archived-public">Arquivados com inconsistência pública</option><option value="all">Estado: todos</option>
+            <option value="active">Estado: ativos</option><option value="inactive">Inativos sem arquivo</option><option value="archived">Estado: arquivados</option><option value="archived-public">Arquivados com inconsistência pública</option><option value="all">Estado: todos</option>
           </select></label>
-          <label class="products-filter-field-v1101"><span>Catálogo Digital</span><select id="productShopFilter" onchange="renderProducts()" aria-label="Filtrar por publicação"><option value="all">Publicação: todos</option><option value="published">Publicados</option><option value="hidden">Ocultos</option></select></label>
+          <label class="products-filter-field-v1101"><span>Catálogo Digital</span><select id="productShopFilter" onchange="renderProducts()" aria-label="Filtrar por publicação"><option value="all">Publicação: todos</option><option value="published">Associados</option><option value="hidden">Não associados</option></select></label>
           <label class="products-filter-field-v1101"><span>Conjuntos</span><select id="productMixFilter" onchange="renderProducts()" aria-label="Filtrar por conjuntos"><option value="all">Conjuntos: todos</option><option value="enabled">Conjuntos: disponíveis</option><option value="disabled">Conjuntos: indisponíveis</option></select></label>
           <label class="products-filter-field-v1101"><span>Preenchimento</span><select id="productCompletenessFilterV1762" onchange="renderProducts()" aria-label="Filtrar pelo estado de preenchimento">
-            <option value="all">Preenchimento: todos</option><option value="ready">Prontos para publicar</option><option value="photo">Sem fotografia</option><option value="tech">Sem Ficha Técnica</option><option value="description">Sem descrição pública</option><option value="price">Sem PVP</option><option value="review">Por rever</option>
+            <option value="all">Preenchimento: todos</option><option value="ready">Prontos para publicar</option><option value="photo">Sem fotografia</option><option value="tech">Sem Ficha Técnica</option><option value="description">Sem descrição pública</option><option value="price">Sem PVP</option><option value="margin">Margem abaixo do objetivo</option><option value="review">Por rever</option>
           </select></label>
         </div>
       </div>
@@ -9154,8 +9157,30 @@ function renderDashboardProfitabilityV1769(data=dashboardProfitabilityV1769()){
  const variance=data.varianceOrders?` Comparação de materiais em ${data.varianceOrders} encomenda(s): previsto ${euro(data.observedPlanned)}; registado na produção ${euro(data.observedRecorded)}; diferença ${euro(data.materialVariance)}. Divergências fora da tolerância exigem reconciliação, não são descartadas como se fossem custo real.`:'';
  if(note)note.innerHTML=`<strong>${hundredText}</strong><span>“Saídas de caixa” é fluxo financeiro (compras/despesas) e não entra novamente no custo dos produtos, evitando dupla contagem.${production}${legacy}${variance}</span>`;
 }
+// A lista e os atalhos partilham as mesmas condições. O alerta exige mínimo positivo.
+function stockMatchesLevelV1(x,mode){
+ const qty=Number(x?.qty)||0,min=Number(x?.min)||0;
+ // Só nos indicadores, ignorar o erro de representação de somas como 0,1 + 0,2.
+ const atMinimum=min>0&&qty<=min+Number.EPSILON*min*4;
+ switch(mode){
+  case 'out':return qty<=0;
+  case 'low':return qty>0&&atMinimum;
+  case 'ok':return qty>0&&!atMinimum;
+  case 'replenish':return qty<=0||atMinimum;
+  case 'minimum':return atMinimum;
+  case 'no-minimum':return min<=0;
+  default:return mode==='all';
+ }
+}
+function openStockLevelV1(mode){
+ const field=document.getElementById('stockStateFilter'),query=document.getElementById('stockSearch');
+ if(query)query.value='';
+ if(field)field.value=mode;
+ go('stock');
+ if(field)field.dispatchEvent(new Event('change'));
+}
 function dash(){
- const v=filteredOrders(),p=dashboardProfitabilityV1769(),pending=v.filter(o=>o.status!=='Entregue').length,stockLow=db.stock.filter(x=>+x.qty<=+x.min).length;
+ const v=filteredOrders(),p=dashboardProfitabilityV1769(),pending=v.filter(o=>o.status!=='Entregue').length,stockLow=db.stock.filter(x=>stockMatchesLevelV1(x,'replenish')).length;
  return{total:p.sales,paid:p.paid,due:p.due,cost:p.costTotal,profit:p.profit,margin:p.margin,pending,stockLow,orders:v.length,profitability:p}
 }
 function normalizePhone(v){return String(v||'').replace(/\D/g,'')}
@@ -9267,7 +9292,8 @@ function sendReadyPaymentWhatsAppV20261013(id){
 function sendSMS(id){const o=db.orders.find(x=>x.id===id);if(!o)return;const phone=normalizePhone(o.contact);if(!phone)return toast('Cliente sem número de telemóvel');location.href='sms:'+phone+'?body='+encodeURIComponent(orderMessage(id))}
 function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const sales=os.reduce((a,o)=>a+calcOrder(o).total,0),profit=os.some(o=>calcOrder(o).missingCost)?null:os.reduce((a,o)=>a+calcOrder(o).profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div>${x.profit===null?'':`<div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div>`}</div><div class="trend-label">${x.label}</div></div>`).join('')}
 function dashboardKpiGo(label){
- const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem estimada':'reports','Pendentes':'orders','Stock baixo':'stock'};
+ if(label==='A repor · sem stock e stock baixo'||label==='Stock baixo · a repor'||label==='Stock baixo')return openStockLevelV1('replenish');
+ const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem estimada':'reports','Pendentes':'orders'};
  go(map[label]||'dashboard');
 }
 function dashboardDailyOpen(id){
@@ -9453,36 +9479,47 @@ function renderQuotePipeline(){
 }
 function parseMixBoxCaps(v){return [...new Set(String(v||'').split(/[;,\s]+/).map(x=>parseInt(x,10)).filter(x=>Number.isFinite(x)&&x>0))].sort((a,b)=>a-b)}
 function formatMixBoxCaps(v){return (Array.isArray(v)?v:parseMixBoxCaps(v)).join(', ')}
+function productBelowMarginV1(p){
+ if(!productHasPvpV1(p))return false;
+ try{return ['warn','loss'].includes(artessenciaPriceHealthV1251(p).key)}catch{return false}
+}
+function productHasPvpV1(p){
+ const raw=p?.price;
+ return (typeof raw==='number'||typeof raw==='string')&&Number.isFinite(Number(raw))&&Number(raw)>0;
+}
+function productMarginV1(p,cost=calculatedProductCost(p)){
+ if(!productHasPvpV1(p))return null;
+ const price=Number(p.price);
+ return (price-cost)/price;
+}
 function smartAlertsDataV1810(){
  const products=(db.products||[]),stock=(db.stock||[]),orders=(db.orders||[]);
- const activeProducts=products.filter(p=>p&&p.active!==false&&!productArchivedV1803(p));
- const stockLow=stock.filter(x=>(Number(x?.min)||0)>0&&(Number(x?.qty)||0)<=(Number(x?.min)||0));
- const publicNoPhoto=activeProducts.filter(p=>!!p.shopVisible&&p?.publicReleasePendingV1803!==true&&!String(p.shopImageUrl||'').trim());
+ const activeProducts=products.filter(productUsableV1803);
+ const stockLow=stock.filter(x=>stockMatchesLevelV1(x,'minimum'));
+ const publicNoPhoto=activeProducts.filter(p=>publicationExpectedPublicV1812(p)&&!String(p.shopImageUrl||'').trim());
  const techIncomplete=activeProducts.filter(p=>{try{return !productTechSheetStateV146(p).ok}catch(e){return false}});
- const noPvp=activeProducts.filter(p=>!(Number(p?.price)>0));
- const marginLow=activeProducts.filter(p=>Number(p?.price)>0).filter(p=>{try{return ['warn','loss'].includes(artessenciaPriceHealthV1251(p).key)}catch(e){return false}});
+ const noPvp=activeProducts.filter(p=>!productHasPvpV1(p));
+ const marginLow=activeProducts.filter(productBelowMarginV1);
  const archivedPublic=products.filter(p=>productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
  const today=todayISO(),tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
  const productionDue=orders.filter(o=>o&&o.status!=='Cancelado'&&o.status!=='Entregue'&&o.status!=='Pronta'&&o.delivery&&String(o.delivery)>=today&&String(o.delivery)<=tomorrow);
  return {stockLow,publicNoPhoto,techIncomplete,noPvp,marginLow,archivedPublic,productionDue};
 }
-function smartAlertProductsFilterV1811(mode){
+function smartAlertProductsFilterV1811(mode,associated=false,archiveMode='active'){
  go('products');
- setTimeout(()=>{
-  const archive=document.getElementById('productArchiveFilterV1803');
-  const fill=document.getElementById('productCompletenessFilterV1762');
-  if(archive)archive.value='active';
-  if(fill)fill.value=mode||'all';
-  renderProducts();
- },120);
+ if(document.querySelector('#products .ae-review-focus1995'))document.getElementById('aeReviewToggle1995')?.click();
+ resetProductFiltersV1853(false);
+ const channel=document.getElementById('productShopFilter');
+ if(channel&&associated)channel.value='published';
+ const archive=document.getElementById('productArchiveFilterV1803');
+ const fill=document.getElementById('productCompletenessFilterV1762');
+ if(archive)archive.value=archiveMode;
+ if(fill)fill.value=mode||'all';
+ renderProducts();
+ document.getElementById('products')?.dispatchEvent(new Event('ae:product-alert-filter'));
 }
 function smartAlertArchivedPublicV1811(){
- go('products');
- setTimeout(()=>{
-  const archive=document.getElementById('productArchiveFilterV1803');
-  if(archive)archive.value='archived-public';
-  renderProducts();
- },120);
+ smartAlertProductsFilterV1811('all',false,'archived-public');
 }
 function renderSmartAlertsV1810(){
  const kpis=document.getElementById('kpis');if(!kpis)return;
@@ -9490,12 +9527,12 @@ function renderSmartAlertsV1810(){
  if(!host){host=document.createElement('section');host.id='smartAlertsV1810';host.className='smart-alerts-v1810';kpis.insertAdjacentElement('afterend',host)}
  const a=smartAlertsDataV1810();
  const items=[
-  {n:a.stockLow.length,icon:'📦',title:'Stock abaixo do mínimo',note:'Matérias-primas que atingiram ou passaram o limite mínimo.',cls:a.stockLow.length?'bad':'good',action:"go('stock')"},
-  {n:a.publicNoPhoto.length,icon:'🖼️',title:'Publicado sem fotografia',note:'Produtos efetivamente publicados e sem imagem configurada.',cls:a.publicNoPhoto.length?'warn':'good',action:"smartAlertProductsFilterV1811('photo')"},
+  {n:a.stockLow.length,icon:'📦',title:'A repor com mínimo definido',note:'Saldo até ao mínimo, incluindo zero. Exclui artigos sem mínimo.',cls:a.stockLow.length?'bad':'good',action:"openStockLevelV1('minimum')"},
+  {n:a.publicNoPhoto.length,icon:'🖼️',title:'Associado sem fotografia',note:'Produtos associados ao Catálogo sem imagem, mesmo quando não estão visíveis.',cls:a.publicNoPhoto.length?'warn':'good',action:"smartAlertProductsFilterV1811('photo',true)"},
   {n:a.techIncomplete.length,icon:'🧪',title:'Ficha técnica incompleta',note:'Produtos ativos com materiais ou quantidades por rever.',cls:a.techIncomplete.length?'warn':'good',action:"smartAlertProductsFilterV1811('tech')"},
   {n:a.noPvp.length,icon:'💶',title:'Produto sem PVP',note:'Produtos ativos sem preço de venda definido.',cls:a.noPvp.length?'warn':'good',action:"smartAlertProductsFilterV1811('price')"},
-  {n:a.marginLow.length,icon:'📉',title:'Margem abaixo do objetivo',note:'Produtos com PVP definido mas abaixo da margem alvo ou do custo calculado.',cls:a.marginLow.length?'info':'good',action:"go('costs')"},
-  {n:a.archivedPublic.length,icon:'🗄️',title:'Arquivado mas ainda público',note:'Inconsistência de publicação que requer revisão manual.',cls:a.archivedPublic.length?'bad':'good',action:"smartAlertArchivedPublicV1811()"},
+  {n:a.marginLow.length,icon:'📉',title:'Margem abaixo do objetivo',note:'Produtos com PVP definido mas abaixo da margem alvo ou do custo calculado.',cls:a.marginLow.length?'info':'good',action:"smartAlertProductsFilterV1811('margin')"},
+  {n:a.archivedPublic.length,icon:'🗄️',title:'Arquivado com associação pública',note:'Inconsistência de publicação que requer revisão manual.',cls:a.archivedPublic.length?'bad':'good',action:"smartAlertArchivedPublicV1811()"},
   {n:a.productionDue.length,icon:'🕯️',title:'Entrega próxima sem produção concluída',note:'Encomendas para hoje ou amanhã que ainda não estão prontas.',cls:a.productionDue.length?'warn':'good',action:"go('production')"}
  ];
  const issues=items.reduce((s,x)=>s+x.n,0);
@@ -9514,7 +9551,7 @@ function renderDashboard(){
   ['📈','Lucro calculado',d.profitability.missingOrders?'—':euro(d.profit),d.profitability.missingOrders?'warn':d.profit>=0?'good':'bad'],
   ['％','Margem estimada',d.profitability.missingOrders?'—':pct(d.margin),d.profitability.missingOrders?'warn':d.margin>=.5?'good':'neutral'],
   ['⚠️','Pendentes',d.pending,d.pending>0?'warn':'good'],
-  ['📦','Stock baixo',d.stockLow,d.stockLow>0?'bad':'good']
+  ['📦','A repor · sem stock e stock baixo',d.stockLow,d.stockLow>0?'bad':'good']
  ];
  document.getElementById('kpis').innerHTML=kpiData.map(([icon,l,v,state])=>`<button class="card kpi dashboard-kpi-card ${state}" type="button" onclick="dashboardKpiGo('${l}')"><div class="dashboard-kpi-icon">${icon}</div><div><div class="label">${l}</div><div class="value">${v}</div></div><span class="dashboard-kpi-arrow">›</span></button>`).join('');renderSmartAlertsV1810();
  const rows=filteredOrders().filter(o=>o.status!=='Entregue').slice(-8).reverse();
@@ -11493,14 +11530,14 @@ function renderStock(){
  ensureBaseUnitsV120();refreshStockSelectors();
  const all=Array.isArray(db.stock)?db.stock:[];
  const totalValue=all.reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.unitCost)||0),0);
- const outCount=all.filter(x=>(Number(x.qty)||0)<=0).length;
- const lowCount=all.filter(x=>(Number(x.qty)||0)>0&&(Number(x.qty)||0)<=(Number(x.min)||0)).length;
+ const outCount=all.filter(x=>stockMatchesLevelV1(x,'out')).length;
+ const lowCount=all.filter(x=>stockMatchesLevelV1(x,'low')).length;
 
  const summary=document.getElementById('stockSummary');
  if(summary)summary.innerHTML=[
-   ['Artigos',all.length,'Total registado'],
-   ['Sem stock',outCount,'Quantidade a zero'],
-   ['Stock baixo',lowCount,'Atingiu o mínimo'],
+   ['Artigos',all.length,(outCount+lowCount)+' a repor no total'],
+   ['Sem stock',outCount,'Saldo nulo ou negativo'],
+   ['Stock baixo',lowCount,'Saldo positivo até ao mínimo'],
    ['Valor stock',euro(totalValue),'Valor atual']
  ].map(([label,value,note])=>`<div class="card stock-kpi ${label==='Sem stock'&&outCount?'stock-kpi-bad':label==='Stock baixo'&&lowCount?'stock-kpi-warn':''}">
    <span>${label}</span><strong>${value}</strong><small>${note}</small>
@@ -11509,9 +11546,7 @@ function renderStock(){
  const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();
  const state=document.getElementById('stockStateFilter')?.value||'all';
  const rows=all.map((x,i)=>({x,i})).filter(({x})=>{
-   const qty=Number(x.qty)||0,min=Number(x.min)||0;
-   const st=qty<=0?'out':qty<=min?'low':'ok';
-   return (!q||String(x.name||'').toLowerCase().includes(q)||String(x.unit||'').toLowerCase().includes(q))&&(state==='all'||state===st||(state==='replenish'&&(st==='out'||st==='low')));
+   return (!q||String(x.name||'').toLowerCase().includes(q)||String(x.unit||'').toLowerCase().includes(q))&&stockMatchesLevelV1(x,state);
  });
 
  const count=document.getElementById('stockResultCount');
@@ -11520,18 +11555,19 @@ function renderStock(){
  const bagReservations=db.orders?.length?catalogReservedBagsV1():Object.create(null);
  stockBody.innerHTML=rows.length?rows.map(({x,i})=>{
    const qty=Number(x.qty)||0,min=Number(x.min)||0,target=stockTargetValueV135(x),recommended=stockRecommendedBuyV135(x);
-   const status=qty<=0?'SEM STOCK':qty<=min?'COMPRAR':'OK';
-   const cls=qty<=0?'bad':qty<=min?'warn':'ok';
-   return `<tr class="${qty<=0?'stock-row-out':qty<=min?'stock-row-low':''}">
+   const out=stockMatchesLevelV1(x,'out'),low=stockMatchesLevelV1(x,'low');
+   const status=out?'SEM STOCK':low?'BAIXO':'OK';
+   const cls=out?'bad':low?'warn':'ok';
+   return `<tr class="${out?'stock-row-out':low?'stock-row-low':''}">
      <td><div class="stock-name-cell-v1771">${x.imageUrl?`<img class="stock-thumb-v1771" src="${escapeHtml(x.imageUrl)}" alt="">`:`<div class="stock-thumb-placeholder-v1771">${escapeHtml((x.name||'?').charAt(0).toUpperCase())}</div>`}<div><strong>${escapeHtml(x.name||'—')}</strong>${x.preferredSupplier?`<br><small>${escapeHtml(x.preferredSupplier)}</small>`:''}</div></div></td>
      <td><strong>${qty.toLocaleString('pt-PT')}</strong>${bagReservations[x.name]?`<small style="display:block">Reservadas · ${bagReservations[x.name]}<br>Livres · ${Math.max(0,qty-bagReservations[x.name])}</small>`:''}</td>
      <td>${escapeHtml(displayUnitV1(x.unit)||'—')}</td>
-     <td>${min.toLocaleString('pt-PT')}</td>
+     <td>${min>0?min.toLocaleString('pt-PT'):'Sem mínimo'}</td>
      <td>${target?target.toLocaleString('pt-PT'):'—'}</td>
      <td><strong>${recommended>0?escapeHtml(displayQuantityV1(recommended,x.unit)):'—'}</strong></td>
      <td>${escapeHtml(formatUnitCostV145(x.unitCost||0,displayUnitV1(x.unit)))}</td>
      <td>${euro(qty*(Number(x.unitCost)||0))}</td>
-     <td>${qty<=min?`<button class="badge ${cls} stock-status-btn" onclick="stockGoPurchase(${i})">${status}</button>`:`<span class="badge ${cls}">${status}</span>`}</td>
+     <td>${out||low?`<button class="badge ${cls} stock-status-btn" title="Preparar compra" onclick="stockGoPurchase(${i})">${status}</button>`:`<span class="badge ${cls}">${status}</span>`}</td>
      <td><div class="stock-actions"><button class="btn" onclick="loadStock(${i})">Editar</button><button class="btn" onclick="showStockHistory(${i})">Histórico</button><button class="btn danger" onclick="deleteStockItemV1737(${i})">Eliminar</button></div></td>
    </tr>`
  }).join(''):`<tr><td colspan="10" class="empty">Nenhum artigo corresponde ao filtro.</td></tr>`;
@@ -14020,7 +14056,7 @@ async function refreshProductEditionOptionsV1758(){
  fillProductEditionOptionsV1244(selected.filter(id=>valid.has(String(id))));
  toast(list.length?'Coleções atualizadas':'Nenhuma coleção disponível');
 }
-function artessenciaPriceHealthV1251(p){const cost=calculatedProductCost(p),price=Math.max(0,Number(p?.price)||0),m=price>0?(price-cost)/price:-1,target=pricingProductMarginPctV1745(p)/100;if(price<=0||m<0)return{key:'loss',label:'Abaixo do custo'};if(m+1e-9>=target)return{key:'good',label:'Dentro da margem'};return{key:'warn',label:'Abaixo da margem alvo'}}
+function artessenciaPriceHealthV1251(p,cost){const margin=productMarginV1(p,cost);if(margin===null)return{key:'missing',label:'Sem PVP',margin};if(margin<0)return{key:'loss',label:'Abaixo do custo',margin};if(margin+1e-9>=pricingProductMarginPctV1745(p)/100)return{key:'good',label:'Dentro da margem',margin};return{key:'warn',label:'Abaixo da margem alvo',margin}}
 function editionRecommendedPriceV1249(p){return artessenciaRecommendedPriceV1251(p)}
 function ensureOnlineOrderCostSnapshotV12644(order,sourceDb=db){if(!order||!Array.isArray(order.items))return order;for(const line of order.items){if(!line||['quote_discount','quote_adjustment'].includes(line.type)||Number.isFinite(Number(line.cost)))continue;const code=String(line.code||''),name=normText(line.name||'');const p=(sourceDb.products||[]).find(x=>(code&&String(x.code||'')===code)||(name&&normText(x.name||'')===name));line.cost=p?calculatedProductCost(p):0;line.costSnapshotAt=order.created||new Date().toISOString();line.costSnapshotSource='online_order'}return order}
 function setProductShopImagePreview(url=''){const img=document.getElementById('prodShopImagePreview'),hidden=document.getElementById('prodShopImageUrl');if(hidden)hidden.value=String(url||'');if(img){if(url){img.src=url;img.style.display='block'}else{img.removeAttribute('src');img.style.display='none'}}}
@@ -15514,7 +15550,10 @@ function updateCatalogFiltersV191(products){
  field.innerHTML='<option value="all">Todas as categorias comerciais</option><option value="none">Por classificar ('+(counts.get('none')||0)+')</option>'+catalogBrowseFamiliesV1().map(f=>'<option value="'+escapeAttr(f.id)+'">'+escapeHtml(f.name)+' ('+(counts.get(f.id)||0)+')</option>').join('');
  field.value=[...field.options].some(o=>o.value===selected)?selected:'all';updateCatalogSubFilterV191();
  const info=document.getElementById('catalogClassificationProgressV191');
- if(info)info.textContent=((products||[]).length-(counts.get('none')||0))+'/'+(products||[]).length+' produtos classificados comercialmente';
+ if(info){
+  const all=products||[],archived=all.filter(productArchivedV1803).length;
+  info.textContent='Neste dispositivo · '+(all.length-(counts.get('none')||0))+'/'+all.length+' classificados · '+archived+' em arquivo · '+(counts.get('none')||0)+' por classificar · Total antes dos filtros, com arquivo';
+ }
 }
 
 function productSearchTextV1752(p){
@@ -15522,7 +15561,7 @@ function productSearchTextV1752(p){
  return [p?.name,p?.code,p?.shopDescription,p?.category,catalogBreadcrumbV191(p),(Array.isArray(p?.tagsV1753)?p.tagsV1753.join(' '):''),(Array.isArray(p?.seasonalTagsV1761)?p.seasonalTagsV1761.join(' '):''),collections,normalizeProductAvailabilityV1244(p)==='edition'?'sazonal edição especial':''].filter(Boolean).join(' ').toLowerCase();
 }
 function productPublicDescriptionV1762(p){const raw=String(p?.shopDescription||'').trim();if(!raw)return '';if(p?.aprecoImportIdV1753&&/^[\d\s.,x×-]{1,12}$/i.test(raw))return '';return raw}
-function productCompletenessV1762(p){const photo=!!String(p?.shopImageUrl||'').trim(),tech=productTechSheetStateV146(p).ok,description=!!productPublicDescriptionV1762(p),price=(Number(p?.price)>0),review=(Array.isArray(p?.tagsV1753)&&p.tagsV1753.includes('Por rever'))||!!p?.aprecoNeedsReviewV1753;return{photo,tech,description,price,review,ready:photo&&tech&&description&&price&&!review}}
+function productCompletenessV1762(p){const photo=!!String(p?.shopImageUrl||'').trim(),tech=productTechSheetStateV146(p).ok,description=!!productPublicDescriptionV1762(p),price=productHasPvpV1(p),review=(Array.isArray(p?.tagsV1753)&&p.tagsV1753.includes('Por rever'))||!!p?.aprecoNeedsReviewV1753;return{photo,tech,description,price,review,ready:photo&&tech&&description&&price&&!review}}
 function renderProductCompletenessEditorV1762(p=null){const el=document.getElementById('productCompletenessEditorV1762');if(!el)return;if(!p){el.innerHTML='<span>Seleciona ou cria um produto para acompanhar o preenchimento.</span>';return}const c=productCompletenessV1762(p);el.innerHTML=[[c.photo,'Fotografia'],[c.tech,'Ficha Técnica'],[c.description,'Descrição'],[c.price,'PVP'],[!c.review,'Revisão']].map(([ok,l])=>`<span class="${ok?'ok':'warn'}">${ok?'✓':'•'} ${l}</span>`).join('')+`<span class="${c.ready?'ok':'warn'}">${c.ready?'✓ Pronto para publicar':'Ainda incompleto'}</span>`}
 function showProductPanelV1762(name='identity'){
  document.querySelectorAll('#products [data-product-panel]').forEach(x=>x.classList.toggle('active',x.dataset.productPanel===name));
@@ -15620,11 +15659,11 @@ function applyBulkPersonalizationV1821(){
  renderBulkPersonalizationV1821();
  toast(targets.length+' produto(s) atualizados')
 }
-function resetProductFiltersV1853(){
- const values={productCategoryFilter:'all',productCatalogGroupFilterV191:'all',productCatalogSubFilterV191:'all',productTagFilterV1753:'all',productSeasonFilterV1761:'all',productCollectionFilterV1752:'all',productArchiveFilterV1803:'active',productShopFilter:'all',productMixFilter:'all',productCompletenessFilterV1762:'all'};
+function resetProductFiltersV1853(redraw=true){
+ const values={productCategoryFilter:'all',productCatalogGroupFilterV191:'all',productCatalogSubFilterV191:'all',productTagFilterV1753:'all',productSeasonFilterV1761:'all',productCollectionFilterV1752:'all',productArchiveFilterV1803:'active',productShopFilter:'all',productMixFilter:'all',productTechnicalFilterV1288:'all',productCompletenessFilterV1762:'all'};
  for(const [id,value] of Object.entries(values)){const el=document.getElementById(id);if(el)el.value=value}
  const q=document.getElementById('productSearch');if(q)q.value='';
- renderProducts();
+ if(redraw)renderProducts();
 }
 // AE stability: card thumbnails; no persistent writes.
 let aeCardThumbRows=new Map(),aeCardThumbLoadedAt=0,aeCardThumbPending=null;
@@ -15677,26 +15716,28 @@ function renderProducts(){
  updateProductAvailabilityUI();
  updateProductCollectionFilterV1752();
  const all=Array.isArray(db.products)?db.products:[];updateCatalogEditorV191();updateCatalogFiltersV191(all);
- const activeProducts=all.filter(p=>!productArchivedV1803(p)),archivedCount=all.length-activeProducts.length;updateProductTagFilterV1753(all);updateProductSeasonFilterV1761(all);
- const published=activeProducts.filter(p=>p.shopVisible&&p?.publicReleasePendingV1803!==true).length;
+ const activeProducts=all.filter(productUsableV1803),archivedCount=all.filter(productArchivedV1803).length;updateProductTagFilterV1753(all);updateProductSeasonFilterV1761(all);
+ const published=activeProducts.filter(publicationExpectedPublicV1812).length;
  const mixEnabled=activeProducts.filter(p=>p.mixVisible).length;
- const lowMargin=activeProducts.filter(p=>{const c=calculatedProductCost(p),m=p.price?(p.price-c)/p.price:0;return m+1e-9<pricingProductMarginPctV1745(p)/100}).length;
- const avgMargin=activeProducts.length?activeProducts.reduce((s,p)=>{const c=calculatedProductCost(p);return s+(p.price?(p.price-c)/p.price:0)},0)/activeProducts.length:0;
+ const priced=activeProducts.filter(productHasPvpV1);
+ const lowMargin=priced.filter(productBelowMarginV1).length;
+ const avgMargin=priced.length?priced.reduce((sum,p)=>sum+productMarginV1(p),0)/priced.length:null;
  const technicalPending=activeProducts.filter(p=>!productTechnicalInfoCompleteV1287(p)).length;
  const missingPhoto=activeProducts.filter(p=>!productCompletenessV1762(p).photo).length,readyCount=activeProducts.filter(p=>productCompletenessV1762(p).ready).length;
 
  const summary=document.getElementById('productsSummary');
  if(summary)summary.innerHTML=[
-   ['Produtos ativos',activeProducts.length,'Disponíveis para utilização'],
+   ['Produtos ativos',activeProducts.length,'Inativos sem arquivo · '+(all.length-activeProducts.length-archivedCount)],
    ['Arquivados',archivedCount,'Podem ser reativados'],
-   ['Publicados',published,'Marcados para publicação no Catálogo'],
+   ['Associados ao Catálogo',published,'A visibilidade depende das regras de publicação'],
    ['Em conjuntos',mixEnabled,'Disponíveis para conjuntos'],
-   ['Margem baixa',lowMargin,'Abaixo da margem mínima'],
-   ['Margem média',pct(avgMargin),'Média do catálogo'],
-   ['Sem ficha técnica',technicalPending,'Materiais ainda por definir'],
-   ['Sem fotografia',missingPhoto,'Imagem pública em falta'],
-   ['Prontos',readyCount,'Completos para publicação']
- ].map(([label,value,note])=>`<div class="card products-kpi ${(label==='Margem baixa'&&lowMargin)||(label==='Sem ficha técnica'&&technicalPending)?'products-kpi-warn':''}">
+   ['Margem baixa',lowMargin,'Ativos com margem abaixo do objetivo'],
+   ['Sem PVP',activeProducts.length-priced.length,'Fora do cálculo da margem'],
+   ['Margem média',avgMargin===null?'—':pct(avgMargin),'Ativos com PVP · média por produto'],
+   ['Ficha incompleta',technicalPending,'Ativos · materiais e quantidades'],
+   ['Sem fotografia',missingPhoto,'Entre os ativos'],
+   ['Ficha base completa',readyCount,'Ativos sem revisão pendente, com foto, descrição, PVP e ficha técnica']
+ ].map(([label,value,note])=>`<div class="card products-kpi ${(label==='Margem baixa'&&lowMargin)||(label==='Ficha incompleta'&&technicalPending)?'products-kpi-warn':''}">
    <span>${label}</span><strong>${value}</strong><small>${note}</small>
  </div>`).join('');
  renderBulkPersonalizationV1821();
@@ -15715,7 +15756,7 @@ function renderProducts(){
  const completeness=document.getElementById('productCompletenessFilterV1762')?.value||'all';
 
  const rows=all.filter(p=>{
-   const ma=archive==='all'||(archive==='active'&&!productArchivedV1803(p))||(archive==='archived'&&productArchivedV1803(p))||(archive==='archived-public'&&productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
+   const ma=archive==='all'||(archive==='active'&&productUsableV1803(p))||(archive==='inactive'&&!productArchivedV1803(p)&&p.active===false)||(archive==='archived'&&productArchivedV1803(p))||(archive==='archived-public'&&productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
    const mq=!q||productSearchTextV1752(p).includes(q);
    const mc=cat==='all'||p.category===cat;
    const assignment=catalogBrowseAssignmentV1(p);
@@ -15725,22 +15766,23 @@ function renderProducts(){
    const seasons=Array.isArray(p.seasonalTagsV1761)?p.seasonalTagsV1761:[];const mse=season==='all'||(season==='none'&&!seasons.length)||seasons.includes(season);
    const editionIds=productEditionMembershipIdsV138(p);
    const mcollection=collection==='all'||(collection==='none'&&!editionIds.length)||editionIds.includes(collection);
-   const ms=shop==='all'||(shop==='published'&&p.shopVisible)||(shop==='hidden'&&!p.shopVisible);
+   const ms=shop==='all'||(shop==='published'&&publicationExpectedPublicV1812(p))||(shop==='hidden'&&!publicationExpectedPublicV1812(p));
    const mm=mix==='all'||(mix==='enabled'&&p.mixVisible)||(mix==='disabled'&&!p.mixVisible);
    const mf=technical==='all'||(technical==='reviewed'&&productTechnicalInfoCompleteV1287(p))||(technical==='pending'&&!productTechnicalInfoCompleteV1287(p));
-   const pc=productCompletenessV1762(p);const mcomp=completeness==='all'||(completeness==='ready'&&pc.ready)||(completeness==='photo'&&!pc.photo)||(completeness==='tech'&&!pc.tech)||(completeness==='description'&&!pc.description)||(completeness==='price'&&!pc.price)||(completeness==='review'&&pc.review);
+   const pc=productCompletenessV1762(p);const mcomp=completeness==='all'||(completeness==='ready'&&pc.ready)||(completeness==='photo'&&!pc.photo)||(completeness==='tech'&&!pc.tech)||(completeness==='description'&&!pc.description)||(completeness==='price'&&!pc.price)||(completeness==='margin'&&productBelowMarginV1(p))||(completeness==='review'&&pc.review);
    return ma&&mq&&mc&&mbrowse&&mbrowseSub&&mt&&mse&&mcollection&&ms&&mm&&mf&&mcomp;
  });
 
  const count=document.getElementById('productsResultCount');
- if(count)count.textContent=rows.length===1?'1 produto':rows.length+' produtos';
+ if(count)count.textContent=(rows.length===1?'1 produto':rows.length+' produtos')+(rows.length!==all.length?' de '+all.length+' neste dispositivo':'');
 
  const box=document.getElementById('productsCards');
  if(!box)return;
+ const checkedAt=catalogCheckedAtV1(),{states:catalogStates}=publicationStatesV1(all,checkedAt);
  box.innerHTML=rows.length?rows.map(p=>{
-   const c=calculatedProductCost(p),m=p.price?(p.price-c)/p.price:0;
-   const marginOk=m+1e-9>=pricingProductMarginPctV1745(p)/100;
-   const pc=productCompletenessV1762(p),prepared=publicationExpectedPublicV1812(p),visibleToday=publicationRemoteLoadedAtV1812&&(publicationCatalogVisibleV1813.has(String(p?._rid||'').trim().toUpperCase())||publicationCatalogVisibleV1813.has(String(p?.code||'').trim().toUpperCase())),seasonal=normalizeProductAvailabilityV1244(p)==='edition';
+   const c=calculatedProductCost(p),health=artessenciaPriceHealthV1251(p,c);
+   const m=health.margin,marginOk=health.key==='good';
+   const pc=productCompletenessV1762(p),prepared=publicationExpectedPublicV1812(p),exposure=catalogStates.get(p).exposure,seasonal=normalizeProductAvailabilityV1244(p)==='edition';
    const img=aeCardThumbHtml(p);
    return `<div class="product-card">
      ${img}
@@ -15754,7 +15796,7 @@ function renderProducts(){
          <small class="product-catalog-label-v191">${escapeHtml(catalogBrowseCardLabelV1(p))}</small>
        </div>
          <div class="product-card-flags" aria-label="Estado do produto">
-           ${productArchivedV1803(p)?`<span class="badge warn">Arquivado${productArchivedDateLabelV1803(p)?' · '+escapeHtml(productArchivedDateLabelV1803(p)):''}</span>`:`<span class="badge ${p.shopVisible?'ok':'warn'}">${p.shopVisible?'Publicado':'Oculto'}</span>`}
+           ${productArchivedV1803(p)?`<span class="badge warn">Arquivado${productArchivedDateLabelV1803(p)?' · '+escapeHtml(productArchivedDateLabelV1803(p)):''}</span>`:`<span class="badge ${prepared?'ok':'warn'}">${prepared?'Associado':p.publicReleasePendingV1803?'Publicação pendente':'Não associado'}</span>`}
            <span class="badge product-mix-badge ${p.mixVisible?'':'off'}">${p.mixVisible?'Conjuntos ✓':'Fora dos conjuntos'}</span>
            <span class="badge product-card-tech-badge ${productTechSheetStateV146(p).ok?'ok':'warn needs-attention'}">Ficha técnica · ${escapeHtml(productTechSheetStateV146(p).label)}</span>
            
@@ -15764,8 +15806,8 @@ function renderProducts(){
        ${productPublicDescriptionV1762(p)?`<p>${escapeHtml(productPublicDescriptionV1762(p))}</p>`:''}
        <div class="product-card-status-v1852">
          <div class="${pc.ready?'ok':'warn'}"><span>Preparação</span><b>${pc.ready?'Pronto':'Incompleto'}</b></div>
-         <div class="${prepared?'ok':'warn'}"><span>Publicação</span><b>${prepared?'Preparado':'Não preparado'}</b></div>
-         <div class="${visibleToday?'ok':'warn'}"><span>Catálogo hoje</span><b>${publicationRemoteLoadedAtV1812?(visibleToday?'Visível':'Oculto'):'Por verificar'}</b></div>
+         <div class="${prepared?'ok':'warn'}"><span>Associação</span><b>${prepared?'Associado':'Não associado'}</b></div>
+         <div data-catalog-check-v1="${escapeAttr(publicationCodeV1(p))}" class="${publicationIsVisibleV1(exposure)?'ok':'warn'}"><span>Catálogo${checkedAt?' · '+escapeHtml(checkedAt):''}</span><b>${escapeHtml(exposure)}</b></div>
          <div class="${seasonal?'warn':'ok'}"><span>Disponibilidade</span><b>${seasonal?'Sazonal':'Todo o ano'}</b></div>
        </div>
        ${(()=>{const pc=productCompletenessV1762(p);return `<div class="product-completeness-mini-v1762">${!pc.photo?'<span class="missing">Sem foto</span>':''}${!pc.tech?'<span class="missing">Sem ficha</span>':''}${!pc.description?'<span class="missing">Sem descrição</span>':''}${!pc.price?'<span class="missing">Sem PVP</span>':''}${pc.ready?'<span>Pronto ✓</span>':''}</div>`})()}
@@ -15780,11 +15822,11 @@ function renderProducts(){
        </div>`:''}
        <div class="product-card-metrics">
          <div><small>Custo</small><strong>${euro(c)}</strong></div>
-         <div><small>PVP</small><strong>${euro(p.price)}</strong></div>
-         <div><small>Margem</small><strong class="${marginOk?'product-margin-ok':'product-margin-warn'}">${pct(m)}</strong></div>
+         <div><small>PVP</small><strong>${pc.price?euro(p.price):'Por definir'}</strong></div>
+         <div><small>Margem</small><strong class="${marginOk?'product-margin-ok':'product-margin-warn'}">${pc.price?pct(m):'—'}</strong></div>
        </div>
        <div class="product-card-foot">
-         <span>${marginOk?'Margem dentro do objetivo':'Margem abaixo do mínimo'}</span>
+         <span>${!pc.price?'Margem por calcular':marginOk?'Margem dentro do objetivo':'Margem abaixo do objetivo'}</span>
          <div class="product-card-actions"><button class="btn primary" type="button" onclick="openProductTechnicalSheetV1936(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Ver ficha</button><button class="btn" onclick="editProduct(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">${productArchivedV1803(p)?'Ver/Editar':'Editar'}</button><details class="product-secondary-actions"><summary>Mais ações</summary><div class="product-secondary-menu">${productArchivedV1803(p)?`<button class="btn primary" onclick="reactivateProductV1803(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Reativar</button>`:`<button class="btn" onclick="archiveProductV1803(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Arquivar</button><button class="btn danger" title="Elimina definitivamente apenas se não existir em encomendas ou orçamentos" onclick="deleteProduct(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Apagar definitivamente</button>`}</div></details></div>
        </div>
      </div>
@@ -16024,7 +16066,7 @@ function renderCosts(){
  const configured=db.products.filter(p=>productManufacturedV130(p)&&productTechSheetStateV146(p).ok).length;
  const pending=db.products.filter(p=>productManufacturedV130(p)&&!productTechSheetStateV146(p).ok).length;
  const fixedRate=pricingFixedHourlyRateV1745();
- costKpis.innerHTML=[['Produtos',db.products.length,'Total registado'],['Fichas válidas',configured,'Composição operacional'],['Fichas por rever',pending,'Produção própria'],['Custos gerais',euro(fixedRate)+'/h','Rateio por hora produtiva'],['Custo médio',euro(avg),'Custo atual por produto']].map(([l,v,n])=>`<div class="card costs-kpi ${l==='Fichas por rever'&&pending?'costs-kpi-warn':''}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`).join('');
+ costKpis.innerHTML=[['Produtos',db.products.length,'Inclui inativos e arquivados'],['Fichas válidas',configured,'Composição operacional'],['Fichas por rever',pending,'Produção própria'],['Custos gerais',euro(fixedRate)+'/h','Rateio por hora produtiva'],['Custo médio',euro(avg),'Todas as fichas registadas']].map(([l,v,n])=>`<div class="card costs-kpi ${l==='Fichas por rever'&&pending?'costs-kpi-warn':''}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`).join('');
  renderCostTablesV1927();
  costLaborRate.value=pricingLaborHourlyRateV1745();costLaborMinutes.value=db.settings.laborMinutes||0;costWasteRate.value=pricingGlobalWastePctV1802();const cl=document.getElementById('costPricingLaborV1745'),cf=document.getElementById('costPricingFixedV1745'),cm=document.getElementById('costPricingMarginV1745');if(cl)cl.textContent=euro(pricingLaborHourlyRateV1745())+'/h';if(cf)cf.textContent=euro(pricingFixedHourlyRateV1745())+'/h';if(cm)cm.textContent=(Number(db.settings.pricingDefaultMarginPct)||0).toLocaleString('pt-PT',{maximumFractionDigits:1})+'%';
 
@@ -16037,9 +16079,11 @@ function renderCostTablesV1927(){
  }).join('');
  if(!costMaterialsBody.children.length)costMaterialsBody.innerHTML='<tr><td colspan="6" class="empty">Sem resultados para esta pesquisa.</td></tr>';
  costProductsBody.innerHTML=costPageRowsV1927('products',db.products,p=>p.name+' '+p.code+' '+p.category).map(p=>{
-   const x=productCostBreakdownV110(p),c=x.total,profit=(Number(p.price)||0)-c,m=p.price?profit/p.price:0;
+   const x=productCostBreakdownV110(p),c=x.total,health=artessenciaPriceHealthV1251(p,c);
+   const state=productArchivedV1803(p)?'Arquivado':p.active===false?'Inativo':'';
+   const badge=health.key==='good'?'ok':health.key==='loss'?'bad':'warn';
    const designation=normalizeProductAvailabilityV1244(p)==='edition'?'Edição Especial':p.category;
-   return `<tr><td>${escapeHtml(p.name)}</td><td>${escapeHtml(designation)}</td><td>${euro(x.materials)}</td><td>${euro(x.labor)}</td><td>${euro(x.fixed)}</td><td>${euro(x.other)}</td><td><strong>${euro(c)}</strong></td><td>${pricingProductMarginPctV1745(p).toLocaleString('pt-PT',{maximumFractionDigits:1})}%</td><td>${euro(p.price)}</td><td><strong>${euro(artessenciaRecommendedPriceV1251(p))}</strong></td><td><span class="price-health-v132"><span class="badge ${artessenciaPriceHealthV1251(p).key==='good'?'ok':artessenciaPriceHealthV1251(p).key==='loss'?'bad':'warn'}">${pct(m)}</span><small class="price-health-v1251 ${artessenciaPriceHealthV1251(p).key}">${artessenciaPriceHealthV1251(p).label}</small></span></td></tr>`
+   return `<tr><td>${escapeHtml(p.name)}${state?'<br><small>'+state+'</small>':''}</td><td>${escapeHtml(designation)}</td><td>${euro(x.materials)}</td><td>${euro(x.labor)}</td><td>${euro(x.fixed)}</td><td>${euro(x.other)}</td><td><strong>${euro(c)}</strong></td><td>${pricingProductMarginPctV1745(p).toLocaleString('pt-PT',{maximumFractionDigits:1})}%</td><td>${health.margin===null?'Por definir':euro(p.price)}</td><td><strong>${euro(artessenciaRecommendedPriceV1251(p))}</strong></td><td><span class="price-health-v132"><span class="badge ${badge}">${health.margin===null?'—':pct(health.margin)}</span><small class="price-health-v1251 ${health.key}">${health.label}</small></span></td></tr>`
  }).join('');
  if(!costProductsBody.children.length)costProductsBody.innerHTML='<tr><td colspan="11" class="empty">Sem resultados para esta pesquisa.</td></tr>';
 
@@ -16976,9 +17020,9 @@ function catalogLiveEditionV160(){
 }
 function renderCatalogDigitalCenterV160(){
  if(document.getElementById("catalogDigital")?.classList.contains("active"))renderShopCapacityAgenda();
- const el=$('catalogCenterKpisV160');if(!el)return;const pubs=(db.products||[]).filter(p=>p.shopVisible!==false&&p.active!==false&&!productArchivedV1803(p)&&p?.publicReleasePendingV1803!==true);const eds=Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[],live=catalogLiveEditionV160();const liveCount=eds.filter(ed=>specialEditionIsLiveV1759(ed,{requireCatalog:true})).length;
- const missingPhoto=pubs.filter(p=>!String(p.shopImageUrl||'').trim()).length,missingDescription=pubs.filter(p=>!String(productPublicDescriptionV1762(p)||'').trim()).length,missingPrice=pubs.filter(p=>!(Number(p.price)>0)).length,ready=pubs.filter(p=>String(p.shopImageUrl||'').trim()&&String(productPublicDescriptionV1762(p)||'').trim()&&(Number(p.price)>0)).length;
- el.innerHTML=[[pubs.length,'Produtos publicados','Fichas marcadas para publicação'],[ready,'Prontos no catálogo','Com foto, descrição e preço'],[missingPhoto+missingDescription+missingPrice,'Pontos a rever','Soma de falhas de foto, descrição e preço'],[eds.filter(x=>x.data?.catalogEnabled!==false).length,'Coleções públicas','Preparadas para o catálogo'],[liveCount,'Ocasiões válidas agora','Dentro das respetivas datas'],[live?Number(live.data?.catalogPriority)||0:'—','Prioridade ativa',live?.name||'Tema ArtEssencia']].map(([v,l,n])=>`<div class="card catalog-center-kpi"><small>${escapeHtml(l)}</small><b>${escapeHtml(v)}</b><span>${escapeHtml(n)}</span></div>`).join('');
+ const el=$('catalogCenterKpisV160');if(!el)return;const pubs=(db.products||[]).filter(p=>productUsableV1803(p)&&publicationExpectedPublicV1812(p));const eds=Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[],live=catalogLiveEditionV160();const liveCount=eds.filter(ed=>specialEditionIsLiveV1759(ed,{requireCatalog:true})).length;
+ const missingPhoto=pubs.filter(p=>!String(p.shopImageUrl||'').trim()).length,missingDescription=pubs.filter(p=>!String(productPublicDescriptionV1762(p)||'').trim()).length,missingPrice=pubs.filter(p=>!productHasPvpV1(p)).length,ready=pubs.filter(p=>String(p.shopImageUrl||'').trim()&&String(productPublicDescriptionV1762(p)||'').trim()&&productHasPvpV1(p)).length;
+ el.innerHTML=[[pubs.length,'Associados ao Catálogo','Visibilidade sujeita às regras do Catálogo'],[ready,'Com informação base','Com foto, descrição e preço'],[missingPhoto+missingDescription+missingPrice,'Pontos a rever','Soma de falhas de foto, descrição e preço'],[eds.filter(x=>x.data?.catalogEnabled!==false).length,'Coleções públicas','Preparadas para o catálogo'],[liveCount,'Ocasiões válidas agora','Dentro das respetivas datas'],[live?Number(live.data?.catalogPriority)||0:'—','Prioridade ativa',live?.name||'Tema ArtEssencia']].map(([v,l,n])=>`<div class="card catalog-center-kpi"><small>${escapeHtml(l)}</small><b>${escapeHtml(v)}</b><span>${escapeHtml(n)}</span></div>`).join('');
  const p=$('catalogCenterPreviewV160');if(!p)return;const d=live?.data||{},theme=d.catalogTheme||'artessencia',pres={artessencia:['#5b3d2b','#c9a78e','✦',['🕯️','✦','❦']],outono:['#704025','#bd7446','🍂',['🍂','🍁','🌿']],halloween:['#211512','#c9672f','🎃',['🎃','🦇','🕯️']],natal:['#274735','#a67b39','🎄',['🎄','✦','❄']],namorados:['#772b42','#d193a4','♡',['♡','♥','✦']],pascoa:['#7e6b94','#d8afc2','🐣',['✿','🐣','❀']],primavera:['#50734e','#c7a9bb','❀',['❀','🌿','✿']],personalizado:['#5b3d2b','#c9a78e','✦',['✦','❦','🕯️']]},x=pres[theme]||pres.artessencia;p.style.setProperty('--cc1',d.themePrimary||x[0]);p.style.setProperty('--cc2',d.themeSecondary||x[1]);p.dataset.decor=x[2];p.querySelector('.ey').textContent=d.badge||'ARTESSENCIA';p.querySelector('h3').textContent=d.heroTitle||live?.name||'Identidade ArtEssencia';p.querySelector('p').textContent=d.subtitle||(live?'Ocasião ativa no Catálogo Digital.':'Nenhuma ocasião sazonal ativa neste momento.');const scene=$('catalogPreviewSceneV161');if(scene)scene.innerHTML=(x[3]||[]).map(v=>`<span>${escapeHtml(v)}</span>`).join('');const st=$('catalogCenterStatusV161');if(st)st.innerHTML=`<span class=\"catalog-status-pill\">Tema: <b>${escapeHtml(theme)}</b></span><span class=\"catalog-status-pill\">Ocasião: <b>${escapeHtml(live?.name||'Nenhuma')}</b></span><span class=\"catalog-status-pill\">Produtos públicos: <b>${pubs.length}</b></span><span class=\"catalog-status-pill\">Prontos: <b>${ready}</b></span><span class=\"catalog-status-pill\">Sem foto: <b>${missingPhoto}</b></span><span class=\"catalog-status-pill\">Sem descrição: <b>${missingDescription}</b></span><span class=\"catalog-status-pill\">Sem preço: <b>${missingPrice}</b></span>`;
 }
 
@@ -17607,16 +17651,16 @@ function renderCatalogs(){
  syncThemedPackagingSelect();renderBoxCreatorSettings();
  const arr=db.themedBoxes||[];
  const visible=arr.filter(b=>b.active!==false).length;
- const activeProducts=(db.products||[]).filter(p=>!productArchivedV1803(p));
+ const activeProducts=(db.products||[]).filter(productUsableV1803);
  const products=activeProducts.length;
- const published=activeProducts.filter(p=>p.shopVisible&&p?.publicReleasePendingV1803!==true).length;
+ const published=activeProducts.filter(publicationExpectedPublicV1812).length;
  const creator=db.settings?.boxCreator||{};
  const creatorOn=creator.enabled!==false;
 
  const summary=document.getElementById('catalogSummary');
  if(summary)summary.innerHTML=[
-   ['Produtos',products,'Registados'],
-   ['Catálogo Digital',published,'Produtos publicados'],
+   ['Produtos',products,'Ativos'],
+   ['Catálogo Digital',published,'Produtos associados'],
    ['Caixas',arr.length,visible+' visíveis'],
    ['Criador',creatorOn?'Ativo':'Inativo','Cria a tua ArtEssencia']
  ].map(([label,value,note])=>`<div class="card catalog-kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
@@ -19036,6 +19080,8 @@ function renderCloudUICore(state){
 }
 function renderCloudUI(){
  globalThis.checkLocalAccountGateV1?.();
+ globalThis.checkCatalogBulkSessionV1?.();
+ globalThis.checkPublicationSessionV1?.();
  let meta=cloudMeta();
  const state=cloudPresentationV1(meta);
  renderCloudUICore(state);
@@ -22375,22 +22421,126 @@ function renderProductWorkflowV1851(p=null){
  const st=productWorkflowStateV1851(p),defs=[['productStepIdentityV1851',st.identity],['productStepPricingV1851',st.pricing],['productStepProductionV1851',st.production],['productStepPublicV1851',st.public]];
  for(const [id,v] of defs){const el=document.getElementById(id);if(!el)continue;el.className='product-step-state-v1851 '+(v===true?'ok':v===false?'warn':'neutral');el.textContent=v===true?'✓':v===false?'!':'—'}
 }
-function renderProductPublicStatusV1850(p=null){const root=document.getElementById('productPublicStatusV1850');if(!root)return;if(!p){root.innerHTML='<div class="pps-head"><div><strong>Estado público do produto</strong><small>Leitura rápida do último estado guardado. Não altera publicação, preços, stock ou ficha técnica.</small></div><span class="badge">Novo produto</span></div><div class="pps-grid"><div class="pps-item"><span>Estado</span><b>Guarda ou seleciona um produto</b></div></div>';return}const pc=productCompletenessV1762(p),prepared=publicationExpectedPublicV1812(p),visible=publicationCatalogVisibleV1813.has(String(p?._rid||'').trim().toUpperCase())||publicationCatalogVisibleV1813.has(String(p?.code||'').trim().toUpperCase()),chars=productPublicCharacteristicsReadyV1850(p),personal=productPersonalizationReadyV1850(p),eds=productEditionNamesV138(p),item=(label,value,ok)=>'<div class="pps-item '+(ok?'ok':'warn')+'"><span>'+label+'</span><b>'+escapeHtml(value)+'</b></div>';root.innerHTML='<div class="pps-head"><div><strong>Estado público do produto</strong><small>'+escapeHtml(p.name||p.code||'Produto')+' · estado guardado</small></div><span class="badge '+(pc.ready?'ok':'warn')+'">'+(pc.ready?'Preenchimento base completo':'Requer atenção')+'</span></div><div class="pps-grid">'+item('Preparação',prepared?'Preparado':'Não preparado',prepared)+item('Catálogo hoje',publicationRemoteLoadedAtV1812?(visible?'Visível':'Oculto agora'):'Por verificar',publicationRemoteLoadedAtV1812&&visible)+item('Fotografia',pc.photo?'Configurada':'Em falta',pc.photo)+item('PVP',pc.price?'Configurado':'Em falta',pc.price)+item('Ficha Técnica',pc.tech?'Completa':'Incompleta',pc.tech)+item('Características',chars?'Preenchidas':'Opcionais / vazias',chars)+item('Personalização',personal?'Configurada':'Sem opções públicas',personal)+item('Coleções',eds.length?eds.join(', '):'Sem coleção',true)+'</div><div class="pps-foot"><small>Este resumo não grava alterações. A publicação continua a ser controlada pelas funções atuais do produto e pelo Centro de Publicação.</small><div class="btnrow"><button class="btn" type="button" onclick="go(\'publication\')">Centro de Publicação</button><button class="btn" type="button" onclick="go(\'commercialCalendar\')">Calendário Comercial</button></div></div>'}
+function renderProductPublicStatusV1850(p=null){const root=document.getElementById('productPublicStatusV1850');if(!root)return;if(!p){root.innerHTML='<div class="pps-head"><div><strong>Estado público do produto</strong><small>Leitura rápida do último estado guardado. Não altera publicação, preços, stock ou ficha técnica.</small></div><span class="badge">Novo produto</span></div><div class="pps-grid"><div class="pps-item"><span>Estado</span><b>Guarda ou seleciona um produto</b></div></div>';return}const pc=productCompletenessV1762(p),prepared=publicationExpectedPublicV1812(p),checkedAt=catalogCheckedAtV1(),exposure=publicationStateV1(p,publicationKeysV1(db.products||[]),checkedAt).exposure,chars=productPublicCharacteristicsReadyV1850(p),personal=productPersonalizationReadyV1850(p),eds=productEditionNamesV138(p),item=(label,value,ok)=>'<div class="pps-item '+(ok?'ok':'warn')+'"><span>'+label+'</span><b>'+escapeHtml(value)+'</b></div>';root.innerHTML='<div class="pps-head"><div><strong>Estado público do produto</strong><small>'+escapeHtml(p.name||p.code||'Produto')+' · estado guardado</small></div><span class="badge '+(pc.ready?'ok':'warn')+'">'+(pc.ready?'Preenchimento base completo':'Requer atenção')+'</span></div><div class="pps-grid">'+item('Associação',prepared?'Associado':'Não associado',prepared)+'<div data-catalog-check-v1="'+escapeAttr(publicationCodeV1(p))+'" class="pps-item '+(publicationIsVisibleV1(exposure)?'ok':'warn')+'"><span>Catálogo'+(checkedAt?' · '+escapeHtml(checkedAt):'')+'</span><b>'+escapeHtml(exposure)+'</b></div>'+item('Fotografia',pc.photo?'Configurada':'Em falta',pc.photo)+item('PVP',pc.price?'Configurado':'Em falta',pc.price)+item('Ficha Técnica',pc.tech?'Completa':'Incompleta',pc.tech)+item('Características',chars?'Preenchidas':'Opcionais / vazias',chars)+item('Personalização',personal?'Configurada':'Sem opções públicas',personal)+item('Coleções',eds.length?eds.join(', '):'Sem coleção',true)+'</div><div class="pps-foot"><small>Este resumo não grava alterações. A publicação continua a ser controlada pelas funções atuais do produto e pelo Centro de Publicação.</small><div class="btnrow"><button class="btn" type="button" onclick="go(\'publication\')">Centro de Publicação</button><button class="btn" type="button" onclick="go(\'commercialCalendar\')">Calendário Comercial</button></div></div>'}
 
-let publicationRemoteRowsV1812=[],publicationCatalogVisibleV1813=new Set(),publicationRemoteLoadedAtV1812='',publicationRemoteErrorV1812='';
-function publicationExpectedPublicV1812(p){return !!p?.shopVisible&&!productArchivedV1803(p)&&p?.publicReleasePendingV1803!==true}
+let publicationRemoteRowsV1812=[],publicationRemoteLoadedAtV1812='',publicationRemoteErrorV1812='';
+let publicationRequestV1=null,publicationIndexV1=null;
+function publicationExpectedPublicV1812(p){return productUsableV1803(p)&&!!p.shopVisible&&p.publicReleasePendingV1803!==true}
 function publicationIssueV1812(p){
- const pc=productCompletenessV1762(p),price=Number(p?.price)>0,archivedPublic=productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0);
- return archivedPublic||p?.publicReleasePendingV1803===true||(publicationExpectedPublicV1812(p)&&!pc.photo)||!price||!pc.tech;
+ const pc=productCompletenessV1762(p),archivedPublic=productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0);
+ return archivedPublic||p?.publicReleasePendingV1803===true||(publicationExpectedPublicV1812(p)&&!pc.photo)||!pc.price||!pc.tech;
 }
-function publicationRemoteMapV1812(){
- const m=new Map();(publicationRemoteRowsV1812||[]).forEach(r=>{const k=String(r?.code||'').trim().toUpperCase();if(k)m.set(k,r)});return m;
+function publicationSameSessionV1(request){
+ return !!request?.uid&&request.uid===cloudUser?.id&&request.client===cloudClient&&!globalThis.localAccountMismatchV1?.();
 }
-function publicationSyncForV1812(p,map=publicationRemoteMapV1812()){
- const expected=publicationExpectedPublicV1812(p),remote=map.get(String(p?.code||'').trim().toUpperCase()),actual=!!remote?.active&&!!remote?.available;
- if(publicationRemoteErrorV1812)return{key:'unknown',label:'Não verificado'};
- if(!publicationRemoteLoadedAtV1812)return{key:'unknown',label:'A verificar'};
- return expected===actual?{key:'ok',label:'Sincronizado'}:{key:'bad',label:expected?'Em falta no público':'Ativo inesperado'};
+function catalogCheckedAtV1(){
+ return publicationIndexV1&&publicationSameSessionV1(publicationRequestV1)?publicationRemoteLoadedAtV1812:'';
+}
+function clearPublicationCheckV1(){
+ publicationRemoteRowsV1812=[];publicationRemoteLoadedAtV1812='';publicationRemoteErrorV1812='';
+ publicationRequestV1=null;publicationIndexV1=null;
+}
+globalThis.checkPublicationSessionV1=function(){
+ if(publicationRequestV1&&!publicationSameSessionV1(publicationRequestV1)){
+  clearPublicationCheckV1();
+  renderPublicationCenterV1812();
+  refreshCatalogLabelsV1();
+ }
+};
+// A comparação é só de leitura. Nunca juntar linhas ambíguas nem deduzir pares pelo nome.
+function publicationCodeV1(p){return String(p?.code||'').trim().toUpperCase()}
+function publicationIdV1(p){return String(p?._rid||p?.backoffice_product_id||'').trim()}
+function publicationKeysV1(rows){
+ const codes=new Map(),ids=new Map();
+ for(const p of rows){
+  for(const [index,key] of [[codes,publicationCodeV1(p)],[ids,publicationIdV1(p)]]){
+   if(key)index.set(key,index.has(key)?null:p);
+  }
+ }
+ return {codes,ids};
+}
+function publicationMatchV1(p,index){
+ const key=publicationCodeV1(p),id=publicationIdV1(p);
+ const byCode=key?index.codes.get(key):undefined,byId=id?index.ids.get(id):undefined;
+ if(byCode===null||byId===null||(!key&&!id))return null;
+ if(byCode&&id&&publicationIdV1(byCode)&&id!==publicationIdV1(byCode))return null;
+ if(byId&&key&&publicationCodeV1(byId)&&key!==publicationCodeV1(byId))return null;
+ if(byCode&&byId&&byCode!==byId)return null;
+ return byCode||byId;
+}
+// Exposição no Catálogo 2.7.51 à hora da consulta, antes dos filtros do visitante.
+function publicationFeaturedV1(catalog,content){
+ const refs=content?.homepage?.featuredProductIds;
+ const result=new Set();
+ if(!Array.isArray(refs))return result;
+ for(const raw of refs.slice(0,3)){
+  if(typeof raw!=='string'&&typeof raw!=='number')continue;
+  const id=String(raw).trim();if(!id)continue;
+  const p=catalog.products.find(item=>{
+   const slug=String(item.slug||'').trim()||String(item.name||item.code||item.id||'produto').trim()
+    .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+   return slug===id||[item.id,item.code,item.backoffice_product_id,item.product_id].some(value=>String(value||'')===id);
+  });
+  if(p)result.add(p);
+ }
+ return result;
+}
+function publicExposureV1(p,catalog,content,now,featured=publicationFeaturedV1(catalog,content)){
+ const paused=globalThis.ArtEssenciaCatalogNavigationV1?.pausedProduct;
+ if(!paused||p.category_id!=null&&!Array.isArray(catalog.categories))return 'Por verificar';
+ if(p.published===false||p.active===false||p.available===false||paused(p,catalog.categories)||/(^|\s)teste(\s|$)/i.test(String(p.name||'')))return 'Oculto';
+ if(!content)return 'Na lista pública';
+ const mode=String(content.catalog_status?.mode||'open').toLowerCase();
+ if(mode==='closed')return 'Catálogo fechado';
+ const keys=[p.id,p.code,p.backoffice_product_id,p.product_id].filter(Boolean).map(String);
+ const name=x=>String(x?.name||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const matches=ref=>{
+  const id=typeof ref==='string'?ref:ref?.id||ref?.backoffice_product_id||ref?.product_id||ref?.code;
+  return id?keys.includes(String(id)):!!name(ref)&&name(ref)===name(p)&&!catalog.products.some(row=>row!==p&&name(row)===name(p));
+ };
+ const includes=(ed,exclusive=false)=>Array.isArray(ed?.data?.products)&&ed.data.products.some(ref=>(!exclusive||ref?.exclusive===true)&&matches(ref));
+ const enabled=ed=>ed.active!==false&&ed.data?.catalogEnabled!==false;
+ const live=ed=>enabled(ed)&&(!ed.starts_at||+new Date(ed.starts_at)<=now)&&(!ed.ends_at||+new Date(ed.ends_at)>=now);
+ const active=content.campaigns.filter(ed=>live(ed)&&includes(ed));
+ const future=(content.upcoming_campaigns||[]).some(ed=>enabled(ed)&&ed.starts_at&&includes(ed,true)&&Number.isFinite(+new Date(ed.starts_at))&&(+new Date(ed.starts_at)>now||!active.length));
+ const ended=content.campaigns.some(ed=>!live(ed)&&includes(ed,true));
+ const exclusive=active.some(ed=>includes(ed,true));
+ if(future||ended&&(featured.has(p)?!exclusive:!active.length))return 'Fora de edição';
+ if(mode==='updating'&&!active.length)return 'Catálogo em atualização';
+ return exclusive||mode==='updating'?'Visível na edição':'Visível';
+}
+function publicationIsVisibleV1(label){return label==='Visível'||label==='Visível na edição'}
+function publicationStateV1(p,local,checked){
+ const unknown={key:'unknown',label:'Por verificar',exposure:'Por verificar'};
+ if(!checked)return unknown;
+ const remote=publicationMatchV1(p,publicationIndexV1.store),row=publicationMatchV1(p,publicationIndexV1.catalog);
+ if(publicationMatchV1(p,local)===null||remote===null||row===null||
+    (remote&&row&&publicationMatchV1(remote,publicationIndexV1.catalog)!==row)){
+  return {...unknown,key:'bad',label:'Identidade a confirmar'};
+ }
+ const actual=!!remote?.active&&!!remote?.available,expected=publicationExpectedPublicV1812(p);
+ const exposure=row?publicationIndexV1.labels.get(row):'Fora da lista pública';
+ if(expected!==actual)return {key:'bad',label:expected?'Em falta na Cloud':'Ativo inesperado',exposure};
+ if(row&&!actual)return {key:'bad',label:'Na lista sem preparação',exposure};
+ return {key:'ok',label:'Associação coerente',exposure};
+}
+function publicationStatesV1(all,checked=catalogCheckedAtV1()){
+ const local=publicationKeysV1(all);
+ const states=new Map(all.map(p=>[p,publicationStateV1(p,local,checked)]));
+ return {states,local};
+}
+function refreshCatalogLabelsV1(){
+ // Só os indicadores. Uma resposta assíncrona não deve reinicializar o editor aberto.
+ const cells=document.querySelectorAll('[data-catalog-check-v1]');if(!cells.length)return;
+ const checked=catalogCheckedAtV1(),{local,states}=publicationStatesV1(db.products||[],checked);
+ for(const cell of cells){
+  const p=local.codes.get(cell.dataset.catalogCheckV1);
+  const label=states.get(p)?.exposure||'Por verificar';
+  cell.classList.toggle('ok',publicationIsVisibleV1(label));
+  cell.classList.toggle('warn',!publicationIsVisibleV1(label));
+  cell.querySelector('span').textContent='Catálogo'+(checked?' · '+checked:'');
+  cell.querySelector('b').textContent=label;
+ }
 }
 function updatePublicationCollectionFilterV1812(){
  const el=document.getElementById('publicationCollectionV1812');if(!el)return;const prev=el.value||'all';
@@ -22400,21 +22550,42 @@ function updatePublicationCollectionFilterV1812(){
  el.value=[...el.options].some(o=>o.value===prev)?prev:'all';
 }
 async function loadPublicationRemoteV1812(force=false){
- if(publicationRemoteLoadedAtV1812&&!force){renderPublicationCenterV1812();return}
- publicationRemoteErrorV1812='';
+ if(!force&&publicationSameSessionV1(publicationRequestV1)&&(publicationIndexV1||publicationRequestV1.loading)){
+  renderPublicationCenterV1812();return;
+ }
+ clearPublicationCheckV1();
+ const request=publicationRequestV1={uid:cloudUser?.id,client:null,loading:true};
  try{
-  const cl=initCloudClient();if(!cl)throw new Error('Cloud indisponível');
-  const [rowsRes,catalogRes]=await Promise.all([
-   cl.from('store_products').select('backoffice_product_id,code,active,available,image_url,price_online,updated_at'),
-   cl.rpc('store_public_catalog_v1')
+  const cl=request.client=initCloudClient();
+  if(!cl||!publicationSameSessionV1(request))throw Error('Confirma a conta Cloud deste dispositivo.');
+  renderPublicationCenterV1812();refreshCatalogLabelsV1();
+  // Só o botão de verificação lê as edições. Abrir o painel conserva as duas leituras existentes.
+  const [rowsRes,catalogRes,contentRes]=await Promise.all([
+   cl.from('store_products').select('backoffice_product_id,code,active,available',{count:'exact'}),
+   cl.rpc('store_public_catalog_v1'),
+   force?cl.rpc('store_public_content_v3'):null
   ]);
-  if(rowsRes.error)throw rowsRes.error;if(catalogRes.error)throw catalogRes.error;
-  publicationRemoteRowsV1812=Array.isArray(rowsRes.data)?rowsRes.data:[];
-  const vp=Array.isArray(catalogRes.data?.products)?catalogRes.data.products:[];
-  publicationCatalogVisibleV1813=new Set(vp.flatMap(p=>[p?.backoffice_product_id,p?.code].map(x=>String(x||'').trim().toUpperCase())).filter(Boolean));
-  publicationRemoteLoadedAtV1812=new Date().toISOString();
- }catch(e){publicationRemoteErrorV1812=String(e?.message||e||'Erro de sincronização')}
- renderPublicationCenterV1812();
+  if(request!==publicationRequestV1)return;
+  if(!publicationSameSessionV1(request))return globalThis.checkPublicationSessionV1();
+  const rows=rowsRes?.data,catalog=catalogRes?.data,content=contentRes?.data;
+  const validRow=r=>r&&typeof r==='object'&&(publicationCodeV1(r)||publicationIdV1(r));
+  if(rowsRes?.error||catalogRes?.error||contentRes?.error||!Array.isArray(rows)||!rows.every(r=>validRow(r)&&typeof r.active==='boolean'&&typeof r.available==='boolean')||
+    (rowsRes.count!=null&&rowsRes.count!==rows.length)||!Array.isArray(catalog?.products)||!catalog.products.every(validRow)||
+    (force&&(!Array.isArray(content?.campaigns)||content.upcoming_campaigns!=null&&!Array.isArray(content.upcoming_campaigns)))){
+   throw Error('Consulta incompleta');
+  }
+  const now=new Date(),featured=publicationFeaturedV1(catalog,content);
+  const labels=new Map(catalog.products.map(p=>[p,publicExposureV1(p,catalog,content,now.getTime(),featured)]));
+  publicationIndexV1={store:publicationKeysV1(rows),catalog:publicationKeysV1(catalog.products),labels,featured,full:force};
+  publicationRemoteRowsV1812=rows;
+  publicationRemoteLoadedAtV1812=now.toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Lisbon'});
+ }catch(e){
+  if(request!==publicationRequestV1)return;
+  if(request.uid!==cloudUser?.id||request.client!==cloudClient)return globalThis.checkPublicationSessionV1();
+  publicationRemoteErrorV1812='Consulta incompleta. Confirma a ligação e a conta e volta a verificar o estado.';
+ }
+ request.loading=false;
+ renderPublicationCenterV1812();refreshCatalogLabelsV1();
 }
 function publicationOpenProductV1812(code){
  go('products');setTimeout(()=>{editProduct(code);window.scrollTo({top:0,behavior:'smooth'})},120);
@@ -22433,22 +22604,48 @@ function publicationGoPageV1925(page){
 function renderPublicationCenterV1812(){
  const body=document.getElementById('publicationBodyV1812');if(!body)return;
  updatePublicationCollectionFilterV1812();
- const all=Array.isArray(db.products)?db.products:[],active=all.filter(p=>!productArchivedV1803(p)&&p.active!==false),remoteMap=publicationRemoteMapV1812();
- const expected=active.filter(publicationExpectedPublicV1812),publishedNoPhoto=expected.filter(p=>!String(p.shopImageUrl||'').trim()),noPvp=active.filter(p=>!(Number(p.price)>0)),techIncomplete=active.filter(p=>!productTechSheetStateV146(p).ok);
- const inconsistent=all.filter(p=>publicationSyncForV1812(p,remoteMap).key==='bad'),issues=active.filter(publicationIssueV1812);
+ const all=Array.isArray(db.products)?db.products:[],active=all.filter(productUsableV1803);
+ const checked=catalogCheckedAtV1(),{states,local}=publicationStatesV1(all,checked);
+ const expected=active.filter(publicationExpectedPublicV1812),publishedNoPhoto=expected.filter(p=>!productCompletenessV1762(p).photo),noPvp=active.filter(p=>!productHasPvpV1(p)),techIncomplete=active.filter(p=>!productTechSheetStateV146(p).ok);
+ const inconsistent=all.filter(p=>states.get(p).key==='bad');
+ const prepared=checked?publicationRemoteRowsV1812.filter(r=>r.active&&r.available):[];
+ const unmatched=prepared.filter(r=>publicationMatchV1(r,local)===undefined);
+ const onlyPublic=checked?[...publicationIndexV1.labels.keys()].filter(p=>publicationMatchV1(p,local)===undefined&&!prepared.includes(publicationMatchV1(p,publicationIndexV1.store))):[];
+ const extra=[...unmatched,...onlyPublic],totalIssues=inconsistent.length+extra.length;
  const kpis=document.getElementById('publicationKpisV1812');
  if(kpis)kpis.innerHTML=[
   ['Produtos ativos',active.length,'Uso interno'],
-  ['Preparados',expected.length,'Camada pública'],
-  ['Sem fotografia',publishedNoPhoto.length,'Publicados'],
-  ['Sem PVP',noPvp.length,'Venda direta'],
-  ['Ficha incompleta',techIncomplete.length,'Materiais / quantidades'],
-  ['Divergências',inconsistent.length,'Backoffice ↔ público']
+  ['Associados',expected.length,'Entre os ativos'],
+  ['Sem fotografia',publishedNoPhoto.length,'Entre os associados'],
+  ['Sem PVP',noPvp.length,'Ativos · venda direta'],
+  ['Ficha incompleta',techIncomplete.length,'Ativos · materiais e quantidades'],
+  ['Divergências',checked?totalIssues:'—',checked?inconsistent.length+' locais · '+extra.length+' sem par local':'Por verificar']
  ].map(([l,v,n])=>'<div class="card publication-kpi-v1812"><span>'+l+'</span><strong>'+v+'</strong><small>'+n+'</small></div>').join('');
  const syncTitle=document.getElementById('publicationSyncTitleV1812'),syncDetail=document.getElementById('publicationSyncDetailV1812'),syncBadge=document.getElementById('publicationSyncBadgeV1812');
- if(publicationRemoteErrorV1812){if(syncTitle)syncTitle.textContent='⚠ Não foi possível verificar a camada pública';if(syncDetail)syncDetail.textContent=publicationRemoteErrorV1812;if(syncBadge){syncBadge.className='badge warn';syncBadge.textContent='Não verificado'}}
- else if(!publicationRemoteLoadedAtV1812){if(syncTitle)syncTitle.textContent='A verificar sincronização…';if(syncDetail)syncDetail.textContent='Comparação entre o Backoffice e a camada pública.';if(syncBadge){syncBadge.className='badge warn';syncBadge.textContent='A verificar'}}
- else{const remotePublic=(publicationRemoteRowsV1812||[]).filter(r=>r.active&&r.available).length,visibleToday=publicationCatalogVisibleV1813.size?new Set((publicationRemoteRowsV1812||[]).filter(r=>r.active&&r.available&&(publicationCatalogVisibleV1813.has(String(r.backoffice_product_id||'').trim().toUpperCase())||publicationCatalogVisibleV1813.has(String(r.code||'').toUpperCase()))).map(r=>r.code)).size:0,seasonalHidden=Math.max(0,remotePublic-visibleToday);if(syncTitle)syncTitle.textContent=inconsistent.length?'⚠ '+inconsistent.length+' divergência(s) de publicação':'✓ Publicação sincronizada';if(syncDetail)syncDetail.textContent='Backoffice esperado: '+expected.length+' · Preparados: '+remotePublic+' · Visíveis hoje: '+visibleToday+' · Ocultos por regra sazonal: '+seasonalHidden+' · Verificado '+new Date(publicationRemoteLoadedAtV1812).toLocaleString('pt-PT');if(syncBadge){syncBadge.className='badge '+(inconsistent.length?'bad':'ok');syncBadge.textContent=inconsistent.length?'Rever':'Sincronizado'}}
+ const more=document.getElementById('publicationUnmatchedV1');
+ if(more){
+  more.hidden=!extra.length;
+  more.querySelector('small').textContent=extra.map(r=>r.code||r.backoffice_product_id).join(' · ');
+  if(!extra.length)more.open=false;
+ }
+ if(!checked){
+  const pending=publicationRequestV1?.loading&&publicationSameSessionV1(publicationRequestV1);
+  if(syncTitle)syncTitle.textContent=pending?'A verificar…':'Associações por verificar';
+  if(syncDetail)syncDetail.textContent=publicationRemoteErrorV1812||'Comparação entre o dispositivo, a Cloud e o Catálogo.';
+  if(syncBadge){syncBadge.className='badge warn';syncBadge.textContent=pending?'A verificar':'Por verificar'}
+ }else{
+  const verified=prepared.map(r=>{
+   const p=publicationMatchV1(r,local);
+   if(p)return states.get(p).exposure;
+   const item=publicationMatchV1(r,publicationIndexV1.catalog);
+   return p===null||item===null?'Por verificar':item?publicationIndexV1.labels.get(item):'Fora da lista pública';
+  });
+  const uncertain=verified.filter(v=>v==='Por verificar').length;
+  const exposure=publicationIndexV1.full?'Visíveis entre os preparados · '+verified.filter(publicationIsVisibleV1).length+(uncertain?' | Por verificar · '+uncertain:''):'Usa «Verificar estado» para consultar a visibilidade e as edições.';
+  if(syncTitle)syncTitle.textContent=totalIssues?'Rever associações de publicação':'Associações coerentes';
+  if(syncDetail)syncDetail.textContent='Consulta de '+checked+' (Lisboa) | Associados no dispositivo · '+expected.length+' | Preparados na Cloud · '+prepared.length+' | '+exposure;
+  if(syncBadge){syncBadge.className='badge '+(totalIssues?'bad':'ok');syncBadge.textContent=totalIssues?'Rever':'Conferido'}
+ }
  const q=String(document.getElementById('publicationSearchV1812')?.value||'').trim().toLocaleLowerCase('pt-PT'),filter=document.getElementById('publicationFilterV1812')?.value||'all',collection=document.getElementById('publicationCollectionV1812')?.value||'all';
  document.querySelectorAll('#publication .publication-filter-shortcut-v1926').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.filter===filter)));
  const rows=all.filter(p=>{
@@ -22457,10 +22654,24 @@ function renderPublicationCenterV1812(){
   const mq=!q||text.includes(q),mc=collection==='all'||(collection==='none'&&!ed.length)||ed.includes(collection);
   const archived=productArchivedV1803(p);
   const archivedView=filter==='archived'||filter==='archived-public';
-  if(archived!==archivedView)return false;
-  const mf=filter==='all'||(filter==='published'&&pub)||(filter==='hidden'&&!pub)||(filter==='issues'&&publicationIssueV1812(p))||(filter==='photo'&&pub&&!pc.photo)||(filter==='price'&&!(Number(p.price)>0))||(filter==='tech'&&!pc.tech)||(filter==='pending'&&p?.publicReleasePendingV1803===true)||(filter==='archived'&&archived)||(filter==='archived-public'&&archPub);
+  if(filter==='divergent')return states.get(p).key==='bad'&&mq&&mc;
+  if(filter==='visible')return publicationIsVisibleV1(states.get(p).exposure)&&mq&&mc;
+  if(filter==='concealed')return states.get(p).exposure==='Oculto'&&mq&&mc;
+  if(filter==='absent')return states.get(p).exposure==='Fora da lista pública'&&mq&&mc;
+  if(filter==='outside')return states.get(p).exposure==='Fora de edição'&&mq&&mc;
+  if(filter==='inactive')return !archived&&p.active===false&&mq&&mc;
+  if(archived!==archivedView||(!archivedView&&!productUsableV1803(p)))return false;
+  const mf=filter==='all'||(filter==='published'&&pub)||(filter==='hidden'&&!pub)||(filter==='issues'&&publicationIssueV1812(p))||(filter==='photo'&&pub&&!pc.photo)||(filter==='price'&&!pc.price)||(filter==='tech'&&!pc.tech)||(filter==='pending'&&p?.publicReleasePendingV1803===true)||(filter==='archived'&&archived)||(filter==='archived-public'&&archPub);
   return mq&&mc&&mf;
  });
+ if(filter==='issues'){
+  const rank=p=>{
+   if(publicationIsVisibleV1(states.get(p).exposure))return 0;
+   const priority=checked&&publicationIndexV1.featured.has(publicationMatchV1(p,publicationIndexV1.catalog));
+   return priority||productCompletenessV1762(p).review?1:2;
+  };
+  rows.sort((a,b)=>rank(a)-rank(b));
+ }
  const heading=document.querySelector('#publicationResultsHeadingV1925 .section-title');
  if(heading)heading.textContent=filter==='archived'?'Produtos arquivados':filter==='archived-public'?'Arquivados com publicação inconsistente':'Produtos e publicação';
  const count=document.getElementById('publicationCountV1812');
@@ -22474,29 +22685,33 @@ function renderPublicationCenterV1812(){
    '<button class="btn" type="button" onclick="publicationGoPageV1925('+(publicationPageV1925-1)+')" '+(publicationPageV1925<=1?'disabled':'')+'>Anterior</button>'+
    '<span>Página '+publicationPageV1925+' de '+pages+'</span>'+
    '<button class="btn" type="button" onclick="publicationGoPageV1925('+(publicationPageV1925+1)+')" '+(publicationPageV1925>=pages?'disabled':'')+'>Seguinte</button>':'';
- const hasRemote=!!publicationRemoteLoadedAtV1812&&!publicationRemoteErrorV1812;
+ const hasRemote=!!checked;
+ if((['divergent','absent'].includes(filter)&&!checked)||(['visible','outside','concealed'].includes(filter)&&(!checked||!publicationIndexV1.full))){
+  if(count)count.textContent='Por verificar';
+  body.innerHTML='<div class="publication-empty-v1925 empty">Usa «Verificar estado» para consultar este filtro.</div>';
+  return;
+ }
  body.innerHTML=subset.length?subset.map(p=>{
-  const pc=productCompletenessV1762(p),pub=publicationExpectedPublicV1812(p),sync=publicationSyncForV1812(p,remoteMap),eds=productEditionNamesV138(p);
+  const pc=productCompletenessV1762(p),pub=publicationExpectedPublicV1812(p),sync=states.get(p),eds=productEditionNamesV138(p);
   const archived=productArchivedV1803(p),tech=productTechSheetStateV146(p);
-  const visible=hasRemote&&(publicationCatalogVisibleV1813.has(String(p._rid||'').trim().toUpperCase())||publicationCatalogVisibleV1813.has(String(p.code||'').toUpperCase()));
-  const visibleLabel=hasRemote?(visible?'Visível':'Oculto agora'):'Por verificar';
-  const price=Number(p.price)>0?euro(p.price):'Sem PVP';
+  const visibleLabel=sync.exposure,visible=publicationIsVisibleV1(visibleLabel);
+  const price=pc.price?euro(p.price):'Sem PVP';
   const needsAttention=publicationIssueV1812(p);
   const encoded=productArgV147(p.code).replace(/'/g,'%27');
   return '<article role="listitem" class="publication-item-v1925 '+(archived?'publication-muted-v1812 ':'')+(needsAttention?'needs-attention':'')+'">'+
    '<div class="publication-item-head-v1925"><div class="publication-product-v1812"><b>'+escapeHtml(p.name||'Sem nome')+'</b><div class="publication-identity-meta-v1926"><small class="publication-code-v1926">'+escapeHtml(p.code||'—')+'</small><small class="publication-category-v1926">'+escapeHtml(p.category||'—')+'</small></div></div>'+
-   '<div class="publication-item-statuses-v1925"><span class="badge '+(pub?'ok':'warn')+'">'+(pub?'Publicado':'Oculto')+'</span>'+
+   '<div class="publication-item-statuses-v1925"><span class="badge '+(pub?'ok':'warn')+'">'+(pub?'Associado':'Não associado')+'</span>'+
    '<span class="badge '+(sync.key==='ok'?'ok':sync.key==='bad'?'bad':'warn')+'">'+escapeHtml(sync.label)+'</span></div></div>'+
    '<div class="publication-item-quick-v1925">'+
-   '<div><small>Catálogo hoje</small><strong class="'+(hasRemote&&!visible?'attention':'')+'">'+visibleLabel+'</strong></div>'+
+   '<div><small>Última consulta do Catálogo</small><strong class="'+(hasRemote&&!visible?'attention':'')+'">'+visibleLabel+'</strong></div>'+
    '<div><small>Ficha técnica</small><strong class="'+(tech.ok?'':'attention')+'">'+escapeHtml(tech.label)+'</strong></div>'+
    '<div><small>PVP</small><strong class="'+(Number(p.price)>0?'':'attention')+'">'+escapeHtml(price)+'</strong></div></div>'+
    '<details class="publication-item-more-v1925"><summary>Mais informações</summary>'+
    '<div class="publication-item-detail-v1925">'+
-   '<div><small>Estado interno</small><span class="badge '+(archived?'warn':'ok')+'">'+(archived?'Arquivado':'Ativo')+'</span></div>'+
+   '<div><small>Estado interno</small><span class="badge '+(archived?'warn':'ok')+'">'+(archived?'Arquivado':p.active===false?'Inativo':'Ativo')+'</span></div>'+
    '<div><small>Fotografia</small><span class="badge '+(pc.photo?'ok':'warn')+'">'+(pc.photo?'Disponível':'Sem fotografia')+'</span></div>'+
-   '<div><small>Preparação</small><span class="badge '+(pub?'ok':'warn')+'">'+(pub?'Publicado':'Oculto')+'</span>'+(p?.publicReleasePendingV1803===true?' <small>Publicação pendente</small>':'')+'</div>'+
-   '<div><small>Disponibilidade</small>'+((pub&&hasRemote&&!visible)?'Sujeito a regras sazonais':'Consultar o Catálogo')+'</div>'+
+   '<div><small>Preparação</small><span class="badge '+(pub?'ok':'warn')+'">'+(pub?'Associado':'Não associado')+'</span>'+(p?.publicReleasePendingV1803===true?' <small>Publicação pendente</small>':'')+'</div>'+
+   '<div><small>Verificação do Catálogo</small>'+(hasRemote?escapeHtml(catalogCheckedAtV1()):'Consultar o Catálogo')+'</div>'+
    '<div class="wide"><small>Coleções</small><div class="publication-editions-v1925">'+(eds.length?eds.map(x=>'<span class="badge">'+escapeHtml(x)+'</span>').join(''):'<span class="muted">Sem coleções</span>')+'</div></div>'+
    '</div></details>'+
    '<div class="publication-actions-v1812"><button class="btn primary" type="button" onclick="publicationOpenProductV1812(decodeURIComponent(\''+encoded+'\'))">Editar</button>'+
