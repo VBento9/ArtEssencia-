@@ -14,14 +14,14 @@ function extract(name){
 (async()=>{
  const browser=await chromium.launch();
  try{
-  for(const mode of ['standard','promo','quote','invalid','insufficient','reference','badMode','differentMode','review','joint','individual','bagMismatch']){
+  for(const mode of ['ready','readyLost','standard','promo','quote','invalid','insufficient','reference','badMode','differentMode','review','joint','individual','bagMismatch']){
    const page=await browser.newPage({viewport:{width:mode==='standard'?800:360,height:825}});
    const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(4000);
    await page.route('**/*',r=>r.abort());
    await page.setContent('<section id="orders" class="active"></section><section id="quotes"><div id="catalogDirectInboxV1"></div><p id="catalogDirectInboxStateV1"></p><span id="catalogDirectInboxCountV1"></span><button id="catalogDirectInboxRefreshV1">Atualizar</button></section>');
    await page.addStyleTag({content:read('backoffice-visual.css')});
    await page.evaluate(mode=>{
-    const standard=mode==='standard'||mode==='review',promo=mode==='promo',quote=mode==='quote';
+    const standard=mode==='standard'||mode==='review'||mode.startsWith('ready'),promo=mode==='promo',quote=mode==='quote';
     const extra={revision:1,standard:{name:'Embalagem habitual',description:''},
       items:standard?[]:[{id:'a',name:'Saco <kraft>',qty:2,price_cents:50,cost_cents:15,stock_ref:'Saco'},
         {id:'b',name:'Saco especial',qty:1,price_cents:150,cost_cents:51,stock_ref:'Saco'}],
@@ -36,6 +36,8 @@ function extract(name){
     if(mode==='badMode')extra.items[0].replaces_box='false';
     const row={request_id:'ENS-1',user_id:'owner',customer_name:'Cliente fictício',phone:'',status:'new',event_date:'2099-12-10',products:['TEST – Vela'],
      personalization:{intent:'order',catalogExtrasV1:extra,requested_order:{version:2,items:[{version:1,product_ref:'TEST',quantity:2,price_mode:quote?'quote':'fixed',unit_price:quote?null:12.50}]}}};
+    if(mode.startsWith('ready'))Object.assign(row.personalization.requested_order.items[0],
+     {fulfillment:'ready',colors:[],fragrance:'Lavanda',fragrance_id:'lav'});
     if(promo)row.personalization.catalogPromotion={code:'TEST',state:'reserved',subtotal:25,discount:5,total:20};
     window.cloudUser={id:'owner'};window.calls=[];
     window.cloudClient={auth:{getUser:async()=>({data:{user:cloudUser}})},
@@ -43,6 +45,7 @@ function extract(name){
      rpc:async(name,args)=>{
       if(name==='artessencia_catalog_communication_history_v3')return {data:[]};
       window.calls.push({name,args});
+      if(mode==='readyLost')return {error:{message:'READY_STOCK_UNAVAILABLE'}};
       if(mode==='insufficient')return {error:{code:'P0001',message:'EXTRAS_STOCK_INSUFFICIENT'}};
       if(mode==='reference')return {error:{code:'P0001',message:'EXTRAS_STOCK_REFERENCE'}};
       const actual=structuredClone(extra);
@@ -52,6 +55,10 @@ function extract(name){
         discountTotal:promo?5:0,campaignPromo:promo?{code:'TEST'}:null,total:mode==='invalid'?25:25-(promo?5:0)+extra.total_cents/100}}};
      }};
     window.db={products:[{code:'TEST',name:'Vela'}],orders:[],settings:{},stock:[{name:'Saco',qty:12,unit:'un'}]};
+    if(mode.startsWith('ready')){
+     db.productRecipes={TEST:[{item:'Fragrância',qty:5,unit:'ml'}]};
+     db.settings.manualFragranceLibraryV1=[{id:'lav',name:'Lavanda',movements:[]}];
+    }
     if(mode==='reference')db.stock.push({name:'Saco',qty:2,unit:'cm'});
     // O pedido com promoção deve poder ser confirmado pela Cloud mesmo com saldo local desatualizado.
     window.catalogReservedBagsV1=()=>({Saco:promo||mode==='insufficient'?11:2});
@@ -72,7 +79,7 @@ function extract(name){
     assert.deepEqual(errors,[]);await page.close();console.log('OK',mode);continue;
    }
    await card.getByText('Embalagens e extras',{exact:true}).waitFor();
-   const standard=mode==='standard'||mode==='review',amount=standard?'25.00':mode==='promo'?'22.50':'27.50';
+   const standard=mode==='standard'||mode==='review'||mode.startsWith('ready'),amount=standard?'25.00':mode==='promo'?'22.50':'27.50';
    assert.ok((await card.innerText()).includes(standard?'Embalagem habitual':'2 × Saco <kraft>'));
    assert.ok((await card.innerText()).includes(mode==='quote'?'A confirmar':standard?'Incluída':amount+' €'));
    await page.locator('#catalogNewOrderNoticeV1').getByRole('button',{name:'Rever encomenda',exact:true}).click();
@@ -99,8 +106,9 @@ function extract(name){
    await dialog.getByLabel('Meio de pagamento acordado').selectOption('MB Way');
    await dialog.getByRole('checkbox').check();
    await dialog.getByRole('button',{name:'Confirmar encomenda',exact:true}).click();
-   const rejected=['invalid','differentMode','bagMismatch','reference','insufficient'].includes(mode);
-   if(mode==='insufficient')await dialog.getByText(/Stock insuficiente para reservar.*continua pendente/).waitFor();
+   const rejected=['readyLost','invalid','differentMode','bagMismatch','reference','insufficient'].includes(mode);
+   if(mode==='readyLost')await dialog.getByText(/peça pronta.*continua pendente/).waitFor();
+   else if(mode==='insufficient')await dialog.getByText(/Stock insuficiente para reservar.*continua pendente/).waitFor();
    else if(mode==='reference')await dialog.getByText(/ligação de uma embalagem ou extra ao stock é inválida.*continua pendente/).waitFor();
    else if(rejected)await dialog.getByText(/Embalagens ou total da encomenda por verificar/).waitFor();
    else await dialog.waitFor({state:'detached'});
@@ -111,6 +119,13 @@ function extract(name){
    const info=await page.evaluate(()=>({calls,stock:db.stock[0].qty,count:db.orders.length}));
    assert.equal(info.calls.length,1);assert.equal(info.calls[0].name,'artessencia_confirm_catalog_extras_v1');
    assert.equal(info.calls[0].args.p_order.items.length,1);assert.equal(info.calls[0].args.p_order.catalogExtrasV1,undefined);
+   if(mode.startsWith('ready')){
+    assert.match(detail,/Peça pronta/);
+    const line=info.calls[0].args.p_order.items[0];
+    assert.equal(line.fulfillment,'ready');
+    assert.equal(line.fragranceLibraryPolicyV1,'already_accounted');
+    assert.deepEqual(line.fragranceSelectionV1,[{id:'lav',name:'Lavanda',qty:2}]);
+   }
    assert.equal(info.stock,12);assert.equal(info.count,rejected?0:1);
    if(!rejected){
     const pdf=read('order-detail-compact-ui.js');
@@ -123,7 +138,7 @@ function extract(name){
     });
     assert.equal(result.header,'%PDF-1.4');assert.ok(result.drawn.includes(amount+' €'));
     assert.ok(result.drawn.includes(standard?'Embalagem habitual':'Extra · Saco <kraft>'));
-    assert.equal(result.locked,['joint','individual','promo'].includes(mode));
+    assert.equal(result.locked,['joint','individual','promo','ready'].includes(mode));
     if(mode==='review')assert.match(result.drawn.join(' '),/Sem cobrança de saco/);
     if(mode==='individual')assert.match(result.drawn.join(' '),/Sacos individuais · Kraft natural.*Tamanho S/);
     if(mode==='joint')assert.match(result.drawn.join(' '),/Saco conjunto · Kraft natural.*Tamanho M/);

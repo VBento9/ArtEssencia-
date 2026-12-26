@@ -18,6 +18,15 @@
    else balances.sold+=l.qty;
   }
   for(const x of result.values())x.available=x.made+(x.adjusted||0)-x.sold-(x.damagedReturns||0);
+  for(const o of orders||[]){
+   if(['Cancelado','Cancelada','Entregue'].includes(o.status))continue;
+   for(const i of o.items||[]){
+    if(i.fulfillment!=='ready'||!i.readyStockTracked||!Number.isSafeInteger(i.qty)||i.qty<=0)continue;
+    const x=result.get(i.code);if(!x)continue;
+    if(x.physical==null)x.physical=x.available;
+    x.reserved=(x.reserved||0)+i.qty;x.available=x.physical-x.reserved;
+   }
+  }
   return result;
  }
  // FIFO is a valuation view only. Unknown legacy costs are never inferred from today's recipe.
@@ -62,7 +71,7 @@
    for(const lot of lots){const take=Math.min(lot.qty,left);lot.qty-=take;left-=take;if(!left)break;}
    if(left)uncertain=true;
   }
-  const remaining=lots.filter(l=>l.qty>0),balance=inventory(runs,orders).get(code)?.available||0;
+  const remaining=lots.filter(l=>l.qty>0),stock=inventory(runs,orders).get(code),balance=stock?.physical??stock?.available??0;
   const units=remaining.reduce((s,l)=>s+l.qty,0);
   if(units!==balance)uncertain=true;
   const unknown=remaining.reduce((s,l)=>s+(knownCost(l.unitCost)?0:l.qty),0);
@@ -85,9 +94,12 @@
   if(left||unknown)return {cost:null,readyCostStatusV20261202:'unknown',readyCostLotsV20261202:allocations,...(!left&&knownQty?{partialFifo:{qty:knownQty,materials,labor,fixed,other}}:{})};
   return {cost:total/qty,readyCostStatusV20261202:'fifo_estimated',readyCostLotsV20261202:allocations,costBreakdownSnapshotV1769:{version:1,materials:materials/qty,labor:labor/qty,fixed:fixed/qty,other:other/qty,total:total/qty,source:'ready_stock_fifo',estimated:true}};
  }
+ function fragranceMaterial(item){
+  return /^fragrancias?(?: |$)/.test(String(item||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' '));
+ }
  function plan(product,qty,mode,recipes,stock,committed={}){
-  if(!product?.code||!Number.isSafeInteger(qty)||qty<1||qty>100000||!['consume','already','loss','damage','correct_down','correct_up'].includes(mode))throw Error('Selecione um produto, quantidade e modo válidos.');
-  if(mode!=='consume')return {};
+  if(!product?.code||!Number.isSafeInteger(qty)||qty<1||qty>100000||!['consume','partial','already','loss','damage','correct_down','correct_up'].includes(mode))throw Error('Selecione um produto, quantidade e modo válidos.');
+  if(!['consume','partial'].includes(mode))return {};
   if(product.manufactured===false)throw Error('Este produto não está definido como fabricado.');
   const recipe=recipes[product.code];
   if(!Array.isArray(recipe)||!recipe.length)throw Error('Falta a ficha técnica de materiais.');
@@ -97,11 +109,40 @@
    if(!r.item||!Number.isFinite(n)||n<=0)throw Error('Ficha técnica inválida.');
    needs[r.item]=(needs[r.item]||0)+n*qty;
   }
+  if(mode==='partial'){
+   const aroma=Object.keys(needs).filter(fragranceMaterial);
+   if(!aroma.length)throw Error('A ficha não inclui fragrância.');
+   for(const name of aroma)delete needs[name];
+   if(!Object.keys(needs).length)throw Error('Não há outros materiais para descontar.');
+  }
   for(const [name,need] of Object.entries(needs)){
    const rows=stock.filter(s=>s.name===name),have=rows.length===1?Number(rows[0].qty):NaN;
    if(!Number.isFinite(have)||have-(Number(committed[name])||0)+1e-8<need)throw Error('Stock insuficiente ou comprometido: '+name);
   }
   return needs;
+ }
+ // O custo inclui toda a ficha. Só o movimento físico exclui a fragrância.
+ function partialDetails(product,n,recipes,stock,committed,breakdown){
+  const needs=plan(product,n,'partial',recipes,stock,committed);
+  const full=Object.create(null),costs=Object.create(null);
+  for(const r of recipes[product.code]){
+   const rows=stock.filter(s=>s.name===r.item);
+   if(rows.length!==1||!knownCost(rows[0].unitCost))throw Error('Confirma o custo unitário de '+r.item+'.');
+   if(fragranceMaterial(r.item)&&rows[0].unit!=='ml')throw Error('Confirma a unidade de fragrância em ml.');
+   costs[r.item]=rows[0].unitCost;
+   full[r.item]=(full[r.item]||0)+Number(r.qty)*n;
+  }
+  const snapshot=productionCostSnapshot('consume',n,full,costs,breakdown);
+  if(!snapshot)throw Error('Confirma os custos da ficha antes de continuar.');
+  return {needs,full,costs,snapshot};
+ }
+ function canRegularize(run,code,moves){
+  return !!code&&run.kind==='ready_stock'&&run.mode==='already'&&!!run.id&&
+   run.products?.length===1&&run.products[0].code===code&&Number.isSafeInteger(run.products[0].qty)&&run.products[0].qty>0&&
+   run.fragranceLibraryPolicyV1==='already_accounted'&&Array.isArray(run.fragranceSelectionV1)&&run.fragranceSelectionV1.length>0&&
+   run.materials&&Object.keys(run.materials).length===0&&!run.materialRegularizationV1&&
+   !run.voidedAt&&!run.deletedAt&&!run.archivedAt&&!run.archived&&
+   !(moves||[]).some(m=>m.productionRunId===run.id);
  }
  // A location is a distribution of available pieces. It is never a sale or a stock movement.
  function shopRows(db,shops,id){
@@ -285,7 +326,14 @@
   out+='xref\n0 '+objects.length+'\n'+xref+'trailer\n<< /Size '+objects.length+' /Root 1 0 R >>\nstartxref\n'+out.length+'\n%%EOF';
   return new Blob([out],{type:'application/pdf'});
  }
- if(typeof module!=='undefined'&&module.exports){module.exports={shopRows,editShop,transferStock,saleLocations,stockReport,inventoryPDF,inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost};return}
+ if(typeof module!=='undefined'&&module.exports){module.exports={shopRows,editShop,transferStock,saleLocations,stockReport,inventoryPDF,inventory,plan,productionCostSnapshot,fifoValuation,allocateSaleCost,partialDetails,canRegularize};return}
+ if(typeof productionPendingRpcV20261202==='function'){
+  const previousRpc=productionPendingRpcV20261202;
+  productionPendingRpcV20261202=function(pending){
+   if(pending?.kind==='ready_stock'&&pending.rpcVersion===3&&pending.args?.p_run?.partialMaterialsV1==='fragrance')return 'artessencia_register_ready_partial_v1';
+   return previousRpc.apply(this,arguments);
+  };
+ }
  window.readySaleLocationsV1=lines=>saleLocations(db,db.settings?.readyShopsV1,lines);
  window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);
  window.readyStockValuationV20261202=code=>fifoValuation(db.productionRuns,db.orders,code);
@@ -567,6 +615,12 @@
   dialog=document.createElement('dialog');dialog.id='readyStockDialog';dialog.className='ae-edit-dialog';
   dialog.innerHTML='<header><div><small>PRODUÇÃO PARA STOCK</small><h2>Produtos acabados</h2></div><button type="button" class="btn" id="readyClose">Fechar</button></header><div class="ready-body"><nav><button type="button" id="readyRegisterTab" class="btn">Registar movimento</button> <button type="button" id="readyInventoryTab" class="btn">Inventário e histórico</button></nav><section id="readyForm"><p>Regista a produção ou um ajuste à contagem física.</p><label>Pesquisar produto<input id="readySearch" placeholder="Nome ou código"></label><label>Produto<select id="readyProduct"></select></label><label>Data do movimento<input type="date" id="readyDate" required></label><label>Unidades<input id="readyQty" type="number" min="1" step="1" value="1"></label><label>Movimento<select id="readyMode"><option value="consume">Descontar pela ficha técnica</option><option value="already">Materiais já contabilizados</option><option value="damage">Peças danificadas</option><option value="loss">Perda</option><option value="correct_down">Correção de contagem (retirar)</option><option value="correct_up">Correção de contagem (adicionar)</option></select></label><label id="readyReasonLabel" hidden>Motivo do ajuste<input id="readyReason" maxlength="250"></label><div id="readyPreview" role="status"></div><label class="ready-confirm"><input id="readyConfirm" type="checkbox"> Confirmo a quantidade física e o estado dos materiais.</label><button id="readySubmit" type="button" class="btn primary">Confirmar registo</button></section><section id="readyInventory"><h3>Produtos acabados</h3><label>Pesquisar no inventário<input id="readyFilter" placeholder="Nome, referência ou categoria"></label><label>Disponibilidade<select id="readyAvailability"><option value="">Todas</option><option value="yes">Disponíveis</option><option value="no">Esgotados</option></select></label><div id="readyList"></div></section></div>';
   document.body.append(dialog);mountShops();mountSync();el('readyRegisterTab').onclick=()=>showArea(false);el('readyInventoryTab').onclick=()=>showArea(true);el('readyClose').onclick=()=>{if(!busy)dialog.close()};
+  el('readyMode').add(new Option('Fragrância já descontada · descontar restantes materiais','partial'),1);
+  const lot=document.createElement('label');
+  lot.id='readyPartialLabel';lot.hidden=true;lot.textContent='Lote a regularizar';
+  const select=document.createElement('select');select.id='readyPartialLot';lot.append(select);
+  el('readyReasonLabel').before(lot);
+  select.onchange=()=>{el('readyConfirm').checked=false;fragranceDraft=null;preview()};
   dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()});
   el('readyFilter').oninput=renderList;el('readyAvailability').onchange=renderList;el('readySearch').oninput=renderOptions;for(const id of ['readyProduct','readyQty','readyMode','readyDate','readyReason'])el(id).onchange=()=>{el('readyConfirm').checked=false;preview()};
   el('readyQty').oninput=el('readyReason').oninput=()=>{el('readyConfirm').checked=false;preview()};el('readyConfirm').onchange=preview;el('readySubmit').onclick=submit;
@@ -587,15 +641,40 @@
   el('readyConfirm').checked=false;preview();
  }
  function validateMovement(){
-  const adjustment=!['already','consume'].includes(mode());
+  const adjustment=!['already','consume','partial'].includes(mode());
   el('readyReasonLabel').hidden=!adjustment;
   const day=el('readyDate').value;
   if(!day||day>todayISO())throw Error('Seleciona a data do movimento, até hoje.');
   if(adjustment&&!el('readyReason').value.trim())throw Error('Indica o motivo do ajuste.');
   if(adjustment&&mode()!=='correct_up'&&(window.readyStockInventory().get(selected()?.code)?.available||0)<qty())throw Error('Não existem unidades suficientes para retirar.');
  }
+ function partialLot(){
+  const picker=el('readyPartialLot'),label=el('readyPartialLabel'),code=selected()?.code;
+  const partial=mode()==='partial';
+  label.hidden=!partial;
+  const runs=partial?(db.productionRuns||[]).filter(r=>canRegularize(r,code,db.stockMoves)):[];
+  const ids=JSON.stringify(runs.map(r=>r.id));
+  const changed=partial&&picker.dataset.code===code&&picker.value&&picker.dataset.ids!==ids;
+  if(picker.dataset.code!==code||!partial||picker.dataset.ids!==ids){
+   picker.dataset.code=code||'';picker.dataset.ids=ids;
+   picker.replaceChildren(new Option('Selecionar lote ou nova entrada',''),new Option('Nova entrada · peças ainda não registadas','new'));
+   for(const r of runs)picker.add(new Option(r.date+' · '+r.products[0].qty+' un. · '+r.fragranceSelectionV1.map(a=>a.name).join(', ')+' · '+r.id,r.id));
+   if(changed)el('readyConfirm').checked=false;
+   else if(!runs.length)picker.value='new';
+  }
+  const prior=runs.find(r=>r.id===picker.value);
+  if(!prior&&el('readyQty').disabled){el('readyQty').value='1';el('readyDate').value=todayISO()}
+  el('readyQty').disabled=el('readyDate').disabled=!!prior;
+  if(prior){el('readyQty').value=String(prior.products[0].qty);el('readyDate').value=prior.date}
+  if(changed)throw Error('A lista de lotes mudou. Revê o movimento e seleciona novamente.');
+  if(partial&&code&&!picker.value)throw Error('Indica se as unidades já estão no inventário.');
+  return prior;
+ }
+ function partialSnapshot(p){
+  return partialDetails(p,qty(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]),productCostBreakdownV110(p));
+ }
  function fragranceForMovement(p,n,m){
-  if(!['consume','already'].includes(m)||!p)return null;
+  if(!['consume','already','partial'].includes(m)||!p)return null;
   const ledger=window.FragranceLedger,recipe=ledger.recipeFragrance(db.productRecipes?.[p.code]||[],db.stock||[]);
   if(!recipe)return null;
   if(!fragranceDraft||fragranceDraft.code!==p.code)fragranceDraft={code:p.code,qty:n};
@@ -605,7 +684,33 @@
  function preview(){
   const host=el('readyPreview');host.replaceChildren();let ok=false;
   if(unconfirmed()){el('readySubmit').disabled=true;return}
-  try{validateMovement();const p=selected(),needs=plan(p,qty(),mode(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));const text=document.createElement('p');text.textContent=mode()!=='consume'||!Object.keys(needs).length?'Sem desconto de materiais. Só muda a quantidade de produtos acabados.':'Materiais a descontar ao confirmar · '+Object.entries(needs).map(([name,n])=>name+' · '+displayQuantityV1(n,stockByName(name)?.unit)).join(' | ');host.append(text);const fragrance=fragranceForMovement(p,qty(),mode());if(fragrance){fragrance.ledger.mountSelection(host,fragranceDraft,fragrance.recipe,fragrance.rows,{disabled:busy,onChange:()=>{el('readyConfirm').checked=false;el('readySubmit').disabled=true}});try{fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows);ok=true}catch(e){ok=false}}else ok=true}catch(e){host.textContent=e.message}
+  try{
+   const prior=partialLot();validateMovement();
+   const p=selected(),partial=mode()==='partial'?partialSnapshot(p):null;
+   const needs=partial?.needs||plan(p,qty(),mode(),db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));
+   const text=document.createElement('p');
+   text.textContent=!Object.keys(needs).length?'Sem desconto de materiais. Só muda a quantidade de produtos acabados.':'Materiais a descontar ao confirmar · '+Object.entries(needs).map(([name,n])=>name+' · '+displayQuantityV1(n,stockByName(name)?.unit)).join(' | ');
+   host.append(text);
+   if(partial){
+    const note=document.createElement('p');
+    note.textContent='A fragrância mantém o saldo no stock e na biblioteca. '+(prior?
+     'O lote já existe. Não serão adicionadas peças nem recalculados custos anteriores. Confirma que a ficha abaixo corresponde ao lote e que os restantes materiais estão por descontar.':
+     'Serão adicionadas '+qty()+' un. ao inventário. Custo unitário estimado com fragrância · '+euro(partial.snapshot.unitCost)+'.');
+    host.append(note);
+    const list=document.createElement('small');
+    list.textContent=Object.entries(partial.full).map(([name,n])=>name+' · '+displayQuantityV1(n,stockByName(name)?.unit)+' · '+euro(n*partial.costs[name])+(fragranceMaterial(name)?' (já descontada)':'')).join(' | ');
+    host.append(list);
+   }
+   const fragrance=fragranceForMovement(p,qty(),mode());
+   if(prior){
+    const selection=fragrance?.ledger.captureSelection(fragrance.rows,prior.fragranceSelectionV1,qty(),fragrance.recipe);
+    if(!fragrance||!fragrance.ledger.sameFragranceSelection(selection,prior.fragranceSelectionV1))throw Error('A seleção ou a dose da fragrância já não corresponde à ficha original.');
+    ok=true;
+   }else if(fragrance){
+    fragrance.ledger.mountSelection(host,fragranceDraft,fragrance.recipe,fragrance.rows,{disabled:busy,onChange:()=>{el('readyConfirm').checked=false;el('readySubmit').disabled=true}});
+    try{fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows);ok=true}catch(e){ok=false}
+   }else ok=!partial;
+  }catch(e){host.textContent=e.message}
   if(selected()&&Number.isSafeInteger(qty())&&qty()>0){
    const summary=document.createElement('strong');summary.textContent=selected().name+' · '+qty()+' un. · '+el('readyMode').selectedOptions[0].text;
    host.prepend(summary,document.createElement('br'));
@@ -621,7 +726,11 @@
    if(el('readyAvailability').value==='yes'&&x.available<=0||el('readyAvailability').value==='no'&&x.available>0)continue;
    const details=document.createElement('details'),summary=document.createElement('summary');
    const runs=(db.productionRuns||[]).filter(r=>r.kind==='ready_stock'&&r.products.some(i=>i.code===code));
-   const events=runs.map(r=>({date:r.date,text:({consume:'Produção',already:'Produção (materiais contabilizados)',damage:'Danos',loss:'Perda',correct_down:'Correção (retirar)',correct_up:'Correção (adicionar)'})[r.mode]+' · '+r.products[0].qty+' un.'+(r.reason?' · '+r.reason:'')}));
+   const events=runs.map(r=>({date:r.date,text:(r.partialMaterialsV1==='fragrance'?'Produção (fragrância já descontada)':({consume:'Produção',already:'Produção (materiais contabilizados)',damage:'Danos',loss:'Perda',correct_down:'Correção (retirar)',correct_up:'Correção (adicionar)'})[r.mode])+' · '+r.products[0].qty+' un.'+(r.reason?' · '+r.reason:'')}));
+   for(const r of runs)if(r.materialRegularizationV1){
+    const rec=r.materialRegularizationV1;
+    events.push({date:rec.date,text:'Materiais regularizados sem repetir a fragrância · '+Object.keys(rec.materials).join(', ')});
+   }
    for(const o of db.orders||[]){
     if(o.source!=='direct_sale')continue;
     const item=o.items?.find(i=>i.code===code&&i.readyStockTracked);
@@ -633,7 +742,7 @@
    const img=visualProductImageV192(p);
    if(img){const photo=new Image();photo.src=img;photo.alt='';photo.loading='lazy';summary.append(photo)}
    const name=document.createElement('strong');name.textContent=label;
-   summary.append(name,document.createTextNode(' · '+x.available+' un. disponíveis'));
+   summary.append(name,document.createTextNode(' · '+(x.physical??x.available)+' físicas · '+(x.reserved||0)+' reservadas · '+x.available+' livres'));
    const stats=document.createElement('small');stats.textContent='Produzidas '+x.made+' un. · Vendidas '+x.sold+' un. · Devolvidas sem reposição '+(x.damagedReturns||0)+' un. · Ajustes '+(x.adjusted||0)+' un. · Última produção '+(last||'—');
    summary.append(stats);details.append(summary);
    const valuation=window.readyStockValuationV20261202(code),costLine=document.createElement('p');costLine.textContent=valuation.unitCost===null?'Custo histórico: N/D'+(valuation.unknownUnits?' · '+valuation.unknownUnits+' un. sem valorização verificável':''):'Custo médio do stock produzido (estimado à data do fabrico): '+euro(valuation.unitCost)+' / un.';details.append(costLine);
@@ -651,8 +760,11 @@
   if(cloudMeta().dirty||cloudMeta().conflict||localStorage.getItem(REL_DIRTY)==='1'||relOrderPendingSet().size){scheduleCloudPushV1860(100);return toast('Sincroniza as alterações antes de registar as peças.')}
   busy=true;productionBusyV1926=true;preview();
   try{
-   validateMovement();const p=selected(),n=qty(),m=mode(),needs=plan(p,n,m,db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));
-   const fragrance=fragranceForMovement(p,n,m),fragranceSelectionV1=fragrance?fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows).fragranceSelectionV1:[];
+   const prior=partialLot();validateMovement();
+   if(!el('readyConfirm').checked)throw Error('Revê o movimento e confirma novamente.');
+   const p=selected(),n=qty(),m=mode(),partial=m==='partial'?partialSnapshot(p):null;
+   const needs=partial?.needs||plan(p,n,m,db.productRecipes||{},db.stock||[],productionOtherCommitmentsV20261021('',[]));
+   const fragrance=fragranceForMovement(p,n,m),fragranceSelectionV1=prior?prior.fragranceSelectionV1:fragrance?fragrance.ledger.lineSelection(fragranceDraft,fragrance.recipe,fragrance.rows).fragranceSelectionV1:[];
    if(m==='consume'&&fragranceSelectionV1.length)fragrance.ledger.planLinkedConsumption(fragrance.rows,fragranceSelectionV1,{id:'preview',kind:'production',date:el('readyDate').value},fragrance.ledger.apply);
    const user=await ensureCloudSession();if(!user||!auth())throw Error('Sessão necessária.');
    const [state,products]=await Promise.all([fetchCloudRowAuthoritative(user),relFetchAll(REL_TABLES.products)]);
@@ -660,16 +772,23 @@
    if(!state||stableStringify(operationalCloudSnapshotV139())!==stableStringify(operationalCloudRowSnapshotV1858(state)))throw Error('Os dados mudaram na Cloud. Recebe os dados antes de continuar.');
    const row=products.find(x=>x.id===p._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(p,'product'))throw Error('Produto ainda não sincronizado ou alterado.');
    if(!auth())throw Error('Desbloqueia a aplicação.');
-   const costs=Object.fromEntries(Object.keys(needs).map(name=>[name,materialUnitCost(name)]));
+   if(partial&&(!el('readyConfirm').checked||mode()!==m||selected()?.code!==p.code||qty()!==n||partialLot()?.id!==prior?.id))throw Error('O movimento mudou. Confirma novamente.');
+   const costs=partial?.costs||Object.fromEntries(Object.keys(needs).map(name=>[name,materialUnitCost(name)]));
    const rawCosts=Object.fromEntries(Object.keys(needs).map(name=>[name,stockByName(name)?.unitCost]));
-   const lotCost=productionCostSnapshot(m,n,needs,rawCosts,productCostBreakdownV110(p));
+   const lotCost=partial?.snapshot||productionCostSnapshot(m,n,needs,rawCosts,productCostBreakdownV110(p));
    const run={id:uid('PROD'),kind:'ready_stock',mode:m,date:el('readyDate').value,reason:['consume','already'].includes(m)?'':el('readyReason').value.trim(),products:[{code:p.code,name:p.name,qty:n}],total:n,materials:needs,materialUnitCosts:costs,materialCostTotal:Object.entries(needs).reduce((s,[name,q])=>s+q*costs[name],0),orders:[],orderMaterials:{},orderProducts:{},readyCostSnapshotV20261202:lotCost,...(fragranceSelectionV1.length?{fragranceSelectionV1,fragranceLibraryPolicyV1:m==='already'?'already_accounted':'consume_on_production'}:{})};
-   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_stock',rpcVersion:2,userId:user.id,args:{p_revision:state.revision,p_run:run,p_product:row,p_device:getDeviceId()}}));
+   if(partial){
+    Object.assign(run,{mode:'consume',reason:'',partialMaterialsV1:'fragrance',fragranceLibraryPolicyV1:'already_accounted',
+     fullMaterialsV1:partial.full,materialCostTotal:Object.entries(partial.full).reduce((s,[name,q])=>s+q*costs[name],0),
+     recipeSnapshotV1:db.productRecipes[p.code]});
+    if(prior)Object.assign(run,{id:prior.id,regularizeRunV1:true});
+   }
+   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify({kind:'ready_stock',rpcVersion:partial?3:2,userId:user.id,args:{p_revision:state.revision,p_run:run,p_product:row,p_device:getDeviceId()}}));
    dialog.close();fragranceDraft=null;
   }catch(e){toast(e.message||'Não foi possível preparar o registo.');return}
   finally{busy=false;productionBusyV1926=false;preview()}
   await resumeProductionV1926();
  }
- window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();fragranceDraft=null;el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open){dialog.showModal();window.aeFitEditorV1?.(dialog)}if(inventoryOnly)el('readyFilter').focus()};
+ window.openReadyStock=(inventoryOnly=false)=>{if(!auth())return;mount();fragranceDraft=null;el('readyPartialLot').removeAttribute('data-code');if(mode()==='partial')el('readyMode').value='consume';el('readyDate').value=todayISO();el('readyDate').max=todayISO();renderOptions();showArea(inventoryOnly);if(!dialog.open){dialog.showModal();window.aeFitEditorV1?.(dialog)}if(inventoryOnly)el('readyFilter').focus()};
  window.closeReadyStockOnLock=()=>{if(dialog?.open)dialog.close()};
 })();

@@ -96,7 +96,8 @@ function installPurchaseForm(w){
   'purchaseStatusV135','purchaseIsTestVoidedV1770','stockByName','normalizeBaseUnitV120','purchaseUnitsForBaseV120',
   'convertToBaseV120','fillPurchaseUnitSelectV120','syncPurchaseUnitV120','updatePurchasePreview','refreshStockSelectors',
   'purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
-  'savePurchase','receivePurchaseV135','renderPurchases','escapeHtml','relClone','operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858'];
+  'savePurchase','purchaseProofV1','receiptManualCashV1','receiptAmountsV1','receiptChangesV1',
+  'receivePurchaseV135','renderPurchases','escapeHtml','relClone','operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858'];
  const source=use.map(name=>{
   const start=html.indexOf('function '+name+'('),first=html.indexOf('\n',start);
   assert.ok(start>=0,name);
@@ -104,13 +105,26 @@ function installPurchaseForm(w){
  }).join('\n');
  Object.assign(w.db,{purchases:[],cash:[],stockMoves:[],costMeta:{}});
  const messages=[];let id=0;
- Object.assign(w,{editingPurchaseId:null,uid:prefix=>prefix+'-'+(++id),
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false;this.dispatchEvent(new w.Event('close'))};
+ Object.assign(w,{KEY:'ensaio',lockRevisionV1:0,cloudApplying:false,productionBlockedV1926:()=>false,
+  persistManualMovementV1:changes=>{Object.assign(w.db,changes);w.renderPurchases();return true},
+  editingPurchaseId:null,uid:prefix=>prefix+'-'+(++id),
   todayISO:()=>'2090-04-24',productionLisbonTodayV1:()=>'2090-04-24',
   ensureBaseUnitsV120:()=>{},ensureRecordIds:()=>{},materialMarginImpactCaptureV20261202:()=>[],
   euro:v=>v+' €',displayQuantityV1:(n,u)=>n+' '+u,scrollTo:()=>{},confirm:()=>true,
   save:()=>w.renderPurchases(),toast:m=>messages.push(m)});
  w.eval(keys+'\n'+source);
  w.renderPurchases();return messages;
+}
+function confirmReceipt(w,get){
+ const form=get('#purchaseReceiptV1 form'),method=get('#receiptMoneyV1');
+ assert.ok(form&&form.closest('dialog').open);
+ assert.equal(w.document.querySelectorAll('#purchaseReceiptV1').length,1);
+ assert.equal(w.db.cash.length,0);
+ method.value='new';method.dispatchEvent(new w.Event('change'));
+ form.dispatchEvent(new w.Event('submit',{cancelable:true}));
+ assert.ok(!get('#purchaseReceiptV1'),get('#purchaseReceiptV1 [role=status]')?.textContent);
 }
 test('Previsão facultativa em Compras, validação antes de substituir, cópia Cloud e receção real única',async t=>{
  const {w,get,db}=await setup(t),messages=installPurchaseForm(w);
@@ -137,6 +151,7 @@ test('Previsão facultativa em Compras, validação antes de substituir, cópia 
  assert.equal(cloud.purchases[0].orderedAt,original.orderedAt);
  assert.notEqual(cloud.purchases[0],db.purchases[0]);
  w.receivePurchaseV135(original.id);w.receivePurchaseV135(original.id);
+ confirmReceipt(w,get);w.receivePurchaseV135(original.id);
  assert.equal(db.purchases[0].receivedDate,'2090-04-24');assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-30');
  assert.equal(db.stock[0].qty,700);assert.equal(db.cash.length,1);assert.equal(db.cash[0].date,'2090-04-24');
  w.editPurchase(original.id);assert.ok(field.hidden);w.savePurchase();
@@ -153,6 +168,7 @@ test('Editar compra antiga sem data, limpar a previsão e receber pelo seletor d
  assert.equal(db.purchases[0].expectedReceiptV1,undefined);
  w.editPurchase('ANT-1');get('#purchaseForecastV1').value='2090-04-26';w.savePurchase();
  w.editPurchase('ANT-1');get('#purchaseStatus').value='received';w.updatePurchasePreview();w.savePurchase();
+ confirmReceipt(w,get);
  assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-26');assert.equal(db.purchases[0].receivedDate,'2090-04-24');
  assert.equal(db.stock[0].qty,225);assert.equal(db.cash.length,1);
 });

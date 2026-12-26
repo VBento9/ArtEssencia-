@@ -251,7 +251,7 @@
   if(p.state==='transferred')panel.append(element('small','Consulta a encomenda confirmada para o estado atual do código.'));
   parent.append(panel);
  }
- function renderRequested(parent,requested){if(requested.qty!==null)line(parent,'Quantidade:',requested.qty);line(parent,'Cores:',requested.colors||'Não indicadas');line(parent,'Fragrância:',requested.fragrance||'Não indicada');line(parent,'Preço unitário solicitado:',requested.price!==null?euro(requested.price):'A confirmar');}
+ function renderRequested(parent,requested){if(requested.ready)line(parent,'Origem:','Peça pronta');if(requested.qty!==null)line(parent,'Quantidade:',requested.qty);line(parent,'Cores:',requested.colors||'Não indicadas');line(parent,'Fragrância:',requested.fragrance||'Não indicada');line(parent,'Preço unitário solicitado:',requested.price!==null?euro(requested.price):'A confirmar');}
  // O pedido guarda as opções e os preços acordados, mesmo se o catálogo mudar.
  function validExtras(x){
   if(!Number.isInteger(x?.revision)||x.revision<1||typeof x.standard?.name!=='string'||!x.standard.name.trim()||!Array.isArray(x.items)||x.items.length>30)return false;
@@ -341,7 +341,7 @@
  function requestedOrder(r){
   const submitted=r.personalization?.requested_order;
   if(submitted&&typeof submitted==='object'&&submitted.version===1){
-   return {structured:true,qty:Number.isInteger(submitted.quantity)&&submitted.quantity>0?submitted.quantity:null,
+   return {structured:true,ready:submitted.fulfillment==='ready',qty:Number.isInteger(submitted.quantity)&&submitted.quantity>0?submitted.quantity:null,
     colors:Array.isArray(submitted.colors)?submitted.colors.map(String).join(', '):'',fragrance:String(submitted.fragrance||''),fragranceId:String(submitted.fragrance_id||''),
     price:submitted.price_mode==='fixed'&&typeof submitted.unit_price==='number'&&Number.isFinite(submitted.unit_price)&&submitted.unit_price>=0?submitted.unit_price:null};
   }
@@ -375,6 +375,9 @@
   const controls=rows.map(({ref,requested},index)=>{
    const product=findProduct(ref);
    if(rows.length>1)form.append(element('h3','Artigo '+(index+1)+' · '+product.name));
+   if(submitted?.version===2&&submitted.items.some(i=>i.fulfillment==='ready')){
+    form.append(element('strong',requested.ready?'Peça pronta · reservar ao confirmar':'Por encomenda · para fabricar'));
+   }
    const select=field('Produto',element('select'));select.required=true;
    const blank=element('option','Seleciona o artigo');blank.value='';select.append(blank);
    for(const p of products){const option=element('option',p.code+' — '+p.name);option.value=p.code;select.append(option);}
@@ -393,7 +396,7 @@
    function updateAroma(){
     const recipe=(db.productRecipes?.[select.value]||[]);
     const required=recipe.some(part=>/^fragrâncias?(?: |$)/iu.test(String(part.item||'').trim())||/^fragrancias?(?: |$)/i.test(String(part.item||'').trim()));
-    aroma.parentElement.hidden=!required;aroma.disabled=!required;aroma.required=required;
+    aroma.parentElement.hidden=requested.ready||!required;aroma.disabled=!required;aroma.required=required;
     const matches=active.filter(row=>row.name.trim().localeCompare(fragrance.value.trim(),'pt-PT',{sensitivity:'base'})===0);
     if(requested.fragranceId){
      const ref=active.find(row=>row.id===requested.fragranceId);
@@ -406,7 +409,7 @@
     }
    }
    updateAroma();select.addEventListener('change',updateAroma);
-   return {select,qty,price,colors,fragrance,aroma};
+   return {select,qty,price,colors,fragrance,aroma,requested};
   });
   const delivery=field('Data de entrega acordada',element('input'));delivery.type='date';delivery.required=true;delivery.min=todayISO();if(requestedDate(r)>=delivery.min)delivery.value=requestedDate(r);
   const payment=field('Meio de pagamento acordado',element('select'));payment.required=true;
@@ -448,13 +451,21 @@
     if(!navigator.onLine)throw Error('É necessária ligação à Cloud.');
     const {c,user}=await client();if(user.id!==r.user_id)throw Error('A conta mudou. Atualiza os pedidos.');
     const orderId=await nextManualOrderId();
-    const items=controls.map(({select,qty,price,colors,fragrance,aroma})=>{
+    const hasReady=controls.some(c=>c.requested.ready);
+    const items=controls.map(({select,qty,price,colors,fragrance,aroma,requested})=>{
      const p=db.products.find(p=>p.code===select.value&&!productArchivedV1803(p));
      if(!p)throw Error('Artigo indisponível. Volta a verificar.');
+     if(requested.ready){
+      if(!requested.fragranceId||!requested.fragrance)throw Error('Falta identificar a fragrância da peça pronta.');
+      return {code:p.code,name:p.name,category:p.category||'',qty:requested.qty,price:requested.price,
+       color:'',fragrance:requested.fragrance,fulfillment:'ready',readyStockTracked:true,
+       fragranceLibraryPolicyV1:'already_accounted',
+       fragranceSelectionV1:[{id:requested.fragranceId,name:requested.fragrance,qty:requested.qty}]};
+     }
      const recipe=window.FragranceLedger.recipeFragrance(db.productRecipes?.[p.code]||[],db.stock||[]);
      if(recipe&&aroma.disabled&&!aroma.value)throw Error('Referência da fragrância original indisponível.');
      const allocation=recipe?{fragranceSelectionV1:window.FragranceLedger.captureSelection(db.settings?.manualFragranceLibraryV1||[],[{id:aroma.value,qty:Number(qty.value)}],Number(qty.value),recipe)}:{};
-     return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({...allocation,code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
+     return ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134({...allocation,...(hasReady?{fulfillment:'make'}:{}),code:p.code,name:p.name,category:p.category||'',qty:Number(qty.value),price:Number(price.value),color:colors.value.trim(),fragrance:fragrance.value.trim()},'catalog_confirmation'),'catalog_confirmation');
     });
     if(promotion&&Math.abs(items.reduce((sum,i)=>sum+Math.round(i.qty*i.price*100)/100,0)-promotion.subtotal)>0.005)throw Error('Subtotal divergente da reserva promocional.');
     const orderNotes=['Pedido do catálogo '+r.request_id,r.notes,notes.value].filter(Boolean).join('\n');
@@ -480,7 +491,9 @@
     void load();
    }catch(error){
     const message=String(error?.message||error);
-    if(/\bEXTRAS_STOCK_INSUFFICIENT\b/.test(message))
+    if(/READY_STOCK_UNAVAILABLE|READY_SELECTION_CHANGED/.test(message))
+     result.textContent='A peça pronta ou a quantidade escolhida já não está disponível. O pedido continua pendente. Confirma o stock e fala com o cliente.';
+    else if(/\bEXTRAS_STOCK_INSUFFICIENT\b/.test(message))
      result.textContent='Stock insuficiente para reservar as embalagens e extras. A encomenda continua pendente. Revê o stock disponível antes de confirmar.';
     else if(/\bEXTRAS_STOCK_REFERENCE\b/.test(message))
      result.textContent='A ligação de uma embalagem ou extra ao stock é inválida. A encomenda continua pendente. Verifica se o artigo existe em Stock, tem um nome único e é contado em unidades.';
