@@ -3,7 +3,9 @@
 const fs=require('node:fs'),path=require('node:path'),{chromium}=require('playwright'),assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.resolve(__dirname,'..',f),'utf8');
 const html=read('index.html');
-const style=[...html.matchAll(/<style(?: [^>]*)?>([\s\S]*?)<\/style>/g)].map(s=>s[1]).join('\n');
+const sheets=source=>[...source.matchAll(/<style(?: [^>]*)?>([\s\S]*?)<\/style>/g)].map(m=>m[1]);
+const css=[...sheets(html.slice(0,html.indexOf('<body'))),read('backoffice-visual.css'),
+ ...sheets(html.slice(html.indexOf('<style id="artessencia-v1-overrides">'))),read('tablet-navigation.css'),read('ready-orders-v1.css')];
 const toolbar=html.slice(html.indexOf('<section id="orders"'),html.indexOf('<section class="card orders-flow-card'));
 const sample=read('tests/ready-orders-ui.test.cjs');
 const init=sample.slice(sample.indexOf('const uuid='),sample.indexOf('const tick='))+
@@ -19,7 +21,7 @@ const init=sample.slice(sample.indexOf('const uuid='),sample.indexOf('const tick
    await page.route('**/*',r=>r.request().url()==='https://ensaio.invalid/'?r.fulfill({contentType:'text/html',
     body:'<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><div class="app"><div class="main">'+toolbar.replace('class="screen"','class="screen active"')+'</section></div></div>'}):r.abort());
    await page.goto('https://ensaio.invalid/');
-   await page.addStyleTag({content:style+'\n'+read('backoffice-visual.css')+'\n'+read('ready-orders-v1.css')});
+   await page.evaluate(styles=>{for(const text of styles){const tag=document.createElement('style');tag.textContent=text;document.head.append(tag)}},css);
    await page.addScriptTag({content:init});
    for(const f of ['fragrance-ledger.js','ready-orders-v1.js'])await page.addScriptTag({content:read(f)});
    await page.locator('#readyOrderOpenV1').click();
@@ -28,6 +30,8 @@ const init=sample.slice(sample.indexOf('const uuid='),sample.indexOf('const tick
    await page.locator('[data-ro=code]').selectOption('LT');
    assert.match(await page.locator('[data-ro=balance]').textContent(),/Livre 2/);
    assert.ok(await page.locator('#readyOrderV1').evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().width<=innerWidth));
+   assert.ok(await page.locator('#readyOrderV1 button').first().evaluate(b=>b.getBoundingClientRect().height>=44));
+   assert.ok(await page.locator('#readyOrderV1').evaluate(d=>getComputedStyle(d).position==='fixed'));
    await page.locator('#roMake').click();
    await page.locator('[data-ro=code]').nth(1).selectOption('LT');
    await page.locator('#roPaid').selectOption('part');
