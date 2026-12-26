@@ -35,7 +35,7 @@ test('o envio individual conserva a edição posterior e só confirma a última 
   calcOrder:()=>({total:18}),relDate:String,relDue:String,relClone:structuredClone,relOrderFingerprint:JSON.stringify,REL_TABLES:{orders:'orders'},
   relShadowRememberOrder:o=>assert.equal(o.notes,writes.at(-1)),relMarkOrderPending:o=>queue.add(o.id),relClearOrderPending:o=>queue.delete(o.id),
   KEY:'db',localStorage:{getItem(){},setItem(){}},REL_DIRTY:'dirty',cloudMeta:()=>({dirty:true}),setCloudMeta(){},relOrderPendingSet:()=>queue};
- vm.runInNewContext(range('async function syncSingleOrderToCloud','async function syncOrderBusinessStateV1757'),ctx);
+ vm.runInNewContext(range('function storedOrderV1(','async function syncOrderBusinessStateV1757'),ctx);
  await assert.rejects(ctx.syncSingleOrderToCloud(order),/editada durante o envio/);
  assert.equal(order.notes,'Azul');assert.equal(queue.size,1);
  await ctx.syncSingleOrderToCloud(order);assert.equal(queue.size,0);assert.deepEqual(writes,['Branco','Azul']);

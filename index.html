@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.283">
+<meta name="artessencia-version" content="1.9.284">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3098,6 +3098,9 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
 <style>
 #cloudStatusText{max-width:155px;white-space:normal;line-height:1.2}
+#dashboardReadV1{margin:0 0 10px;padding:9px 12px;border:1px solid #d5b986;border-radius:10px;background:#fff5e3;color:#593910;font-size:13px;font-weight:600;line-height:1.45;overflow-wrap:anywhere;min-width:0}
+#dashboardReadV1[data-confirmed=true]{padding:0;border:0;background:transparent;color:#5a5047;font-weight:400}
+#cloudReadAtV1{display:block;overflow-wrap:anywhere;margin-top:6px;line-height:1.4}
 #syncNoticeV1:not([hidden]),.order-sync-notice:not([hidden]){display:block;color:#563b24;background:#fbf2df;border:1px solid #e6d3b3;padding:10px 12px;border-radius:10px;margin:9px 0;font-size:13px;overflow-wrap:anywhere;line-height:1.4}
 #syncNoticeV1[data-error=true],.order-sync-notice[data-error=true]{color:#832d1e;background:#fff2eb;border-color:#efcbbb}
 @media(max-width:650px){#cloudStatusText{max-width:118px;font-size:11px}}
@@ -3801,8 +3804,9 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
     <div class="dashboard-section-head"><div><span>HOJE</span><h3>Centro de controlo diário</h3></div></div>
     <p class="ae-ux-daily-guide">Começa pelas tarefas urgentes, confirma as encomendas em curso e verifica as próximas entregas.</p>
-    <div class="dashboard-ops-strip" id="dashboardOpsStrip"></div>
-    <div class="dashboard-daily" id="dashboardDaily"></div>
+    <p id="dashboardReadV1" role="status" aria-live="polite" aria-atomic="true">Cópia local · Valores por confirmar.</p>
+    <div class="dashboard-ops-strip" id="dashboardOpsStrip" aria-describedby="dashboardReadV1"></div>
+    <div class="dashboard-daily" id="dashboardDaily" aria-describedby="dashboardReadV1"></div>
     <div class="card dashboard-today-card">
       <div class="dashboard-today-head">
         <strong>Entregas e trabalho mais próximo</strong>
@@ -3813,7 +3817,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
     <section class="card" id="pickupAgendaDashboardV1"></section>
     <div class="dashboard-section-head"><div><span>INDICADORES</span><h3>Resumo do negócio</h3></div></div>
-    <div class="grid4 dashboard-kpis" id="kpis"></div>
+    <div class="grid4 dashboard-kpis" id="kpis" aria-describedby="dashboardReadV1"></div>
 
     <div id="setupNotice" class="card" style="margin-top:12px;border:2px solid #F6246D">
 <strong>Configuração inicial</strong>
@@ -6533,7 +6537,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="cloud-pro-card-head"><div><div class="section-title" style="margin:0">Estado da sincronização</div><small>Confirma rapidamente se este dispositivo está atualizado.</small></div></div>
         <div id="cloudStateBox" class="cloud-state-pro">Cloud ainda não configurada.</div>
         <div class="cloud-info-grid">
-          <div class="cloud-info-item"><small>Última sincronização</small><strong id="cloudLastSync">—</strong></div>
+          <div class="cloud-info-item"><small>Última sincronização</small><strong id="cloudLastSync">—</strong><span id="cloudReadAtV1"></span></div>
           <div class="cloud-info-item"><small>Conta</small><strong id="cloudUserInfo">—</strong></div>
         </div>
         <div class="cloud-sync-actions">
@@ -6649,7 +6653,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.283';
+const APP_VERSION='1.9.284';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7662,6 +7666,9 @@ function finishAppUnlockV19135(){
  try{window.resumeManualOrderV1?.()}
  catch{window.toast?.('Entrada confirmada. Verifica o rascunho antes de continuar a editar.')}
  if(typeof resumeRequestPushV1==='function')queueMicrotask(resumeRequestPushV1);
+ // Uma leitura pode ter terminado com o ecrã bloqueado. Apenas atualizar o aviso.
+ if(typeof canRepeatReadV1==='function'&&canRepeatReadV1())
+  renderCloudUICore(cloudPresentationV1(cloudMeta()));
  return true;
 }
 function configureLock(){
@@ -9201,10 +9208,17 @@ function upsertClientFromOrder(name,contact,email=''){
  if(c){if(!c.name)c.name=name;if(!c.phone&&contact)c.phone=contact;if(!c.email&&mail)c.email=mail;return c.id}
  c={id:uid('CLI'),name,phone:contact||'',email:mail,notes:'',created:todayISO(),source:'order'};db.clients.push(c);return c.id
 }
-function renderClientSuggestions(){ensureClientsFromOrders();const rows=(db.clients||[]).slice().filter(c=>!isQuarantinedProductClient(c)&&String(c.name||'').trim()).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt'));const d=document.getElementById('clientSuggestions');if(d)d.innerHTML=rows.map(c=>`<option value="${String(c.name).replace(/"/g,'&quot;')}">${[c.phone,c.email].filter(Boolean).join(' · ')}</option>`).join('')}
+function prepareClientSuggestionsV1(){
+ // Durante a receção, o histórico associa os clientes após validar a cópia guardada.
+ // Desenhar as sugestões entre as duas consultas não pode alterar as encomendas.
+ if(!cloudHydrating&&!stockReadActiveV1())ensureClientsFromOrders();
+}
+function renderClientSuggestions(){
+ prepareClientSuggestionsV1();
+ const rows=(db.clients||[]).slice().filter(c=>!isQuarantinedProductClient(c)&&String(c.name||'').trim()).sort((a,b)=>String(a.name||'').localeCompare(String(b.name||''),'pt'));const d=document.getElementById('clientSuggestions');if(d)d.innerHTML=rows.map(c=>`<option value="${String(c.name).replace(/"/g,'&quot;')}">${[c.phone,c.email].filter(Boolean).join(' · ')}</option>`).join('')}
 function clientByUniqueName(value){const n=normText(value),rows=(db.clients||[]).filter(x=>!isQuarantinedProductClient(x)&&normText(x.name)===n);return rows.length===1?rows[0]:null}
 function fillClientContact(){const c=clientByUniqueName(document.getElementById('saleClient')?.value);if(!c)return;const p=document.getElementById('saleContact'),e=document.getElementById('saleEmail');if(p&&!p.value)p.value=c.phone||'';if(e&&!e.value)e.value=c.email||''}
-function saleClientMatchesV1756(value){ensureClientsFromOrders();const q=normText(value||'');let rows=(db.clients||[]).filter(c=>!isQuarantinedProductClient(c)&&String(c.name||'').trim());if(q)rows=rows.filter(c=>normText(c.name).includes(q)||normText(c.phone).includes(q)||normText(c.email).includes(q));return rows.sort((a,b)=>{const an=normText(a.name),bn=normText(b.name),ap=q&&an.startsWith(q)?0:1,bp=q&&bn.startsWith(q)?0:1;return ap-bp||String(a.name||'').localeCompare(String(b.name||''),'pt')}).slice(0,8)}
+function saleClientMatchesV1756(value){prepareClientSuggestionsV1();const q=normText(value||'');let rows=(db.clients||[]).filter(c=>!isQuarantinedProductClient(c)&&String(c.name||'').trim());if(q)rows=rows.filter(c=>normText(c.name).includes(q)||normText(c.phone).includes(q)||normText(c.email).includes(q));return rows.sort((a,b)=>{const an=normText(a.name),bn=normText(b.name),ap=q&&an.startsWith(q)?0:1,bp=q&&bn.startsWith(q)?0:1;return ap-bp||String(a.name||'').localeCompare(String(b.name||''),'pt')}).slice(0,8)}
 function renderSaleClientMatchesV1756(){const input=document.getElementById('saleClient'),box=document.getElementById('saleClientMatchesV1756');if(!input||!box)return;const rows=saleClientMatchesV1756(input.value);if(!rows.length){box.innerHTML=input.value.trim()?'<div class="sale-client-match-empty-v1756">Sem clientes correspondentes</div>':'';box.classList.toggle('hidden',!input.value.trim());return}box.innerHTML=rows.map(c=>`<button type="button" class="sale-client-match-v1756" onmousedown="event.preventDefault()" onclick="chooseSaleClientV1756('${String(c.id||'').replace(/'/g,"\\'")}')"><strong>${escapeHtml(c.name||'Cliente')}</strong><small>${escapeHtml([c.phone,c.email].filter(Boolean).join(' · ')||'Sem contacto')}</small></button>`).join('');box.classList.remove('hidden')}
 function handleSaleClientInputV1756(){fillClientContact();renderSaleClientMatchesV1756()}
 function chooseSaleClientV1756(id){const c=(db.clients||[]).find(x=>String(x.id||'')===String(id));if(!c)return;const n=document.getElementById('saleClient'),p=document.getElementById('saleContact'),e=document.getElementById('saleEmail'),box=document.getElementById('saleClientMatchesV1756');if(n)n.value=c.name||'';if(p)p.value=c.phone||'';if(e)e.value=c.email||'';if(box)box.classList.add('hidden');invalidateSalePromoIfContextChangedV1813()}
@@ -18948,7 +18962,13 @@ function cloudPresentationV1(m){
  if(!online)return result('Sem ligação','offline');
  if(!session)return result(cloudCfg().url?'Cloud sem sessão':'Cloud desligada','neutral');
  if(!cloudStartupDone||cloudHydrating)return result(cloudValidationStartedV19129&&Date.now()-cloudValidationStartedV19129>=15000?'Validação Cloud demorada':'A validar Cloud…','pending');
- if(m.verified&&!cloudPushPending)return result('Sincronizado','ok');
+ if(m.verified&&!cloudPushPending){
+  if(typeof stockReadQueuesEmptyV1==='function'&&!stockReadQueuesEmptyV1())
+   return failed('Não foi possível confirmar a fila de alterações. Preserva a cópia local e consulta a atividade na Cloud.');
+  if(typeof fullReadConfirmedV1==='function'&&!fullReadConfirmedV1())
+   return result('Leitura por confirmar','pending','A cópia deste separador ainda não foi confirmada na íntegra.');
+  return result('Sincronizado','ok');
+ }
  return result('Cloud por validar','pending');
 }
 let retryOrderSyncV2=false;
@@ -18999,6 +19019,7 @@ function renderCloudUICore(state){
  const {cls,label}=state;
  if(chip){chip.className='pill cloud-status '+cls;chip.title=state.detail||label;if(txt)txt.textContent=label}
  renderSyncNoticesV1(state);
+ renderReadingTimeV1(state);
  const box=document.getElementById('cloudStateBox');
  if(box){
   const info=[label,state.detail];
@@ -19134,6 +19155,7 @@ async function cloudConnect(){
    cloudLogMsg('Sessão V10 iniciada');
    const ok=await cloudApiDiagnostic(false);
    if(!ok)throw new Error('Tabelas V10 não acessíveis');
+   fullReadV1=null;
    cloudStartupDone=false;cloudValidationFailureV19131='';cloudValidationStageV19131='A ligar à Cloud';startCloudValidationNoticeV19129();cloudHydrating=true;
    if(typeof archiveShadowV19245==='function')await archiveShadowV19245();
    if(cloudMeta().conflict||cloudConflict)await recoverStaleCloudConflictV19103(cloudUser);
@@ -19146,7 +19168,7 @@ async function cloudConnect(){
    }
    cloudHydrating=false;cloudStartupDone=true;
    await subscribeCloud();await receiveProductsV19107();await publishPublicTechnicalProfilesV12815(false);window.ArtEssenciaCatalogCapacityInbox?.refresh();
-   toast(cloudMeta().conflict||cloudConflict?'Sessão iniciada · conflito Cloud preservado':(cloudMeta().dirty?'Sessão iniciada · sincronização pendente':'ArtEssencia V10 ligada e sincronizada'))
+   toast(cloudMeta().conflict||cloudConflict?'Sessão iniciada · conflito Cloud preservado':(cloudMeta().dirty?'Sessão iniciada · sincronização pendente':'Ligação estabelecida. Leitura completa por confirmar.'))
  }catch(e){
    cloudValidationFailureV19131=cloudErrText(e);
    cloudHydrating=false;cloudStartupDone=true;
@@ -20213,13 +20235,17 @@ async function readProductRowsV19231(userId,{force=false}={}){
  return cacheRows(rows);
 }
 async function receiveProductsV19107(){
- if(globalThis.localAccountMismatchV1?.())return false;
+ // O evento online também pode ocorrer durante a receção completa das fichas.
+ // Não gravar resultados de uma consulta independente entre a leitura e a validação.
+ const busy=()=>cloudHydrating||globalThis.stockReadActiveV1?.();
+ if(busy()||globalThis.localAccountMismatchV1?.())return false;
  if(!cloudUser||!cloudClient||navigator.onLine===false||productionBlockedV1926()||hasRestorePendingV12645())return false;
  const before=new Map((db.products||[]).map(p=>[String(p.code),stableStringify(p)]));
- const userId=cloudUser.id;
+ const userId=cloudUser.id,client=cloudClient;
  try{
   const rows=await readProductRowsV19231(userId);
-  if(cloudUser?.id!==userId||productionBlockedV1926()||hasRestorePendingV12645())return false;
+  if(busy()||cloudClient!==client||cloudUser?.id!==userId||globalThis.localAccountMismatchV1?.()||
+     productionBlockedV1926()||hasRestorePendingV12645())return false;
   const duplicates=new Set(),seen=new Set();
   rows.forEach(r=>{const code=String(r.data?.code||'');if(seen.has(code))duplicates.add(code);seen.add(code)});
   let changed=false;
@@ -20747,6 +20773,47 @@ async function cloudPushNow(showToast=true){
 function hasMeaningfulLocalData(){return meaningfulState(db)}
 // Uma repetição só pode resolver a falha da leitura da mesma conta e ligação.
 let cloudReadErrorV1=null;
+// Uma gravação, a leitura de apenas uma tabela ou a confirmação de stock não
+// comprovam a leitura completa deste separador. A hora guardada é só informativa.
+let fullReadV1=null;
+function beginFullReadV1(user){
+ const check=stockCheckV1(user);
+ fullReadV1={owner:user?.id,client:cloudClient,check,at:0};
+ return check;
+}
+function fullReadConfirmedV1(){
+ return !!fullReadV1?.at&&fullReadV1.owner===cloudUser?.id&&fullReadV1.client===cloudClient&&stockReadQueuesEmptyV1();
+}
+function finishFullReadV1(check){
+ if(!check.checked||fullReadV1?.check!==check||!fullReadV1.owner||
+    fullReadV1.owner!==cloudUser?.id||fullReadV1.client!==cloudClient)return;
+ check.finish?.();
+ if(aeStockReadPendingV1()||fullReadV1?.check!==check||!stockReadQueuesEmptyV1())return;
+ fullReadV1.at=Date.now();
+ try{sessionStorage.setItem(CLOUD_META+'.read-at.'+fullReadV1.owner,String(fullReadV1.at))}catch{}
+}
+function renderReadingTimeV1(state){
+ const owner=cloudUser?.id;
+ if(fullReadV1&&(fullReadV1.owner!==owner||fullReadV1.client!==cloudClient))fullReadV1=null;
+ const daily=document.getElementById('dashboardReadV1'),cloud=document.getElementById('cloudReadAtV1');
+ if(!daily&&!cloud)return;
+ const known=owner&&!globalThis.localAccountMismatchV1?.();
+ const confirmed=!!known&&state.cls==='ok'&&fullReadConfirmedV1();
+ let at=known&&fullReadV1?.at;
+ if(known&&!at){
+  try{at=Number(sessionStorage.getItem(CLOUD_META+'.read-at.'+owner))}catch{}
+ }
+ const stamp=at>0&&at<=Date.now()?'Última leitura completa neste separador · '+
+  new Date(at).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):
+  'Sem leitura completa registada neste separador.';
+ const guide=state.label==='Leitura por confirmar'?' Volta a abrir a aplicação para atualizar os valores.':'';
+ const text=confirmed?stamp:'Cópia local · Valores por confirmar. '+stamp+guide;
+ if(daily){
+  daily.dataset.confirmed=String(confirmed);
+  if(daily.textContent!==text)daily.textContent=text;
+ }
+ if(cloud&&cloud.textContent!==text)cloud.textContent=text;
+}
 // O stock depende de duas leituras. Uma recarga entre o estado operacional
 // e as vendas não pode reabrir a exportação ou a transferência por engano.
 function stockCheckKeyV1(owner){return CLOUD_META+'.stock-read.'+owner}
@@ -20768,7 +20835,9 @@ function stockCheckEventV1(){window.dispatchEvent(new Event('ae-stock-read-chang
 window.addEventListener('storage',event=>{
  if(!event.key?.startsWith(stockCheckKeyV1('')))return;
  stockTabChecksV1.set(event.key,{});
- if(cloudUser?.id&&event.key===stockCheckKeyV1(cloudUser.id))stockCheckEventV1();
+ if(cloudUser?.id&&event.key===stockCheckKeyV1(cloudUser.id)){
+  fullReadV1=null;stockCheckEventV1();renderCloudUI();
+ }
 });
 function stockCheckV1(user){
  const check={checked:false};
@@ -20967,10 +21036,11 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
  }
  if(cloudMeta().dirty&&!force){cloudLogMsg('Receção V10 adiada: existem alterações locais');return false}
  const u=cloudUser||await ensureCloudSession();
- const retry=cloudReadErrorV1,verification=stockCheckV1(u),client=cloudClient;
+ const retry=cloudReadErrorV1,verification=beginFullReadV1(u),client=cloudClient;
  const read={owner:u?.id,client};
  if(u)stockReadsV1.add(read);
  try{
+ if(u)renderCloudUI();
  if(u){try{await pullOperationalCloudStateV139(u,{force,foreground:!force,verification})}catch(e){
    cloudLogMsg('Não foi possível receber dados operacionais: '+cloudErrText(e));
    if(cloudUser?.id===u.id&&client===cloudClient)noteCloudReadErrorV1(u,e);
@@ -21000,7 +21070,7 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
   if(retryConfirmed&&typeof cloudChannel!=='undefined'&&!cloudChannel)
    void subscribeCloud().catch(error=>cloudLogMsg('Escuta Cloud adiada: '+cloudErrText(error)));
  }
- if(confirmed&&!cloudValidationFailureV19131)verification.finish?.();
+ if(confirmed&&!cloudValidationFailureV19131)finishFullReadV1(verification);
  if(verifyStock&&(!confirmed||cloudValidationFailureV19131||aeStockReadPendingV1()))return false;
  if(force&&ok2){
    cloudLogMsg(`Receção manual concluída · ${db.clients.length} clientes · ${db.orders.length} encomendas · ${(db.quotes||[]).length} orçamentos`);
@@ -21089,8 +21159,8 @@ async function cloudResolveConflict(choice){
  return false
 }
 function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id='DEV-'+Math.random().toString(36).slice(2,8)+'-'+Date.now().toString(36);localStorage.setItem(DEVICE_KEY,id)}return id}
-window.addEventListener('offline',()=>renderCloudUI());
-window.addEventListener('online',()=>{void receiveProductsV19107();renderCloudUI();if(!hasRestorePendingV12645()&&cloudStartupDone&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending))scheduleCloudPushV1860(700)});window.addEventListener('offline',renderCloudUI);
+window.addEventListener('offline',()=>{fullReadV1=null;renderCloudUI()});
+window.addEventListener('online',()=>{void receiveProductsV19107();renderCloudUI();if(!hasRestorePendingV12645()&&cloudStartupDone&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending))scheduleCloudPushV1860(700)});
 function flushCloudIfDirty(){try{clearTimeout(cloudPushTimer);/* pagehide não espera fetch; a alteração já está segura no localStorage e dirty=true */}catch(e){}}
 // Coordinate foreground reads: a successful full hydration already receives products.
 let cloudForegroundTimerV19231=null,cloudForegroundRunningV19231=false,cloudForegroundAgainV19231=false;
@@ -21140,6 +21210,7 @@ async function cloudStartup(){
  if(cloudUser?.id&&globalThis.localAccountMismatchV1?.()){cloudStartupDone=true;renderCloudUI();return false}
  cloudValidationFailureV19131='';
  cloudValidationStageV19131='A confirmar sessão';
+ fullReadV1=null;
  cloudStartupDone=false;cloudHydrating=true;
  startCloudValidationNoticeV19129();renderCloudUI();
  let completed=false;
@@ -21162,7 +21233,7 @@ async function cloudStartup(){
   }else{
    cloudValidationStageV19131='A receber stock, caixa e configuração';renderCloudUI();
    // Uma sessão recuperada exige a mesma prova de stock que o regresso ao separador.
-   const startupClient=cloudClient,verification=stockCheckV1(u);
+   const startupClient=cloudClient,verification=beginFullReadV1(u);
    const stillHere=()=>cloudClient===startupClient&&cloudUser?.id===u.id&&!globalThis.localAccountMismatchV1?.();
    try{await hydrateOperationalCloudStartupV1755(u,'arranque',verification)}
    catch(error){
@@ -21184,7 +21255,7 @@ async function cloudStartup(){
    if(relOrderPendingSet().size)await syncPendingOrdersOnly(false);
    if(stillHere()&&verification.checked&&cloudMeta().verified&&!cloudValidationFailureV19131&&
       !operationalLocalPendingV1949()&&!productionBlockedV1926()&&!relOrderPendingSet().size)
-    verification.finish?.();
+    finishFullReadV1(verification);
   }
   completed=true;
  }catch(e){
