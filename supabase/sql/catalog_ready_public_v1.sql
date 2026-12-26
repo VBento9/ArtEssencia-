@@ -8,7 +8,12 @@ declare
   after_sql text;
 begin
   if not exists (
-    select from pg_proc where oid=target and md5(prosrc)='b9b4c84612d7111b5b52549a918b1025'
+    -- Duas bases conhecidas. A segunda já exclui ligações inválidas (X001).
+    -- Editar sempre a definição instalada, preservando o filtro existente.
+    select from pg_proc where oid=target and md5(prosrc) in (
+      'b9b4c84612d7111b5b52549a918b1025',
+      '8811d5230b7c629f91de19df3a63b0fb'
+    )
        and prosecdef and provolatile='s' and prorettype='jsonb'::regtype
   ) then raise exception 'REVIEW_CURRENT_CATALOG_BEFORE_READY_FRAGRANCES'; end if;
   after_sql:=replace(before_sql,'all_editions as (',$edit$ready_snapshot as materialized (
@@ -44,5 +49,8 @@ $edit$    'readyFragrancesV1',case
     end,
     'characteristics',coalesce(p.backoffice_data$edit$);
   if after_sql=before_sql then raise exception 'REVIEW_PUBLIC_CHARACTERISTICS';end if;
+  if strpos(before_sql,'and (sp.backoffice_product_id is null or bp.id is not null)')>0
+     and strpos(after_sql,'and (sp.backoffice_product_id is null or bp.id is not null)')=0
+  then raise exception 'REVIEW_CURRENT_CATALOG_LINKS';end if;
   execute after_sql;
 end $install$;

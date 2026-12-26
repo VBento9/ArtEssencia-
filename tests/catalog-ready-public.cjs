@@ -36,13 +36,24 @@ test('Catálogo público, venda de unidade pronta e compatibilidade',{skip:!proc
  await db.query("insert into artessencia_v1_products values ('atelier','bp', 9,$1)",[bp]);
  await db.query("insert into store_products values ('1','bp','VEL','vela','Vela','Vela em lata','cat',9,null,true,$1,true,true,1)",[opts]);
  const live=async()=>{await db.exec('set role anon');try{return (await db.query('select public.store_public_catalog_v1() as d')).rows[0].d}finally{await db.exec('reset role')}};
- const old=await live();
+ // A publicação X001 oculta ligações quebradas. A revisão anterior também
+ // é suportada e não pode passar a divulgar stock por associação apenas ao código.
+ const linked=await live();
+ await db.exec("update store_products set backoffice_product_id='inexistente'");
+ const brokenBefore=await live();
+ await db.exec("update store_products set backoffice_product_id='bp'");
+ const old=await live();assert.deepEqual(old,linked);
  await db.exec('begin;'+sql('catalog_ready_fragrances_v1')+'\n'+sql('catalog_ready_public_v1')+'\ncommit;');
  const output=await live(),product=output.products[0];
  assert.deepEqual(product.readyFragrancesV1,[ready]);
  assert.deepEqual(product.personalization.fragrance.referencesV1,[make]);
  delete product.readyFragrancesV1;assert.deepEqual(output,old);
  assert.equal(JSON.stringify(output).includes('lot1'),false);
+ await db.exec("update store_products set backoffice_product_id='inexistente'");
+ const brokenAfter=await live();
+ assert.equal(brokenAfter.products.length,brokenBefore.products.length);
+ for(const row of brokenAfter.products)assert.equal(row.readyFragrancesV1,null);
+ await db.exec("update store_products set backoffice_product_id='bp'");
  const sale={id:'sale',source:'direct_sale',items:[{code:'VEL',qty:1,readyStockTracked:true}]};
  await db.query("insert into artessencia_v1_orders values ('outro',$1,'Entregue')",[sale]);
  assert.deepEqual((await live()).products[0].readyFragrancesV1,[ready]);
