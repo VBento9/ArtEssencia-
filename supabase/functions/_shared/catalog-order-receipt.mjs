@@ -1,3 +1,28 @@
+// Only public labels, quantities and sale prices may appear in either email.
+export function catalogExtrasEmail(extras, money){
+ if(extras==null)return {lines:[],total:0};
+ const label=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u007f]+/g,' ').trim():'';
+ const name=label(extras.standard?.name);
+ if(!Number.isInteger(extras.revision)||extras.revision<1||!name||Array.from(name).length>80||
+    !Array.isArray(extras.items)||extras.items.length>30)throw Error('invalid_extras');
+ const seen=new Set(),lines=['','Embalagens e extras'];
+ let total=0;
+ if(!extras.items.length)lines.push(name+' · incluída no preço');
+ for(const item of extras.items){
+  const title=label(item?.name);
+  if(!title||Array.from(title).length>80||typeof item.id!=='string'||!item.id.trim()||seen.has(item.id)||
+     !Number.isInteger(item.qty)||item.qty<1||item.qty>99||!Number.isInteger(item.price_cents)||
+     item.price_cents<0||item.price_cents>999999)throw Error('invalid_extra_item');
+  seen.add(item.id);
+  const amount=item.qty*item.price_cents;
+  total+=amount;
+  lines.push(item.qty+' × '+title+' · '+money(item.price_cents)+' por unidade · '+money(amount));
+ }
+ if(total!==extras.total_cents)throw Error('invalid_extras_total');
+ if(extras.items.length)lines.push('Total dos extras · '+money(total));
+ return {lines,total};
+}
+
 // Server-only receipt formatter. Never accepts arbitrary recipient or unvalidated catalogue payload.
 export function buildCatalogReceipt(request){
  const p=request?.personalization;
@@ -29,15 +54,23 @@ export function buildCatalogReceipt(request){
  let total=subtotal;
  if(promo?.state==='reserved'){
   const discount=cents(promo.discount),promototal=cents(promo.total);
-  if(discount===null||promototal===null||discount>subtotal||promototal!==subtotal-discount)throw Error('invalid_promotion');
+  if(discount===null||promototal===null||discount>subtotal||promototal!==subtotal-discount||
+     (promo.subtotal!=null&&cents(promo.subtotal)!==subtotal))throw Error('invalid_promotion');
   total=promototal;
   lines.push('','Código promocional reservado: '+clean(promo.code,100));
   if(discount>0)lines.push('Desconto reservado: '+money(discount));
   if(promo.benefit)lines.push('Benefício promocional reservado; sujeito à confirmação do pedido.');
  }
+ const extras=catalogExtrasEmail(p.catalogExtrasV1,money);
  lines.push('');
- if(quote)lines.push(subtotal>0?'Subtotal dos artigos com preço definido: '+money(total):'Preço sob consulta.','Total final a confirmar.');
+ if(quote)lines.push(subtotal>0?'Subtotal dos artigos com preço definido: '+money(total):'Preço sob consulta.');
  else lines.push('Total estimado dos artigos: '+money(total));
+ lines.push(...extras.lines);
+ if(quote)lines.push('Total final a confirmar.');
+ else if(p.catalogExtrasV1?.items.length){
+  if(!Number.isSafeInteger(total+extras.total))throw Error('invalid_total');
+  lines.push('Total estimado da encomenda · '+money(total+extras.total));
+ }
  const capacity=p.catalogCapacityV1;
  const date=String(p.capacity_mode==='completion_v1'?(capacity?.estimatedDate??''):(request.event_date??p.requested_delivery_date??''));
  if(p.capacity_mode==='completion_v1'&&capacity?.quote===true)lines.push('Previsão de conclusão: Sob consulta');

@@ -90,6 +90,8 @@
 #technicalLibrary .fl-library-intro p{font-size:13px;line-height:1.55;margin:0;color:var(--muted,#76685c)}
 #technicalLibrary .fl-library-cta{display:flex;flex-wrap:wrap;gap:8px}
 #technicalLibrary .fl-library-cta .btn{min-height:42px}
+#technicalLibrary .fl-library-cta .fl-pdf-action{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;white-space:normal;line-height:1.2}
+#technicalLibrary .fl-pdf-action small{display:block;font-size:12px;font-weight:500;line-height:1.25;color:inherit}
 #technicalLibrary .fl-library-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:18px}
 #technicalLibrary .fl-library-summary button{min-width:0;text-align:left;padding:12px;border:1px solid var(--line,#e3d6ca);border-radius:12px;background:#faf6f0;cursor:pointer;color:#4b3b2d;display:grid;gap:3px}
 #technicalLibrary .fl-library-summary button span{font-size:12px;line-height:1.25;color:#695747}

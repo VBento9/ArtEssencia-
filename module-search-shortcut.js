@@ -110,7 +110,7 @@
   initCommercialHub();
   const heading=document.querySelector('.page-heading');
   if(!heading||document.getElementById('aeModuleSearch'))return;
-  const fields={orders:['orderSearch','Pesquisar encomendas'],products:['productSearch','Pesquisar produtos'],stock:['stockSearch','Pesquisar stock'],clients:['clientSearch','Pesquisar clientes'],production:['prodDate','Escolher data de produção']};
+  const fields={orders:['orderSearch','Pesquisar encomendas'],products:['productSearch','Pesquisar produtos'],stock:['stockSearch','Pesquisar stock'],clients:['clientSearch','Pesquisar clientes'],production:['prodDate','Data de entrega']};
   const button=document.createElement('button');button.id='aeModuleSearch';button.type='button';button.className='btn';
   function target(){const active=document.querySelector('.screen.active'),entry=fields[active?.id];return entry&&{id:active.id,input:document.getElementById(entry[0]),label:entry[1]}}
   function update(){const t=target();button.hidden=!t?.input;if(t?.input){button.textContent=t.label;button.setAttribute('aria-controls',t.input.id)}else button.removeAttribute('aria-controls')}
@@ -151,7 +151,7 @@
   results.className='ae-module-palette-results';results.setAttribute('role','listbox');
   results.setAttribute('aria-label','Módulos disponíveis');
   const help=document.createElement('p');help.className='ae-module-palette-help';
-  help.textContent='Escreve o nome do módulo. Enter para abrir · Esc para fechar.';
+  help.textContent='Pesquisa por módulo ou tarefa. Enter para abrir · Esc para fechar.';
   dialog.append(header,search,results,help);backdrop.append(dialog);document.body.append(backdrop);
   let returnFocus=null;
   const items=()=>[...document.querySelectorAll('.sidebar .nav button, .sidebar .nav-btn, .app .nav button')]
@@ -172,7 +172,8 @@
   const term=s=>String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT');
   function renderPalette(){
    const query=term(search.value);
-   const matches=items().filter(x=>term(x.label).includes(query)).slice(0,30);
+   const matches=items().filter(x=>typeof taskMatchV1==='function'
+    ?taskMatchV1(x.item.dataset.page,x.label,query):term(x.label).includes(query));
    results.replaceChildren();
    if(!matches.length){
     const empty=document.createElement('p');empty.className='ae-palette-empty';
@@ -205,6 +206,11 @@
    if(event.key==='Enter'){
     const first=results.querySelector('.ae-palette-result');
     if(first){event.preventDefault();first.click()}
+    else if(search.value.trim()&&typeof globalSearchKeyV142==='function'){
+     // Também aceitar os nomes alternativos da caixa de pesquisa original.
+     event.preventDefault();globalSearchKeyV142(event);
+     if(!search.value)closePalette();
+    }
    }else if(event.key==='ArrowDown'){
     const first=results.querySelector('.ae-palette-result');if(first){event.preventDefault();first.focus()}
    }

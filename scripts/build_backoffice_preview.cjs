@@ -1,6 +1,18 @@
 'use strict';
 const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
+const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
+const extrasPreview = checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
+  throw Error('O ensaio das embalagens exige um ambiente de pré-visualização.');
+// Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
+if (extrasPreview && process.env.VERCEL==='1') {
+  const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack','order-profitability','purchase-planner'];
+  require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',
+    ...(checksPreview?['tests/preparation-checks-sql.test.cjs']:[]),
+    ...tests.flatMap(test=>['tests/'+test+'.test.cjs','tests/'+test+'-ui.test.cjs'])],
+    {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
+}
 
 // Shared by the protected preview and its build. No login, session cookies or order data.
 async function checkQuoteAccess({url,key}) {
@@ -16,6 +28,17 @@ async function checkQuoteAccess({url,key}) {
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+const offersBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/ofertas-e-ocasioes-20261221';
+if (offersBranch) {
+  if (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production')
+    throw Error('Este ramo só admite pré-visualização.');
+  require('./ofertas-ensaio/build.cjs')();
+  return;
+}
+// A proposta da migração é manual. O editor existente permanece por omissão.
+const useOffersV1 = process.env.VERCEL_ENV === 'production' &&
+  process.env.VERCEL_GIT_COMMIT_REF === 'main' && process.env.AE_CATALOG_OFFERS_V1 === '1';
+if (useOffersV1) html = require('./ofertas-integracao.cjs')(html);
 const coverBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/capa-catalogo-20261220';
 if (coverBranch && process.env.VERCEL_ENV === 'production') throw Error('A capa está em ensaio.');
 if (coverBranch && process.env.VERCEL_ENV === 'preview') {
@@ -62,9 +85,13 @@ if (process.env.VERCEL_ENV === 'preview') {
   const orderPromoPermitted = (quoteReview || ['fix/order-promo-controls-20261206','feature/backoffice-image-egress-20261207','fix/backoffice-card-thumbnails-20261209','feat/order-pickup-notice-20261208','fix/production-cloud-comparison-20261211','fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(env.VERCEL_GIT_COMMIT_REF))
     && env.UIUX_ISOLATED_SUPABASE_URL === isolatedProjectUrl
     && /^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '');
-  const permitted = promoPermitted || orderPromoPermitted;
+  if (extrasPreview && (env.UIUX_ISOLATED_SUPABASE_URL !== isolatedProjectUrl ||
+      !/^sb_publishable_[A-Za-z0-9_-]+$/.test(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY || '') ||
+      html.includes(env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY)))
+    throw Error('Falta a configuração pública do ensaio isolado.');
+  const permitted = promoPermitted || orderPromoPermitted || extrasPreview;
   const config = permitted
-    ? {url: isolatedProjectUrl, key: orderPromoPermitted ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
+    ? {url: isolatedProjectUrl, key: orderPromoPermitted || extrasPreview ? env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY : env.PROMO_ISOLATED_SUPABASE_PUBLISHABLE_KEY}
     : {url: '', key: ''};
   const marker = 'const isolatedPreviewConfig=null;';
   if (html.split(marker).length !== 2) throw Error('Missing unique preview configuration marker');
@@ -73,6 +100,42 @@ if (process.env.VERCEL_ENV === 'preview') {
     if (html.split(source).length !== 2) throw Error('Missing unique preview login marker');
     html = html.replace(source, replacement);
   };
+  if (extrasPreview) {
+    // O Backoffice mantém a entrada e a revisão de encomendas. As funções de envio
+    // e os endpoints /api não pertencem a este ensaio.
+    const host = new URL(isolatedProjectUrl);
+    const fallback = html.match(/const ARTESSENCIA_SUPABASE_V1421=\{[^\n]*?\};/);
+    if (!fallback) throw Error('Missing Cloud defaults');
+    replaceOnce(fallback[0], 'const ARTESSENCIA_SUPABASE_V1421='+JSON.stringify({...config,projectRef:host.hostname.split('.')[0]})+';');
+    html = html.replaceAll('ihtsonqnnlrxvorfrarl.supabase.co',host.hostname);
+    if (html.includes('ihtsonqnnlrxvorfrarl')) throw Error('Production reference in preview');
+    const connections = ['/auth/v1/user','/auth/v1/token','/auth/v1/logout','/rest/v1/','/storage/v1/object/'].map(p=>host.origin+p);
+    connections.push('wss://'+host.host+'/realtime/v1/');
+    const csp = "default-src 'none'; script-src 'self' 'unsafe-inline'"+(env.VERCEL==='1'?'':' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0')+
+      "; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: "+host.origin+"/storage/v1/object/public/; connect-src "+connections.join(' ')+
+      "; form-action 'none'; base-uri 'self'; manifest-src 'self'; worker-src 'self'";
+    replaceOnce('<meta charset="UTF-8">','<meta charset="UTF-8"><meta http-equiv="Content-Security-Policy" content="'+csp+'">'+
+      '<meta name="artessencia-environment" content="isolated"><meta name="robots" content="noindex,nofollow">'+
+      `<script>
+        window.open=()=>null;
+        Object.defineProperty(navigator,'share',{value:undefined});
+        for(const name of ['click','auxclick']) document.addEventListener(name,e=>{
+          const a=e.target.closest?.('a[href]');
+          if(a && a.href.startsWith('blob:'+location.origin+'/') && /^ArtEssencia_(Preparacao|Pavio)_[a-zA-Z0-9_-]+[.]pdf$/.test(a.download))return;
+          if(a && !a.href.startsWith(location.origin+'/')){e.preventDefault();e.stopImmediatePropagation()}
+        },true);
+      </script>`);
+    replaceOnce('<title>ArtEssencia Backoffice</title>','<title>[Ensaio] ArtEssencia Backoffice</title>');
+    replaceOnce('<main class="main">','<main class="main"><div role="note" style="padding:8px 12px;border-radius:8px;background:#f5e6ca;color:#523519;font:600 14px system-ui">Ensaio isolado · Usa apenas dados fictícios · Contactos e notificações desativados</div>');
+    replaceOnce('<script src="pwa-update.js"></script>','');
+    replaceOnce('detectSessionInUrl:true','detectSessionInUrl:false');
+    for (const fn of ['openWhatsAppBusinessV1801','sendSMS','clientCommunicationV171','quoteEmailV1277','requestEventDateChangeV1283','enablePushV12625','disablePushV12625']) {
+      const signature = html.match(new RegExp('function '+fn+'\\([^)]*\\)\\{'));
+      if (!signature) throw Error('Missing preview contact marker: '+fn);
+      replaceOnce(signature[0],signature[0]+"return toast('Contactos desativados no ensaio.');");
+    }
+    replaceOnce('function pushSupportedV12625(){','function pushSupportedV12625(){return false;');
+  }
   if (quoteReview) {
     // Limit this connectivity check to the test project. Do not accept credentials or sync.
     const host = new URL(isolatedProjectUrl);
@@ -90,7 +153,7 @@ if (process.env.VERCEL_ENV === 'preview') {
     if (html.includes('ihtsonqnnlrxvorfrarl')) throw Error('Production reference in preview');
     // No SDK or persisted session in this connectivity-only preview.
     replaceOnce('<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0"></script>','');
-    replaceOnce('setTimeout(authGateStartupV1880,250);', 'authGateShowV1880();');
+    replaceOnce('startEntryValidationV1();', 'authGateShowV1880();');
     replaceOnce('class="auth-gate-v1880 hidden"','class="auth-gate-v1880"');
     if (permitted) {
       replaceOnce('</head>\n<body>',`<script>
@@ -127,13 +190,25 @@ for (const directory of ['.', 'security', 'promotions']) {
     if (!entry.isFile()) continue;
     if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && entry.name !== 'ramo-artessencia.webp') continue;
     if (directory === '.' && entry.name === 'index.html') continue;
-    fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
+    if (directory === '.' && entry.name.startsWith('catalog-offers-')) continue;
+    if (extrasPreview && entry.name==='catalog-contact-inbox-v1.js') {
+      const inbox=fs.readFileSync(path.join(directory,entry.name),'utf8')
+        .replace(/ function canRequestCommunicationRetry\([\s\S]*? function renderCommunicationStatus\(/,
+          ' function canRequestCommunicationRetry(){return false}\n function canRequestCommunicationResend(){return false}\n function renderCommunicationStatus(')
+        .replace('function businessReplyLink(r,userAgent){','function businessReplyLink(r,userAgent){return null;');
+      if (/artessencia_(retry|resend)_catalog_communication_v1/.test(inbox)) throw Error('Unexpected email action in preview');
+      fs.writeFileSync(path.join(out,entry.name),inbox);
+    } else fs.copyFileSync(path.join(directory, entry.name), path.join(out, entry.name));
   }
+}
+if (useOffersV1) {
+  const worker = fs.readFileSync('public/sw.js','utf8');
+  fs.writeFileSync('public/sw.js',require('./ofertas-integracao.cjs').worker(worker));
 }
 // For the authorised isolated promotion preview, serve the pinned browser SDK
 // from the same origin. npm verifies the package integrity during npm pack.
 // Keep the official production artifact and other previews unchanged.
-if (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF)) {
+if ((extrasPreview && process.env.VERCEL==='1') || (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF))) {
   const {execFileSync} = require('node:child_process');
   const os = require('node:os');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-preview-sdk-'));
@@ -168,7 +243,7 @@ for(const name of ['core','campaigns','order-integration']){
  if(html.split(tag).length!==2||!source.trim()||/<\/script/i.test(source))throw Error('Invalid promotion module: '+name);
  html=html.replace(tag,()=>'<script>\n'+source+'\n</script>');
 }
-if (quoteReview) {
+if (quoteReview || extrasPreview) {
   fs.writeFileSync('public/sw.js', "self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));\n"+
     "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n");
 }

@@ -9,7 +9,7 @@ function parsePrice(raw){
  return Number.isSafeInteger(cents)&&cents>=0&&cents<=999999999?cents/100:null;
 }
 function editable(order,produced){
- return !!order&&!order.promoReconciliationPending?.newOrder&&!produced&&!order.voidedAt&&order.source!=='online_store'&&
+ return !!order&&!(order.catalogExtrasV1&&order.campaignPromo?.code)&&!order.promoReconciliationPending?.newOrder&&!produced&&!order.voidedAt&&order.source!=='online_store'&&
   ['Pedido','Confirmada','Em produção'].includes(String(order.status||'Pedido'));
 }
 function preview(order,index,raw,calculator){
@@ -162,8 +162,11 @@ function open(orderId,index){
   submitting=true;submit.disabled=true;
   try{
    line.price=proposed.price;
-   fresh.subtotal=fresh.items.reduce((sum,item)=>sum+(Number(item.qty)||0)*(Number(item.price)||0),0);
-   fresh.total=calcOrder(fresh).total;
+   if(fresh.catalogExtrasV1)refreshCatalogItemAmountsV1(fresh);
+   else{
+    fresh.subtotal=fresh.items.reduce((sum,item)=>sum+(Number(item.qty)||0)*(Number(item.price)||0),0);
+    fresh.total=calcOrder(fresh).total;
+   }
    fresh[HISTORY]=[...(Array.isArray(prior.history)?prior.history:[]),{
     changedAt:new Date().toISOString(),lineIndex:index,
     productCode:String(line.code||''),productName:String(line.name||''),

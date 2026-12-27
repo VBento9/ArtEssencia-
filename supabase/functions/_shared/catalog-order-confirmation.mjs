@@ -1,3 +1,4 @@
+import {catalogExtrasEmail} from './catalog-order-receipt.mjs';
 // Confirmation generated only from an already committed linked order.
 export function buildCatalogConfirmation(snapshot){
  const r=snapshot?.request,o=snapshot?.order;
@@ -21,9 +22,12 @@ export function buildCatalogConfirmation(snapshot){
   if(clean(item.fragrance))lines.push("Fragrância: "+clean(item.fragrance));
  }
  const total=cents(o.total),discount=cents(o.discountTotal??0);
- if(discount>subtotal||subtotal-discount!==total)throw Error("inconsistent_total");
- lines.push("","Subtotal: "+money(subtotal));
+ const extras=catalogExtrasEmail(o.catalogExtrasV1,money);
+ if(r.personalization.catalogExtrasV1!=null&&!o.catalogExtrasV1)throw Error("missing_extras");
+ if(discount>subtotal||subtotal-discount+extras.total!==total)throw Error("inconsistent_total");
+ lines.push("",(extras.lines.length?"Subtotal dos artigos · ":"Subtotal: ")+money(subtotal));
  if(discount)lines.push("Desconto: "+money(discount));
+ lines.push(...extras.lines);
  lines.push("Total confirmado: "+money(total));
  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(o.delivery??"")))throw Error("invalid_date");
  lines.push("Data acordada: "+o.delivery.split("-").reverse().join("/"));

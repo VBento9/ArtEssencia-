@@ -134,6 +134,9 @@ for (const [scenario, reply] of [
   ['erro da Cloud', () => ({error:Error('Serviço indisponível')})],
   ['interrupção de ligação', () => {throw Error('Ligação interrompida');}],
   ['mudança de sessão', ctx => {ctx.cloudUser = {id:'outra'}; return {data:[]};}],
+  ['troca de ligação na mesma sessão', ctx => {ctx.cloudClient = {}; return {data:[]};}],
+  ['conteúdo nulo entre registos válidos', () => ({data:[{id:'r2',data:order('WEB-2')},{id:'r3',data:null}]})],
+  ['identificador remoto em branco', () => ({data:[{id:'  ',data:order('WEB-2')}]})],
   ['colisão com pedido manual', () => ({data:[{id:'r2',data:order('MAN-1')}]})],
   ['referência duplicada', () => ({data:['r1','r2'].map(id => ({id,data:order('WEB-1')}))})]
 ]) {
@@ -146,3 +149,19 @@ for (const [scenario, reply] of [
     assert.deepEqual(ctx.calls, ['artessencia_get_online_orders_v1']);
   });
 }
+
+test('um pedido anterior com origem válida conserva a referência gerada a partir do identificador quando falta o número', async () => {
+  const ctx=fixture([], () => ({data:[{id:'abc-123',data:order(null)}]}));
+  assert.equal(await ctx.pullOnlineOrders(), true);
+  assert.equal(ctx.db.orders[0].id, 'WEB-ABC123');
+  assert.equal(ctx.db.orders[0]._rid, 'abc-123');
+  assert.equal(ctx.db.orders[0].source, 'online_store');
+});
+
+test('a impressão mantém a substituição da caixa por extras e a identificação dos pedidos anteriores', () => {
+  const print=declaration('printOrderCompleteV12634');
+  assert.match(print,/catalogReplacesBoxV1\(o\).*Substituída pelos extras/);
+  assert.match(print,/catalogOrderExtrasHtmlV1\(o\)/);
+  assert.match(print,/sourceCatalogRequestId\?'Catálogo Digital'.*'Encomenda anterior'/);
+  assert.doesNotMatch(print,/Loja Online/);
+});

@@ -5,10 +5,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const context=await browser.newContext({viewport:{width:800,height:1100}}),page=await context.newPage(),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
   await context.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
-  await page.goto('http://127.0.0.1:8765');await page.waitForFunction(()=>typeof consumeProduction==='function');await page.waitForTimeout(400);
+  await page.goto('http://127.0.0.1:8765');await page.waitForFunction(()=>typeof consumeProduction==='function');await page.locator('#authGateV1880').waitFor({state:'visible'});
   assert.deepEqual(errors,[]);
   await page.evaluate(()=>{
-   document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135(); // authenticated synthetic fixture; remote requests remain blocked
+   document.getElementById('authGateV1880')?.remove();if(!finishAppUnlockV19135())throw Error('O ensaio local não conseguiu abrir o painel.'); // authenticated synthetic fixture; remote requests remain blocked
  // fixture only: all remote requests are blocked
    scheduleCloudPushV1860=()=>{};ensureCloudSession=async()=>({id:'fixture-owner'});cloudUser={id:'fixture-owner'};cloudStartupDone=true;cloudHydrating=false;cloudBusy=false;cloudPushRunning=false;
    cloudMeta=()=>({});relOrderPendingSet=()=>new Set();relDetectChangedOrders=()=>{};localStorage.removeItem(REL_DIRTY);
@@ -133,8 +133,9 @@ async function verifyShopInventory(browser){
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(7000);
   await ctx.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
   await p.goto('http://127.0.0.1:8765');await p.waitForFunction(()=>typeof openReadyStock==='function');
+  await p.locator('#authGateV1880').waitFor({state:'visible'});
   await p.evaluate(()=>{
-   document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
+   document.getElementById('authGateV1880')?.remove();if(!finishAppUnlockV19135())throw Error('O ensaio local não conseguiu abrir o painel.');
    scheduleCloudPushV1860=()=>{};cloudHydrating=false;cloudConflict=null;cloudValidationFailureV19131='';
    db.settings=db.settings||{};db.settings.readyShopsV1=[];
    db.products=[{name:'Peça teste',code:'DEMO',price:9.2}];db.orders=[];

@@ -14,9 +14,11 @@ const {chromium} = require('playwright');
         return route.fulfill({path: path.join(__dirname, '..', url.pathname === '/' ? 'index.html' : url.pathname)});
       });
       await page.goto('http://app.test/');
+      // Esperar pela verificação inicial antes de abrir o cenário local, sem sessão externa.
+      await page.evaluate(async () => { await entryReadyV1; });
       await page.evaluate(() => {
         document.getElementById('authGateV1880')?.remove();
-        finishAppUnlockV19135();
+        if (!finishAppUnlockV19135()) throw new Error('O ensaio de orçamentos continua bloqueado');
         db.packaging = [{name:'Kraft', cost:2}];
         db.quotes = Array.from({length: 10}, (_, i) => ({
           id: 'Q-' + i, client: i ? 'Teste ' + i : 'Inês Simões',

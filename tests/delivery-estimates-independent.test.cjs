@@ -43,3 +43,21 @@ test('disabled service, denied origin and denied owner; fixed Castelejo tariff v
   res=response();await handler(req,res);assert.equal(res.code,200);assert.equal(res.data.fee_cents,100);assert.equal(res.data.notForCheckout,true);assert.equal(calls,2);
  }finally{global.fetch=saved.fetch;for(const [k,v] of [['ARTESSENCIA_DELIVERY_ESTIMATES_ENABLED',saved.enabled],['ARTESSENCIA_DELIVERY_ORIGIN',saved.origin]]){if(v===undefined)delete process.env[k];else process.env[k]=v;}}
 });
+
+test('a pré-visualização bloqueia estimativas antes de qualquer pedido externo mesmo com ativação configurada',async()=>{
+ const vars=['VERCEL_ENV','ARTESSENCIA_DELIVERY_ESTIMATES_ENABLED'];
+ const saved=vars.map(k=>process.env[k]), prior=global.fetch;
+ let calls=0;
+ try{
+  process.env.VERCEL_ENV='preview';
+  process.env.ARTESSENCIA_DELIVERY_ESTIMATES_ENABLED='true';
+  global.fetch=async()=>{calls++;throw Error('Rede desativada')};
+  const res=response();
+  await handler({method:'POST',headers:{authorization:'Bearer synthetic-token-only-for-test','content-type':'application/json'},body:{locality:'Localidade fictícia',pricing}},res);
+  assert.equal(res.code,404);
+  assert.equal(calls,0);
+ }finally{
+  global.fetch=prior;
+  vars.forEach((key,i)=>{if(saved[i]===undefined)delete process.env[key];else process.env[key]=saved[i]});
+ }
+});

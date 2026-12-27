@@ -274,6 +274,70 @@ if(width===390){
  assert.equal(await page.evaluate(()=>window.pdfImages),0);
  assert.doesNotMatch(drawn,/Aroma reservado|Aroma arquivado|Baunilha da Polinésia Francesa|Maçã & Canela|138 ml/);
  assert.match(drawn,/A escolha final depende do artigo e da quantidade pretendida/);
+ // A pesquisa no ecrã não restringe nenhuma das duas exportações.
+ await page.evaluate(()=>{
+  window.beforePdf=structuredClone(db);
+  const family=['Floral','Cítrica','Aromática','Gourmand','Por classificar'];
+  db.settings.manualFragranceLibraryV1=Array.from({length:35},(_,i)=>({
+   id:'aroma-'+i,name:'Teste '+String(i).padStart(2,'0'),archived:i===34,
+   family:i===33?'Outra família':family[i%family.length],supplier:'FORNECEDOR INTERNO',
+   description:'Descrição pública do aroma. '.repeat(8),notes:'NOTA INTERNA',originalName:'REFERÊNCIA TÉCNICA',
+   movements:[{type:'refill',delta:i<29?30000:i<31?0:i===33?35000:20000}],catalogMinimumUnitsV1:30000
+  }));
+  db.orders=[{id:'encomenda-teste',status:'Confirmada',items:[{qty:1,fragranceSelectionV1:[{id:'aroma-33',qty:1,quantityPerUnit:9.5,unit:'ml'}]}]}];
+  document.getElementById('aeFlSearchV1').value='pesquisa sem resultados';
+  aeFragrancesV1.render();
+ });
+ const stored=await page.evaluate(()=>[JSON.stringify(db),localStorage.getItem(KEY)]);
+ assert.equal(await page.locator('.ae-fl-card-v1').count(),0);
+ assert.equal(await page.locator('#aeFlPdfAvailable').innerText(),'29 disponíveis');
+ assert.equal(await page.locator('#aeFlPdfAll').innerText(),'34 ativas · 5 sob consulta');
+ for(const complete of [false,true]){
+  await page.evaluate(()=>{window.pdfText=[];window.pdfStyles=[];window.pdfPaper=[]});
+  const ready=page.waitForEvent('download');
+  await page.getByRole('button',{name:complete?'PDF completo':'PDF para clientes',exact:true}).click();
+  const file=await ready;
+  assert.equal(file.suggestedFilename(),complete?'ArtEssencia_Fragrancias_Completo.pdf':'ArtEssencia_Catalogo_Fragrancias.pdf');
+  const output=fs.readFileSync(await file.path()).toString('latin1');
+  const result=await page.evaluate(()=>({lines:window.pdfText,canvases:window.pdfPaper.length}));
+  assert.ok(result.canvases>=3);
+  assert.equal(Number(output.match(/\/Count (\d+)\b/)[1]),result.canvases);
+  const titles=result.lines.filter(line=>/^Teste \d\d$/.test(line));
+  assert.deepEqual(titles.sort(),Array.from({length:complete?34:29},(_,i)=>'Teste '+String(i).padStart(2,'0')));
+  assert.equal(result.lines.filter(line=>line==='Sob consulta').length,complete?5:0);
+  assert.doesNotMatch(result.lines.join(' '),/FORNECEDOR INTERNO|NOTA INTERNA|REFERÊNCIA TÉCNICA|Teste 34|\d+ ml/);
+  if(complete){
+   for(const i of [29,30,31,32,33])assert.equal(result.lines[result.lines.indexOf('Teste '+i)+1],'Sob consulta');
+   assert.ok(result.lines.includes('34 fragrâncias  ·  5 sob consulta'));
+  }
+  assert.deepEqual(await page.evaluate(()=>[JSON.stringify(db),localStorage.getItem(KEY)]),stored);
+ }
+ // Uma única família na última página fica repartida sem perder nem repetir nomes.
+ await page.evaluate(()=>{
+  db.settings.manualFragranceLibraryV1=db.settings.manualFragranceLibraryV1.slice(0,4)
+   .map(row=>({...row,description:'',family:'Floral'}));
+  window.pdfText=[];aeFragrancesV1.render();
+ });
+ const singleFamily=page.waitForEvent('download');
+ await page.getByRole('button',{name:'PDF completo',exact:true}).click();
+ await singleFamily;
+ const familyLayout=await page.evaluate(()=>window.pdfText.filter(line=>/^(FLORAIS|Teste )/.test(line)));
+ assert.deepEqual(familyLayout,['FLORAIS','Teste 00','Teste 01','FLORAIS · CONT.','Teste 02','Teste 03']);
+ // Sem confirmação das reservas a versão completa continua possível, sem promessas de stock.
+ await page.evaluate(()=>{
+  db.orders=[{status:'Confirmada',items:null}];window.pdfText=[];
+  db.settings.manualFragranceLibraryV1=db.settings.manualFragranceLibraryV1.slice(0,1);
+  db.settings.manualFragranceLibraryV1[0].name='Uma fragrância com um nome bastante extenso que termina na palavra Violetas';
+  aeFragrancesV1.render();
+ });
+ assert.equal(await page.locator('#aeFlPdfAvailable').innerText(),'0 disponíveis');
+ const beforeDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'PDF completo',exact:true}).click();
+ await beforeDownload;
+ const unknown=await page.evaluate(()=>window.pdfText);
+ assert.ok(unknown.some(line=>line.endsWith('Violetas')));
+ assert.equal(unknown.filter(line=>line==='Sob consulta').length,1);
+ await page.evaluate(()=>{db=window.beforePdf;delete window.beforePdf;aeFragrancesV1.clearFilters()});
 }
 // Actual manual consumption must not silently consume stock committed to pending orders.
 await page.evaluate(()=>{

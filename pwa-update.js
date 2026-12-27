@@ -72,8 +72,22 @@
      (typeof localAccountMismatchV1!=='function'||!localAccountMismatchV1());
   }catch(_){return false}
  }
- // O JSON de recuperação não contém o ficheiro que ainda está no editor.
- function coverPending(){
+ // A cópia da base local não inclui os rascunhos da capa e das ocasiões.
+ function editorPending(){
+  const extras=globalThis.catalogExtrasEditorV1;
+  if(extras?.saving()||extras?.dirty()){
+   bannerMessage('Conclui a edição de embalagens e extras antes de atualizar. A cópia local não inclui este rascunho.');
+   return true;
+  }
+  const offers=globalThis.catalogOffersEditorV1;
+  if(offers?.saving()){
+   bannerMessage('A guardar «Ofertas e ocasiões». Aguarda a confirmação antes de atualizar.');
+   return true;
+  }
+  if(offers?.dirty()){
+   bannerMessage('Revê as alterações em «Ofertas e ocasiões» antes de atualizar. A cópia local não inclui o rascunho.');
+   return true;
+  }
   const editor=globalThis.catalogCoverEditorV1;
   if(editor?.saving() || (typeof homepageWritesV1==='number' && homepageWritesV1>0)){
    bannerMessage('A página inicial está a ser guardada. Aguarda antes de atualizar.');
@@ -113,12 +127,18 @@
    downloadBlob(blob,backupFileName('ArtEssencia_ANTES_ATUALIZAR'));
    backupRequestedV19187=true;backupOwner=currentOwner();
    try{backupSnapshotV19187=JSON.stringify(db)}catch(_){backupSnapshotV19187=''}
-   bannerMessage('Cópia dos dados em memória preparada. Confirma que o ficheiro JSON ficou guardado antes de continuar.');
+   const offers=globalThis.catalogOffersEditorV1;
+   const extras=globalThis.catalogExtrasEditorV1;
+   bannerMessage(extras?.saving()||extras?.dirty()
+    ?'A cópia local não inclui o rascunho das embalagens e extras. Guarda as alterações antes de atualizar.'
+    :offers?.saving()||offers?.dirty()
+    ?'Cópia local preparada sem o rascunho de «Ofertas e ocasiões». Confirma o ficheiro e revê as alterações antes de atualizar.'
+    :'Cópia dos dados em memória preparada. Confirma que o ficheiro JSON ficou guardado antes de continuar.');
    return true;
   }catch(error){forgetBackup();bannerMessage('Não foi possível criar o backup: '+String(error?.message||error));return false}
  }
  function pwaPersistBeforeUpdateV19187(){
-  if(coverPending())return false;
+  if(editorPending())return false;
   if(!requireRecoveryAccess())return false;
   if(!backupRequestedV19187){bannerMessage('Primeiro descarrega uma cópia dos dados em memória.');return false}
   try{if(!backupSnapshotV19187||backupSnapshotV19187!==JSON.stringify(db)){forgetBackup();bannerMessage('Os dados mudaram depois do backup. Descarrega uma cópia atualizada antes de guardar.');return false}}catch(_){forgetBackup();bannerMessage('Não foi possível verificar o backup. Não atualizar.');return false}
@@ -142,7 +162,7 @@
   if(!button||button.disabled)return;
   const durable=pwaDurableSnapshotV19187();
   refreshRecovery(durable);
-  if(coverPending())return;
+  if(editorPending())return;
   if(operationBusy()){
    bannerMessage('Operação ou restauro em curso. Aguarda antes de atualizar.');return;
   }
@@ -267,8 +287,9 @@
  // Nunca sair automaticamente nem guardar o rascunho por causa do aviso.
  window.addEventListener('beforeunload',event=>{
   const button=updateBanner?.querySelector('button');
-  if(!button?.disabled||!event.defaultPrevented)return;
-  setTimeout(()=>{if(button.disabled&&button===updateBanner?.querySelector('button'))retryUpdate()},0);
+  if(!button?.disabled)return;
+  // Um editor registado depois deste aviso também pode cancelar a saída.
+  setTimeout(()=>{if(event.defaultPrevented&&button.disabled&&button===updateBanner?.querySelector('button'))retryUpdate()},0);
  });
  window.addEventListener('pageshow',check);
  window.addEventListener('focus',check);

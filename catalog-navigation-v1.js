@@ -53,5 +53,26 @@
   if(selected.length!==1)return null;
   return resolve(config,selected[0]);
  }
- return Object.freeze({normalize,resolve,tree,filter,publicAssignment});
+ // Suspensão de exposição. Não altera fichas, classificações nem edições.
+ // A regra também se aplica à leitura sem taxonomia e às ligações antigas.
+ const plasterPaused=true;
+ function pausedText(value){
+  return plasterPaused&&typeof value==='string'&&/(^|[^\p{L}\p{N}])(gessos?|gypsum|plaster|estuque)(?=$|[^\p{L}\p{N}])/iu.test(value);
+ }
+ function pausedProduct(p,categories=[]){
+  if(!plasterPaused||!p)return false;
+  const assignment=p.catalog_navigation;
+  const fields=[p.name,p.title,p.slug,p.description,p.category_id,p.category_name,p.category,
+   p.catalog_group,p.catalog_subgroup,assignment?.category_id,assignment?.subcategory_id];
+  if(fields.some(pausedText))return true;
+  for(const a of [p,p.characteristics,p.public_characteristics,p.personalization?.public_info?.characteristics]){
+   if(a&&[a.material,a.materialType,a.material_type,a.materialContainer,a.material_container].some(pausedText))return true;
+  }
+  // Se uma categoria de gesso ficar inativa, o seu nome desaparece da resposta.
+  // Uma ficha sem categoria atribuída continua a ser avaliada pelos próprios campos.
+  if(p.category_id==null)return false;
+  const category=Array.isArray(categories)&&categories.find(c=>String(c?.id)===String(p.category_id));
+  return !category||category.active===false||pausedText(category.name);
+ }
+ return Object.freeze({normalize,resolve,tree,filter,publicAssignment,pausedText,pausedProduct});
 });

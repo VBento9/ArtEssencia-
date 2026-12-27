@@ -8,7 +8,8 @@ const relClone=x=>JSON.parse(JSON.stringify(x));
 let db={products:[]};
 function productSyncStateV19107(){}
 ${block('function stableStringify(v){','function dataFingerprint(v)')}
-${block('const PRODUCT_PENDING_V19102=','function save(scope=')}
+${block('const PRODUCT_PENDING_V19102=','\n')}
+${block('function pendingProductEditsV19102(', 'function save(scope=')}
 ${block('function productEditorDraftV1(','function productCodeKeyV147(')}
 ${block('function productMergeV19107(','function productSyncStatesV19107(')}
 return {productEditorDraftV1,productMergeV19107,trackLocalProductEditsV19102,pendingProductEditsV19102,clearConfirmedProductEditsV19102,set:p=>db.products=p};

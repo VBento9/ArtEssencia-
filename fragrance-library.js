@@ -177,6 +177,14 @@ function render(){
  const shown=list.filter(x=>(!family||x.family===family)&&matchesFragranceStatus(x,status,availabilitySnapshot)&&
   (!search||norm([x.name,x.originalName,x.supplier,x.description,x.family].join(' ')).includes(search)))
   .sort((a,b)=>document.getElementById('aeFlSort').value==='quantity'?ledger.balance(a)-ledger.balance(b):String(a.name).localeCompare(String(b.name),'pt-PT'));
+ // Ambos os PDFs usam a biblioteca inteira, mesmo durante uma pesquisa.
+ const pdfAll=document.getElementById('aeFlPdfAll'),pdfAvailable=document.getElementById('aeFlPdfAvailable');
+ if(pdfAll&&pdfAvailable){
+  const selection=fragrancePdfRows(list,availabilitySnapshot);
+  const count=selection.length,other=selection.filter(x=>x.consultation).length;
+  pdfAvailable.textContent=(count-other)+(count-other===1?' disponível':' disponíveis');
+  pdfAll.textContent=count+(count===1?' ativa':' ativas')+(other?' · '+other+' sob consulta':'');
+ }
  const summary=document.getElementById('aeFlSummaryV2');
  if(summary)for(const b of summary.querySelectorAll('button[data-filter]')){
   const value=b.dataset.filter;
@@ -418,6 +426,15 @@ function batchSetup(){
  d.onclose=()=>d.remove();
  document.body.append(d);d.showModal();
 }
+// Manter os dados internos fora do documento. A consulta não altera a disponibilidade.
+function fragrancePdfRows(list,snapshot){
+ return list.filter(row=>!row.archived).map(row=>({
+  name:String(row.name||'').replace(/\s+/g,' ').trim(),
+  family:row.family,
+  description:row.description,
+  consultation:!availableForCatalog(row,snapshot)
+ }));
+}
 const PDF_AROMA_CATEGORIES=[
  {key:'Cítrica',title:'Cítricas',subtitle:'Frescas e luminosas'},
  {key:'Frutada',title:'Frutadas',subtitle:'Notas vivas e frutadas'},
@@ -450,15 +467,18 @@ function customerPdfLines(ctx,value,width,maxLines){
  displayed[maxLines-1]=finalLine+'…';
  return displayed;
 }
-function customerPdfPrepareEntry(ctx,row){
+function customerPdfPrepareEntry(ctx,row,complete){
  ctx.font='34px Georgia, serif';
- const names=customerPdfLines(ctx,row.name,PDF_CUSTOMER_LAYOUT.columnWidth,2);
+ const names=wrapCanvasText(ctx,row.name,PDF_CUSTOMER_LAYOUT.columnWidth);
  ctx.font='19px Arial, sans-serif';
- const descriptions=customerPdfLines(ctx,row.description,PDF_CUSTOMER_LAYOUT.columnWidth,2);
- const height=names.length*43+(descriptions.length?descriptions.length*30+20:0)+35;
- return {kind:'entry',names,descriptions,height};
+ const descriptions=customerPdfLines(ctx,row.description,PDF_CUSTOMER_LAYOUT.columnWidth,complete?7:2);
+ const consultation=!!row.consultation;
+ const height=names.length*43+(consultation?32:0)+(descriptions.length?descriptions.length*30+20:0)+35;
+ if(height+PDF_CUSTOMER_LAYOUT.sectionHeight>PDF_CUSTOMER_LAYOUT.bottom-PDF_CUSTOMER_LAYOUT.top)
+  throw Error('A ficha de '+row.name+' não cabe na página. Revê o nome da fragrância.');
+ return {kind:'entry',names,descriptions,consultation,height};
 }
-function customerPdfPaginate(groups){
+function customerPdfPaginate(groups,complete){
  const measure=document.createElement('canvas').getContext('2d');
  const pages=[{columns:[[],[]]}];
  let column=0,y=PDF_CUSTOMER_LAYOUT.top;
@@ -472,7 +492,7 @@ function customerPdfPaginate(groups){
  }
  for(const [index,group] of groups.entries()){
   for(const [entryIndex,row] of group.entries.entries()){
-   const item=customerPdfPrepareEntry(measure,row);
+   const item=customerPdfPrepareEntry(measure,row,complete);
    if(entryIndex===0){
     if(y+PDF_CUSTOMER_LAYOUT.sectionHeight+item.height>PDF_CUSTOMER_LAYOUT.bottom)nextColumn();
     pushSection(group,index,false);
@@ -484,17 +504,30 @@ function customerPdfPaginate(groups){
   }
   y+=24;
  }
- customerPdfBalanceLastPage(pages);
+ customerPdfBalanceLastPage(pages,complete);
  return pages;
 }
-function customerPdfBalanceLastPage(pages){
+function customerPdfBalanceLastPage(pages,complete){
  const last=pages[pages.length-1];
- if(!last||!last.columns[1].length)return;
+ if(!last||(!complete&&!last.columns[1].length))return;
  const chunks=[];
  for(const item of [...last.columns[0],...last.columns[1]]){
   if(item.kind==='section'){
    if(chunks[chunks.length-1]?.group.key!==item.group.key)chunks.push({group:item.group,index:item.index,continued:item.continued,entries:[]});
   }else if(chunks.length)chunks[chunks.length-1].entries.push(item);
+ }
+ // Na última página do PDF completo, repartir também uma família longa entre as colunas.
+ if(complete&&chunks.length===1&&!last.columns[1].length&&chunks[0].entries.length>=4){
+  const first=chunks[0],items=first.entries;
+  const total=items.reduce((sum,item)=>sum+item.height,0);
+  let split=2,left=0,difference=Infinity;
+  for(let i=1;i<=items.length-2;i++){
+   left+=items[i-1].height;
+   if(i>=2&&Math.abs(2*left-total)<difference){
+    split=i;difference=Math.abs(2*left-total);
+   }
+  }
+  chunks.push({...first,continued:true,entries:items.splice(split)});
  }
  if(chunks.length<2)return;
  const heights=chunks.map(chunk=>PDF_CUSTOMER_LAYOUT.sectionHeight+chunk.entries.reduce((sum,item)=>sum+item.height,0)+24);
@@ -559,7 +592,7 @@ function drawCustomerPdfFooter(ctx,contacts,pageNumber,totalPages){
  ctx.fillText(String(pageNumber).padStart(2,'0')+' / '+String(totalPages).padStart(2,'0'),1164,1730);
  ctx.textAlign='left';
 }
-function drawCustomerPdfCover(ctx,logo,groups,pages,contacts,totalPages){
+function drawCustomerPdfCover(ctx,logo,groups,pages,contacts,totalPages,complete){
  const {width}=PDF_CUSTOMER_LAYOUT;
  drawCustomerPdfKraft(ctx);
  drawCustomerPdfLogo(ctx,logo,76,62,277,140);
@@ -573,8 +606,15 @@ function drawCustomerPdfCover(ctx,logo,groups,pages,contacts,totalPages){
  ctx.fillStyle=PDF_KRAFT_PALETTE.ink;ctx.font='102px Georgia, serif';
  ctx.fillText('Escolhe',70,495);ctx.fillText('o teu aroma.',70,611);
  ctx.fillStyle=PDF_KRAFT_PALETTE.muted;ctx.font='26px Arial, sans-serif';
- ctx.fillText('Uma seleção de aromas para dar personalidade',76,703);
- ctx.fillText('às tuas peças favoritas.',76,742);
+ if(complete){
+  const entries=groups.flatMap(group=>group.entries);
+  const other=entries.filter(item=>item.consultation).length;
+  ctx.fillText(entries.length+(entries.length===1?' fragrância':' fragrâncias')+(other?'  ·  '+other+' sob consulta':''),76,703,1088);
+  ctx.fillText(other?'Confirma connosco a disponibilidade dos aromas assinalados.':'Escolhe o aroma que mais combina contigo.',76,742,1088);
+ }else{
+  ctx.fillText('Uma seleção de aromas para dar personalidade',76,703);
+  ctx.fillText('às tuas peças favoritas.',76,742);
+ }
  ctx.fillStyle=PDF_KRAFT_PALETTE.accent;ctx.fillRect(76,847,65,4);
  ctx.fillStyle=PDF_KRAFT_PALETTE.ink;ctx.font='37px Georgia, serif';
  ctx.fillText('Explora por famílias',76,937);
@@ -627,9 +667,14 @@ function drawCustomerPdfPage(ctx,logo,page,contacts,pageNumber,totalPages){
     // Names use a larger, regular-weight serif; families use smaller bold sans-serif.
     ctx.fillStyle=PDF_KRAFT_PALETTE.ink;ctx.font='34px Georgia, serif';
     item.names.forEach((line,index)=>ctx.fillText(line,x,item.y+35+index*43,columnWidth));
+    const underName=item.y+item.names.length*43;
+    if(item.consultation){
+     ctx.fillStyle=PDF_KRAFT_PALETTE.accent;ctx.font='bold 18px Arial, sans-serif';
+     ctx.fillText('Sob consulta',x,underName+22,columnWidth);
+    }
     if(item.descriptions.length){
      ctx.fillStyle=PDF_KRAFT_PALETTE.muted;ctx.font='19px Arial, sans-serif';
-     const start=item.y+item.names.length*43+28;
+     const start=underName+(item.consultation?32:0)+28;
      item.descriptions.forEach((line,index)=>ctx.fillText(line,x,start+index*30,columnWidth));
     }
     ctx.fillStyle=PDF_KRAFT_PALETTE.rule;ctx.fillRect(x,item.y+item.height-11,columnWidth,1);
@@ -638,9 +683,11 @@ function drawCustomerPdfPage(ctx,logo,page,contacts,pageNumber,totalPages){
  });
  drawCustomerPdfFooter(ctx,contacts,pageNumber,totalPages);
 }
-async function buildCustomerPdf(available,contacts){
- const groups=customerPdfGroups(available);
- const layout=customerPdfPaginate(groups);
+async function buildCustomerPdf(entries,contacts,complete=false){
+ const groups=customerPdfGroups(entries);
+ const layout=customerPdfPaginate(groups,complete);
+ const placed=layout.reduce((sum,page)=>sum+page.columns.flat().filter(item=>item.kind==='entry').length,0);
+ if(placed!==entries.length)throw Error('Não foi possível incluir todas as fragrâncias selecionadas.');
  const {width,height}=PDF_CUSTOMER_LAYOUT;
  const totalPages=layout.length+1;
  let logo=null;
@@ -649,21 +696,27 @@ async function buildCustomerPdf(available,contacts){
  for(let index=-1;index<layout.length;index++){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
   const ctx=canvas.getContext('2d',{alpha:false});
-  if(index===-1)drawCustomerPdfCover(ctx,logo,groups,layout,contacts,totalPages);
+  if(index===-1)drawCustomerPdfCover(ctx,logo,groups,layout,contacts,totalPages,complete);
   else drawCustomerPdfPage(ctx,logo,layout[index],contacts,index+2,totalPages);
   const jpeg=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error('Não foi possível gerar o catálogo.')),'image/jpeg',.8));
   pages.push(jpeg);canvas.width=0;canvas.height=0;
  }
  return jpegBlobsToPDF(pages,width,height);
 }
-function downloadCustomerPdf(){
- const snapshot=commitments();
- const available=rows().filter(row=>availableForCatalog(row,snapshot));
- if(!available.length){toast('Não existem fragrâncias com saldo livre e mínimo confirmado suficientes para o PDF.');return}
+function downloadCustomerPdf(){return exportFragrancePdf(false)}
+function downloadCompletePdf(){return exportFragrancePdf(true)}
+function exportFragrancePdf(complete){
+ const active=fragrancePdfRows(rows(),commitments());
+ const entries=complete?active:active.filter(row=>!row.consultation);
+ if(!entries.length){
+  toast(complete?'Não existem fragrâncias ativas para o PDF.':'Não há fragrâncias com disponibilidade confirmada. Usa o PDF completo para as apresentar sob consulta.');return;
+ }
+ if(entries.some(row=>!row.name)){toast('Existe uma fragrância sem nome. Preenche o nome antes de gerar o PDF.');return}
  const phone=String(db.settings.businessPhone||'').trim();
  const email=String(db.settings.businessEmail||'').trim()||'geral@artessenciatlier.pt';
  const contacts=[email,phone].filter(Boolean);
- return downloadPdfBlob(()=>buildCustomerPdf(available,contacts),'ArtEssencia_Catalogo_Fragrancias.pdf');
+ const filename=complete?'ArtEssencia_Fragrancias_Completo.pdf':'ArtEssencia_Catalogo_Fragrancias.pdf';
+ return downloadPdfBlob(()=>buildCustomerPdf(entries,contacts,complete),filename);
 }
 function exportCsv(){
  const headers=['Disponível ml','Capacidade ml','Movimentos JSON','Nome','Nome original','Família','Descrição','Aplicações','Fornecedor','Referência','Notas técnicas','Origem','Estado','IFRA','FDS'];
@@ -1021,6 +1074,6 @@ function showFragranceUsageReport(){
  document.body.append(d);redraw();d.showModal();
 }
 window.renderTechnicalLibraryV1=render;
-window.aeFragrancesV1={render,quickFilter,clearFilters,setView,batchSetup,showUsageReport:showFragranceUsageReport,add:()=>openEditor(null),importReceipt,exportCsv,downloadCustomerPdf};
+window.aeFragrancesV1={render,quickFilter,clearFilters,setView,batchSetup,showUsageReport:showFragranceUsageReport,add:()=>openEditor(null),importReceipt,exportCsv,downloadCustomerPdf,downloadCompletePdf};
 render();
 })();

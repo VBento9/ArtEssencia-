@@ -70,3 +70,42 @@ test('cancelar pergunta antes de descartar o preço ou os artigos por guardar',t
  discard=true;get('form button[type=button]').click();assert.equal(get(amount),null);
  assert.equal(asked,4);assert.equal(saves.length,0);
 });
+test('a reserva do catálogo impede alterar preços e acrescentar linhas, mesmo com um editor já aberto',t=>{
+ for(const kind of ['price','add']){
+  const {w,get,order,saves,price,input,add}=setup(t);
+  w.confirm=()=>true;
+  order.catalogExtrasV1={items:[],total_cents:0};
+  order.promoCode='INDICADO';
+  if(kind==='price'){
+   price();input(amount,'8,50');input(reason,'Especial');get(ack).click();
+  }else{
+   add();get(pick).click();
+  }
+  const button=get(kind==='price'?priceSave:addSave);
+  assert.equal(button.disabled,false);
+  order.campaignPromo={code:'RESERVADO'};
+  assert.equal(w.AeOrderPriceEditV19168.editable(order,false),false);
+  assert.equal(w.canAddProductsToOrderV19160(order),false);
+  button.click();assert.equal(saves.length,0);assert.equal(order.items.length,1);assert.equal(order.items[0].price,9);
+  delete order.campaignPromo;
+  assert.equal(w.AeOrderPriceEditV19168.editable(order,false),true);
+  assert.equal(w.canAddProductsToOrderV19160(order),true);
+  order.promoReconciliationPending={newOrder:true};
+  assert.equal(w.AeOrderPriceEditV19168.editable(order,false),false);
+  assert.equal(w.canAddProductsToOrderV19160(order),false);
+ }
+});
+test('o preço e a adição de artigos gravam subtotais e totais exatos mesmo sem suplemento',t=>{
+ const {w,get,order,product,saves,price,input,add}=setup(t);
+ const html=fs.readFileSync('index.html','utf8');
+ const block=(from,to)=>html.slice(html.indexOf(from),html.indexOf(to,html.indexOf(from)+1));
+ w.knownLineCostV20261202=Number.isFinite;
+ w.eval(block('function calcOrder(o){','function saleProductFilterOptionsV1754'));
+ w.eval(block('function refreshCatalogItemAmountsV1(','function editOrderQty('));
+ order.catalogExtrasV1={items:[],total_cents:0};
+ order.items[0].qty=3;
+ price();input(amount,'1,10');input(reason,'Especial');get(ack).click();get(priceSave).click();
+ assert.equal(saves.length,1);assert.equal(order.subtotal,3.30);assert.equal(order.total,3.30);
+ product.price=1.10;add();get(pick).click();get(addSave).click();
+ assert.equal(saves.length,2);assert.equal(order.subtotal,4.40);assert.equal(order.total,4.40);
+});

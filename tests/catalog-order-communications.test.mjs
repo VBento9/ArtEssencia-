@@ -20,3 +20,55 @@ test('timeout, invalid snapshot, missing provider id',async()=>{for(const [snaps
 test('transport escapes HTML and never calls real provider in tests',async()=>{let captured;await sendCatalogReceipt(buildCatalogReceipt(request()),{apiKey:'fake',from:'geral@example.invalid',replyTo:'geral@example.invalid'},async(url,options)=>{captured={url,options};return {ok:true}});assert.match(JSON.parse(captured.options.body).html,/&lt;teste&gt;/);assert.equal(captured.options.headers['Idempotency-Key'],'catalog-receipt/'+id);});
 
 test('final authorization blocks transport',async()=>{let sent=0,settled;const job={request_id:id,snapshot:request(),lease_token:'mock'};const deps={build:buildCatalogReceipt,authorize:async()=>false,send:async()=>{sent++;},settle:async x=>{settled=x;return true}};assert.equal(await processCatalogReceipt(job,deps),'review');assert.equal(sent,0);assert.equal(settled.p_error,'send_no_longer_authorized');for(const authorize of [undefined,async()=>{throw Error('offline')}]){let rejected=false;try{await processCatalogReceipt(job,{...deps,authorize})}catch{rejected=true}assert.ok(rejected);assert.equal(sent,0);}});
+
+function bags(){
+ return {revision:4,standard:{name:'Embalagem habitual',description:''},
+  items:[{id:'a',name:'Saco <kraft>',qty:2,price_cents:50},{id:'b',name:'Saco especial',qty:1,price_cents:150}],
+  total_cents:250};
+}
+test('Os dois emails discriminam as opções e aplicam o desconto só aos artigos',async()=>{
+ const x=request(),y=confirmation(),extras=bags();
+ x.personalization.catalogPromotion={state:'reserved',code:'TEST',subtotal:15,discount:3,total:12};
+ x.personalization.catalogExtrasV1=extras;y.order.catalogExtrasV1=extras;y.order.total=14.5;
+ Object.assign(extras.items[0],{stock_ref:'RESERVADO',cost_cents:23,id:'identificador-privado'});
+ for(const result of [buildCatalogReceipt(x),buildCatalogConfirmation(y)]){
+  assert.match(result.text,/2 × Saco <kraft> · 0,50.*1,00/);
+  assert.match(result.text,/1 × Saco especial · 1,50/);
+  assert.match(result.text,/Total dos extras · 2,50/);
+  assert.match(result.text,/Total (?:estimado da encomenda ·|confirmado:) 14,50/);
+  assert.doesNotMatch(result.text,/RESERVADO|identificador-privado|0,23|cost_cents|stock_ref/);
+  await sendCatalogReceipt(result,{apiKey:'fake',from:'no@example.invalid'},async(_,opts)=>{
+   const html=JSON.parse(opts.body).html;
+   assert.match(html,/Saco &lt;kraft&gt;/);
+   assert.doesNotMatch(html,/RESERVADO|identificador-privado|0,23|<kraft>/);
+   return {ok:true};
+  });
+ }
+});
+test('A apresentação incluída não altera o total e os preços sob consulta não inventam um total final',()=>{
+ const x=request(),y=confirmation();
+ x.personalization.catalogExtrasV1=y.order.catalogExtrasV1={...bags(),items:[],total_cents:0};
+ for(const text of [buildCatalogReceipt(x).text,buildCatalogConfirmation(y).text]){
+  assert.match(text,/Embalagem habitual · incluída no preço/);
+  assert.doesNotMatch(text,/Total dos extras/);
+ }
+ x.personalization.requested_order.items[0].price_mode='quote';
+ x.personalization.catalogExtrasV1=bags();
+ const text=buildCatalogReceipt(x).text;
+ assert.match(text,/Total dos extras · 2,50/);assert.match(text,/Total final a confirmar/);
+ assert.doesNotMatch(text,/Total estimado da encomenda/);
+});
+test('Os emails rejeitam extras incoerentes ou repetidos e valores finais sem o suplemento',()=>{
+ const x=request(),y=confirmation();
+ for(const modify of [b=>b.total_cents++,b=>b.items[0].qty=0,b=>b.items[0].price_cents=10.4,
+   b=>b.items[0].name={cost:10},b=>b.items[0].id=b.items[1].id,b=>b.revision=0]){
+  const extras=bags();modify(extras);
+  x.personalization.catalogExtrasV1=y.order.catalogExtrasV1=extras;
+  assert.throws(()=>buildCatalogReceipt(x),/invalid_extra/);
+  assert.throws(()=>buildCatalogConfirmation(y),/invalid_extra/);
+ }
+ y.order.catalogExtrasV1=bags();assert.throws(()=>buildCatalogConfirmation(y),/inconsistent_total/);
+ x.personalization.catalogExtrasV1=bags();
+ x.personalization.catalogPromotion={state:'reserved',code:'TEST',subtotal:17.5,discount:3,total:12};
+ assert.throws(()=>buildCatalogReceipt(x),/invalid_promotion/);
+});

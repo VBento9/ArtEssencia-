@@ -14,9 +14,10 @@ const assert=require('node:assert/strict');
    await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
    await page.goto('http://127.0.0.1:8765');
    await page.waitForFunction(()=>typeof saveOrder==='function'&&typeof renderPicker==='function'&&typeof clearSaleProductFiltersV19165==='function');
+   await page.locator('#authGateV1880').waitFor({state:'visible'});
    await page.evaluate(()=>{
     document.getElementById('authGateV1880')?.remove();
-    finishAppUnlockV19135();
+    if(!finishAppUnlockV19135())throw Error('O ensaio local não conseguiu abrir o painel.');
     scheduleCloudPushV1860=()=>{};scheduleRelationalSync=()=>{};
     syncOrderBusinessStateV1757=async()=>false;
     nextManualOrderId=async()=> 'AS-2026-6500';
