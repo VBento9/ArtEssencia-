@@ -9,12 +9,14 @@ const assert=require('node:assert/strict');
    const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:'block'});
    const page=await context.newPage();
    page.on('dialog',d=>d.accept());
-   page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
+   await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:8765'?r.continue():r.abort());
    await page.goto('http://127.0.0.1:8765');
    await page.waitForFunction(()=>typeof showOrder==='function'&&typeof aeOrderVisualStateV19163==='function');
+   // Esperar pela validação inicial antes de abrir o painel de ensaio.
+   await page.waitForFunction(()=>!entryReadyV1);
    await page.evaluate(()=>{
     document.getElementById('authGateV1880')?.remove();
-    finishAppUnlockV19135();
+    if(!finishAppUnlockV19135())throw Error('O ensaio local não conseguiu abrir o painel.');
     window.scheduleCloudPushV1860=()=>{};
     window.queueOrderBusinessSyncV1757=()=>{};
     const base={
