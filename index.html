@@ -4096,18 +4096,22 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <input id="prodDate" type="date" aria-describedby="aeProductionDateHelp" onchange="renderProduction()">
             <small id="aeProductionDateHelp">A data real de produção é confirmada ao concluir.</small>
           </div>
-          <button class="btn" onclick="productionShiftDateV12653(-1)" title="Dia anterior">‹ Dia</button>
-          <button class="btn" onclick="productionTodayV12653()">Hoje</button>
-          <button class="btn" onclick="productionShiftDateV12653(1)" title="Dia seguinte">Dia ›</button>
-          <button class="btn" type="button" onclick="openReadyStock()">Produção para stock</button>
-          <details class="ae-production-pdf">
-            <summary>Ordem PDF</summary>
-            <div>
-              <button class="btn" onclick="previewProductionPDFV12653()">Ver ordem PDF</button>
-              <button class="btn" onclick="downloadProductionPDFV12653()">Guardar PDF</button>
-            </div>
-          </details>
-          <button class="btn" onclick="renderProduction()">Atualizar</button>
+          <div class="ae-production-tools" role="group" aria-label="Navegar por dia de entrega">
+            <button class="btn" onclick="productionShiftDateV12653(-1)" title="Dia anterior">‹ Dia</button>
+            <button class="btn" onclick="productionTodayV12653()">Hoje</button>
+            <button class="btn" onclick="productionShiftDateV12653(1)" title="Dia seguinte">Dia ›</button>
+          </div>
+          <div class="ae-production-tools" role="group" aria-label="Ferramentas de produção">
+            <button class="btn" type="button" onclick="openReadyStock()">Produção para stock</button>
+            <details class="ae-production-pdf">
+              <summary>Ordem PDF</summary>
+              <div>
+                <button class="btn" onclick="previewProductionPDFV12653()">Ver ordem PDF</button>
+                <button class="btn" onclick="downloadProductionPDFV12653()">Guardar PDF</button>
+              </div>
+            </details>
+            <button class="btn" onclick="renderProduction()">Atualizar</button>
+          </div>
           <button id="aeReviewProduction" class="btn primary" type="button" aria-controls="productionOrders" hidden>Ver encomendas por produzir</button>
           <button class="btn production-complete-action" onclick="consumeProduction()">Concluir produção do dia</button>
         </div>

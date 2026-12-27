@@ -1616,7 +1616,7 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
  .app #orders .orders-mode-tabs-v1882 button {min-height:44px;border-radius:10px;padding:8px 14px;background:#fff;border:1px solid #d6c7b5;color:#493324}
  .app #orders .orders-mode-tabs-v1882 button.active {color:#fff;background:#624634;border-color:#624634;font-weight:700}
  @container (min-width:255px) and (max-width:680px) {
-  .app #production .prod-head-actions {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
+  .app #production .prod-head-actions {gap:6px}
   .app #production .prod-head-actions .btn {padding-inline:4px;overflow-wrap:anywhere}
  }
  .app #stock .stock-list-card .stock-table .stock-actions .btn {min-height:44px;overflow-wrap:anywhere}

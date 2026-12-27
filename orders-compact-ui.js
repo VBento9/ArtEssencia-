@@ -113,6 +113,12 @@
    arrange();
    mobile?.addEventListener?.('change',arrange);
    button.addEventListener('click',update);
+   // O atalho aplica um filtro. Mostrar o pagamento selecionado e a opção de limpar.
+   ready?.addEventListener('click',()=>{
+    if(mobile?.matches&&advanced.hidden&&ready.getAttribute('aria-pressed')==='true'){
+     apply(true);update();
+    }
+   });
    toolbar.addEventListener('input',update);toolbar.addEventListener('change',update);
    if(results)new MutationObserver(update).observe(results,{childList:true});
    advanced.addEventListener('keydown',e=>{
