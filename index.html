@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.287">
+<meta name="artessencia-version" content="1.9.289">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -5739,7 +5739,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
  </section>
  <div class="funds-kpis-v1929" id="fundsKpisV1929" aria-label="Totais do mapa financeiro"></div>
  <section class="card funds-card-v1929">
-  <div class="funds-card-head-v1929"><div><div class="section-title">Saldo por departamento</div><small id="fundsAppliedV1929">Período selecionado</small></div><button class="btn" type="button" id="fundsExportV1929">Exportar CSV</button></div>
+  <div class="funds-card-head-v1929"><div><div class="section-title">Saldo por departamento</div><small id="fundsAppliedV1929">Período selecionado</small></div><div class="btnrow"><button class="btn" type="button" id="fundsPrint">Imprimir resumo</button><button class="btn" type="button" id="fundsExportV1929">Exportar CSV</button></div></div>
   <div class="funds-tablewrap-v1929"><table><thead><tr><th scope="col">Departamento</th><th scope="col">Saldo inicial</th><th scope="col">Entradas</th><th scope="col">Saídas</th><th scope="col">Saldo final</th></tr></thead><tbody id="fundsTableBodyV1929"></tbody></table></div>
   <div id="fundsQualityV1929" class="funds-quality-v1929" role="status"></div>
   </section>
@@ -6650,7 +6650,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.287';
+const APP_VERSION='1.9.289';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7019,8 +7019,8 @@ function relIsOrderPending(o,set=null){
  const s=set||relOrderPendingSet();
  return !!(o&&((o._rid&&s.has('rid:'+String(o._rid)))||(o.id&&s.has('id:'+String(o.id)))));
 }
-function relShadowRememberOrders(rows){
- const sh={};
+function relShadowRememberOrders(rows,merge=false){
+ const sh=merge?relOrderShadowMap():{};
  (rows||[]).forEach(o=>{
    if(!o)return;
    const fp=relOrderFingerprint(o);
@@ -10104,35 +10104,35 @@ async function deleteTestOrder(id){
  if((+o.paid||0)>0||cashCount)msg+=' Os movimentos de Caixa ligados à encomenda serão removidos.';
  if(exclusiveRuns.length)msg+=' O stock consumido em produções exclusivas deste teste será reposto.';
  if(sharedRuns.length)msg+=' A encomenda será retirada das produções partilhadas sem alterar o stock dessas produções.';
- msg+=' O teste será também marcado como eliminado na origem para não reaparecer.';
+ msg+=' O teste será eliminado na origem.';
  if(!confirm(msg))return;
 
- const u=cloudUser||await ensureCloudSession();
- if(!u||!cloudClient)return toast('Liga a Cloud antes de eliminar uma encomenda online de teste');
+ const u=cloudUser||await ensureCloudSession(),c=cloudClient;
+ if(!u||!c)return toast('Liga a Cloud antes de eliminar uma encomenda online de teste');
+ if(o.source!=='online_store'||!o._rid)return toast('Confirma a origem e a referência da encomenda antes de eliminar o teste.');
 
- // A fonte do pullOnlineOrders() é a RPC artessencia_get_online_orders_v1.
- // Primeiro tombstone na própria origem via RPC segura; só depois removemos a cópia relacional/local.
+ // A ausência de uma venda não é prova de eliminação nem autoriza desfazer movimentos.
+ let removed=false;
  try{
-   const {error:sourceError}=await cloudClient.rpc('artessencia_delete_online_test_order_v1',{p_order_id:o._rid,p_public_id:o.id});
-   if(sourceError)throw sourceError;
-
-   if(o._rid){
-     const {error:itemsError}=await cloudClient.from('artessencia_v10_order_items').delete().eq('user_id',u.id).eq('order_id',o._rid);
-     if(itemsError)throw itemsError;
-     const {error:orderError}=await cloudClient.from(REL_TABLES.orders).delete().eq('user_id',u.id).eq('id',o._rid);
-     if(orderError)throw orderError;
-   }
+   const stored=localStorage.getItem(KEY),snapshot=JSON.stringify(db);
+   const check=()=>{
+     if(cloudClient!==c||!u.id||cloudUser?.id!==u.id||localAccountMismatchV1(u)||
+        localStorage.getItem(KEY)!==stored||JSON.stringify(db)!==snapshot||!db.orders.includes(o))
+       throw Error('A sessão ou os dados locais mudaram.');
+   };
+   check();
+   const {data,error}=await c.rpc('artessencia_delete_online_test_order_v1',{p_order_id:o._rid,p_public_id:o.id});
+   if(error)throw error;
+   if(data!==true)throw Error('A Cloud não confirmou a eliminação.');
+   removed=true;
+   check();
+   const {error:itemsError}=await c.from('artessencia_v10_order_items').delete().eq('user_id',u.id).eq('order_id',o._rid);
+   if(itemsError)throw itemsError;
+   check();
  }catch(e){
-   const detail=cloudErrText(e);
-   const alreadyGone=(String(e?.code||'')==='P0001'&&/online test order not found/i.test(detail));
-   if(alreadyGone){
-     cloudLogMsg('Teste já não existe no registo de origem · limpeza local autorizada: '+id);
-   }else{
-     cloudLogMsg('Falha ao eliminar teste no registo de origem: '+detail);
-     toast('Erro Supabase na limpeza do teste');
-     setTimeout(()=>alert('Erro Supabase ao eliminar '+id+'\n\n'+detail+'\n\nNada foi apagado localmente.'),80);
-     return;
-   }
+   cloudLogMsg('Limpeza do teste interrompida. '+cloudErrText(e));
+   toast(removed?'A Cloud removeu o teste. Verifica a cópia local antes de continuar.':'Eliminação não confirmada. A encomenda local foi preservada.');
+   return;
  }
 
  // Produções exclusivas: repor stock e remover o run.
@@ -21502,6 +21502,9 @@ async function syncSingleOrderToCloud(order){
  if(order.promoReconciliationPending?.newOrder){
   if(typeof savingManualOrderV19244!=='undefined'&&savingManualOrderV19244)throw Error('A criação da encomenda ainda está em curso.');
   if(!order._rid||order._rid!==order.promoReconciliationPending.orderId)throw Error('Confirma a referência original da encomenda antes de repetir.');
+ }else if(order.source==='online_store'){
+   if(!order.id||!order._rid||!await bindOrderRidFromCloud(order,u))
+    throw Error('A encomenda anterior não foi confirmada na Cloud. Edição local preservada.');
  }else if(order.id)await bindOrderRidFromCloud(order,u);
  globalThis.requireLocalAccountV1?.(u);
  if(!order._rid){
@@ -21537,7 +21540,15 @@ async function syncSingleOrderToCloud(order){
  };
 
  const row=buildRow();
- const {error}=await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
+ // Uma venda de origem online pode ter sido apagada noutro dispositivo
+ // entre a consulta e a escrita. Atualizar apenas a mesma linha existente.
+ const historical=row.data.source==='online_store';
+ const {error,data:written}=historical
+  ?await cloudClient.from(REL_TABLES.orders).update(row).eq('user_id',u.id).eq('id',row.id)
+    .eq('data->>source','online_store').eq('data->>id',row.data.id).select('id')
+  :await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
+ if(historical&&!error&&(!Array.isArray(written)||written.length!==1||written[0]?.id!==row.id))
+  throw Error('Não foi possível confirmar a atualização da encomenda anterior. Edição local preservada.');
  globalThis.requireLocalAccountV1?.(u);
  // Outro dispositivo pode ter gravado entre a leitura e o envio. Nunca repetir
  // a escrita com a identidade encontrada pelo número, mesmo após um erro 23505.
@@ -21758,6 +21769,7 @@ async function pullOnlineOrders(showToast=false){
    previousHistory=relClone({orders:db.orders,clients:db.clients});
    db.orders=db.orders||[];
 
+   const receivedOrders=[];
    let added=0,updated=0,skippedPending=0;
    rows.forEach(r=>{
      const d=(r.data&&typeof r.data==='object')?relClone(r.data):{};
@@ -21787,6 +21799,7 @@ async function pullOnlineOrders(showToast=false){
      }
      if(target){Object.assign(target,base);updated++}
      else{db.orders.push(base);added++}
+     receivedOrders.push(target||base);
    });
 
    ensureClientsFromOrders();
@@ -21797,6 +21810,7 @@ async function pullOnlineOrders(showToast=false){
      if(localStorage.getItem(KEY)!==nowHistory)throw Error('A cópia local mudou ao confirmar o histórico.');
      localStorage.setItem(KEY,JSON.stringify({...(savedHistory??db),orders:db.orders,clients:db.clients}));
      previousHistory=null;
+     if(receivedOrders.length)relShadowRememberOrders(receivedOrders,true);
      renderAll();
    }finally{
      cloudApplying=false;
@@ -22013,11 +22027,11 @@ async function relationalSyncCore(showToast=false){
    }
    clearConfirmedProductEditsV19102(productsToWriteV19100);
    const pendingOrders=relOrderPendingSet();
-   // Promotion cancellation can restore totals in a trigger: read its canonical result before snapshots.
-   for(const promoOrder of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.campaignPromo||o.promoReconciliationPending))){
-     await syncSingleOrderToCloud(promoOrder);
+   // Confirmar promoções e atualizar vendas anteriores sem recriar uma ficha eliminada.
+   for(const order of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.source==='online_store'||o.campaignPromo||o.promoReconciliationPending))){
+     await syncSingleOrderToCloud(order);
    }
-   const ordersToSync=db.orders.filter(o=>relIsOrderPending(o,relOrderPendingSet()));
+   const ordersToSync=db.orders.filter(o=>o.source!=='online_store'&&relIsOrderPending(o,relOrderPendingSet()));
    // A resolução manual de conflitos também pode chegar diretamente ao envio em lote.
    for(const order of ordersToSync)await bindOrderRidFromCloud(order,u);
    if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
@@ -22303,8 +22317,9 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
       rowsCommittedV19245=true;
      localStorage.setItem(REL_MIGRATED,'1');
 
-     // Shadow representa apenas o último estado confirmado da Cloud.
-     relShadowRememberOrders(remoteHydratedOrders);
+     // Uma venda mantida por precaução não é uma nova edição local.
+     // Não a colocar na fila só porque outra ficha foi guardada.
+     relShadowRememberOrders(remoteHydratedOrders.concat(retainedHistory));
 
      if(allowLocalOverwriteV19102)localStorage.removeItem(PRODUCT_PENDING_V19102);
      if(!relOrderPendingSet().size&&!hasPendingProductEditsV19102())localStorage.removeItem(REL_DIRTY);

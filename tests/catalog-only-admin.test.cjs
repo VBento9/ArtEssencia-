@@ -72,7 +72,8 @@ test('Uma Box só pode ser publicada, atualizada e retirada no Catálogo',async 
  const {w,run}=ui(t,'<div id="themedBoxesGrid"><div class="catalog-pro-card"><div class="body"></div></div></div>');
  const box={id:'ficticia',active:true,name:'Teste',price:12,items:[{code:'DEMO',qty:1}],image:'https://demo.invalid/foto.webp'};
  const changes=[];let row={id:'ficticia',active:true,visible_catalog:false,visible_shop:true};
- w.db={themedBoxes:[box]};w.text=String;w.safe=String;w.confirm=()=>true;w.match=()=>({name:'Ensaio'});
+ w.KEY="db";w.localAccountMismatchV1=()=>false;
+ w.db={themedBoxes:[box]};w.localStorage.setItem(w.KEY,JSON.stringify(w.db));w.text=String;w.safe=String;w.confirm=()=>true;w.match=()=>({name:'Ensaio'});
  w.cloudClient={from(table){
   assert.equal(table,'artessencia_boxes_public_v1');
   return {select(fields){

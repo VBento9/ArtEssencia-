@@ -533,13 +533,9 @@ function install(){
    toast(message||'Não foi possível confirmar a retirada pública. A Box foi preservada.');
   };
   try{
-   const snapshot=JSON.stringify(box),stored=localStorage.getItem(KEY);
-   const {c,u}=await publicClient(),owner=u.id;
-   const unchanged=()=>{
-    const current=matches();
-    return owner&&cloudUser?.id===owner&&cloudClient===c&&!localAccountMismatchV1(u)&&
-     localStorage.getItem(KEY)===stored&&current.length===1&&current[0]===box&&JSON.stringify(box)===snapshot;
-   };
+   const current=guardBoxMutationV1(box);
+   const {c,u}=await publicClient();
+   const unchanged=()=>current(c,u);
    if(!unchanged())return toast('A sessão ou os dados mudaram. Confirma a Box antes de apagar.');
    const {error,count,data}=await c.from('artessencia_boxes_public_v1')
     .delete({count:'exact'}).eq('id',key).select('id');
@@ -623,15 +619,34 @@ async function publicClient(){
  if(!c||!u)throw new Error('Inicia sessão na Cloud para publicar Boxes.');
  return {c,u};
 }
+// A cópia partilhada pode já ter mudado noutro separador antes do clique.
+function guardBoxMutationV1(box){
+ const key=String(box?.id??''),owner=cloudUser?.id,client=cloudClient;
+ const stored=localStorage.getItem(KEY),snapshot=JSON.stringify(db.themedBoxes);
+ const single=()=>{
+  const matches=(db.themedBoxes||[]).filter(x=>String(x.id)===key);
+  return matches.length===1&&matches[0]===box;
+ };
+ let saved;
+ try{saved=JSON.parse(stored)?.themedBoxes}catch{}
+ if(!key.trim()||!single()||!Array.isArray(saved)||JSON.stringify(saved)!==snapshot)
+  throw new Error('A cópia guardada das Boxes não coincide com esta lista. Confirma os dados antes de continuar.');
+ return (c,u)=>!!owner&&owner===u?.id&&owner===cloudUser?.id&&(!client||client===c)&&
+  cloudClient===c&&!localAccountMismatchV1(u)&&localStorage.getItem(KEY)===stored&&
+  single()&&JSON.stringify(db.themedBoxes)===snapshot;
+}
 async function reloadPublicBoxesV1(){
  if(publicLoading)return;
  publicLoading=true;
  try{
-  const {c}=await publicClient();
+  const {c,u}=await publicClient(),owner=u.id;
+  const active=()=>owner&&cloudUser?.id===owner&&cloudClient===c&&!localAccountMismatchV1(u);
+  if(!active())throw new Error('Sessão alterada ao consultar as Boxes.');
   const {data,error}=await c.from('artessencia_boxes_public_v1')
      .select('id,visible_catalog,active');
   if(error)throw error;
-  publicRows=new Map((data||[]).map(row=>[String(row.id),row]));
+  if(!active()||!Array.isArray(data))throw new Error('Não foi possível confirmar a lista de Boxes.');
+  publicRows=new Map(data.map(row=>[String(row.id),row]));
   publicVerified=true;
   renderPublicationButtonsV1();
  }catch(error){publicVerified=false;console.warn('Boxes públicas indisponíveis:',error.message);renderPublicationButtonsV1();}
@@ -659,7 +674,7 @@ function renderPublicationButtonsV1(){
    (inCatalog?'<button type="button" class="btn" data-ae-publish="refresh" data-ae-boxid="'+safe(box.id)+'">Atualizar ficha pública</button>':'')+'</div>';
  });
 }
-async function uploadBoxImageV1(c,u,box){
+async function uploadBoxImageV1(c,u,box,check){
  const url=text(box.image);
  if(/^https:\/\//.test(url))return url;
  if(!url.startsWith('data:image/'))throw new Error('Esta Box necessita de uma fotografia válida');
@@ -667,6 +682,7 @@ async function uploadBoxImageV1(c,u,box){
  const blob=await data.blob();
  if(!blob.type.startsWith('image/')||blob.size>5*1024*1024)throw new Error('Fotografia inválida ou demasiado grande');
  const path=u.id+'/boxes/'+String(box.id).replace(/[^a-zA-Z0-9_-]/g,'_')+'-'+Date.now()+'.jpg';
+ check();
  const uploaded=await c.storage.from('artessencia-shop').upload(path,blob,{cacheControl:'3600',upsert:false,contentType:blob.type||'image/jpeg'});
  if(uploaded.error)throw uploaded.error;
  const p=c.storage.from('artessencia-shop').getPublicUrl(path)?.data?.publicUrl;
@@ -681,9 +697,15 @@ async function aePublishBoxV1(id,channel){
   const address='https://catalogo.artessenciatlier.pt/boxes.html?box='+encodeURIComponent(id);
   await copy(address);return;
  }
+ const current=guardBoxMutationV1(box);
  const {c,u}=await publicClient();
+ const check=()=>{
+  if(!current(c,u))throw new Error('A sessão ou os dados mudaram. Confirma a Box antes de continuar.');
+ };
+ check();
  const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('active,visible_catalog,image_url').eq('id',id).maybeSingle();
  if(lookupError)throw lookupError;
+ check();
  const refresh=channel==='refresh';
  const published=prev?.active!==false&&prev?.visible_catalog===true;
  const next=refresh||!published;
@@ -698,7 +720,9 @@ async function aePublishBoxV1(id,channel){
   if(!confirm('Retirar "'+box.name+'" do Catálogo Digital?'))return;
  }
  let img=prev?.image_url||'';
- if(next)img=await uploadBoxImageV1(c,u,box);
+ check();
+ if(next)img=await uploadBoxImageV1(c,u,box,check);
+ check();
  const base={
   id:String(box.id),title:String(box.name).slice(0,120),
   description:String(box.description||''),image_url:img,
@@ -712,7 +736,13 @@ async function aePublishBoxV1(id,channel){
  };
  const {error}=await c.from('artessencia_boxes_public_v1').upsert(base,{onConflict:'id'});
  if(error)throw error;
+ if(!current(c,u)){
+  publicVerified=false;
+  renderPublicationButtonsV1();
+  throw new Error('A alteração foi enviada. A sessão ou os dados mudaram. Confirma a Box no Catálogo.');
+ }
  await reloadPublicBoxesV1();
+ if(!current(c,u))return;
  toast(refresh?'Ficha pública atualizada':(next?'Box publicada com sucesso':'Box retirada do Catálogo Digital'));
 }
 window.aeBoxesRenderPublicV1=renderPublicationButtonsV1;

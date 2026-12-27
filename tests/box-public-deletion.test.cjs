@@ -101,3 +101,17 @@ test('Uma falha na gravação local não é anunciada como sucesso',async()=>{
   assert.ok(f.messages.length&&!f.messages.includes('Box apagada'));
  }
 });
+test('Uma gravação anterior noutro separador bloqueia a retirada antes de contactar a Cloud',async()=>{
+ for(const stale of [f=>[f.b],f=>[{...f.a,name:'Outra versão'},f.b],f=>[f.a,{...f.b,price:25}]]){
+  const f=fixture();
+  f.w.saved=JSON.stringify({themedBoxes:stale(f)});
+  await preserves(f);
+  assert.equal(f.calls.length,0);
+ }
+});
+test('Uma cópia em falta ou ilegível bloqueia a eliminação',async()=>{
+ for(const value of [null,'{','{}']){
+  const f=fixture();f.w.saved=value;
+  await preserves(f);assert.equal(f.calls.length,0);
+ }
+});

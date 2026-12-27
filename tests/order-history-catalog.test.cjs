@@ -56,7 +56,7 @@ function fixture(orders, reply, pending = []) {
     productionBlockedV1926:() => false, shopDeliverySettings:() => ({orderApprovalMode:'production'}),
     document:{getElementById:() => null}, uid:type => type + ++serial,
     euro:amount => amount + ' €', prompt:() => '8,50', confirm:() => true,
-    cloudLogMsg() {}, cloudErrText:e => e.message, ensureClientsFromOrders() {},
+    cloudLogMsg() {}, cloudErrText:e => e.message, ensureClientsFromOrders() {}, relShadowRememberOrders() {},
     renderAll() {}, toast() {}, showOrder() {}, save() {return true;}
   };
   ctx.window = ctx;

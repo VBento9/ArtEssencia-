@@ -553,3 +553,120 @@ test('uma leitura vazia sem erro no arranque conserva a venda antiga e permite r
  assert.equal(f.db.orders.length,1);
  assert.equal(f.db.orders[0].paid,17);
 });
+
+function historicalSaleFixture(){
+ const f=fixture(),sends=[],record={id:'WEB-TESTE',_rid:'r1',source:'online_store',paid:17,status:'Entregue',items:[],created:'2026-01-02'};
+ const sections=[
+  ['function relOrderKey(', '// ArtEssencia V1.7.53'],
+  ['function requireOrderIdentityV1(', 'function requireDistinctOrderRowsV1('],
+  ['async function bindOrderRidFromCloud(', 'async function reconcilePromoOrderBeforeWriteV1('],
+  ['async function relationalSyncCore(', 'function withSharedProductsV1('],
+  ['function storedOrderV1(', 'async function syncOrderBusinessStateV1757('],
+  ['async function syncPendingOrdersOnly(', 'function scheduleCloudPushV1860('],
+  ['function canDeleteTestOrder(', 'let ordersView=']
+ ];
+ vm.runInContext(sections.map(([a,b])=>{
+  const i=html.indexOf(a),j=html.indexOf(b,i);
+  assert.ok(i>=0&&j>i,a);
+  return html.slice(i,j);
+ }).join('\n'),f);
+ Object.assign(f,{
+  sends,record,REL_ORDER_SHADOW:'shadow',changedRelationalRowsV19100:()=>[],clearConfirmedProductEditsV19102(){},
+  relUuid:o=>o._rid,relClientRid:()=>null,relDate:x=>x||null,relDue:()=>null,calcOrder:o=>({total:o.paid}),
+  todayISO:()=>'2026-01-02',ensureOnlineOrderCostSnapshotV12644(){},reconcilePromoOrderBeforeWriteV1:async()=>false,
+  receiveProductsV19107:async()=>{},refreshVisualCatalogsFromCloudV1944:async()=>{},publishPublicTechnicalProfilesV12815:async()=>{},startEmailNotificationPollingV1710(){},
+  onlineApprovalProductionMode:()=>false,destructiveDeleteAllowedV1420:()=>true,confirm:()=>true,alert(){},setTimeout(fn,ms){if(ms===80)fn();else return setTimeout(fn,ms)},
+  scheduleCloudPushV1860(){sends.push('schedule')}
+ });
+ f.db.orders.push({...record});
+ f.db.cash=[{orderId:record.id,value:17}];
+ f.localStorage.setItem('data',JSON.stringify(f.db));
+ f.relShadowRememberOrders([record]);
+ f.cloudClient.from=table=>{
+  const filter={},q={
+   select(){return this},eq(k,v){filter[k]=v;return this},or(){return this},
+   limit:async()=>({data:f.visible?[{id:'r1',number:record.id}]:[]}),
+   async upsert(rows){sends.push('upsert');return {error:null}},
+   update(row){sends.push({update:row.data.paid,filter});return this},
+   delete(){sends.push({remove:table,filter});return this},
+   then(resolve){resolve({data:f.updated||[],error:null})}
+  };
+  return q;
+ };
+ return f;
+}
+test('Uma venda ausente não é recriada ao guardar duas alterações de stock',async()=>{
+ const f=historicalSaleFixture();
+ assert.equal(await f.cloudStartup(),false);
+ for(let i=0;i<2;i++){
+  assert.equal(await f.notice.button.onclick(),false);
+  assert.ok(f.aeStockReadPendingV1());
+ }
+ for(let i=0;i<2;i++){
+  f.db.stock.push({name:'Ensaio '+i,qty:1});
+  f.relDetectChangedOrders();
+  assert.equal(f.relOrderPendingSet().size,0);
+  assert.equal(await f.relationalSyncCore(false),true);
+ }
+ assert.deepEqual(f.sends,[]);
+ assert.equal(f.db.orders[0].paid,17);
+ assert.equal(JSON.parse(f.localStorage.getItem('data')).orders[0].paid,17);
+});
+test('Receber a venda após recuperar o acesso não gera uma edição local',async()=>{
+ const f=historicalSaleFixture();
+ assert.equal(await f.cloudStartup(),false);
+ f.cloudClient.rpc=()=>({abortSignal:async()=>({data:[{id:'r1',data:{...f.record,paid:19}}],error:null,count:1})});
+ assert.equal(await f.notice.button.onclick(),true);
+ assert.equal(f.cloudPresentationV1(f.m).label,'Sincronizado');
+ assert.equal(f.db.orders[0].paid,19);
+ for(let i=0;i<2;i++)f.relDetectChangedOrders();
+ assert.equal(f.relOrderPendingSet().size,0);
+ assert.deepEqual(f.sends,[]);
+});
+for(const method of ['syncPendingOrdersOnly','relationalSyncCore']){
+ test(method+' preserva o pagamento pendente se a venda faltar ou for eliminada durante o envio',async()=>{
+  const f=historicalSaleFixture(),o=f.db.orders[0];
+  o.paid=20;
+  f.localStorage.setItem('data',JSON.stringify(f.db));
+  f.relDetectChangedOrders();
+  assert.equal(f.relOrderPendingSet().size,1);
+  assert.equal(await f[method](false),false);
+  assert.equal(f.relOrderPendingSet().size,1);
+  assert.deepEqual(f.sends,[]);
+  f.visible=true;
+  assert.equal(await f[method](false),false);
+  assert.equal(f.relOrderPendingSet().size,1);
+  assert.equal(JSON.parse(f.localStorage.getItem('data')).orders[0].paid,20);
+  assert.deepEqual(f.sends,[{update:20,filter:{user_id:'test',id:'r1','data->>source':'online_store','data->>id':'WEB-TESTE'}}]);
+  f.updated=[{id:'r1'}];
+  assert.equal(await f[method](false),true,JSON.stringify(f.log));
+  assert.equal(f.relOrderPendingSet().size,0);
+  assert.equal(o.paid,20);
+  assert.equal(f.sends.length,2);
+  assert.equal(f.sends.includes('upsert'),false);
+ });
+}
+for(const [name,response] of [['false',{data:false}],['nulo',{data:null}],['P0001',{error:{code:'P0001',message:'online test order not found'}}]]){
+ test('Eliminar teste preserva venda e movimentos perante '+name,async()=>{
+  const f=historicalSaleFixture(),saved=f.localStorage.getItem('data');
+  f.cloudClient.rpc=async()=>response;
+  await f.deleteTestOrder(f.record.id);
+  assert.deepEqual(f.sends,[]);
+  assert.equal(f.localStorage.getItem('data'),saved);
+  assert.equal(f.db.orders[0].paid,17);
+  assert.equal(f.db.cash[0].value,17);
+ });
+}
+test('A confirmação positiva permite limpar o teste uma única vez',async()=>{
+ const f=historicalSaleFixture();
+ f.cloudClient.rpc=async(name,args)=>{
+  assert.equal(name,'artessencia_delete_online_test_order_v1');
+  assert.equal(args.p_order_id,'r1');assert.equal(args.p_public_id,'WEB-TESTE');
+  return {data:true};
+ };
+ await f.deleteTestOrder(f.record.id);
+ await f.deleteTestOrder(f.record.id);
+ assert.deepEqual(f.sends,[{remove:'artessencia_v10_order_items',filter:{user_id:'test',order_id:'r1'}},'schedule']);
+ assert.equal(f.db.orders.length,0);
+ assert.equal(f.db.cash.length,0);
+});
