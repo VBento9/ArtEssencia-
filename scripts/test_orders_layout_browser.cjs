@@ -90,7 +90,25 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await page.evaluate(()=>JSON.stringify(db.orders)===beforeSorting&&sortWrites===0),true);
  assert.deepEqual(errors,[]);await context.close();
  const mobile=await open(390);assert.ok(await mobile.page.locator('#ordersCards').isVisible());assert.equal(await mobile.page.locator('#ordersTableWrap').isVisible(),false);
+ for(const width of [320,390]){
+  await mobile.page.setViewportSize({width,height:844});
+  for(const id of ['#readyOrderOpenV1','.orders-new','#aeOrdersCompact']){
+   const action=mobile.page.locator(id);
+   await action.click({trial:true});
+   const box=await action.boundingBox();
+   assert.ok(box.height>=44&&box.x>=0&&box.x+box.width<=width+1,id+' acessível a '+width+' px');
+  }
+ }
+ const filters=mobile.page.locator('#aeOrdersCompact');
+ assert.equal(await filters.getAttribute('aria-expanded'),'false');
+ assert.equal(await mobile.page.locator('#ordersSortV1916').inputValue(),'due');
+ await filters.click();
+ assert.equal(await filters.getAttribute('aria-expanded'),'true');
+ await mobile.page.getByLabel('Ordenar encomendas ativas',{exact:true}).selectOption('recent');
  await mobile.page.getByLabel('Ordenar encomendas ativas',{exact:true}).selectOption('due');await mobile.page.waitForFunction(()=>document.getElementById('ordersSortV1916')?.getBoundingClientRect().height>=44);assert.ok(await mobile.page.locator('#ordersSortV1916').evaluate(e=>e.getBoundingClientRect().height>=44));
+ await mobile.page.locator('#ordersSortV1916').press('Escape');
+ assert.equal(await filters.getAttribute('aria-expanded'),'false');
+ assert.equal(await mobile.page.evaluate(()=>document.activeElement.id),'aeOrdersCompact');
  const card=mobile.page.locator('#ordersCards article').first();assert.equal(await card.getByRole('button',{name:'WhatsApp',exact:true}).isVisible(),false);await card.locator('summary').click();assert.equal(await card.getByRole('button',{name:'WhatsApp',exact:true}).isVisible(),true);
  await card.getByRole('button',{name:'Abrir encomenda',exact:true}).click();await mobile.page.locator('#orderDetail > .ae-order-detail-layout').waitFor();assert.equal(await mobile.page.locator('#orderDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+2),true);await mobile.context.close();
  async function verifyMaterials(width){

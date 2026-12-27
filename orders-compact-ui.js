@@ -38,6 +38,87 @@
    input.addEventListener('input',()=>apply(!advanced.hidden));
   }));
   apply(hasDates);
+  // Os nós mantêm os eventos originais. A lista surge antes da agenda e da caixa de entrada.
+  const list=root.querySelector('.orders-list-card-v1728'),bar=toolbar.closest('.orders-toolbar');
+  if(list&&bar){
+   const agenda=root.querySelector('#pickupAgendaOrdersV1'),flow=root.querySelector('.orders-flow-card-v1728');
+   if(agenda)list.after(agenda);
+   if(flow)root.append(flow);
+   const links=document.createElement('div');
+   links.className='ae-orders-links';
+   const jump=(target,title,source)=>{
+    if(!target)return;
+    const link=document.createElement('button');link.type='button';link.className='btn ghost';
+    link.setAttribute('aria-controls',target.id);
+    const refresh=()=>{
+     const detail=source?.();
+     link.textContent=title+(detail?' · '+detail:'');
+    };
+    refresh();
+    if(source)new MutationObserver(refresh).observe(target,{childList:true,subtree:true,characterData:true});
+    link.addEventListener('click',()=>{
+     target.tabIndex=-1;target.focus({preventScroll:true});target.scrollIntoView({block:'start'});
+    });
+    links.append(link);
+   };
+   if(agenda)jump(agenda,'Levantamentos',()=>String(agenda.querySelectorAll('details button').length||''));
+   function placeInbox(){
+    const inbox=root.querySelector('#catalogOrderInboxSectionV1');
+    if(!inbox)return false;
+    (agenda||list).after(inbox);
+    jump(inbox,'Catálogo',()=>inbox.querySelector('.badge')?.textContent);
+    return true;
+   }
+   if(!placeInbox()){
+    const observer=new MutationObserver(()=>{if(placeInbox())observer.disconnect()});
+    observer.observe(root,{childList:true});
+   }
+   bar.append(links);
+   const tabs=bar.querySelector('.orders-mode-tabs-v1882'),sort=toolbar.querySelector('#ordersSortV1916');
+   if(tabs)tabs.setAttribute('role','group');
+   if(sort&&sort.value==='recent'&&sort.querySelector('[value="due"]'))sort.value='due';
+   // Em ecrãs estreitos, a mesma ação abre datas, filtros e ordenação.
+   const mobile=window.matchMedia?.('(max-width: 700px)');
+   const fields=[...toolbar.querySelectorAll(':scope > .field:not(.orders-search)')];
+   const utility=toolbar.querySelector('.orders-filter-utility-v1915');
+   const newOrder=toolbar.querySelector('.orders-new-wrap-v1728');
+   const ready=toolbar.querySelector('#ordersReadyDueShortcutV19164');
+   const results=toolbar.querySelector('#ordersResultsV1915');
+   const pageSize=root.querySelector('#ordersPageSizeV1928')?.closest('label'),pageNav=pageSize?.parentElement;
+   const update=()=>{
+    tabs?.querySelectorAll('button').forEach(tab=>tab.setAttribute('aria-pressed',String(tab.classList.contains('active'))));
+    apply(!advanced.hidden);
+    if(!mobile?.matches)return;
+    const count=dateCount()+fields.filter(field=>field.querySelector('select')?.value).length;
+    button.textContent=advanced.hidden?'Filtros'+(count?' · '+count:''):'Recolher filtros';
+    button.setAttribute('aria-label',button.textContent+' e ordenação');
+   };
+   function arrange(){
+    if(mobile?.matches){
+     advanced.prepend(...fields);
+     if(ready)toolbar.append(ready);
+     if(utility)advanced.append(utility);
+     if(pageSize)advanced.append(pageSize);
+     if(newOrder)button.after(newOrder);
+     if(ready)ready.after(advanced);
+    }else{
+     button.before(...fields,advanced);
+     if(utility)button.after(utility);
+     if(pageSize)pageNav.insertBefore(pageSize,pageNav.querySelector('.ae-orders-pagination'));
+     if(ready&&utility)utility.prepend(ready);
+     if(newOrder)toolbar.append(newOrder);
+    }
+    update();
+   }
+   arrange();
+   mobile?.addEventListener?.('change',arrange);
+   button.addEventListener('click',update);
+   toolbar.addEventListener('input',update);toolbar.addEventListener('change',update);
+   if(results)new MutationObserver(update).observe(results,{childList:true});
+   advanced.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){e.preventDefault();apply(false);update();button.focus()}
+   });
+  }
   const header=document.querySelector('.topbar');
   if(header){const measure=()=>root.style.setProperty('--ae-orders-top-offset',(header.getBoundingClientRect().height+8)+'px');measure();if(typeof ResizeObserver!=='undefined')new ResizeObserver(measure).observe(header)}
  }
@@ -364,7 +445,7 @@
    }
    const note=document.createElement('p');
    note.textContent='A cor indica a fase da encomenda. O indicador «Paga» identifica pagamentos concluídos, mesmo durante a produção.';
-   list.append(note);legend.append(list);legendAnchor.after(legend);
+   list.append(note);legend.append(list);legendAnchor.parentElement.append(legend);
   }
   let pending=false;
   function schedule(){

@@ -110,7 +110,7 @@
   initCommercialHub();
   const heading=document.querySelector('.page-heading');
   if(!heading||document.getElementById('aeModuleSearch'))return;
-  const fields={orders:['orderSearch','Pesquisar encomendas'],products:['productSearch','Pesquisar produtos'],stock:['stockSearch','Pesquisar stock'],clients:['clientSearch','Pesquisar clientes'],production:['prodDate','Escolher data de produção']};
+  const fields={orders:['orderSearch','Pesquisar encomendas'],products:['productSearch','Pesquisar produtos'],stock:['stockSearch','Pesquisar stock'],clients:['clientSearch','Pesquisar clientes'],production:['prodDate','Data de entrega']};
   const button=document.createElement('button');button.id='aeModuleSearch';button.type='button';button.className='btn';
   function target(){const active=document.querySelector('.screen.active'),entry=fields[active?.id];return entry&&{id:active.id,input:document.getElementById(entry[0]),label:entry[1]}}
   function update(){const t=target();button.hidden=!t?.input;if(t?.input){button.textContent=t.label;button.setAttribute('aria-controls',t.input.id)}else button.removeAttribute('aria-controls')}
@@ -206,6 +206,11 @@
    if(event.key==='Enter'){
     const first=results.querySelector('.ae-palette-result');
     if(first){event.preventDefault();first.click()}
+    else if(search.value.trim()&&typeof globalSearchKeyV142==='function'){
+     // Também aceitar os nomes alternativos da caixa de pesquisa original.
+     event.preventDefault();globalSearchKeyV142(event);
+     if(!search.value)closePalette();
+    }
    }else if(event.key==='ArrowDown'){
     const first=results.querySelector('.ae-palette-result');if(first){event.preventDefault();first.focus()}
    }

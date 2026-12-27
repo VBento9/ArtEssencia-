@@ -70,7 +70,8 @@
 
 /* A mudança para cartões depende da largura útil do Stock, não apenas
    da largura do ecrã; também funciona no tablet em modo horizontal com menu. */
-@container (max-width: 1000px){
+/* Mudar para cartões antes de a coluna de ações sair da área visível. */
+@container (max-width: 1120px){
   .app #stock .stock-list-card .stock-tablewrap{overflow:visible;max-width:100%}
   .app #stock .stock-list-card .stock-table,
   .app #stock .stock-list-card .stock-table tbody{
@@ -200,7 +201,7 @@
    .app #stock .stock-list-card .stock-table{min-width:0!important;width:100%;table-layout:auto}
    .app #stock .stock-list-card .stock-table td{padding:6px 0;white-space:normal!important}
  }
- @container (min-width:480px) and (max-width:1000px) {
+ @container (min-width:480px) and (max-width:1120px) {
    .app #stock .stock-list-card .stock-table tbody{grid-template-columns:minmax(0,1fr);gap:6px}
    .app #stock .stock-list-card .stock-table tr{grid-template-columns:repeat(6,minmax(0,1fr));align-items:center;gap:4px 10px}
    .app #stock .stock-list-card .stock-table td{padding:2px 0}
@@ -255,4 +256,52 @@
 @media screen {
  .app #stock .stock-move-section-v1721 .field > label{font-size:13px;line-height:1.35}
  .app #stock .stock-move-section-v1721 .stock-move-action-v1721 > .btn{font-size:15px;line-height:1.3}
+}
+
+/* Acesso direto ao inventário e à lista de materiais, mesmo com filtros ativos. */
+@media screen {
+ .app #stock .stock-hero.card{padding:10px 12px;gap:8px}
+ .app #stock .ae-stock-areas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-width:100%;min-width:0}
+ .app #stock .ae-stock-areas small{display:none!important}
+ .app #stock .ae-stock-areas button,.app #stock .ae-stock-more summary{
+   box-sizing:border-box;cursor:pointer;min-width:0;min-height:44px;padding:8px 6px;
+   border-radius:10px;border:1px solid #d6c7b5;background:#fff;color:#493324;
+   font:inherit;font-weight:650;font-size:13px;line-height:1.3;text-align:center;white-space:normal;overflow-wrap:anywhere;
+ }
+ .app #stock .ae-stock-areas button[aria-current]{background:#624634;border-color:#624634;color:#fff}
+ .app #stock .ae-stock-more{min-width:0;margin:0;padding:0;border:0}
+ .app #stock .ae-stock-more summary{line-height:26px;font-size:12px;padding:8px 3px}
+ .app #stock .ae-stock-more .danger{width:100%;margin-top:5px;min-height:44px;font-size:12px;padding:8px 3px;white-space:normal;overflow-wrap:anywhere}
+ .app #stock .stock-list-card .stock-table .ae-stock-row-tools .stock-actions{display:flex;gap:5px;min-width:0;flex-wrap:nowrap}
+ .app #stock .stock-list-card .stock-table .ae-stock-row-tools .stock-actions .btn{flex:1 1 0;min-width:0;padding-inline:3px;overflow-wrap:anywhere}
+ .app #stock .stock-list-card .stock-table .ae-stock-row-tools .ae-stock-more{margin-top:5px}
+ @container (max-width:1120px) {
+  .app #stock .stock-list-card .stock-table td.ae-stock-row-tools{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:start;gap:5px;padding-block:4px 0}
+  .app #stock .stock-list-card .stock-table .ae-stock-row-tools .ae-stock-more{margin-top:0}
+  .app #stock .stock-list-card .stock-table .ae-stock-more[open] summary{background:#f5eee7}
+  .app #stock .stock-list-card .stock-table tr:has(.ae-stock-more:not([open])) td:is(:nth-child(7),:nth-child(8)){display:none}
+  .app #stock .stock-list-card .stock-table tr td{padding-block:3px;overflow-wrap:anywhere}
+  .app #stock .stock-list-card .stock-table .stock-status-btn{min-height:44px}
+ }
+ @container (min-width:480px) and (max-width:1120px){
+  .app #stock .stock-list-card .stock-table tr:has(.ae-stock-more:not([open])){grid-template-columns:repeat(5,minmax(0,1fr))}
+  .app #stock .stock-list-card .stock-table tr:has(.ae-stock-more:not([open])) td:first-child{grid-column:1/5}
+  .app #stock .stock-list-card .stock-table tr:has(.ae-stock-more:not([open])) td:nth-child(9){grid-column:5}
+ }
+ @media(max-width:650px){
+  .app #stock #stockSummary.stock-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .app #stock #stockSummary .stock-kpi.card{display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;padding:6px 8px;gap:0 4px;min-height:0}
+  .app #stock #stockSummary .stock-kpi small{flex-basis:100%;line-height:1.25}
+  .app #stock #stockSummary .stock-kpi strong{font-size:17px}
+  .app #stock .stock-list-card .stock-list-head{display:flex;flex-wrap:wrap;gap:5px}
+  .app #stock .stock-list-head .ae-stock-page-size{margin:0;gap:5px;text-transform:none;letter-spacing:normal}
+  .app #stock .stock-list-head .ae-stock-page-size select{min-height:44px;font-size:16px;padding:5px}
+  .app #stock .ae-stock-pages{gap:4px;flex-wrap:nowrap}
+  .app #stock .stock-list-card .ae-stock-pages button{flex:0 0 auto;padding-inline:6px;min-height:44px;white-space:nowrap}
+  .app #stock .ae-stock-pages span{min-width:0;line-height:1.25;text-align:center}
+  .app #stock .stock-list-head .section-title{display:none}
+  .app #stock .stock-list-head{margin:0}
+  .app #stock .ae-stock-compact-controls{margin:6px 0 8px;gap:6px}
+  .app #stock .ae-stock-compact-controls .ae-stock-action-tabs{padding:0;background:transparent;border:0;gap:6px}
+ }
 }

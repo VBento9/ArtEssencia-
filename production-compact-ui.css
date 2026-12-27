@@ -70,3 +70,59 @@
  #productionDateConfirmV1.ae-edit-sheet{padding:10px!important}
  #productionDateConfirmV1 .ae-edit-scroll :is(p,ul){margin-block:8px;font-size:14px}
 }
+
+/* As datas e a confirmação ficam sempre acessíveis. Apenas o detalhe é recolhível. */
+@media screen {
+ .app #production .prod-head-main > .prod-head-actions {width:100%;max-width:none;align-items:stretch;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .app #production .prod-head-actions #aeProductionDates:not([hidden]) {display:flex;flex-wrap:wrap;grid-column:1/-1;gap:6px}
+ .app #production #aeProductionDates small {flex-basis:100%}
+ .app #production #aeProductionDates .btn {flex:1 1 124px}
+ .app #production .prod-head-actions .field {gap:3px}
+ .app #production .prod-head-actions #prodDate {min-height:44px;font-size:16px;box-sizing:border-box}
+ .app #production .prod-head-actions #aeProductionDateHelp {font-size:12px;line-height:1.35;color:#654f3f}
+ .app #production :is(.ae-production-pdf,.ae-production-steps,.prod-day-agenda-v12653) > summary {
+  cursor:pointer;box-sizing:border-box;min-height:44px;padding:12px 4px;line-height:1.35;
+  color:#513727;font-size:14px;font-weight:650;overflow-wrap:anywhere
+ }
+ .app #production .prod-head-actions .btn:not(.production-complete-action),
+ .app #production .prod-head-actions .ae-production-pdf > summary {
+  min-height:46px;background:#fffbf6;border:1px solid #d6c7b5;color:#513727;
+  border-radius:10px;font-size:13px;font-weight:650;line-height:1.3;text-align:center
+ }
+ .app #production .prod-head-actions #aeProductionDates .ae-production-late {background:#fff1e9;color:#833924;border-color:#d29c87}
+ .app #production .prod-head-actions .production-complete-action:disabled {background:#eee7dd;color:#675843;cursor:default}
+ .app #production .ae-production-pdf[open] > div {display:grid;gap:6px;margin-top:6px}
+ .app #production .prod-head-actions:has(.ae-production-pdf[open]) > .btn:not(.production-complete-action) {align-self:start}
+ .app #production .prod-day-agenda-v12653 {padding-block:3px}
+ .app #production .prod-day-agenda-v12653[open] {padding-bottom:12px}
+ .app #production .production-flow-head-v147 {gap:6px;flex-wrap:wrap}
+ .app #production .production-flow-head-v147 :is(small,.badge) {font-size:12px;line-height:1.4;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .app #production #productionFlowV147:empty {display:none}
+ .app #production .prod-alert-v12653 small {white-space:normal;overflow-wrap:anywhere}
+}
+@media screen and (max-width:680px){
+ .app #production .prod-head {padding:10px}
+ .app #production .prod-head-actions .btn:not(.production-complete-action),
+ .app #production .prod-head-actions .ae-production-pdf > summary {font-size:12px;padding-inline:4px}
+ .app #production .prod-head-actions .ae-production-pdf > summary {padding-block:14px}
+ .app #production #productionSummary {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .app #production #productionSummary .prod-kpi {padding:8px;gap:3px}
+ .app #production #productionSummary .prod-kpi strong {font-size:19px;overflow-wrap:anywhere}
+ .app #production #productionSummary .prod-kpi small {line-height:1.3}
+ .app #production #aeProductionTabs {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ .app #production #aeProductionTabs button {padding:8px 3px;overflow-wrap:anywhere}
+}
+
+@media screen{
+ .app #production .prod-head-actions #ppOpenV1{grid-column:1/-1;margin:0;width:100%;padding:8px}
+ .app #production .prod-head-actions:has(#ppOpenV1) .production-complete-action{grid-column:1/3;margin:0}
+ .app #production .prod-head-actions .production-complete-action + #ppOpenV1{grid-column:3/4}
+ .app #production .prod-alert-v12653 :is(b,small){font-size:12px;line-height:1.35}
+}
+@media screen{
+ .app #production .prod-head-actions #aeReviewProduction[hidden],
+ .app #production #aeReviewProduction:not([hidden]) + .production-complete-action:disabled{display:none!important}
+ .app #production .prod-head-actions #aeReviewProduction:not([hidden]){grid-column:1/-1;color:white;background:#3f2d20}
+ .app #production .prod-head-actions:has(#ppOpenV1) #aeReviewProduction:not([hidden]){grid-column:1/3}
+ .app #production .prod-head-actions :is(.production-complete-action,#aeReviewProduction){min-height:48px}
+}
