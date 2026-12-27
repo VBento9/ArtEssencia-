@@ -1,0 +1,41 @@
+#catalogCoverEditor {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));
+  align-items:center; gap:clamp(16px,3vw,40px); margin:14px 0; padding:clamp(14px,2.4vw,28px);
+  border:1px solid #e4d8c8; border-radius:18px; background:#fffdf9; color:#39271e;
+}
+#catalogCoverEditor, #catalogCoverEditor * { box-sizing:border-box; min-width:0 }
+#catalogCoverEditor [hidden] {display:none!important}
+#catalogCoverEditor h3 { background:transparent; padding:0; text-transform:none; letter-spacing:normal; font:normal 25px/1.15 Georgia,serif; color:#432e22; margin:0 0 10px }
+#catalogCoverEditor p { font:normal 14px/1.48 system-ui,sans-serif; text-wrap:pretty; margin:6px 0 }
+#catalogCoverEditor .cover-help { color:#6e5847; font-size:12px }
+#catalogCoverEditor :is(.cover-options,.cover-actions,.cover-switch) { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0 8px }
+#catalogCoverEditor button { color:#543321; background:#fffdfa; border:1px solid #cdb9a5; min-height:44px; padding:10px 14px; cursor:pointer; font:600 14px/1.25 system-ui,sans-serif; border-radius:10px; white-space:normal; text-transform:none; letter-spacing:0; margin:0 }
+#catalogCoverEditor button:hover:enabled { border-color:#613d2d; background:#f7ecdf }
+#catalogCoverEditor button:disabled { opacity:.58; cursor:default }
+#catalogCoverEditor button:focus-visible, #catalogCoverEditor input:focus-visible { outline:3px solid #2b674f; outline-offset:3px }
+#catalogCoverEditor button[data-cover="save"] { background:#623b2a; border-color:#623b2a; color:white }
+#catalogCoverEditor button[data-cover="save"]:hover:enabled { background:#452a1e }
+#catalogCoverEditor [data-cover="description"] { display:block; font:600 13px/1.5 system-ui,sans-serif; margin-top:14px; color:#543321; text-transform:none; letter-spacing:0 }
+#catalogCoverEditor [data-cover="alt"] { display:block; border:1px solid #cdb9a5; border-radius:9px; font:normal 16px/1.35 system-ui,sans-serif; width:100%; min-height:44px; padding:10px; margin:5px 0; background:white; color:#39271e }
+#catalogCoverEditor [data-cover="status"] { color:#315340; font-size:13px; overflow-wrap:anywhere; margin-bottom:0 }
+#catalogCoverEditor [data-cover="status"].has-error { color:#993c27 }
+#catalogCoverEditor .cover-example { text-align:center }
+#catalogCoverEditor .cover-switch { justify-content:center; margin:0 0 12px; gap:0 }
+#catalogCoverEditor .cover-switch button { font-size:13px; padding:8px 13px; border-radius:10px 0 0 10px }
+#catalogCoverEditor .cover-switch button+button { border-radius:0 10px 10px 0; margin-left:-1px }
+#catalogCoverEditor .cover-switch button[aria-pressed="true"] { background:#f1e5d7; border-color:#845943; position:relative }
+#catalogCoverEditor [data-cover="frame"] { container-type:inline-size; width:100%; max-width:390px; margin:auto }
+#catalogCoverEditor [data-cover="frame"].wide { max-width:600px }
+#catalogCoverEditor .cover-sample { position:relative; isolation:isolate; overflow:hidden; background:#f8efdf; aspect-ratio:390/260; border-radius:14px; text-align:left }
+#catalogCoverEditor .cover-sample img { position:absolute; inset:0 0 0 auto; width:45%; height:100%; object-fit:cover; object-position:49% 64%; z-index:-2; border-radius:0 }
+#catalogCoverEditor .cover-sample::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#f8efdf 54%,transparent 64%); z-index:-1 }
+#catalogCoverEditor .cover-sample div { padding:6.8% 0 0 4.5%; width:58%; font:normal 6.65cqw/1.095 Georgia,serif; color:#39271e; letter-spacing:-.027em; text-wrap:pretty }
+#catalogCoverEditor .cover-sample span { display:block; width:fit-content; white-space:nowrap; margin-top:4.35cqw; background:#643c2c; color:white; padding:3cqw; border-radius:2.5cqw; font:600 3.45cqw/1.3 system-ui,sans-serif; letter-spacing:0 }
+#catalogCoverEditor .wide .cover-sample { aspect-ratio:1144/370 }
+#catalogCoverEditor .wide img { width:47%; object-position:50% 62% }
+#catalogCoverEditor .wide .cover-sample::before { background:linear-gradient(90deg,#f8efdf 51%,transparent 66%) }
+#catalogCoverEditor .wide .cover-sample div { padding:4% 0 0 5%; width:54%; font-size:4.35cqw; line-height:1.07; text-wrap:balance }
+#catalogCoverEditor .wide .cover-sample span { margin-top:2.3cqw; font-size:1.35cqw; padding:1.3cqw 1.8cqw; border-radius:1cqw }
+@media(max-width:480px) {
+  #catalogCoverEditor .cover-options button, #catalogCoverEditor .cover-actions button { padding:9px; font-size:13px; flex:auto }
+}

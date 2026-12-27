@@ -13,17 +13,47 @@ const fixture=`<!doctype html><html><head><meta charset="utf-8"><meta name="view
 const KEY='synthetic-library';let db=JSON.parse(localStorage.getItem(KEY)||'null')||${JSON.stringify(seed)};let fail=false;function cloudMeta(){return {conflict:false}}function save(){if(fail)return false;localStorage.setItem(KEY,JSON.stringify(db));return true}function toast(message){window.lastMessage=message}</script><script src="/fragrance-ledger.js"></script><script src="/fragrance-library.js"></script></body></html>`;
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']}:{} )});try{for(const width of [390,800,1366]){
 const context=await browser.newContext({viewport:{width,height:950}});await context.route('**/*',r=>{const p=new URL(r.request().url()).pathname;if(p==='/brand-artessencia-transparente.svg')return r.fulfill({contentType:'image/svg+xml',body:fs.readFileSync(p.slice(1),'utf8')});if(p==='/')return r.fulfill({contentType:'text/html',body:fixture});if(['/fragrance-ledger.js','/fragrance-library.js','/fragrance-library.css'].includes(p))return r.fulfill({contentType:p.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync(p.slice(1),'utf8')});return r.abort()});const page=await context.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('https://fixture.invalid/');
-await page.getByRole('button',{name:'Nova fragrância',exact:true}).click();await page.locator('[name=name]').fill('Coco & Baunilha');assert.equal(await page.locator('[name=photoUrl]').isVisible(),false);await page.getByText('Descrição, fotografia e documentos',{exact:true}).click();await page.locator('[name=description]').fill('Uma descrição opcional de teste.');assert.equal(await page.locator('[name=photoUrl]').isVisible(),true);await page.getByRole('button',{name:'Guardar ficha',exact:true}).click();assert.match(await page.locator('#aeFlCardsV1').innerText(),/Capacidade por definir/);
+await page.getByRole('button',{name:'Nova fragrância',exact:true}).click();await page.locator('[name=name]').fill('Coco & Baunilha');assert.equal(await page.locator('[name=catalogMinimumMl]').inputValue(),'30');assert.equal(await page.locator('[name=photoUrl]').isVisible(),false);await page.getByText('Descrição, fotografia e documentos',{exact:true}).click();await page.locator('[name=description]').fill('Uma descrição opcional de teste.');assert.equal(await page.locator('[name=photoUrl]').isVisible(),true);await page.getByRole('button',{name:'Guardar ficha',exact:true}).click();assert.match(await page.locator('#aeFlCardsV1').innerText(),/Capacidade por definir/);
+// Layout regression: both views, all fixture viewport widths, no real records.
+async function assertMoreLayout(hasCapacity){
+ const card=page.locator('.ae-fl-card-v1').first();
+ const menu=card.locator('.fl-card-more'), summary=menu.locator('summary');
+ if(await menu.getAttribute('open')!==null)await summary.click();
+ const primary=card.locator('.fl-card-primary .btn');
+ const before=await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),c=b.closest('.ae-fl-card-v1').getBoundingClientRect();return [r.x-c.x,r.y-c.y,r.width,r.height]}));
+ await summary.click();
+ const after=await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),c=b.closest('.ae-fl-card-v1').getBoundingClientRect();return [r.x-c.x,r.y-c.y,r.width,r.height]}));
+ assert.deepEqual(after,before,'primary actions must not move');
+ const layout=await card.evaluate(c=>{
+  const panel=c.querySelector('.fl-card-secondary'), buttons=[...panel.querySelectorAll('button')], bounds=panel.getBoundingClientRect();
+  const columns=getComputedStyle(panel).gridTemplateColumns.split(' ').map(parseFloat);
+  return {columns,width:bounds.width,buttons:buttons.map(b=>{const r=b.getBoundingClientRect();return {width:r.width,height:r.height,fit:b.scrollWidth<=b.clientWidth+1&&b.scrollHeight<=b.clientHeight+1,inside:r.left>=bounds.left-1&&r.right<=bounds.right+1}}),summaryHeight:c.querySelector('.fl-card-more summary').getBoundingClientRect().height,overflow:c.scrollWidth>c.clientWidth+1};
+ });
+ assert.equal(layout.columns.length,layout.width>=440?2:1);
+ assert.ok(layout.columns.every(v=>Math.abs(v-layout.columns[0])<1));
+ assert.ok(layout.buttons.every(b=>b.height>=44&&b.fit&&b.inside&&Math.abs(b.width-layout.columns[0])<1));
+ assert.ok(layout.summaryHeight>=44&&!layout.overflow);
+ assert.equal(await card.getByRole('button',{name:'Definir capacidade',exact:true}).count(),hasCapacity?1:0);
+ await summary.click();
+ assert.deepEqual(await primary.evaluateAll(bs=>bs.map(b=>{const r=b.getBoundingClientRect(),c=b.closest('.ae-fl-card-v1').getBoundingClientRect();return [r.x-c.x,r.y-c.y,r.width,r.height]})),before);
+}
+for(const view of ['Cartões','Lista compacta']){
+ await page.getByRole('button',{name:view,exact:true}).click();
+ await assertMoreLayout(true);
+}
+await page.getByRole('button',{name:'Cartões',exact:true}).click();
 async function openCardOptions(){const menu=page.locator('.fl-card-more').first();if(await menu.getAttribute('open')===null)await menu.locator('summary').click()}
 async function historyAction(name){await openCardOptions();await page.getByRole('button',{name:'Histórico',exact:true}).click();await page.getByRole('button',{name,exact:true}).click()}
 async function confirm(quantity,note=''){await page.locator('[name=quantity]').fill(quantity);await page.locator('[name=note]').fill(note);if(quantity==='12'){await page.locator('dialog form').evaluate(f=>{f.requestSubmit();f.requestSubmit()})}else await page.getByRole('button',{name:'Confirmar',exact:true}).click()}
 await historyAction('Corrigir saldo');await confirm('100','Contagem inicial');await openCardOptions();await page.getByRole('button',{name:'Definir capacidade',exact:true}).click();await confirm('100','Frasco 100 ml');
+for(const view of ['Cartões','Lista compacta']){await page.getByRole('button',{name:view,exact:true}).click();await assertMoreLayout(false)}
+await page.getByRole('button',{name:'Cartões',exact:true}).click();
 await openCardOptions();await page.getByRole('button',{name:'Registo com data e observação',exact:true}).click();
 const beforePreview=await page.evaluate(()=>localStorage.getItem(KEY));await page.locator('[name=quantity]').fill('12');assert.match(await page.locator('.fl-movement-preview').innerText(),/100 ml → 88 ml/);assert.equal(await page.evaluate(()=>localStorage.getItem(KEY)),beforePreview);assert.equal(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),true);await confirm('12');assert.match(await page.locator('#aeFlCardsV1').innerText(),/88 ml/);assert.match(await page.locator('#aeFlCardsV1').innerText(),/88.0%/);
 await page.getByRole('button',{name:'Adicionar fragrância',exact:true}).click();await confirm('50');assert.match(await page.locator('#aeFlCardsV1').innerText(),/138 ml/);await historyAction('Ajustar capacidade');await confirm('200','Mais capacidade');assert.match(await page.locator('#aeFlCardsV1').innerText(),/69.0%/);
 await openCardOptions();await page.getByRole('button',{name:'Registo com data e observação',exact:true}).click();await page.locator('[name=quantity]').fill('999');assert.match(await page.locator('.fl-movement-preview').innerText(),/superior/);await confirm('999');assert.match(await page.locator('[role=alert]').innerText(),/superior/);await page.getByRole('button',{name:'Cancelar',exact:true}).click();
 await page.evaluate(()=>{fail=true});await openCardOptions();await page.getByRole('button',{name:'Registo com data e observação',exact:true}).click();await confirm('1');assert.match(await page.locator('[role=alert]').innerText(),/não foi confirmada/);await page.getByRole('button',{name:'Cancelar',exact:true}).click();
-await page.reload();assert.match(await page.locator('#aeFlCardsV1').innerText(),/138 ml/);const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem(KEY)));for(const key of ['stock','orders','products','productionRuns'])assert.deepEqual(saved[key],seed[key]);assert.equal(saved.settings.manualFragranceLibraryV1[0].movements.length,5);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);page.on('dialog',d=>d.accept());await page.locator('.fl-library-tools > summary').click();await page.getByRole('button',{name:'Importar recibo 67827',exact:true}).click();assert.equal(await page.locator('.ae-fl-card-v1').count(),16);await page.getByRole('button',{name:'Importar recibo 67827',exact:true}).click();assert.equal(await page.locator('.ae-fl-card-v1').count(),16);assert.equal(await page.evaluate(()=>db.settings.manualFragranceLibraryV1.filter(x=>x.id.startsWith('receipt-')).every(x=>FragranceLedger.balance(x)===0&&FragranceLedger.tank(x).percent===null)),true);await page.locator('#aeFlSearchV1').fill('Coco & Baunilha');await historyAction('Corrigir saldo');await confirm('5','Contagem de teste');assert.equal(await page.locator('.fl-gauge').getAttribute('data-level'),'critical');assert.match(await page.locator('#aeFlCardsV1').innerText(),/Nível crítico/);
+await page.reload();assert.match(await page.locator('#aeFlCardsV1').innerText(),/138 ml/);const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem(KEY)));for(const key of ['stock','orders','products','productionRuns'])assert.deepEqual(saved[key],seed[key]);assert.equal(saved.settings.manualFragranceLibraryV1[0].movements.length,5);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);page.on('dialog',d=>d.accept());await page.locator('.fl-library-tools > summary').click();await page.getByRole('button',{name:'Importar recibo 67827',exact:true}).click();assert.equal(await page.locator('.ae-fl-card-v1').count(),16);await page.getByRole('button',{name:'Importar recibo 67827',exact:true}).click();assert.equal(await page.locator('.ae-fl-card-v1').count(),16);assert.equal(await page.evaluate(()=>db.settings.manualFragranceLibraryV1.filter(x=>x.id.startsWith('receipt-')).every(x=>FragranceLedger.balance(x)===0&&FragranceLedger.tank(x).percent===null&&x.catalogMinimumUnitsV1===30000)),true);await page.locator('#aeFlSearchV1').fill('Coco & Baunilha');await historyAction('Corrigir saldo');await confirm('35','Contagem de teste');assert.equal(await page.locator('.fl-gauge').getAttribute('data-level'),'low');assert.match(await page.locator('#aeFlCardsV1').innerText(),/Nível baixo/);
 await page.locator('#aeFlSearchV1').fill('');
 await page.getByRole('button',{name:'Preencher quantidades em conjunto',exact:true}).click();
 await page.locator('[name=quantity0]').fill('0');
@@ -192,6 +222,8 @@ if(width===390){
   const row=db.settings.manualFragranceLibraryV1.find(item=>item.name==='Ficha preparada');
   for(let i=0;i<18;i++)db.settings.manualFragranceLibraryV1.push({...row,id:'pdf-'+i,name:'Aroma '+i});
   db.settings.manualFragranceLibraryV1.push({...row,id:'pdf-archived',name:'Aroma arquivado',archived:true});
+  db.settings.manualFragranceLibraryV1.push({...row,id:'pdf-committed',name:'Aroma reservado',movements:[{type:'refill',delta:100000}],catalogMinimumUnitsV1:30000});
+  db.orders.push({id:'PDF-SYNTH',status:'Confirmada',items:[{qty:4,fragranceSelectionV1:[{id:'pdf-committed',qty:4,quantityPerUnit:19.7,unit:'ml'}]}]});
   row.photoData=document.createElement('canvas').toDataURL('image/jpeg');
   window.pdfImages=0;
   const draw=CanvasRenderingContext2D.prototype.drawImage;
@@ -240,7 +272,96 @@ if(width===390){
  assert.doesNotMatch(nameStyle?.font||'',/bold/i,'Nome não deve ter o mesmo negrito da família');
  assert.match(drawn,/Escolhe as tuas favoritas e indica os nomes quando fizeres o pedido/);
  assert.equal(await page.evaluate(()=>window.pdfImages),0);
- assert.doesNotMatch(drawn,/Aroma arquivado|Baunilha da Polinésia Francesa|Maçã & Canela|138 ml/);
+ assert.doesNotMatch(drawn,/Aroma reservado|Aroma arquivado|Baunilha da Polinésia Francesa|Maçã & Canela|138 ml/);
+ assert.match(drawn,/A escolha final depende do artigo e da quantidade pretendida/);
+ // A pesquisa no ecrã não restringe nenhuma das duas exportações.
+ await page.evaluate(()=>{
+  window.beforePdf=structuredClone(db);
+  const family=['Floral','Cítrica','Aromática','Gourmand','Por classificar'];
+  db.settings.manualFragranceLibraryV1=Array.from({length:35},(_,i)=>({
+   id:'aroma-'+i,name:'Teste '+String(i).padStart(2,'0'),archived:i===34,
+   family:i===33?'Outra família':family[i%family.length],supplier:'FORNECEDOR INTERNO',
+   description:'Descrição pública do aroma. '.repeat(8),notes:'NOTA INTERNA',originalName:'REFERÊNCIA TÉCNICA',
+   movements:[{type:'refill',delta:i<29?30000:i<31?0:i===33?35000:20000}],catalogMinimumUnitsV1:30000
+  }));
+  db.orders=[{id:'encomenda-teste',status:'Confirmada',items:[{qty:1,fragranceSelectionV1:[{id:'aroma-33',qty:1,quantityPerUnit:9.5,unit:'ml'}]}]}];
+  document.getElementById('aeFlSearchV1').value='pesquisa sem resultados';
+  aeFragrancesV1.render();
+ });
+ const stored=await page.evaluate(()=>[JSON.stringify(db),localStorage.getItem(KEY)]);
+ assert.equal(await page.locator('.ae-fl-card-v1').count(),0);
+ assert.equal(await page.locator('#aeFlPdfAvailable').innerText(),'29 disponíveis');
+ assert.equal(await page.locator('#aeFlPdfAll').innerText(),'34 ativas · 5 sob consulta');
+ for(const complete of [false,true]){
+  await page.evaluate(()=>{window.pdfText=[];window.pdfStyles=[];window.pdfPaper=[]});
+  const ready=page.waitForEvent('download');
+  await page.getByRole('button',{name:complete?'PDF completo':'PDF para clientes',exact:true}).click();
+  const file=await ready;
+  assert.equal(file.suggestedFilename(),complete?'ArtEssencia_Fragrancias_Completo.pdf':'ArtEssencia_Catalogo_Fragrancias.pdf');
+  const output=fs.readFileSync(await file.path()).toString('latin1');
+  const result=await page.evaluate(()=>({lines:window.pdfText,canvases:window.pdfPaper.length}));
+  assert.ok(result.canvases>=3);
+  assert.equal(Number(output.match(/\/Count (\d+)\b/)[1]),result.canvases);
+  const titles=result.lines.filter(line=>/^Teste \d\d$/.test(line));
+  assert.deepEqual(titles.sort(),Array.from({length:complete?34:29},(_,i)=>'Teste '+String(i).padStart(2,'0')));
+  assert.equal(result.lines.filter(line=>line==='Sob consulta').length,complete?5:0);
+  assert.doesNotMatch(result.lines.join(' '),/FORNECEDOR INTERNO|NOTA INTERNA|REFERÊNCIA TÉCNICA|Teste 34|\d+ ml/);
+  if(complete){
+   for(const i of [29,30,31,32,33])assert.equal(result.lines[result.lines.indexOf('Teste '+i)+1],'Sob consulta');
+   assert.ok(result.lines.includes('34 fragrâncias  ·  5 sob consulta'));
+  }
+  assert.deepEqual(await page.evaluate(()=>[JSON.stringify(db),localStorage.getItem(KEY)]),stored);
+ }
+ // Uma única família na última página fica repartida sem perder nem repetir nomes.
+ await page.evaluate(()=>{
+  db.settings.manualFragranceLibraryV1=db.settings.manualFragranceLibraryV1.slice(0,4)
+   .map(row=>({...row,description:'',family:'Floral'}));
+  window.pdfText=[];aeFragrancesV1.render();
+ });
+ const singleFamily=page.waitForEvent('download');
+ await page.getByRole('button',{name:'PDF completo',exact:true}).click();
+ await singleFamily;
+ const familyLayout=await page.evaluate(()=>window.pdfText.filter(line=>/^(FLORAIS|Teste )/.test(line)));
+ assert.deepEqual(familyLayout,['FLORAIS','Teste 00','Teste 01','FLORAIS · CONT.','Teste 02','Teste 03']);
+ // Sem confirmação das reservas a versão completa continua possível, sem promessas de stock.
+ await page.evaluate(()=>{
+  db.orders=[{status:'Confirmada',items:null}];window.pdfText=[];
+  db.settings.manualFragranceLibraryV1=db.settings.manualFragranceLibraryV1.slice(0,1);
+  db.settings.manualFragranceLibraryV1[0].name='Uma fragrância com um nome bastante extenso que termina na palavra Violetas';
+  aeFragrancesV1.render();
+ });
+ assert.equal(await page.locator('#aeFlPdfAvailable').innerText(),'0 disponíveis');
+ const beforeDownload=page.waitForEvent('download');
+ await page.getByRole('button',{name:'PDF completo',exact:true}).click();
+ await beforeDownload;
+ const unknown=await page.evaluate(()=>window.pdfText);
+ assert.ok(unknown.some(line=>line.endsWith('Violetas')));
+ assert.equal(unknown.filter(line=>line==='Sob consulta').length,1);
+ await page.evaluate(()=>{db=window.beforePdf;delete window.beforePdf;aeFragrancesV1.clearFilters()});
 }
+// Actual manual consumption must not silently consume stock committed to pending orders.
+await page.evaluate(()=>{
+ const row=db.settings.manualFragranceLibraryV1.find(x=>x.name==='Ficha preparada');
+ db.settings.manualFragranceLibraryV1=[{...row,movements:[{id:'synthetic-refill',type:'refill',delta:100000}],catalogMinimumUnitsV1:30000}];
+ db.orders=[{id:'SYNTH-RESERVED',status:'Confirmada',items:[{qty:4,fragranceSelectionV1:[{id:row.id,qty:4,quantityPerUnit:19.7,unit:'ml'}]}]}];
+ db.productionRuns=[];localStorage.setItem(KEY,JSON.stringify(db));aeFragrancesV1.clearFilters();
+});
+assert.match(await page.locator('.fl-availability-detail').innerText(),/Físico: 100 ml · Comprometido: 78,8 ml · Livre: 21,2 ml/);
+assert.equal(await page.locator('#aeFlSummaryV2 [data-filter=available] strong').innerText(),'0');
+await page.getByRole('button',{name:'Filtrar: Disponíveis'}).click();
+assert.equal(await page.locator('.ae-fl-card-v1').count(),0);
+await page.getByRole('button',{name:'Filtrar: Ativas'}).click();
+await page.locator('[name=quickQuantity]').fill('25');
+assert.match(await page.locator('.fl-quick-preview').innerText(),/sem cobertura/);
+const beforeRisk=await page.evaluate(()=>localStorage.getItem(KEY));
+page.removeAllListeners('dialog');
+page.once('dialog',async d=>{assert.match(d.message(),/sem cobertura/);await d.dismiss()});
+await page.locator('.fl-quick-use button[type=submit]').click();
+assert.equal(await page.evaluate(()=>localStorage.getItem(KEY)),beforeRisk);
+page.once('dialog',async d=>{assert.match(d.message(),/Produção/);await d.accept()});
+await page.locator('.fl-quick-use button[type=submit]').click();
+assert.match(await page.locator('.fl-availability-detail').innerText(),/Físico: 75 ml · Comprometido: 78,8 ml · Livre: 0 ml/);
+await page.evaluate(()=>{db.productionRuns=[{orders:['SYNTH-RESERVED']}];aeFragrancesV1.render()});
+assert.match(await page.locator('.fl-availability-detail').innerText(),/Comprometido: 0 ml · Livre: 75 ml/);
 assert.deepEqual(errors,[]);console.log('PASS interactions, persistence, save failure, isolation, layout '+width);await context.close();
 }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});

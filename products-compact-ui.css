@@ -160,3 +160,24 @@
    .app #products .products-list-card .product-card-top h3{font-size:15px}
  }
 }
+
+/* Consolidação UI/UX: pesquisa e filtros conforme a largura útil de Produtos.
+ * Mantém os controlos e a lógica existentes, incluindo estados hidden. */
+@media screen {
+ .app #products .products-hero {container-type:inline-size}
+ .app #products .products-search-actions-v1101 > button {min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+ .app #products .products-filter-field-v1101 > span {font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+ .app #products .products-filter-field-v1101 > select {min-width:0;min-height:44px;max-width:100%}
+ .app #products .products-filter-group-v1853 #catalogClassificationProgressV191 {font-size:12px;overflow-wrap:anywhere}
+ @container (max-width: 700px) {
+  .app #products .products-tools-v1853 {grid-template-columns:minmax(0,1fr)}
+  .app #products .products-search-row-v1101 {grid-template-columns:minmax(0,1fr);grid-column:1}
+  .app #products .products-search-actions-v1101 {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
+  .app #products .products-search-actions-v1101 > button {width:100%;margin:0}
+ }
+ @container (max-width: 440px) {
+  .app #products .products-filter-group-v1853 {grid-template-columns:minmax(0,1fr)}
+  .app #products .products-filter-title-v1853,
+  .app #products .products-filter-group-v1853 #catalogClassificationProgressV191 {grid-column:1}
+ }
+}

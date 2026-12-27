@@ -1,0 +1,25 @@
+name: Commercial hub navigation checks
+on:
+  pull_request:
+    paths:
+      - 'module-search-shortcut.js'
+      - 'tests/commercial-hub-navigation.test.cjs'
+      - '.github/workflows/commercial-hub-navigation.yml'
+      - 'package.json'
+      - 'package-lock.json'
+permissions:
+  contents: read
+jobs:
+  commercial-hub:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node --check module-search-shortcut.js
+      - run: node --test tests/commercial-hub-navigation.test.cjs

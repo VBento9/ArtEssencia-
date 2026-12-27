@@ -1,4 +1,11 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "feature/usabilidade-backoffice-20261219": false
+    }
+  },
+  "buildCommand": "node scripts/build_backoffice_preview.cjs",
   "headers": [
     {
       "source": "/",
@@ -77,6 +84,16 @@
           "value": "max-age=31536000"
         }
       ]
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/conta",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/conta/",
+      "destination": "/index.html"
     }
   ]
 }

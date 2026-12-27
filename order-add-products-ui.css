@@ -41,3 +41,29 @@
 .ae-order-add-results-v19160 .ae-order-add-results-count-v19162{grid-column:1/-1;font-size:12px;color:#65554b;font-weight:650;padding:2px 0}
 .ae-order-add-results-v19160 .ae-order-add-show-more-v19162{grid-column:1/-1;min-height:40px;border:1px solid #d8c6b4;border-radius:10px;background:#fff;color:#49372a;font-size:13px;font-weight:700;cursor:pointer}
 .ae-order-add-results-v19160 .ae-order-add-selected-v19162{color:#285e47;font-weight:700}
+
+/* Consolidação UI/UX: seleção e edição de artigos em encomendas existentes. */
+@media screen {
+ .ae-existing-order-add-entry-v19160 .btn {min-height:44px;white-space:normal;max-width:100%}
+ .ae-order-add-dialog-v19160 {box-sizing:border-box;max-width:min(760px,100%);max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px)}
+ .ae-order-add-header-v19160>div {min-width:0;overflow-wrap:anywhere}
+ .ae-order-add-close-v19160 {flex-basis:44px;min-height:44px}
+ .ae-order-add-field-v19160 :is(input,select,textarea) {min-height:44px;max-width:100%}
+ .ae-order-add-results-v19160 {grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));min-width:0}
+ .ae-order-add-controls-v19160 {grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));min-width:0}
+ .ae-order-add-line-head-v19160 {flex-wrap:wrap}
+ .ae-order-add-line-head-v19160 button,
+ .ae-order-add-results-v19160 .ae-order-add-show-more-v19162 {min-height:44px;white-space:normal}
+ .ae-order-add-actions-v19160 {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;align-items:stretch}
+ .ae-order-add-actions-v19160 .btn {width:100%;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;margin:0}
+ .ae-order-add-actions-v19160 [data-ae-order-confirm-v19160] {min-height:48px}
+ .ae-order-add-dialog-v19160 :is(button,input,select,textarea):focus-visible {outline:3px solid #79512d;outline-offset:2px}
+ @media(max-width:600px) {
+  .ae-order-add-dialog-v19160,.ae-order-add-shell-v19160 {max-height:calc(100vh - 14px);max-height:calc(100dvh - 14px)}
+ }
+ @media(max-height:460px) {
+  .ae-order-add-shell-v19160 {display:block;overflow:auto;overscroll-behavior:contain}
+  .ae-order-add-body-v19160 {overflow:visible}
+  .ae-order-add-header-v19160,.ae-order-add-footer-v19160 {padding-block:8px}
+ }
+}

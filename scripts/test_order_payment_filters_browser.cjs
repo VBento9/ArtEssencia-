@@ -11,8 +11,9 @@ const assert=require('node:assert/strict');
    await page.route('**/*',route=>new URL(route.request().url()).origin==='http://127.0.0.1:8765'?route.continue():route.abort());
    await page.goto('http://127.0.0.1:8765',{waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>typeof showReadyDueOrdersV19164==='function'&&typeof renderOrders==='function');
+   await page.locator('#authGateV1880').waitFor({state:'visible'});
    await page.evaluate(()=>{
-    document.getElementById('authGateV1880')?.remove();finishAppUnlockV19135();
+    document.getElementById('authGateV1880')?.remove();if(!finishAppUnlockV19135())throw Error('O ensaio local não conseguiu abrir o painel.');
     window.scheduleCloudPushV1860=()=>{};window.queueOrderBusinessSyncV1757=()=>{};
     const fixture={created:'2026-11-17',delivery:'2026-12-20',client:'Teste',items:[{code:'TEST',name:'Vela',qty:1,price:50,cost:10}]};
     db.orders=[
@@ -41,7 +42,12 @@ const assert=require('node:assert/strict');
    await page.locator('#orderPaymentFilterV19164').selectOption('partial');
    assert.equal(await page.locator('#ordersBody tr').count(),1);
    await page.locator('#ordersHistoryTabV1882').click();
-   assert.equal(await page.locator('#orderPaymentFilterV19164').isDisabled(),true);
+   assert.equal(await page.locator('#orderPaymentFilterV19164').isEnabled(),true);
+   await page.locator('#orderDeliveryFilter').selectOption('delivered');
+   await page.locator('#orderPaymentFilterV19164').selectOption('paid');
+   assert.match(await page.locator('#ordersCards').textContent(),/Sem resultados para estes filtros/);
+   await page.locator('#orderPaymentFilterV19164').selectOption('unpaid');
+   assert.match(await page.locator('#ordersCards').textContent(),/HISTORY/);
    assert.equal(await shortcut.isVisible(),false);
    await page.locator('#ordersActiveTabV1882').click();
    assert.equal(await page.locator('#orderPaymentFilterV19164').isEnabled(),true);

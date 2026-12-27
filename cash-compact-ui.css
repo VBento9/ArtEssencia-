@@ -85,3 +85,79 @@
  #cash.ae-cash-compact .ae-cash-pages{justify-content:center}
  #cash.ae-cash-compact .ae-cash-pages label{margin-left:0;justify-content:center;width:100%}
 }
+
+/* Consolidação UI/UX — Caixa e Contas a receber, sem alterar movimentos. */
+@media screen {
+ #cash .cash-register-v1723,#cash #receivablesOverviewV19223{container-type:inline-size;min-width:0}
+ #cash .cash-register-v1723 :is(input,select),#cash .cash-tools :is(input,select){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+ #cash .cash-form-actions-v1723{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+ #cash .cash-form-actions-v1723 .btn,#cash .ae-cash-pages .btn{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #cash #receivablesOverviewV19223 .tablewrap{max-width:100%;overflow-x:auto}
+ #cash #receivablesOverviewV19223 .tablewrap:focus-visible,
+ #cash :is(button,input,select):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ #cash #receivablesOverviewV19223 td:nth-child(2){overflow-wrap:anywhere}
+ #cash #receivablesOverviewV19223 :is(td,th):nth-child(5),
+ #cash #receivablesOverviewV19223 :is(td,th):nth-child(6),
+ #cash #receivablesOverviewV19223 :is(td,th):nth-child(7){text-align:right;font-variant-numeric:tabular-nums}
+ @container (max-width: 680px) {
+  #cash .cash-register-v1723 .cash-main-grid-v1723{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  #cash .cash-register-v1723 :is(.cash-desc-v1723,.cash-action-v1723){grid-column:1/-1}
+  #cash .cash-form-actions-v1723 .btn{flex:1 1 140px}
+ }
+ @container (max-width: 390px) {
+  #cash .cash-register-v1723 .cash-main-grid-v1723{grid-template-columns:minmax(0,1fr)!important}
+  #cash #receivablesOverviewV19223 .receivables-filters-v19223,
+  #cash #receivablesOverviewV19223 #receivablesTotalsV19223{grid-template-columns:minmax(0,1fr)}
+ }
+ @container (min-width:480px) and (max-width:700px) {
+  #cash.ae-cash-compact .cash-list-card .cash-table tr{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:none;align-items:start}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(n){grid-area:auto;text-align:left}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(3),
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(7),
+  #cash.ae-cash-compact .cash-list-card .cash-table td[colspan]{grid-column:1/-1}
+  #cash.ae-cash-compact .cash-list-card .cash-table td::before{display:block}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(7)::before{display:none}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(5){white-space:normal!important}
+  #cash.ae-cash-compact .cash-list-card .cash-table td:nth-child(5) strong{white-space:normal;overflow-wrap:anywhere}
+ }
+}
+
+#cash #cashReductions{margin-top:12px;padding:12px 16px;border-left:3px solid #947351;border-radius:8px;background:#fcf7f0;line-height:1.55;overflow-wrap:anywhere}
+#cash #cashReductions p{margin:4px 0;font-variant-numeric:tabular-nums}
+#cash #cashReductions small,#cash #cashValueError{font-size:.875rem;line-height:1.4}
+#cash #cashValueError{color:#943d29}
+#cash #cashValue[aria-invalid=true]{border:2px solid #943d29}
+#cashReviewDialog{color:#3f2a22;background:#fffaf6;border:1px solid #dbccbc;border-radius:16px;padding:20px;box-sizing:border-box;width:min(440px,94vw);max-height:90dvh;overflow-wrap:anywhere}
+#cashReviewDialog::backdrop{background:#3320157a}
+#cashReviewDialog h2{margin:0 0 16px;font-size:1.25rem}
+#cashReviewDialog p:last-of-type{font-weight:700}
+#cashReviewDialog .ae-edit-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+#cashReviewDialog button{min-height:44px}
+
+@media screen{
+ @container (max-width: 860px) {
+  #cash #receivablesOverviewV19223 table,#cash #receivablesOverviewV19223 tbody{display:block;width:100%;min-width:0!important}
+  #cash #receivablesOverviewV19223 thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #cash #receivablesRowsV19223 tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;border-radius:12px;border:1px solid #eadfd4;margin:0 0 8px;padding:12px}
+  #cash #receivablesRowsV19223 td:nth-child(n){display:block;font-size:.925rem;white-space:normal!important;text-align:left;overflow-wrap:anywhere;border:0;padding:0;min-width:0}
+  #cash #receivablesRowsV19223 td:first-child,#cash #receivablesRowsV19223 td:nth-child(2){font-weight:700}
+  #cash #receivablesRowsV19223 td:nth-child(n+5),#cash #receivablesRowsV19223 td[colspan]{grid-column:1/-1}
+  #cash #receivablesRowsV19223 td:nth-child(5),#cash #receivablesRowsV19223 td:nth-child(6),#cash #receivablesRowsV19223 td:nth-child(7){display:flex;justify-content:space-between;gap:8px}
+  #cash #receivablesRowsV19223 td:nth-child(4)::before{content:"Entrega";font-weight:600;display:block}
+  #cash #receivablesRowsV19223 td:nth-child(5)::before{content:"Valor da encomenda"}
+  #cash #receivablesRowsV19223 td:nth-child(6)::before{content:"Recebido"}
+  #cash #receivablesRowsV19223 td:nth-child(7)::before{content:"Por receber";font-weight:700}
+  #cash #receivablesRowsV19223 td:nth-child(8){display:flex;flex-wrap:wrap;gap:8px}
+  #cash #receivablesRowsV19223 td:nth-child(8) button{flex:1 1 124px;white-space:normal;overflow-wrap:anywhere;font-size:14px;line-height:1.35}
+  #cash #receivablesOverviewV19223 .field label{font-size:13px}
+ }
+ @container (min-width:315px) and (max-width:680px) {
+  #cash #receivablesOverviewV19223 #receivablesTotalsV19223{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #cash #receivablesTotalsV19223 .card{padding:10px;display:flex;flex-direction:column;justify-content:space-between;overflow-wrap:anywhere}
+  #cash #receivablesTotalsV19223 small{font-size:13px;line-height:1.3}
+ }
+}
+@media screen {
+ .app #cash .cash-register-v1723 .field > label{font-size:13px;line-height:1.35}
+ .app #cash .cash-form-actions-v1723 .btn{font-size:15px;line-height:1.3;min-height:48px}
+}

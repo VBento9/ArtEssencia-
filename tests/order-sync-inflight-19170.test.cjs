@@ -34,9 +34,12 @@ function fixture({pause=false}={}){
     }
     return {error:null}
   }}}},
-  productionBlockedV1926:()=>false,relPruneOrphanPendingOrdersV1741:()=>0,
+  productionBlockedV1926:()=>false,relPruneOrphanPendingOrdersV1741:()=>0,bindOrderRidFromCloud:async()=>null,
   ensureCloudSession:async()=>({id:'usuario-ficticio'}),relUuid:o=>o._rid||'uuid-fixture',
   renderCloudUI:()=>{},relFetchAll:async()=>[],relClone:clone,
+  fetchQuoteDeletionIdsV19189:async()=>new Set(),
+  quoteDeletionFilterV19189:(rows,ids)=>rows.filter(q=>!ids.has(String(q._rid||''))),
+  isMisfiledProductQuoteV19189:()=>false,
   changedRelationalRowsV19100:()=>[],clearConfirmedProductEditsV19102:()=>{},
   pendingProductEditsV19102:()=>({}),syncStoreCatalogV1421:async()=>true,
   syncProductPublicCharacteristicsV1820:async()=>true,
@@ -87,3 +90,15 @@ test('edição de preço durante envio mantém pendência e reenvia a última ve
  assert.equal(x.cloudRows[1][0].data.priceAdjustmentHistoryV19168.length,1);
  assert.equal(x.dirty().size,0);
 });
+test('o envio em lote bloqueia a encomenda de outra sessão sem limpar a fila',async()=>{
+ const x=fixture();
+ x.ctx.bindOrderRidFromCloud=async()=>{throw Object.assign(Error('Número já utilizado'),{code:'ORDER_NUMBER_TAKEN'})};
+ assert.equal(await x.ctx.relationalSyncCore(false),false);
+ assert.equal(x.cloudRows.length,0);
+ assert.equal(x.dirty().has('rid:uuid-fixture'),true);
+ assert.equal(x.order._rid,'uuid-fixture');
+ assert.match(x.ctx.sendFailureV1,/Número já utilizado/);
+});
+
+// A mesma validação corre na bateria de encomendas do PR.
+require('./fixtures/order-identity-recovery.cjs');

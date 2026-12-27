@@ -1,0 +1,19 @@
+name: Order pickup notice
+on:
+  pull_request:
+  push:
+    branches:
+      - feat/order-pickup-notice-20261208
+permissions:
+  contents: read
+jobs:
+  pickup-notice:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check order-pickup-notice-v1.js
+      - run: node --check order-pickup-notice-ui-v1.js
+      - run: node --test tests/order-pickup-notice-v1.test.cjs

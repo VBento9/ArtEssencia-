@@ -206,6 +206,11 @@ async function publishInstagram(row, accessToken, instagramAccountId) {
 }
 
 export default async function handler(req, res) {
+  // Prevent external services from being used by non-production Vercel deployments.
+  if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(503).json({ok:false,error:'ISOLATED_PREVIEW_EXTERNAL_SERVICE_DISABLED'});
+  }
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return json(res, 405, { ok: false, error: 'Método não permitido.' });

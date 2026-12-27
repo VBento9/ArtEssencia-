@@ -181,3 +181,33 @@
 
 /* Estado expirado: destacar a impossibilidade de enviar/aceitar */
 #quantityPricing .aeq-status-expired-v25{grid-column:1/-1;padding:7px 9px;font-size:11px;line-height:1.45;color:#805238;background:#fff4e6;border:1px solid #e8cdb4;border-radius:8px}
+
+/* Consolidação UI/UX — propostas e escalões pela largura útil do módulo. */
+@media screen {
+ #quantityPricing .aeq-panel,#quantityPricing .aeq-tab-shell{container-type:inline-size;min-width:0}
+ #quantityPricing .aeq-actions label{min-width:min(100%,180px)}
+ #quantityPricing :is(.aeq-tab,.aeq-product-search-toggle,.aeq-product-choice,.aeq-quick-quantity,.aeq-tier-choose,.aeq-offer-actions-v24 button,.aeq-status-actions-v25 button,.aeq-history-row button,.aeq-more-history){min-height:44px;max-width:100%;box-sizing:border-box}
+ #quantityPricing :is(.aeq-quick-quantity,.aeq-tier-choose){min-width:44px}
+ #quantityPricing :is(.aeq-actions,.aeq-offer-actions-v24,.aeq-status-actions-v25) button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+ #quantityPricing :is(.aeq-offer-grid-v24,.aeq-status-actions-v25,.aeq-product-finder,.aeq-actions) :is(input,select,textarea){min-height:44px;max-width:100%;box-sizing:border-box}
+ #quantityPricing :is(.aeq-breakdown,.aeq-manual-price,.aeq-margin-help,.aeq-offer-fields-v24,.aeq-status-panel-v25)>summary{min-height:44px;box-sizing:border-box;padding-block:10px;overflow-wrap:anywhere;line-height:1.45}
+ #quantityPricing .aeq-table-scroll{overscroll-behavior-inline:contain}
+ #quantityPricing .aeq-table-scroll :is(th,td){font-variant-numeric:tabular-nums}
+ #quantityPricing .aeq-summary-profit{flex-wrap:wrap}
+ #quantityPricing .aeq-check input{width:18px;height:18px;flex:0 0 18px}
+ #quantityPricing :is(button,input,select,textarea,summary):focus-visible{outline:3px solid #79512d;outline-offset:2px}
+ @container (max-width: 560px) {
+  #quantityPricing .aeq-panel .aeq-offer-grid-v24,
+  #quantityPricing .aeq-panel .aeq-status-actions-v25,
+  #quantityPricing .aeq-tab-shell .aeq-snapshot{grid-template-columns:minmax(0,1fr)}
+  #quantityPricing .aeq-panel .aeq-actions{flex-direction:column;align-items:stretch}
+  #quantityPricing .aeq-panel .aeq-actions label,
+  #quantityPricing .aeq-panel .aeq-actions button{width:100%;min-width:0}
+  #quantityPricing .aeq-panel .aeq-offer-actions-v24 button{flex:1 1 140px}
+  #quantityPricing .aeq-tab-shell .aeq-history-row{align-items:flex-start}
+ }
+ @container (max-width: 340px) {
+  #quantityPricing .aeq-panel .aeq-offer-actions-v24{display:grid;grid-template-columns:minmax(0,1fr)}
+  #quantityPricing .aeq-panel .aeq-offer-actions-v24 button{width:100%}
+ }
+}

@@ -28,12 +28,37 @@ function snapshot(code){
  return {p,recipe,cost:productCostBreakdownV110(p),photo:photo(p),basis:installed||batch?'Por unidade':'Por lote',batch,legacy:!installed&&rows.length>0};
 }
 const styles="\n.ts-sheet,.ts-sheet *{box-sizing:border-box}\n.ts-sheet{overflow-wrap:anywhere;word-break:normal}\n.ts-sheet :where(div,section,header,span,p,h2,h3,small,strong,b){min-width:0;max-width:100%}\n.ts-tag{overflow-wrap:anywhere;white-space:normal}\n.ts-section-head{flex-wrap:wrap}\n\n/* Identidade visual da ficha técnica, isolada do Backoffice. */\n.ts-sheet{max-width:100%;font-family:Arial,Helvetica,sans-serif;color:#352a24;line-height:1.42}\n.ts-masthead{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid #866047;padding-bottom:10px}\n.ts-identity{display:flex;align-items:center;gap:10px;min-width:0}\n.ts-monogram{display:flex;align-items:center;justify-content:center;flex:none;width:39px;height:39px;background:#6a4e3d;border-radius:8px;color:white;font:700 16px Georgia,serif}\n.ts-logo{display:block;width:130px;height:80px;object-fit:contain;flex:none}\n.ts-brand{font:700 19px Georgia,serif;letter-spacing:.01em;color:#5c4235}\n.ts-brand-caption{font:700 8px Arial,sans-serif;text-transform:uppercase;letter-spacing:.16em;color:#8e7868}\n.ts-doc-kind{text-align:right;flex:0 1 auto}\n.ts-doc-kind strong{display:block;font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:#6a4e3d}\n.ts-doc-kind small{display:block;font-size:9px;color:#867468}\n.ts-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-top:14px}\n.ts-head h2{font:700 23px/1.15 Georgia,serif;color:#3f3028;margin:6px 0 10px;overflow-wrap:anywhere}\n.ts-eyebrow{font-size:9px;text-transform:uppercase;letter-spacing:.12em;color:#8a6e5b;font-weight:700}\n.ts-tags{display:flex;gap:6px;flex-wrap:wrap}\n.ts-tag{display:inline-block;padding:4px 7px;border:1px solid #e0d5c9;background:#f7f2ec;border-radius:5px;font-size:9px;color:#624838;font-weight:700}\n.ts-photo{display:block;width:128px;height:128px;object-fit:contain;border:1px solid #e6ded6;border-radius:8px;background:#fff;padding:5px;box-sizing:border-box}\n.ts-no-photo{width:110px;height:80px;border:1px dashed #d6c8ba;color:#8c7c6d;border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10px}\n.ts-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px;padding-top:8px;border-top:1px solid #ebe5df;font-size:9px;color:#78685e}\n.ts-block{margin-top:16px}\n.ts-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:8px;border-bottom:1px solid #dbc8b7;padding-bottom:6px;break-after:avoid}\n.ts-section-head h3{margin:0;font-size:12px;color:#62483b;text-transform:uppercase;letter-spacing:.09em}\n.ts-section-head span{font-size:10px;color:#8f796a}\n.ts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:13px;row-gap:9px}\n.ts-field{break-inside:avoid;min-width:0}\n.ts-field small{display:block;margin-bottom:2px;font-size:9px;color:#7c6b60}\n.ts-field strong{display:block;font-size:11px;font-weight:700;overflow-wrap:anywhere;white-space:pre-wrap}\n.ts-table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;font-size:10.5px}\n.ts-table th,.ts-table td{padding:7px 8px;border-bottom:1px solid #e8ded6;text-align:left;vertical-align:top;overflow-wrap:anywhere}\n.ts-table th{background:#f2eae2;color:#543c30;font-size:9px;text-transform:uppercase;letter-spacing:.04em;font-weight:700}\n.ts-table tbody tr:nth-child(even){background:#fbf8f5}\n.ts-table tr{break-inside:avoid;page-break-inside:avoid}\n.ts-table th:nth-child(2),.ts-table td:nth-child(2){width:34%;text-align:right}\n.ts-table.has-cost th:last-child,.ts-table.has-cost td:last-child{width:21%;text-align:right}\n.ts-missing{font-size:9px;color:#975b39}\n.ts-note{font-size:10.5px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.48;margin:5px 0 0}\n.ts-note-item{margin:10px 0;orphans:3;widows:3}\n.ts-note-item b{font-size:10px;color:#5c4434}\n.ts-empty{font-size:11px;color:#776b65;background:#fcf8f4;border:1px dashed #e1d7cd;padding:10px;border-radius:6px}\n.ts-finance{padding:10px 12px;background:#f8f2ed;border:1px solid #e8ddd2;border-radius:7px;break-inside:avoid}\n.ts-finance .ts-grid{row-gap:11px}\n.ts-finance .ts-highlight{border-top:1px solid #ccb8a6;padding-top:7px}\n.ts-finance .ts-highlight strong{color:#593e2d;font-size:13px}\n.ts-warn{color:#874b25;font-size:11px;margin:8px 0}\n.ts-legend{font-size:9px;color:#8e7b70;margin:8px 0 0}\n@media(max-width:480px){.ts-head{gap:9px}.ts-photo{width:94px;height:94px}.ts-head h2{font-size:20px}.ts-doc-kind strong{font-size:10px}.ts-brand{font-size:17px}.ts-grid{column-gap:8px}.ts-table th,.ts-table td{padding:5px}}\n";
+function manufacturingBlock(s){
+ const mix=s.p.manufacturingInstructions;
+ if(typeof castingPiece!=='function'||!castingPiece(s.p,s.recipe))return '';
+ const water=mix?.waterGrams;
+ const yes=mix?.usesWater===true&&Number.isFinite(water)&&water>0;
+ const grams=n=>n.toLocaleString('pt-PT',{maximumSignificantDigits:15})+' g';
+ const rows=[['Usa água na mistura?',yes?'Sim':mix?.usesWater===false?'Não se aplica':'Por confirmar']];
+ if(yes){
+  const powders=s.recipe.filter(x=>{
+   const name=String(x.item).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+   return /\b(raysin|gesso|jesmonite|gypsum|plaster|resina (?:em po |de )?(organica|eco\w*|mineral|hidross?oluvel|em po)|po de resina)\b/.test(name)
+    && !/\b(epoxi|epoxy|liquido|pigmento|molde|verniz|selante|endurecedor)\b/.test(name);
+  });
+  const powder=powders.length===1?powders[0]:null;
+  const unit=powder?.unit.trim().toLowerCase();
+  const mass=powder?.qty*(unit==='kg'?1000:unit==='g'?1:NaN);
+  const known=s.basis==='Por unidade'&&mass>0&&Number.isFinite(mass+water);
+  if(known)rows.push(['Pó · '+powder.item,grams(mass)]);
+  rows.push(['Água por peça (g)',grams(water)]);
+  if(known)rows.push(['Total da mistura fresca',grams(mass+water)]);
+ }
+ if(mix?.notes)rows.push(['Notas de preparação',mix.notes]);
+ return '<section class="ts-block"><div class="ts-section-head"><h3>Instruções de fabrico</h3><span>Uso interno · por peça</span></div>'+
+ rows.map(([label,value])=>'<div class="ts-note"><b>'+clean(label)+'</b> · '+clean(value)+'</div>').join('')+'</section>';
+}
 function markup(s,full,img){
  const {p,recipe,cost}=s;
  const c=p.publicCharacteristics&&typeof p.publicCharacteristics==='object'?p.publicCharacteristics:{};
  const fields=[
   ['Categoria',p.category],['Processo',typeof productionTypeLabelV130==='function'?productionTypeLabelV130(productProductionTypeV130(p)):p.productionType],
-  ['Tipo de cera',c.waxType??p.waxType],['Material',c.materialType||c.material_type],['Peso aproximado',c.approximateWeight??p.approximateWeight],
+  ['Tipo de cera',c.waxType??p.waxType],['Material',c.materialType||c.material_type],[p.manufacturingInstructions?'Peso seco aproximado':'Peso aproximado',c.approximateWeight??p.approximateWeight],
   ['Dimensões',c.dimensions||c.sizeCategory||p.dimensions],['Tempo de queima',c.burnTime??p.burnTime],
   ['Recipiente / material',c.materialContainer??p.materialContainer],
   ['Unidades por lote',s.batch],
@@ -54,7 +79,7 @@ function markup(s,full,img){
  '<header class="ts-head"><div><span class="ts-eyebrow">Identificação do produto</span><h2>'+clean(p.name||'Produto sem nome')+'</h2><div class="ts-tags"><span class="ts-tag">'+clean(p.code||'Sem SKU')+'</span>'+(p.category?'<span class="ts-tag">'+clean(p.category)+'</span>':'')+'</div></div>'+(img?'<img class="ts-photo" src="'+clean(img)+'" alt="Fotografia do produto">':'')+'</header>'+
  '<div class="ts-meta"><span>Documento de consulta</span><span>Emitido em '+clean(date)+'</span><span>'+recipe.length+' componente(s)</span></div>'+
  '<section class="ts-block">'+section('01','Características')+(fields.length?grid(fields):'<div class="ts-empty">Sem características adicionais registadas.</div>')+'</section>'+
- '<section class="ts-block">'+section('02','Composição',s.basis)+recipeTable+'</section>'+
+ '<section class="ts-block">'+section('02','Composição',s.basis)+recipeTable+'</section>'+manufacturingBlock(s)+
  (notes.length?'<section class="ts-block">'+section('03','Instruções e observações')+notes.map(([a,v])=>'<div class="ts-note-item"><b>'+clean(a)+'</b><p class="ts-note">'+clean(v)+'</p></div>').join('')+'</section>':'')+finance+'</article>';
 }
 async function dataImage(src){

@@ -19,7 +19,34 @@ function fixture(){
  const q=fixture();q.fail('quota');await q.c.completeProductionAtomicV1926(run,[q.order]);assert.equal(q.calls(),0);assert.equal(q.c.db.stock[0].qty,100);
  const reload=fixture();reload.storage.set('artessencia_production_pending_v1926',JSON.stringify(pending));reload.listeners.load();assert.ok(reload.els.has('productionTransactionV1926'));assert.equal(reload.c.productionBlockedV1926(),true);await reload.c.resumeProductionV1926();assert.equal(reload.c.db.stock[0].qty,80);
  console.log('PASS: no optimistic consumption; ambiguous response retains journal; retry/restart; rejection; no RPC without durable journal.');
- const quota=fixture();let scheduled=0;Object.assign(quota.c,{cloudApplying:false,renderAfterSaveV1800:()=>{},scheduleCloudPushV1860:()=>scheduled++});vm.runInContext(html.slice(html.indexOf("function save(scope='all'){"),html.indexOf('function saveFromCloud()')),quota.c);quota.fail('quota');assert.equal(quota.c.save(),false);assert.equal(scheduled,1);assert.ok(quota.els.has('localSaveRecoveryV1926'));let prevented=false;quota.listeners.beforeunload({preventDefault:()=>prevented=true});assert.ok(prevented);quota.fail(null);assert.equal(quota.c.save(),true);assert.equal(quota.els.has('localSaveRecoveryV1926'),false);console.log('PASS: quota failure is visible, preserves memory, schedules sync, protects closing and supports retry.');
+ const quota=fixture();let scheduled=0;Object.assign(quota.c,{cloudApplying:false,renderAfterSaveV1800:()=>{},scheduleCloudPushV1860:()=>scheduled++});const saveStart=html.indexOf("function save(scope='all',editorIntent=null){"),saveEnd=html.indexOf('function saveFromCloud()',saveStart);assert.ok(saveStart>=0&&saveEnd>saveStart,'Current save function must be extracted for quota recovery test');vm.runInContext(html.slice(saveStart,saveEnd),quota.c);quota.fail('quota');assert.equal(quota.c.save(),false);assert.equal(scheduled,1);assert.ok(quota.els.has('localSaveRecoveryV1926'));let prevented=false;quota.listeners.beforeunload({preventDefault:()=>prevented=true});assert.ok(prevented);quota.fail(null);assert.equal(quota.c.save(),true);assert.equal(quota.els.has('localSaveRecoveryV1926'),false);console.log('PASS: quota failure is visible, preserves memory, schedules sync, protects closing and supports retry.');
  const x=fixture();Object.assign(x.c,{stockDialogTitle:{},stockHistoryDetail:{},stockDialog:{showModal(){}},stockTargetValueV135:()=>0,formatUnitCostV145:()=>'',euro:()=>''});x.c.db.stock=[{name:'Test',unit:'g',qty:1}];x.c.db.purchases=[];x.c.db.stockMoves=[{item:'Test',note:'<img src=x onerror="alert(1)">',type:'in',qty:1}];vm.runInContext(html.split('\n').find(l=>l.startsWith('function escapeHtml(s)')),x.c);vm.runInContext(html.split('\n').find(l=>l.startsWith('function showStockHistory(i)')),x.c);x.c.showStockHistory(0);assert.ok(!x.c.stockHistoryDetail.innerHTML.includes('<img'));assert.ok(x.c.stockHistoryDetail.innerHTML.includes('&lt;img'));console.log('PASS: stock history displays hostile notes as text.');
  const handlers={},cache=new Map();let offline=false;const sw={URL,Response,self:{location:{origin:'https://test.invalid'},addEventListener:(n,f)=>handlers[n]=f,skipWaiting(){},clients:{claim:async()=>{}}},caches:{open:async()=>({addAll:async urls=>{for(const u of urls)cache.set(u,new Response('cached:'+u))},put:async(r,v)=>cache.set(r.url,v),match:async r=>cache.get(typeof r==='string'?r:r.url)||cache.get(new URL(r.url).pathname)})},fetch:async()=>{if(offline)throw new Error('offline');return new Response('fresh')}};vm.createContext(sw);vm.runInContext(fs.readFileSync('sw.js','utf8'),sw);let task;handlers.install({waitUntil:p=>task=p});await task;offline=true;for(const path of ['/pwa-update.js','/stock-compact-ui.js','/stock-compact-ui.css']){handlers.fetch({request:{method:'GET',url:'https://test.invalid'+path},respondWith:p=>task=p});assert.match(await(await task).text(),/cached:/)}handlers.fetch({request:{method:'GET',url:'https://test.invalid/version.json'},respondWith:p=>task=p});await assert.rejects(task,/offline/);console.log('PASS: current-release code/CSS recover offline; version discovery never uses stale cache.');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+(async()=>{
+ const quota=Object.assign(new Error('quota'),{code:22,name:'QuotaExceededError'});
+ const old={clients:[{id:'one',name:'Original'}],products:[],orders:[],quotes:[]};
+ const noop=()=>{},no=()=>false,meta=[];
+ const c={db:structuredClone(old),cloudBusy:false,cloudUser:{id:'fixture'},cloudClient:{},cloudReadErrorV1:null,cloudApplying:false,cloudPushPending:false,
+  productionBlockedV1926:no,cloudMeta:()=>({}),hasPendingProductEditsV19102:no,cloudLocalChangedMsV1739:()=>0,
+  localStorage:{getItem:()=>null,setItem(){throw quota}},KEY:'db',REL_DIRTY:'dirty',REL_TABLES:{clients:'clients'},
+  renderCloudUI:noop,relFetchAll:async table=>table==='clients'?[{id:'rid',data:{id:'one',name:'Remote'}}]:[],
+  readProductRowsV19231:async()=>[],fetchQuoteDeletionIdsV19189:async()=>[],relClone:structuredClone,
+  stableStringify:JSON.stringify,relOrderPendingSet:()=>new Set(),relOrderShadowMap:()=>({}),quoteDeletionFilterV19189:x=>x,
+  setCloudMeta:m=>meta.push(m),cloudLogMsg:noop,cloudValidationFailureV19131:'',cloudConflict:null,
+  todayISO:()=>'',hasRestorePendingV12645:no,pullOperationalCloudStateV139:async()=>{throw quota}};
+ vm.createContext(c);
+ const start=html.indexOf('async function relationalHydrateCore(');
+ vm.runInContext(html.slice(start,html.indexOf("document.addEventListener('input'",start))+'\n'+
+  html.slice(html.indexOf('function orderNumberConflictV1('),html.indexOf('async function bindOrderRidFromCloud('))+'\n'+
+  html.slice(html.indexOf('function noteCloudReadErrorV1('),html.indexOf('async function cloudPullNow('))+'\n'+
+  html.split('\n').find(l=>l.startsWith('function cloudErrText('))+'\n'+
+  html.slice(html.indexOf('async function hydrateOperationalCloudStartupV1755('),html.indexOf('function cloudLocalChangedMsV1739(')),c);
+ assert.equal(await c.relationalHydrateCore(true),false);
+ assert.match(c.cloudValidationFailureV19131,/Sem espaço local/);
+ assert.equal(JSON.stringify(c.db),JSON.stringify(old));
+ assert.equal(meta.length,2);assert.equal(meta[0].localOwnerV1,c.cloudUser.id);assert.equal(meta[1].verified,false);assert.equal(c.cloudReadErrorV1.message,c.cloudValidationFailureV19131);assert.equal(c.cloudApplying,false);
+ await assert.rejects(c.hydrateOperationalCloudStartupV1755(c.cloudUser),{code:22});
+ console.log('PASS: incomplete Cloud download cannot confirm sync or mutate prior client data on quota failure.');
 })().catch(e=>{console.error(e);process.exitCode=1});

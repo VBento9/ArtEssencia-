@@ -1,0 +1,13 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {productionCostSnapshot,fifoValuation}=require('../ready-stock.js');
+const breakdown={waste:0,labor:3,editionLabor:0,energy:.5,fixed:.5,other:0};
+const snapshot=productionCostSnapshot('consume',10,{wax:2000},{wax:.01},breakdown);
+const run=(id,day,cost)=>({id,kind:'ready_stock',mode:'consume',createdAt:day+'T10:00:00Z',products:[{code:'A',qty:10}],readyCostSnapshotV20261202:cost===null?null:{...snapshot,unitCost:cost}});
+const runs=()=>[run('a','2026-12-01',6),run('b','2026-12-02',7)];
+const sale=()=>({id:'s',source:'direct_sale',deliveredAt:'2026-12-02T11:00:00Z',items:[{code:'A',qty:10,readyStockTracked:true}]});
+test('production captures materials and allocated costs',()=>assert.equal(snapshot.unitCost,6));
+test('missing material cost and already-accounted production remain unknown',()=>{assert.equal(productionCostSnapshot('consume',10,{wax:2000},{wax:null},breakdown),null);assert.equal(productionCostSnapshot('already',10,{}, {},breakdown),null);});
+test('mixed lot valuation and FIFO depletion',()=>{assert.equal(fifoValuation(runs(),[],'A').unitCost,6.5);const v=fifoValuation(runs(),[sale()],'A');assert.equal(v.units,10);assert.equal(v.unitCost,7);});
+test('restocked return without lot attribution is unknown',()=>{const v=fifoValuation(runs(),[{...sale(),voidedAt:'2026-12-02T12:00:00Z',readyRestocked:true}],'A');assert.equal(v.unitCost,null);assert.equal(v.unknownUnits,10);});
+test('legacy lots and uncertain timestamps are not repriced',()=>{assert.equal(fifoValuation([run('a','2026-12-01',null)],[],'A').unitCost,null);assert.equal(fifoValuation([{...runs()[0],createdAt:undefined}],[],'A').uncertain,true);});

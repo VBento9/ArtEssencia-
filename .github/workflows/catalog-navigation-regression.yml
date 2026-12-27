@@ -1,0 +1,16 @@
+name: Catalog navigation regression
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  navigation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --version
+      - run: node --test tests/catalog-navigation-v1.test.cjs tests/catalog-navigation-admin-v1.test.cjs

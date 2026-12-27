@@ -1,0 +1,45 @@
+-- thqhyetvxledlgjdtmzp ONLY. Synthetic fixtures; transaction always rolled back.
+begin;
+insert into auth.users(id,email) values('05c76413-1afc-4bc8-82ec-16afdb1eb6f1','promo-pos-fixture@example.invalid');
+select set_config('request.jwt.claim.sub','05c76413-1afc-4bc8-82ec-16afdb1eb6f1',true);
+select set_config('artessencia.ready_writer','stock',true);
+insert into public.artessencia_v1_state(user_id,data,revision) values('05c76413-1afc-4bc8-82ec-16afdb1eb6f1','{"productionRuns":[{"id":"stock-test","kind":"ready_stock","mode":"already","products":[{"code":"CANDLE","qty":10},{"code":"GIFT","qty":3}]}],"cash":[],"stock":[{"name":"Cera","qty":2000,"unit":"g"}]}',1);
+select set_config('artessencia.ready_writer','',true);
+insert into public.artessencia_v1_products(id,user_id,data,updated_at) values(gen_random_uuid(),'05c76413-1afc-4bc8-82ec-16afdb1eb6f1','{"code":"CANDLE","name":"CANDLE","active":true,"price":10}',now()),(gen_random_uuid(),'05c76413-1afc-4bc8-82ec-16afdb1eb6f1','{"code":"GIFT","name":"GIFT","active":true,"price":10}',now());
+set local role authenticated;
+do $$
+<<posfixture>>
+declare rid uuid; oid text; campaign jsonb; code text; request jsonb; quote jsonb; result jsonb; replay jsonb; revision bigint:=1; n integer; denied boolean;
+begin
+ for n in 1..2 loop
+  campaign:=public.artessencia_promo_manage_v1('create',jsonb_build_object('data',jsonb_build_object('name','POS SYNTHETIC','prefix','TEST','start','2020-01-01','end','2099-01-01','state','active','budgetCents',10000,'minimumCents',0,'quantity',1,'perCustomer',0,'prizes',jsonb_build_array(jsonb_build_object('kind',case when n=1 then 'percent' else 'product' end,'label','POS PRIZE','value',1000,'quantity',1,'costCents',case when n=1 then 0 else 600 end,'productCode','GIFT','units',2)))));
+  code:=public.artessencia_promo_manage_v1('generate',jsonb_build_object('campaignId',campaign->>'id','quantity',1))->0->>'code';
+  rid:=gen_random_uuid();oid:='VD-TEST-'||rid;
+  request:=jsonb_build_object('id',oid,'_rid',rid,'source','direct_sale','status','Entregue','created','2026-11-29','client','','clientId',null,'contact','','delivery','','payment','Dinheiro','paid',20,'total',20,'subtotal',20,'discountTotal',0,'items',jsonb_build_array(jsonb_build_object('code','CANDLE','name','CANDLE','qty',2,'price',10,'cost',3,'readyStockTracked',true)),'paymentHistory',jsonb_build_array(jsonb_build_object('id','PAY-'||rid||'-SALE','date','2026-11-29T12:00:00Z','localDate','2026-11-29','amount',20,'method','Dinheiro','type','payment','source','direct_sale')),'promoCode',code);
+  quote:=public.artessencia_promo_pos_quote_v1(code,request);request:=request||jsonb_build_object('promoExpectedTotal',quote#>'{application,total}');
+  result:=public.artessencia_commit_promo_ready_sale_v1(revision,request,'synthetic');
+  if (result#>>'{orders,0,data,paid}')::numeric<>(case when n=1 then 18 else 20 end) then raise exception 'WRONG_NET_PAYMENT';end if;
+  if (result#>>'{state,data,cash,0,value}')::numeric<>18 then raise exception 'WRONG_CASH';end if;
+  replay:=public.artessencia_commit_promo_ready_sale_v1(revision,request,'synthetic');if replay->>'replayed'<>'true' then raise exception 'REPLAY_FAILED';end if;
+  if (select state from public.ae_promo_codes_v1 where ae_promo_codes_v1.code=posfixture.code)<>'used' then raise exception 'NOT_CONSUMED';end if;
+  revision:=(result#>>'{state,revision}')::bigint;
+  if n=2 then
+   if result#>>'{orders,0,data,items,1,readyStockTracked}'<>'true' or (result#>>'{orders,0,data,items,1,qty}')::integer<>2 then raise exception 'GIFT_NOT_TRACKED';end if;
+   perform set_config('ae_test.refund_data',((result#>'{orders,0,data}')||jsonb_build_object('status','Cancelado','paid',0,'voidedAt','2026-11-29T13:00:00Z','voidedFrom','Entregue','voidedPaid',20,'readyRestocked',true,'paymentHistory',(result#>'{orders,0,data,paymentHistory}')||jsonb_build_array(jsonb_build_object('id','PAY-'||rid||'-REFUND','date','2026-11-29T13:00:00Z','localDate','2026-11-29','amount',-20,'method','Dinheiro','type','correction','source','direct_sale'))))::text,true);
+   perform set_config('ae_test.refund_revision',revision::text,true);
+   perform set_config('ae_test.gift_code',code,true);
+  end if;
+ end loop;
+end $$;
+reset role;
+do $$
+declare result jsonb; balance numeric;
+begin
+ select public.artessencia_ready_balance_v1(data,'GIFT') into balance from public.artessencia_v1_state where user_id=auth.uid();if balance<>1 then raise exception 'GIFT_STOCK_NOT_DEDUCTED';end if;
+ result:=public.artessencia_commit_ready_sale_v1(current_setting('ae_test.refund_revision')::bigint,current_setting('ae_test.refund_data')::jsonb,'synthetic');
+ if (result#>>'{state,data,cash,2,value}')::numeric<>20 or result#>>'{state,data,cash,2,type}'<>'Saída' then raise exception 'REFUND_CASH_FAILED';end if;
+ select public.artessencia_ready_balance_v1(data,'GIFT') into balance from public.artessencia_v1_state where user_id=auth.uid();if balance<>3 then raise exception 'GIFT_RESTOCK_FAILED';end if;
+ if (select state from public.ae_promo_codes_v1 where code=current_setting('ae_test.gift_code'))<>'used' then raise exception 'CODE_REACTIVATED';end if;
+end $$;
+select 'PASS isolated Cloud: authenticated POS quote/commit/replay, net payment and Caixa, gift stock, refund and restock, code stays consumed' as result;
+rollback;

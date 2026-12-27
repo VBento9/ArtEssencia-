@@ -49,22 +49,38 @@ function historicalRecords(){
  const value=meta&&typeof meta==='object'&&!Array.isArray(meta)?meta[HISTORY_KEY]:null;
  return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
 }
+function unknownHistoricalLineCost(line,order){
+ return order?.source==='direct_sale'&&!!line&&(line.cost==null||line.cost===''||(line.readyCostStatusV20261202==='unknown'&&Number(line.cost)===0));
+}
 function manualHistoricalLineCost(line,order,index){
  if(!order?.id||!Number.isInteger(index))return null;
  const rec=historicalRecords()?.[historicalKey(order)]?.[String(index)];
  if(!rec||rec.source!=='manual_historical_verified'||!verifiedHistoricalPriceFingerprintV19169(line,order,index,rec.fingerprint)||typeof rec.confirmedAt!=='string')return null;
  const qty=Number(line?.qty),cost=Number(line?.cost);
- if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(cost)||cost<0)return null;
+ if(!Number.isFinite(qty)||qty<=0)return null;
  const fields=['materials','labor','fixed','other'];
  if(fields.some(k=>!Number.isSafeInteger(rec[k])||rec[k]<0))return null;
- if(fields.reduce((sum,k)=>sum+rec[k],0)!==cents(qty*cost)||rec.originalCostCents!==cents(qty*cost))return null;
- return {materials:rec.materials/100,labor:rec.labor/100,fixed:rec.fixed/100,expenses:rec.other/100,total:qty*cost,adjusted:0,manual:true};
+ const sum=fields.reduce((n,k)=>n+rec[k],0);
+ if(!Number.isSafeInteger(sum))return null;
+ const unknown=unknownHistoricalLineCost(line,order);
+ if(unknown){
+  if(rec.recoveredUnknown!==true||rec.originalCostCents!==null||typeof rec.lastCorrectionReason!=='string'||rec.lastCorrectionReason.trim().length<8)return null;
+ }else if(rec.recoveredUnknown===true||line.cost==null||line.cost===''||!Number.isFinite(cost)||cost<0||sum!==cents(qty*cost)||rec.originalCostCents!==cents(qty*cost))return null;
+ return {materials:rec.materials/100,labor:rec.labor/100,fixed:rec.fixed/100,expenses:rec.other/100,total:unknown?sum/100:qty*cost,adjusted:0,manual:true};
 }
 
 /* Histórico contabilístico: nunca recalcular uma venda com custos atuais do produto. */
 /* Respeitar o total de custo registado na venda, sem consultar a ficha
    atual. Uma pequena diferença positiva confirmada pelo total histórico
    representa custo complementar e é imputada aos custos extras. */
+function frozenSaleEstimate(line,qty){
+ const s=line.saleEstimateV1;
+ if(s?.version!==1||s.source!=='technical_sheet'||s.estimated!==true||s.code!==line.code||s.qty!==qty||
+    !Number.isSafeInteger(s.sheetQty)||s.sheetQty<1||s.sheetQty>qty||!Number.isFinite(Date.parse(s.capturedAt))||
+    !['materials','labor','fixed','other','total'].every(k=>Number.isFinite(s[k])&&s[k]>=0)||s.total<=0||
+    Math.abs(s.total-s.materials-s.labor-s.fixed-s.other)>1e-7)return null;
+ return {materials:s.materials,labor:s.labor,fixed:s.fixed,expenses:s.other,total:s.total,estimated:true,adjusted:0};
+}
 function historicalLineCost(line,order,index){
  function reconcile(materials,labor,fixed,other,cost,verifiedTotal){
   const vals=[materials,labor,fixed,other,cost];
@@ -76,12 +92,15 @@ function historicalLineCost(line,order,index){
   return {materials,labor,fixed,expenses:other+diff,adjusted:smallAdjustment&&!rounding?diff:0};
  }
  const qty=Number(line?.qty),cost=Number(line?.cost);
- if(!line||!Number.isFinite(qty)||qty<=0||line.cost==null||line.cost===''||!Number.isFinite(cost)||cost<0)return null;
+ if(!line||!Number.isFinite(qty)||qty<=0)return null;
+ if(unknownHistoricalLineCost(line,order))return manualHistoricalLineCost(line,order,index)||frozenSaleEstimate(line,qty);
+ if(line.cost==null||line.cost===''||!Number.isFinite(cost)||cost<0)return null;
  if(line.type==='quote_extra')return {materials:0,expenses:cost*qty,fixed:0,labor:0,total:cost*qty,adjusted:0};
  let parts=null;
  const snap=line.costBreakdownSnapshotV1769;
  if(snap&&typeof snap==='object'){
-  if(snap.estimated!==true&&['materials','labor','fixed','other'].every(k=>snap[k]!=null&&snap[k]!==''&&Number.isFinite(Number(snap[k]))&&Number(snap[k])>=0)){
+  const fifo=order?.saleCostVersion===1&&order?.source==='direct_sale'&&line.readyCostStatusV20261202==='fifo_estimated'&&snap.source==='ready_stock_fifo';
+  if((snap.estimated!==true||fifo)&&['materials','labor','fixed','other'].every(k=>snap[k]!=null&&snap[k]!==''&&Number.isFinite(Number(snap[k]))&&Number(snap[k])>=0)){
    const verified=snap.total!=null&&snap.total!==''&&Number.isFinite(Number(snap.total))&&Math.abs(Number(snap.total)-cost)<=0.03;
    parts=reconcile(Number(snap.materials),Number(snap.labor),Number(snap.fixed),Number(snap.other),cost,verified);
   }
@@ -108,19 +127,26 @@ function orderReserveCosts(o){
   const p=historicalLineCost(line,o,index);
   if(!p)return null;
   for(const k of ['materials','expenses','fixed','labor'])sums[k]+=p[k];
+  if(p.estimated)sums.estimated=true;
   sums.adjusted+=p.adjusted||0;cost+=p.total;
  }
- const boxes=Number(o.boxes)||0;
+ const calculated=calcOrder(o);
+ const boxes=calculated.boxReplaced?0:Number(o.boxes)||0;
  if(!Number.isFinite(boxes)||boxes<0)return null;
  if(boxes>0&&(o.boxCostSnapshot==null||!Number.isFinite(Number(o.boxCostSnapshot))||Number(o.boxCostSnapshot)<0))return null;
- const packaging=Math.max(0,Number(o.boxCostSnapshot)||0)*boxes;
+ const packaging=Math.max(0,Number(o.boxCostSnapshot)||0)*boxes+(calculated.catalogExtraCost||0);
  sums.materials+=packaging;cost+=packaging;
- if(Math.abs(calcOrder(o).cost-cost)>0.04)return null;
+ if(Math.abs(calculated.cost-cost)>0.04)return null;
  return sums;
 }
 function paymentBreakdown(c){
  const n=cents(c.value)*(c.type==='Entrada'?1:-1),o=matchedOrder(c);
- if(!o||o.status==='Cancelado'||o.voidedAt)return {amounts:{unclassified:n},why:'Sem encomenda histórica válida associada'};
+ // Preservar a classificação histórica de uma venda presencial integralmente devolvida.
+ const refundedDirect=o?.source==='direct_sale'&&o.status==='Cancelado'&&!!o.voidedAt&&Number(o.paid)===0&&
+   Array.isArray(o.paymentHistory)&&o.paymentHistory.length===2&&o.paymentHistory[0].type==='payment'&&o.paymentHistory[1].type==='correction'&&
+   cents(o.paymentHistory[0].amount)===cents(calcOrder(o).total)&&cents(o.paymentHistory[1].amount)===-cents(o.paymentHistory[0].amount)&&
+   o.paymentHistory.some(p=>p.id===c.paymentId&&cents(p.amount)===n);
+ if(!o||((o.status==='Cancelado'||o.voidedAt)&&!refundedDirect))return {amounts:{unclassified:n},why:'Sem encomenda histórica válida associada'};
  const gross=cents(calcOrder(o).total),cost=orderReserveCosts(o);
  if(gross<=0||!cost||Math.abs(n)>gross+1)return {amounts:{unclassified:n},why:'É necessária a conciliação dos custos históricos desta venda'};
  const amount=Math.abs(n),sign=n<0?-1:1;
@@ -130,7 +156,7 @@ function paymentBreakdown(c){
  const labor=Math.round(amount*cents(cost.labor)/gross);
  const profit=amount-materials-expenses-fixed-labor;
  return {amounts:{materials:sign*materials,expenses:sign*expenses,fixed:sign*fixed,labor:sign*labor,profit:sign*profit},
-  why:profit<0?'Venda com margem negativa':cost.adjusted>0?'Repartição automática; complemento histórico nos custos extras':'Repartição automática pelos custos históricos'};
+  why:cost.estimated?'Repartição estimada pela ficha técnica'+(profit<0?' · margem negativa':''):profit<0?'Venda com margem negativa':cost.adjusted>0?'Repartição automática; complemento histórico nos custos extras':'Repartição automática pelos custos históricos'};
 }
 function movements(){
  const cash=Array.isArray(db?.cash)?db.cash:[];
@@ -154,8 +180,8 @@ function period(){
  const until=y+'-'+String(m2).padStart(2,'0')+'-'+String(new Date(y,m2,0).getDate()).padStart(2,'0');
  return {from,until,label,year:y,firstMonth:m1,lastMonth:m2};
 }
-function calculate(){
- const p=period(),opening=base(),inflow=base(),outflow=base(),closing=base(),rows=[],invalid=[];
+function calculate(p=period()){
+ const opening=base(),inflow=base(),outflow=base(),closing=base(),rows=[],invalid=[];
  for(const m of movements()){
   if(!m.date){invalid.push(m);continue}
   if(m.date<p.from){fill(opening,m.amounts);continue}
@@ -165,6 +191,76 @@ function calculate(){
  }
  for(const k of DEPTS)closing[k]=opening[k]+inflow[k]-outflow[k];
  return {period:p,opening,inflow,outflow,closing,rows,invalid};
+}
+// Cenário de leitura. As metas são as da configuração atual, mesmo num
+// período passado. Os movimentos, os saldos e a exportação permanecem intactos.
+function coverage(r,settings){
+ const months=r.period.lastMonth-r.period.firstMonth+1;
+ const fixedRows=settings.pricingFixedCosts;
+ const valid=x=>x!==null&&x!==undefined&&String(x).trim()!==''&&Number.isFinite(Number(x))&&Number(x)>=0;
+ const fixedMonthly=Array.isArray(fixedRows)&&fixedRows.length&&
+  fixedRows.every(x=>valid(x?.value))&&fixedRows.some(x=>Number(x.value)>0||String(x.name||'').trim())
+  ?cents(fixedRows.reduce((sum,x)=>sum+Number(x.value),0)):null;
+ const hourly=settings.pricingLaborMode==='hourly';
+ const rate=settings.pricingHourlyRate,hours=settings.pricingProductiveHoursMonthly;
+ // Valor da hora de mão de obra, sem o rateio dos fixos nem custos de produção.
+ const salary=hourly?(valid(rate)&&valid(hours)&&Number(hours)>=1&&Number(hours)<=744?Number(rate)*Number(hours):null):settings.pricingSalaryMonthly;
+ const laborMonthly=valid(salary)&&cents(salary)>0?cents(salary):null;
+ let basis=0,pending=0;
+ for(const {c,amounts,signed} of r.rows){
+  if(!SOURCES.has(c.source))continue;
+  if(amounts.unclassified){pending++;continue}
+  // Proteger materiais e extras também nas vendas com margem negativa.
+  // Numa devolução, inverter o mesmo limite aplicado ao recebimento.
+  const share=Math.abs((amounts.fixed||0)+(amounts.labor||0));
+  const limit=Math.max(0,Math.abs(signed)-Math.abs(amounts.materials||0)-Math.abs(amounts.expenses||0));
+  basis+=Math.sign(signed)*Math.min(share,limit);
+ }
+ const pool=Math.max(0,basis);
+ const row=(monthly,available)=>{
+  const goal=monthly===null?null:monthly*months;
+  const covered=goal===null||available===null?null:Math.min(goal,available);
+  return {goal,covered,missing:covered===null?null:goal-covered};
+ };
+ const fixed=row(fixedMonthly,pool);
+ const labor=row(laborMonthly,fixed.covered===null?null:pool-fixed.covered);
+ return {months,hourly,fixed,labor,pool,pending,
+  missing:labor.missing===null?null:fixed.missing+labor.missing};
+}
+function renderCoverage(r,kpi){
+ if(!kpi||!kpi.parentElement)return;
+ let panel=document.getElementById('fundsCoverage');
+ if(!panel){
+  panel=document.createElement('section');panel.id='fundsCoverage';
+  panel.className='card';panel.setAttribute('aria-labelledby','fundsCoverageTitle');
+  kpi.before(panel);
+ }
+ const s=db.settings||{},v=coverage(r,s),opened=panel.querySelector('details')?.open;
+ const money=n=>n===null?'Por definir':euroC(n);
+ const cells=(name,line)=>'<tr><th scope="row">'+name+'</th>'+
+  ['goal','covered','missing'].map((key,i)=>'<td><span aria-hidden="true">'+['Meta','Coberto','Em falta'][i]+'</span>'+
+   (key!=='goal'&&line[key]===null?'—':money(line[key]))+'</td>').join('')+'</tr>';
+ const reference=v.hourly&&v.labor.goal!==null
+  ?'Referência mensal pelo valor da hora de trabalho ('+euroC(cents(s.pricingHourlyRate))+' × '+Number(s.pricingProductiveHoursMonthly).toLocaleString('pt-PT')+' h).'
+  :'A meta de remuneração usa o rendimento mensal pretendido.';
+ const missing=v.fixed.goal===null||v.labor.goal===null;
+ panel.innerHTML='<header><h3 id="fundsCoverageTitle">Simulação de cobertura</h3><span>'+escapeHtml(r.period.label)+'</span></header>'+
+  '<p>A simulação aplica <b>'+euroC(v.pool)+'</b> das vendas recebidas primeiro às despesas fixas e depois à remuneração.</p>'+
+  '<table aria-labelledby="fundsCoverageTitle"><thead><tr><th scope="col">Objetivo</th><th scope="col">Meta</th><th scope="col">Coberto</th><th scope="col">Em falta</th></tr></thead>'+
+  '<tbody>'+cells('Despesas fixas',v.fixed)+cells('Remuneração',v.labor)+'</tbody></table>'+
+  '<div class="funds-coverage-total"><b>Total em falta</b><strong>'+ (missing?'Por apurar':money(v.missing))+'</strong></div>'+
+  (missing?'<p role="status">Revê '+(v.fixed.goal===null?'os custos fixos mensais':'')+
+    (v.labor.goal===null?((v.fixed.goal===null?' e ':'')+(v.hourly?'o valor da hora e as horas produtivas':'o rendimento mensal pretendido')):'')+
+    ' em Configuração → Precificação.'+(v.fixed.goal===null?' Sem a meta das despesas fixas não se calcula a cobertura da remuneração.':'')+'</p>':'')+
+  (v.hourly&&v.labor.goal!==null?'<p>'+reference+'</p>':'')+
+  (v.pending||r.invalid.length?'<p>Há movimentos por conciliar ou sem data válida. Estes valores estão fora da simulação.</p>':'')+
+  '<p class="funds-reserves"><b>Saldos do mapa</b> · Custos fixos '+euroC(r.closing.fixed)+' · Mão de obra '+euroC(r.closing.labor)+'. Esta simulação não reserva dinheiro nem altera a Caixa.</p>'+
+  '<details'+(opened?' open':'')+'><summary>Como se calcula a cobertura?</summary>'+
+  '<p>Metas mensais da Precificação atual × '+v.months+(v.months===1?' mês. ':' meses. ')+
+    (v.labor.goal===null||v.hourly?'':reference)+'</p>'+
+  '<p>Somam-se as parcelas de custos fixos e mão de obra das vendas recebidas, descontando correções e perdas de vendas com margem negativa. Ficam de fora os materiais, os extras, o lucro, os movimentos manuais e os saldos anteriores.</p>'+
+  '<p>Os pagamentos de despesas e as retiradas refletem-se nos saldos do mapa. A simulação mede o que as vendas geraram no período, mesmo que já tenha sido usado.</p>'+
+  '</details>';
 }
 function slotOptions(){
  const el=document.getElementById('fundsSlotV1929');if(!el)return;
@@ -222,12 +318,12 @@ function historicEditor(order,mode='pending'){
    ' placeholder="0,00" aria-label="'+label+' da linha '+(index+1)+'"></label>';
  };
  return '<form id="fundsHistoryFormV1" data-funds-order="'+escapeAttr(historicalKey(order))+'" data-funds-mode="'+mode+'">'+
-  '<p>Indica os <strong>custos totais de cada linha</strong> (para todas as unidades), tal como eram na data da venda. Não usar preços ou custos atuais sem comprovativo. O total de cada linha deve coincidir ao cêntimo com o custo histórico.</p>'+
+  '<p>Indica os <strong>custos totais de cada linha</strong> (para todas as unidades), tal como eram na data da venda. Não usar preços ou custos atuais sem comprovativo. Quando existe um custo histórico, a soma deve coincidir ao cêntimo. Quando é desconhecido numa venda direta, indica o custo comprovado e explica a sua origem.</p>'+
   lines.map(({line,index})=>'<fieldset class="funds-history-line-v1"><legend>'+escapeHtml(String(line.name||line.code||'Produto'))+'</legend>'+
-   '<small>Quantidade: '+escapeHtml(String(line.qty))+' · Custo histórico da linha: <strong>'+euroC(cents(Number(line.cost)*Number(line.qty)))+'</strong></small>'+
+   '<small>Quantidade: '+escapeHtml(String(line.qty))+' · Custo histórico da linha: <strong>'+(unknownHistoricalLineCost(line,order)?'Desconhecido — por comprovar':line.cost==null||line.cost===''?'Não registado':euroC(cents(Number(line.cost)*Number(line.qty))))+'</strong></small>'+
    '<div class="funds-history-grid-v1">'+input(index,'materials','Materiais')+input(index,'labor','Mão de obra')+input(index,'fixed','Custos fixos')+input(index,'other','Custos extras')+'</div></fieldset>').join('')+
-  (mode==='amend'||lines.some(({index})=>!!historicalRecords()[historicalKey(order)]?.[String(index)])?
-   '<label class="funds-history-reason-v1">Motivo da retificação<textarea name="correctionReason" required minlength="8" maxlength="500" rows="2" placeholder="Comprovativo ou motivo da correção"></textarea></label>':'')+
+  (mode==='amend'||lines.some(({line,index})=>unknownHistoricalLineCost(line,order)||!!historicalRecords()[historicalKey(order)]?.[String(index)])?
+   '<label class="funds-history-reason-v1">Comprovativo / motivo da retificação<textarea name="correctionReason" required minlength="8" maxlength="500" rows="2" placeholder="Comprovativo ou motivo da correção"></textarea></label>':'')+
   '<label class="funds-history-confirm-v1"><input type="checkbox" name="confirmed" required> Confirmo que os valores foram verificados com os registos históricos da venda.</label>'+
   '<p role="alert" class="funds-history-error-v1" id="fundsHistoryErrorV1" hidden></p>'+
   '<div class="funds-history-actions-v1"><button class="btn primary" type="submit">Guardar conciliação</button><button class="btn ghost" type="button" data-funds-cancel="1">Cancelar</button></div></form>';
@@ -274,7 +370,8 @@ function saveHistoricalReview(form){
  const oldRecords=historicalRecords()[key]||{};
  const hasPrevious=pending.some(({index})=>!!oldRecords[String(index)]);
  const reason=String(form.querySelector('[name="correctionReason"]')?.value||'').trim();
- if(hasPrevious&&(reason.length<8||reason.length>500))return historicalError('Indica um motivo de retificação com 8 a 500 caracteres.');
+ const recovering=pending.some(({line})=>unknownHistoricalLineCost(line,o));
+ if((hasPrevious||recovering)&&(reason.length<8||reason.length>500))return historicalError('Indica a origem comprovada dos custos ou o motivo da retificação (8 a 500 caracteres).');
  if(!pending.length)return historicalError('Não existem linhas pendentes. Atualiza o Mapa de Fundos.');
  if(!form.querySelector('[name="confirmed"]')?.checked)return historicalError('Confirma que verificaste os registos históricos.');
  const updates={};
@@ -286,18 +383,21 @@ function saveHistoricalReview(form){
    if(!/^\d+(?:\.\d{1,2})?$/.test(raw))return historicalError('Preenche '+LABEL[k==='other'?'expenses':k]+' com um valor válido (duas casas decimais) na linha '+(index+1)+'.');
    values[k]=cents(Number(raw));
   }
-  const expected=cents(Number(line.qty)*Number(line.cost));
+  const unknown=unknownHistoricalLineCost(line,o);
+  const expected=unknown?null:cents(Number(line.qty)*Number(line.cost));
   const actual=values.materials+values.labor+values.fixed+values.other;
-  if(actual!==expected)return historicalError('Linha '+(index+1)+': a soma é '+euroC(actual)+', mas o custo histórico é '+euroC(expected)+'. Corrige antes de guardar.');
+  if(!Number.isSafeInteger(actual)||Object.values(values).some(v=>!Number.isSafeInteger(v)||v<0))return historicalError('Custo inválido na linha '+(index+1)+'.');
+  if(!unknown&&(line.cost==null||line.cost===''||!Number.isFinite(Number(line.cost))||Number(line.cost)<0))return historicalError('Não existe um custo histórico válido na linha '+(index+1)+'.');
+  if(!unknown&&actual!==expected)return historicalError('Linha '+(index+1)+': a soma é '+euroC(actual)+', mas o custo histórico é '+euroC(expected)+'. Corrige antes de guardar.');
   const previous=oldRecords[String(index)],now=new Date().toISOString();
   const history=Array.isArray(previous?.history)?previous.history.slice():[];
   if(previous)history.push({changedAt:now,reason,previous:{
    materials:previous.materials,labor:previous.labor,fixed:previous.fixed,other:previous.other,
-   fingerprint:previous.fingerprint,confirmedAt:previous.confirmedAt,revision:previous.revision||1
+   fingerprint:previous.fingerprint,confirmedAt:previous.confirmedAt,revision:previous.revision||1,originalCostCents:previous.originalCostCents,recoveredUnknown:previous.recoveredUnknown===true,lastCorrectionReason:previous.lastCorrectionReason||''
   }});
   updates[String(index)]={...values,originalCostCents:expected,fingerprint:historicalFingerprint(line),confirmedAt:now,
    source:'manual_historical_verified',revision:previous?Math.max(1,Number(previous.revision)||1)+1:1,
-   ...(history.length?{history}:{}),...(previous?{lastCorrectionReason:reason}:{})};
+   ...(history.length?{history}:{}),...(unknown?{recoveredUnknown:true}:{}),...((previous||unknown)?{lastCorrectionReason:reason}:{})};
  }
  const before=db.costMeta;
  const meta=before&&typeof before==='object'&&!Array.isArray(before)?before:{};
@@ -342,7 +442,7 @@ function renderAnnualBreakdown(r){
  let panel=document.getElementById('fundsAnnualBreakdownV1930');
  if(!panel){panel=document.createElement('section');panel.id='fundsAnnualBreakdownV1930';panel.className='funds-annual-v1930';wrapper.insertAdjacentElement('afterend',panel)}
  panel.hidden=state.mode!=='year';if(panel.hidden)return;
- panel.innerHTML='<h3>Resumo mensal de '+r.period.year+'</h3><p>Os movimentos pertencem ao mês indicado; o saldo acumulado inclui períodos anteriores.</p>'+
+ panel.innerHTML='<h3>Resumo mensal de '+r.period.year+'</h3><p>O saldo acumulado inclui o saldo inicial e os movimentos por conciliar. O total distribuído inclui apenas os valores atribuídos aos departamentos.</p>'+
  '<div class="funds-tablewrap-v1929"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Variação</th><th>Saldo acumulado</th></tr></thead><tbody>'+
  annualRows(r).map(row=>'<tr><th scope="row">'+new Date(r.period.year,row.month-1,1).toLocaleDateString('pt-PT',{month:'long'})+
  '</th><td>'+euroC(row.entries)+'</td><td>'+euroC(row.exits)+'</td><td>'+euroC(row.entries-row.exits)+'</td><td>'+euroC(row.closing)+'</td></tr>').join('')+
@@ -352,19 +452,24 @@ function render(){
  const body=document.getElementById('fundsTableBodyV1929');if(!body)return;
  const r=calculate(),label=document.getElementById('fundsAppliedV1929');if(label)label.textContent='Período: '+r.period.label;
  const kpi=document.getElementById('fundsKpisV1929'),inSum=total(r.inflow),outSum=total(r.outflow);
+ renderCoverage(r,kpi);
  if(kpi)kpi.innerHTML=[...FUNDS_DEPTS.map(k=>[LABEL[k],r.closing[k]]),['Total distribuído',distributed(r.closing)]].map(([name,v])=>'<div class="funds-kpi-v1929"><small>'+name+'</small><strong>'+euroC(v)+'</strong></div>').join('');
  body.innerHTML=FUNDS_DEPTS.map(k=>'<tr><th scope="row">'+LABEL[k]+'</th><td>'+euroC(r.opening[k])+'</td><td>'+euroC(r.inflow[k])+'</td><td>'+euroC(r.outflow[k])+'</td><td class="'+(r.closing[k]<0?'funds-negative-v1929':'')+'"><strong>'+euroC(r.closing[k])+'</strong></td></tr>').join('')+
  '<tr class="funds-total-v1929"><th scope="row">Total distribuído</th><td>'+euroC(distributed(r.opening))+'</td><td>'+euroC(distributed(r.inflow))+'</td><td>'+euroC(distributed(r.outflow))+'</td><td><strong>'+euroC(distributed(r.closing))+'</strong></td></tr>';
  const note=document.getElementById('fundsQualityV1929');
  if(note){
   const uncertain=r.rows.filter(x=>SOURCES.has(x.c.source)&&x.amounts.unclassified).length,manual=r.rows.filter(x=>!SOURCES.has(x.c.source)&&x.amounts.unclassified).length;
-  note.textContent=(r.rows.length?r.rows.length+' movimento(s) no período.':'Sem movimentos registados neste período.')+
-  ' Saldo inicial '+euroC(total(r.opening))+' transitado de períodos anteriores; não é receita do período. '+
-  ' Repartição pelos custos históricos de cada venda, quando completos.'+
-  (r.closing.unclassified?' · Atenção: '+euroC(r.closing.unclassified)+' em conciliação histórica, fora dos fundos disponíveis.':'')+
-  (uncertain||manual?' · '+uncertain+' pagamento(s) com dados históricos insuficientes · '+manual+' movimento(s) avulso(s) por conciliar.':'')+
-  (r.invalid.length?' · '+r.invalid.length+' movimento(s) com data inválida excluídos':'')+
-  '. Isto é uma estimativa interna, não prova de saldo bancário nem lucro fiscal.';
+  const parts=[
+   r.rows.length===0?'Sem movimentos registados neste período.':r.rows.length===1?'1 movimento no período.':r.rows.length+' movimentos no período.',
+   'O saldo inicial de '+euroC(total(r.opening))+' transitou de períodos anteriores.',
+   'A repartição usa os custos históricos de cada venda quando estão completos.'
+  ];
+  if(r.closing.unclassified)parts.push('O valor de '+euroC(r.closing.unclassified)+' aguarda conciliação e fica fora do total distribuído.');
+  if(uncertain)parts.push(uncertain===1?'1 pagamento com dados históricos insuficientes.':uncertain+' pagamentos com dados históricos insuficientes.');
+  if(manual)parts.push(manual===1?'1 movimento avulso por conciliar.':manual+' movimentos avulsos por conciliar.');
+  if(r.invalid.length)parts.push(r.invalid.length===1?'Foi excluído 1 movimento com data inválida.':'Foram excluídos '+r.invalid.length+' movimentos com data inválida.');
+  parts.push('Esta estimativa interna não comprova o saldo bancário nem o lucro fiscal.');
+  note.textContent=parts.join(' ');
  }
  renderAnnualBreakdown(r);movementsTable(r);renderHistoricalPanel();
 }
@@ -449,8 +554,16 @@ function bind(){
  });
  render();
 }
+window.aeFundsVerifiedLineCostV20261206=(line,order,index)=>{
+ const p=historicalLineCost(line,order,index);
+ return p?.manual||p?.estimated?p:null;
+};
 window.renderFundsV1929=render;
-window.aeFundsCalculateV1929=calculate;
+window.aeFundsCalculateV1929=()=>calculate();
+window.aeReportFunds=({start,end})=>{
+ const r=calculate({from:start,until:end});
+ return DEPTS.map(k=>[LABEL[k],r.opening[k]/100,r.inflow[k]/100,r.outflow[k]/100,r.closing[k]/100]);
+};
 window.aeFundsAnnualRowsV1930=annualRows;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();
 })();

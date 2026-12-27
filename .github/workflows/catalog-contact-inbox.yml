@@ -1,0 +1,75 @@
+name: Catalog contact inbox
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'version.json'
+      - 'catalog-contact-inbox-v1.js'
+      - 'tests/catalog-contact-inbox-v1.test.cjs'
+      - 'tests/catalog-order-communications.test.mjs'
+      - 'supabase/functions/_shared/catalog-*.mjs'
+      - 'supabase/functions/artessencia-catalog-receipt-worker/**'
+      - 'supabase/sql/catalog-order-communication-*.draft.sql'
+      - 'supabase/sql/catalog-order-receipt-*.draft.sql'
+      - 'supabase/sql/catalog-order-confirmation-*.draft.sql'
+      - 'migrations/catalog_contact_requests_v1.sql'
+      - 'sql/catalog_order_confirmation_once_v1.sql'
+      - 'sql/catalog_submit_order_v2.sql'
+      - 'scripts/test_catalog_order_browser.cjs'
+      - 'tests/catalog-contact-inbox-sql-integration.sql'
+      - 'tests/catalog-contact-http-integration.cjs'
+      - '.github/workflows/catalog-contact-inbox.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  secure-inbox:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/catalog-contact-inbox-v1.test.cjs
+      - name: Validar comunicações automáticas com transporte simulado
+        run: node --test tests/catalog-order-communications.test.mjs
+      - run: node scripts/check_pwa_release_versions.cjs
+
+      - name: Validar RPC e RLS em Postgres efémero
+        env:
+          PGPASSWORD: postgres
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          psql -h 127.0.0.1 -U postgres -d postgres -f tests/catalog-contact-inbox-sql-integration.sql
+
+      - name: Validar API HTTP PostgREST isolada
+        env:
+          CATALOG_CONTACT_TEST_API: http://127.0.0.1:3000
+        run: |
+          docker run -d --rm --name artessencia-postgrest --network host \
+            -e PGRST_DB_URI=postgres://postgres:postgres@127.0.0.1:5432/postgres \
+            -e PGRST_DB_SCHEMAS=public \
+            -e PGRST_DB_ANON_ROLE=anon \
+            postgrest/postgrest:v12.2.0
+          node tests/catalog-contact-http-integration.cjs
+
+      - name: Testar formulário em Chromium isolado
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/test_catalog_order_browser.cjs

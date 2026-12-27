@@ -40,3 +40,64 @@
 @media screen and (max-width:1023px){
  body:has(#orders.active) #orderDialog[open]{width:100%!important}
 }
+
+/* Consolidação UI/UX: detalhe pela largura real do painel lateral. */
+@media screen {
+ #orderDialog {box-sizing:border-box;scroll-padding-block-start:72px}
+ #orderDetail {container-type:inline-size;min-width:0}
+ #orderDetail .ae-order-detail-layout,
+ #orderDetail .ae-order-detail-section {min-width:0;max-width:100%;box-sizing:border-box}
+ #orderDetail .ae-order-detail-section>summary {min-height:44px;box-sizing:border-box;line-height:1.45;overflow-wrap:anywhere}
+ #orderDetail .ae-order-detail-section>summary:focus-visible {outline:3px solid #79512d;outline-offset:2px}
+ #orderDetail .ae-order-detail-tools {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));align-items:stretch;gap:8px}
+ #orderDetail .ae-order-detail-tools>.btn {width:100%;min-width:0;min-height:44px;max-width:100%;box-sizing:border-box;margin:0;white-space:normal;overflow-wrap:anywhere;text-align:center}
+ #orderDetail .ae-order-detail-tools>.btn.primary {min-height:48px}
+ #orderDetail .totalbox>div,
+ #orderDetail .ae-material-values>div {min-width:0;overflow-wrap:anywhere}
+ #orderDetail .ae-order-price-open-v19168 {min-height:44px;max-width:100%;box-sizing:border-box}
+ #orderDetail .ae-order-price-history-v19168 summary {min-height:44px;box-sizing:border-box;padding-block:10px;overflow-wrap:anywhere}
+ @container (max-width: 620px) {
+  #orderDetail .totalbox,
+  #orderDetail .ae-material-values {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #orderDetail .cart-row:has(>.danger) {grid-template-columns:minmax(0,1fr) 60px 74px!important;gap:8px}
+  #orderDetail .cart-row>.danger {grid-column:1/-1;justify-self:end}
+ }
+ @container (max-width: 290px) {
+  #orderDetail .totalbox,
+  #orderDetail .ae-material-values {grid-template-columns:minmax(0,1fr)}
+ }
+}
+
+/* Edição da ficha. O rodapé da secção reserva espaço para os controlos. */
+#orderDialog[open]{scroll-padding:78px 0 90px}
+#orderDialog #orderDetail .order-next-control{display:block;width:100%;margin:8px 0 12px;min-height:46px}
+#orderDialog .order-form-actions{display:flex;gap:8px;align-items:stretch;justify-content:flex-end;position:sticky;bottom:-1px;z-index:3;flex-wrap:wrap;background:#fffdf9;border-top:1px solid #e6ddd3;padding:10px 0 max(8px,env(safe-area-inset-bottom))}
+#orderDialog .order-form-actions button{min-height:44px;width:auto!important;min-width:0;white-space:normal;flex:1 1 98px;margin:0}
+#orderDialog .order-field-error{font-weight:600;color:#963616}
+#orderDialog [aria-invalid=true]{outline:2px solid #a34a24}
+#orderDialog .ae-order-detail-section input,#orderDialog .ae-order-detail-section textarea{scroll-margin-block:14px}
+#orderReceiptReview{width:min(410px,94vw)}
+#orderReceiptTitle{font-size:1.23rem;line-height:1.24;margin:0}
+#orderReceiptReview [data-entry]{display:block;background:#edf5ee;color:#245b46;padding:12px;border-radius:12px}
+#syncNoticeV1 button,.order-sync-notice button{min-height:44px;margin:6px;max-width:100%;white-space:normal}
+#orderDialog .order-sync-notice{display:block;overflow-wrap:anywhere}
+#orderDialog .order-sync-notice[hidden]{display:none}
+@media(max-width:600px){
+ #orderDialog .order-form-actions button{font-size:13px;padding:8px 6px}
+ #orderDialog .ae-order-detail-section input,#orderDialog .ae-order-detail-section select,#orderDialog .ae-order-detail-section textarea{font-size:16px}
+}
+@media screen and (max-width:1023px){
+ body:has(#orders.active) #orderDialog[open]{top:max(0px,calc(var(--ae-editor-middle,50dvh) - var(--ae-editor-height,100dvh)/2));max-height:min(100dvh,var(--ae-editor-height,100dvh))}
+ #orderDialog[data-ae-short]>.card>div:first-child{padding-block:4px;top:-12px}
+ #orderDialog[data-ae-short] #orderDetailTitle{font-size:16px;line-height:1.2;margin:0}
+ #orderDialog input:not([type=checkbox]),#orderDialog textarea,#orderDialog select{font-size:16px!important;min-height:44px}
+}
+#orderDetail .ae-order-detail-tools button.btn{background:#fffaf4!important;color:#684630!important;border:1px solid #e4d7c8!important;box-shadow:none!important;font-size:13px!important;font-weight:600;min-height:44px}
+#orderDialog #orderDetail .ae-order-detail-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#orderDialog #orderDetail .ae-order-detail-tools button{width:100%;margin:0;padding:7px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:520px){
+ #orderDialog #orderDetail .ae-order-detail-tools{grid-template-columns:1fr 1fr}
+ #orderDialog #orderDetail .ae-order-detail-tools button:nth-child(3){grid-column:1/-1}
+}
+#syncNoticeV1 button,.order-sync-notice button{display:block;margin:10px 0 0}
+#orderDialog .order-form-actions .btn:first-child,.ae-edit-dialog .ae-edit-actions .btn:first-child:not(.primary){background:#f4ece2!important;color:#5a3825!important;box-shadow:none!important;border:1px solid #e1d3c3!important}

@@ -140,8 +140,13 @@ test('aumento de quantidade de artigo personalizado cria unidade sem preferênci
  f.dom.window.close();
 });
 test('linhas sem personalização na Cloud não inventam cores nem fragrâncias',()=>{
- const f=fixture();
+ const f=fixture({required:false});
  assert.deepEqual(lineSummary({code:'V-1',name:'Vela',qty:1},f.db),[]);
+ f.dom.window.close();
+});
+test('sem escolha e com fragrância obrigatória, a ficha indica o que falta',()=>{
+ const f=fixture({required:true});
+ assert.deepEqual(lineSummary({code:'V-1',name:'Vela',qty:1},f.db),['Fragrância: por definir']);
  f.dom.window.close();
 });
 test('versão PWA e impressão estruturada pertencem ao mesmo release',()=>{

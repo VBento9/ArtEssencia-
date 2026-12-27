@@ -1,0 +1,43 @@
+.catalog-type-labels{
+  margin:12px 0; min-width:0; scroll-margin-block:96px;
+  color:#443127; overflow-wrap:anywhere;
+}
+.catalog-type-labels [hidden]{display:none!important}
+.catalog-type-labels .ctl-head{
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center;
+  justify-content:space-between;
+}
+.catalog-type-labels .ctl-head>div{flex:1 1 270px; min-width:0}
+.catalog-type-labels .ctl-head h3{margin:0; color:inherit; font-size:18px}
+.catalog-type-labels .ctl-head p,.catalog-type-labels .ctl-status{
+  font-size:14px; color:#6c5646; line-height:1.45; margin:4px 0 0;
+}
+.catalog-type-labels .ctl-fields{
+  display:grid; gap:14px 18px; grid-template-columns:repeat(2,minmax(0,1fr));
+  margin-top:16px; padding-top:16px; border-top:1px solid #e7ddd3;
+}
+.catalog-type-labels .ctl-fields label{
+  display:grid; min-width:0; gap:6px; font-size:13px;
+  font-weight:650; color:#604937; align-content:end;
+}
+.catalog-type-labels .ctl-fields input{
+  box-sizing:border-box; width:100%; min-width:0; border-radius:10px;
+  min-height:44px; margin:0; padding:9px 10px; font:inherit; font-weight:400;
+  font-size:16px; background:#fffefa; color:#422e23; border:1px solid #cfbeaf;
+}
+.catalog-type-labels .ctl-fields input[aria-invalid=true]{border:2px solid #9a3222}
+.catalog-type-labels .ctl-status{margin:14px 0 10px; color:#574032}
+.catalog-type-labels .ctl-actions{display:flex; gap:8px; flex-wrap:wrap}
+.catalog-type-labels .btn{
+  font:inherit; font-size:14px; font-weight:650; padding:10px 14px; min-height:44px;
+  color:#553921; background:#f9f4ed; border:1px solid #d5c6b6; border-radius:10px;
+  cursor:pointer; box-sizing:border-box;
+}
+.catalog-type-labels .btn.primary{background:#513522; border-color:#513522; color:#fff}
+.catalog-type-labels .btn:disabled{opacity:.55; cursor:default}
+.catalog-type-labels :is(button,input){scroll-margin-block:100px}
+.catalog-type-labels :is(button,input):focus-visible{outline:2px solid #875e42; outline-offset:2px}
+@media(max-width:620px){
+  .catalog-type-labels .ctl-fields{grid-template-columns:minmax(0,1fr)}
+  .catalog-type-labels .ctl-actions .btn,.catalog-type-labels .ctl-head .btn{width:100%}
+}

@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: '20'
       - run: node --check product-editor-guide.js
+      - run: node --test tests/product-editor-cost-consistency.test.cjs tests/cost-margin-integrity-20261202.test.cjs
       - name: Verify additive UI contract
         run: |
           node - <<'NODE'

@@ -43,6 +43,10 @@ function init(){
   editorActions.append(returnButton);
  }
  filterButton.addEventListener('click',()=>{advanced=!advanced;filtersApply()});
+ // Mostrar o filtro do alerta e os resultados sem perder o rascunho do editor.
+ root.addEventListener('ae:product-alert-filter',()=>{
+   select('list');advanced=true;filtersApply();
+ });
  // Editar é uma ação original da listagem: mostrar o editor antes de executar o handler.
  root.addEventListener('click',e=>{
    const action=e.target.closest?.('[onclick]');
