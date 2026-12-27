@@ -442,7 +442,7 @@ function renderAnnualBreakdown(r){
  let panel=document.getElementById('fundsAnnualBreakdownV1930');
  if(!panel){panel=document.createElement('section');panel.id='fundsAnnualBreakdownV1930';panel.className='funds-annual-v1930';wrapper.insertAdjacentElement('afterend',panel)}
  panel.hidden=state.mode!=='year';if(panel.hidden)return;
- panel.innerHTML='<h3>Resumo mensal de '+r.period.year+'</h3><p>Os movimentos pertencem ao mês indicado; o saldo acumulado inclui períodos anteriores.</p>'+
+ panel.innerHTML='<h3>Resumo mensal de '+r.period.year+'</h3><p>O saldo acumulado inclui o saldo inicial e os movimentos por conciliar. O total distribuído inclui apenas os valores atribuídos aos departamentos.</p>'+
  '<div class="funds-tablewrap-v1929"><table><thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th><th>Variação</th><th>Saldo acumulado</th></tr></thead><tbody>'+
  annualRows(r).map(row=>'<tr><th scope="row">'+new Date(r.period.year,row.month-1,1).toLocaleDateString('pt-PT',{month:'long'})+
  '</th><td>'+euroC(row.entries)+'</td><td>'+euroC(row.exits)+'</td><td>'+euroC(row.entries-row.exits)+'</td><td>'+euroC(row.closing)+'</td></tr>').join('')+
@@ -459,19 +459,28 @@ function render(){
  const note=document.getElementById('fundsQualityV1929');
  if(note){
   const uncertain=r.rows.filter(x=>SOURCES.has(x.c.source)&&x.amounts.unclassified).length,manual=r.rows.filter(x=>!SOURCES.has(x.c.source)&&x.amounts.unclassified).length;
-  note.textContent=(r.rows.length?r.rows.length+' movimento(s) no período.':'Sem movimentos registados neste período.')+
-  ' Saldo inicial '+euroC(total(r.opening))+' transitado de períodos anteriores; não é receita do período. '+
-  ' Repartição pelos custos históricos de cada venda, quando completos.'+
-  (r.closing.unclassified?' · Atenção: '+euroC(r.closing.unclassified)+' em conciliação histórica, fora dos fundos disponíveis.':'')+
-  (uncertain||manual?' · '+uncertain+' pagamento(s) com dados históricos insuficientes · '+manual+' movimento(s) avulso(s) por conciliar.':'')+
-  (r.invalid.length?' · '+r.invalid.length+' movimento(s) com data inválida excluídos':'')+
-  '. Isto é uma estimativa interna, não prova de saldo bancário nem lucro fiscal.';
+  const parts=[
+   r.rows.length===0?'Sem movimentos registados neste período.':r.rows.length===1?'1 movimento no período.':r.rows.length+' movimentos no período.',
+   'O saldo inicial de '+euroC(total(r.opening))+' transitou de períodos anteriores.',
+   'A repartição usa os custos históricos de cada venda quando estão completos.'
+  ];
+  if(r.closing.unclassified)parts.push('O valor de '+euroC(r.closing.unclassified)+' aguarda conciliação e fica fora do total distribuído.');
+  if(uncertain)parts.push(uncertain===1?'1 pagamento com dados históricos insuficientes.':uncertain+' pagamentos com dados históricos insuficientes.');
+  if(manual)parts.push(manual===1?'1 movimento avulso por conciliar.':manual+' movimentos avulsos por conciliar.');
+  if(r.invalid.length)parts.push(r.invalid.length===1?'Foi excluído 1 movimento com data inválida.':'Foram excluídos '+r.invalid.length+' movimentos com data inválida.');
+  parts.push('Esta estimativa interna não comprova o saldo bancário nem o lucro fiscal.');
+  note.textContent=parts.join(' ');
  }
  renderAnnualBreakdown(r);movementsTable(r);renderHistoricalPanel();
 }
 function modeChange(){
  const nextMode=document.getElementById('fundsPeriodV1929')?.value||'month';
- const nextYear=Number(document.getElementById('fundsYearV1929')?.value)||TODAY.getFullYear();
+ const yearField=document.getElementById('fundsYearV1929');
+ if(!yearField.value||!yearField.validity.valid){
+  yearField.value=String(state.year);
+  toast('Indique um ano entre 2000 e 2200. Mantém-se '+state.year+'.');
+ }
+ const nextYear=Number(yearField.value);
  if(nextMode!==state.mode)state.slot=nextMode==='month'&&nextYear===TODAY.getFullYear()?TODAY.getMonth()+1:1;
  state.mode=nextMode;state.year=nextYear;state.page=1;slotOptions();render();
 }
@@ -483,6 +492,34 @@ function classify(id,dept){
  c.fundsDepartmentV1929=dept;
  if(!save()){c.fundsDepartmentV1929=was;render();return toast('Classificação não guardada.')}
  render();toast('Departamento atualizado: '+LABEL[dept]);
+}
+function printSummary(){
+ const preview=window.open('','_blank');
+ if(!preview)return toast('Permita abrir uma janela para imprimir o resumo.');
+ const doc=preview.document;
+ doc.open();
+ doc.write(`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <title>Mapa de Fundos · ArtEssencia</title><style>
+ @page{size:A4;margin:14mm}
+ body{font:15px/1.4 system-ui,sans-serif;color:#332a24;max-width:900px;margin:auto;padding:16px}
+ h1{font-size:22px} h2,h3{font-size:16px} p{margin:8px 0}
+ table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+ th,td{padding:5px;border-bottom:1px solid #ccc;text-align:right}
+ th:first-child{text-align:left}td{white-space:nowrap}
+ .table-scroll,.funds-tablewrap-v1929{overflow-x:auto}
+ button{min-height:44px;padding:8px 16px}
+ @media print{body{padding:0;font-size:10pt}button{display:none}.table-scroll,.funds-tablewrap-v1929{overflow:visible}tr{break-inside:avoid}h2,h3{break-after:avoid}}
+ </style></head><body>
+ <button type="button">Imprimir / Guardar PDF</button><h1>ArtEssencia · Mapa de Fundos</h1>
+ <p id="period"></p><h2>Saldo por departamento</h2><div class="table-scroll"></div><p id="quality"></p>
+ </body></html>`);
+ doc.close();
+ doc.getElementById('period').textContent=document.getElementById('fundsAppliedV1929').textContent;
+ doc.querySelector('.table-scroll').append(doc.importNode(document.getElementById('fundsTableBodyV1929').closest('table'),true));
+ doc.getElementById('quality').textContent=document.getElementById('fundsQualityV1929').textContent;
+ const annual=document.getElementById('fundsAnnualBreakdownV1930');
+ if(annual&&!annual.hidden)doc.body.append(doc.importNode(annual,true));
+ doc.querySelector('button').addEventListener('click',()=>preview.print());
 }
 function exportCsv(){
  const r=calculate(),fmt=n=>(n/100).toFixed(2).replace('.',',');
@@ -500,6 +537,7 @@ function bind(){
  document.getElementById('fundsPeriodV1929')?.addEventListener('change',modeChange);
  document.getElementById('fundsYearV1929')?.addEventListener('change',modeChange);
  document.getElementById('fundsSlotV1929')?.addEventListener('change',e=>{state.slot=Number(e.target.value)||1;state.page=1;render()});
+ document.getElementById('fundsPrint')?.addEventListener('click',printSummary);
  document.getElementById('fundsExportV1929')?.addEventListener('click',exportCsv);
  document.getElementById('fundsMovementBodyV1929')?.addEventListener('change',e=>{if(e.target?.classList.contains('funds-dept-v1929'))classify(e.target.dataset.cashid,e.target.value)});
  document.getElementById('fundsPaginationV1929')?.addEventListener('click',e=>{const btn=e.target.closest('button[data-funds-page]');if(!btn)return;state.page+=Number(btn.dataset.fundsPage)||0;render()});
