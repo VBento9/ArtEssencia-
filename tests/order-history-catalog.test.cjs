@@ -40,9 +40,12 @@ function fixture(orders, reply, pending = []) {
   const ctx = {
     db, calls, writes, AbortController, setTimeout, clearTimeout,
     cloudUser:{id:'ensaio'}, cloudApplying:false,
-    cloudClient:{rpc(name) {
+    cloudClient:{rpc(name,args,options) {
       calls.push(name);
-      return {abortSignal:async () => reply(ctx)};
+      return {abortSignal:async () => {
+        const response=await reply(ctx);
+        return {count:options?.count==='exact'?response.data?.length:null,...response};
+      }};
     }},
     fetch(url) {calls.push(String(url)); throw Error('Sem acesso externo');},
     KEY:'db', REL_ORDER_PENDING:'pending',
@@ -164,4 +167,38 @@ test('a impressão mantém a substituição da caixa por extras e a identificaç
   assert.match(print,/catalogOrderExtrasHtmlV1\(o\)/);
   assert.match(print,/sourceCatalogRequestId\?'Catálogo Digital'.*'Encomenda anterior'/);
   assert.doesNotMatch(print,/Loja Online/);
+});
+
+for(const [scenario,reply] of [
+  ['lista vazia sem erro', {data:[],count:0}],
+  ['resposta filtrada', {data:[{id:'r1',data:order('WEB-1',{paid:0})}],count:1}],
+  ['resposta truncada', {data:[{id:'r1',data:order('WEB-1')},{id:'r2',data:order('WEB-2')}],count:3}],
+  ['contagem desconhecida', {data:[{id:'r1',data:order('WEB-1')},{id:'r2',data:order('WEB-2')}],count:null}]
+]){
+  test(scenario+' não remove vendas nem reescreve pagamentos já recebidos',async()=>{
+    const ctx=fixture([order('WEB-1',{_rid:'r1',paid:24}),order('WEB-2',{paid:8})],()=>reply);
+    const before=structuredClone(ctx.db);
+    assert.equal(await ctx.pullOnlineOrders(),false);
+    assert.deepEqual(ctx.db,before);
+    assert.deepEqual(ctx.writes,[]);
+  });
+}
+test('uma lista vazia confirmada é válida sem vendas anteriores ou só com uma edição pendente',async()=>{
+  for(const rows of [[],[order('WEB-3',{_rid:'r3',paid:8})]]){
+    const ctx=fixture(rows,()=>({data:[],count:0}),['rid:r3']);
+    const before=structuredClone(rows);
+    assert.equal(await ctx.pullOnlineOrders(),true);
+    assert.deepEqual(ctx.writes[0][1].orders,before);
+  }
+});
+test('a leitura é retomada quando a venda em falta volta a estar visível',async()=>{
+  const existing=order('WEB-1',{_rid:'r1',paid:8});
+  let data=[];
+  const ctx=fixture([existing],()=>({data,count:data.length}));
+  assert.equal(await ctx.pullOnlineOrders(),false);
+  data=[{id:'r1',data:order('WEB-1',{paid:24})},{id:'r2',data:order('WEB-2')}];
+  assert.equal(await ctx.pullOnlineOrders(),true);
+  assert.equal(ctx.writes.length,1);
+  assert.equal(ctx.db.orders.length,2);
+  assert.equal(ctx.db.orders[0].paid,24);
 });

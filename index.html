@@ -16257,7 +16257,7 @@ function editThemedBox(id){
  if(editor){editor.open=true;editor.scrollIntoView({behavior:'smooth',block:'start'});themeBoxName.focus({preventScroll:true})}
  else window.scrollTo({top:0,behavior:'smooth'});
 }
-function deleteThemedBox(id){const b=(db.themedBoxes||[]).find(x=>x.id===id);if(!b)return;if(!confirm('Apagar a conjunto personalizado "'+b.name+'"?'))return;db.themedBoxes=db.themedBoxes.filter(x=>x.id!==id);save();toast('Conjunto personalizado apagado')}
+function deleteThemedBox(id){operationWarning('A gestão de Boxes não carregou. Volta a abrir a aplicação antes de apagar uma Box.')}
 
 function syncThemedPackagingSelect(){
  const e=document.getElementById('themeBoxBasePackaging');if(!e)return;
@@ -21686,15 +21686,17 @@ async function pullOnlineOrders(showToast=false){
  let previousHistory=null;
  try{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
-   let data,error;
+   let data,error,count;
    const historyClient=cloudClient,beforeHistory=localStorage.getItem(KEY);
-   try{({data,error}=await cloudClient.rpc('artessencia_get_online_orders_v1').abortSignal(controller.signal))}
+   try{({data,error,count}=await cloudClient.rpc('artessencia_get_online_orders_v1',{},{count:'exact'}).abortSignal(controller.signal))}
    finally{clearTimeout(timer)}
    if(error)throw error;
    if(cloudUser?.id!==u.id)throw new Error('A sessão Cloud mudou durante a receção das encomendas');
    if(productionBlockedV1926())return false;
    if(historyClient!==cloudClient)throw new Error('A ligação à Cloud mudou durante a leitura do histórico.');
    if(!Array.isArray(data))throw new Error('Histórico de vendas sem uma lista válida. Cópia local preservada.');
+   if(!Number.isSafeInteger(count)||count!==data.length)
+    throw new Error('Leitura do histórico incompleta ou sem contagem. Cópia local preservada.');
    const rows=data;
    const pending=relOrderPendingSet();
 
@@ -21747,17 +21749,14 @@ async function pullOnlineOrders(showToast=false){
      if(row.data.source&&row.data.source!=='online_store'&&local?._rid!==row.id)
        throw new Error('A origem da encomenda não foi confirmada.');
    }
+   // A contagem confirma apenas as linhas visíveis. Uma restrição de acesso pode
+   // ocultar vendas sem erro. A ausência na lista não autoriza eliminá-las.
+   const missing=(db.orders||[]).some(o=>o?.source==='online_store'&&!relIsOrderPending(o,pending)&&
+     (!remotePublicIds.has(String(o.id))||(o._rid&&!remoteRids.has(String(o._rid)))));
+   if(missing)throw new Error('Faltam encomendas no histórico recebido. Cópia local preservada. Confirma o acesso às encomendas antes de repetir a leitura.');
    // Uma falha ao guardar também tem de preservar a cópia em memória.
    previousHistory=relClone({orders:db.orders,clients:db.clients});
-   const before=(db.orders||[]).length;
-   db.orders=(db.orders||[]).filter(o=>{
-     if(o?.source!=='online_store')return true;
-     if(relIsOrderPending(o,pending))return true;
-     const byRid=o?._rid&&remoteRids.has(String(o._rid));
-     const byPublic=o?.id&&remotePublicIds.has(String(o.id));
-     return !!(byRid||byPublic);
-   });
-   const removed=Math.max(0,before-db.orders.length);
+   db.orders=db.orders||[];
 
    let added=0,updated=0,skippedPending=0;
    rows.forEach(r=>{
@@ -21803,10 +21802,9 @@ async function pullOnlineOrders(showToast=false){
      cloudApplying=false;
    }
 
-   cloudLogMsg(`Histórico comercial · ${rows.length} Cloud · ${added} nova(s) · ${updated} atualizada(s) · ${removed} removida(s) · ${skippedPending} pendente(s) preservada(s)`);
+   cloudLogMsg(`Histórico comercial · ${rows.length} Cloud · ${added} nova(s) · ${updated} atualizada(s) · ${skippedPending} pendente(s) preservada(s)`);
    if(showToast){
-     if(removed)toast(`${removed} encomenda(s) anterior(es) removida(s)`);
-     else toast(rows.length?`${rows.length} encomenda(s) anteriores verificadas`:'Sem encomendas anteriores');
+     toast(rows.length?`${rows.length} encomenda(s) anteriores verificadas`:'Sem encomendas anteriores');
    }
    return true
  }catch(e){
@@ -22276,8 +22274,8 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
        relSaveOrderPending(pending)
      }
 
-     // A tabela relacional pode não conter o histórico. Só uma leitura válida
-     // desse histórico pode retirar vendas antigas da cópia deste dispositivo.
+     // A tabela relacional pode não conter o histórico. A ausência numa
+     // leitura não confirma a eliminação de uma venda anterior.
      const retainedHistory=localOrders.filter(o=>o?.source==='online_store'&&!relIsOrderPending(o,pending)&&
        !remoteByNumber.has(o.id)&&!(o._rid&&remoteByUuid.has(o._rid)));
      const pendingLocal=localOrders.filter(o=>relIsOrderPending(o,pending));

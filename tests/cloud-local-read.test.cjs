@@ -67,9 +67,9 @@ function fixture(){
   confirm:()=>assert.fail('Tentativa de forçar o carregamento'),
   scheduleCloudPushV1860:()=>assert.fail('Envio inesperado')
  };
- f.cloudClient.rpc=name=>{
+ f.cloudClient.rpc=(name,args,options)=>{
   assert.equal(name,'artessencia_get_online_orders_v1');
-  return {abortSignal:async()=>{calls.push('history');f.onHistory?.();return {data:[],error:null,status:200}}};
+  return {abortSignal:async()=>{calls.push('history');f.onHistory?.();return {data:[],error:null,count:options?.count==='exact'?0:null,status:200}}};
  };
  f.renderCloudUI=()=>f.renderSyncNoticesV1(f.cloudPresentationV1(m));
  vm.createContext(f);
@@ -534,3 +534,22 @@ for(const [key,value] of [['orders','['],['orders','{}'],['products','{'],['prod
   assert.ok(!f.notice.button);
  });
 }
+
+test('uma leitura vazia sem erro no arranque conserva a venda antiga e permite repetir a leitura',async()=>{
+ const f=fixture();
+ const sale={id:'WEB-TESTE',_rid:'r1',source:'online_store',paid:17,status:'Entregue',items:[]};
+ f.db.orders.push({...sale});
+ f.localStorage.setItem('data',JSON.stringify(f.db));
+ assert.equal(await f.cloudStartup(),false,JSON.stringify(f.log));
+ assert.equal(f.db.orders[0].paid,17);
+ assert.equal(JSON.parse(f.localStorage.getItem('data')).orders[0].paid,17);
+ assert.equal(f.calls.includes('subscribe'),false);
+ assert.notEqual(f.cloudPresentationV1(f.m).label,'Sincronizado');
+ f.cloudClient.rpc=()=>({abortSignal:async()=>({data:[{id:'r1',data:sale}],error:null,count:1})});
+ f.ensureOnlineOrderCostSnapshotV12644=()=>{};
+ f.todayISO=()=>'2026-01-02';
+ assert.equal(await f.notice.button.onclick(),true,JSON.stringify(f.log));
+ assert.equal(f.cloudPresentationV1(f.m).label,'Sincronizado');
+ assert.equal(f.db.orders.length,1);
+ assert.equal(f.db.orders[0].paid,17);
+});

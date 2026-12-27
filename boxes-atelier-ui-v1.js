@@ -522,18 +522,39 @@ function install(){
  hub.addEventListener('change',ev=>{if(ev.target.id==='aeCustomPackagingV1')renderCustomEstimateV1()});
  window.aeBoxItemsDraftV1=()=>composition();
  window.aeBoxesShowTabV1=showTab;
- // A eliminação de uma Box publicada é precedida da retirada segura dos canais públicos.
- const oldDelete=window.deleteThemedBox;
  window.deleteThemedBox=async function(id){
-  const box=(db.themedBoxes||[]).find(x=>String(x.id)===String(id));if(!box)return;
+  const key=String(id??''),matches=()=>(db.themedBoxes||[]).filter(x=>String(x.id)===key);
+  const [box,duplicate]=matches();if(!box)return;
+  if(!key.trim()||duplicate)return toast('Confirma a referência da Box antes de apagar.');
   if(!confirm('Apagar a Box "'+box.name+'"? A versão pública será também retirada.'))return;
+  const preserve=message=>{
+   publicVerified=false;
+   renderPublicationButtonsV1();
+   toast(message||'Não foi possível confirmar a retirada pública. A Box foi preservada.');
+  };
   try{
-   const {c}=await publicClient();
-   const {error}=await c.from('artessencia_boxes_public_v1').delete().eq('id',String(id));
-   if(error)throw error;
-  }catch(error){toast('Não foi possível confirmar a retirada pública. A Box foi preservada.');return;}
-  db.themedBoxes=db.themedBoxes.filter(x=>String(x.id)!==String(id));
-  save();publicRows.delete(String(id));renderPublicationButtonsV1();toast('Box apagada');
+   const snapshot=JSON.stringify(box),stored=localStorage.getItem(KEY);
+   const {c,u}=await publicClient(),owner=u.id;
+   const unchanged=()=>{
+    const current=matches();
+    return owner&&cloudUser?.id===owner&&cloudClient===c&&!localAccountMismatchV1(u)&&
+     localStorage.getItem(KEY)===stored&&current.length===1&&current[0]===box&&JSON.stringify(box)===snapshot;
+   };
+   if(!unchanged())return toast('A sessão ou os dados mudaram. Confirma a Box antes de apagar.');
+   const {error,count,data}=await c.from('artessencia_boxes_public_v1')
+    .delete({count:'exact'}).eq('id',key).select('id');
+   if(!error&&count===0)return preserve('A Box pode nunca ter sido publicada ou faltar permissão para a retirar. A ficha foi preservada.');
+   if(error||count!==1||!Array.isArray(data)||data.length!==1||String(data[0]?.id??'')!==key)return preserve();
+   if(!unchanged())return preserve('A versão pública foi retirada. Os dados mudaram e a Box local foi preservada.');
+  }catch{return preserve()}
+  publicRows.delete(key);
+  const previous=db.themedBoxes;
+  db.themedBoxes=previous.filter(x=>x!==box);
+  let saved=false;
+  try{saved=save()===true}catch{saved=false}
+  if(!saved)db.themedBoxes=previous;
+  renderPublicationButtonsV1();
+  toast(saved?'Box apagada':'A versão pública foi retirada, mas a gravação local falhou. Confirma a Box neste dispositivo.');
  };
  showTab('pdf');
 }
