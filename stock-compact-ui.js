@@ -11,6 +11,43 @@ function init(){
  const anchor=list?.querySelector('.tablewrap');
  if(!list||!form||!movement||!anchor)return;
  const makeButton=label=>{const b=document.createElement('button');b.type='button';b.textContent=label;return b};
+ // O acesso aos acabados mantém o diálogo, a autenticação e os controlos originais.
+ const area=stock.querySelector('.stock-hero > div:first-child');
+ const title=area?.querySelector('.section-title'),ready=area?.querySelector('button[onclick="openReadyStock(true)"]');
+ if(title&&ready){
+   area.classList.add('ae-stock-areas');
+   area.setAttribute('role','group');area.setAttribute('aria-label','Áreas de stock');
+   const materials=makeButton(title.textContent.trim());
+   materials.setAttribute('aria-current','page');
+   materials.setAttribute('aria-controls','stockBody');
+   materials.addEventListener('click',()=>{
+     const count=document.getElementById('stockResultCount');
+     if(count){count.tabIndex=-1;count.focus({preventScroll:true})}
+     list.scrollIntoView({block:'start'});
+   });
+   title.replaceWith(materials);
+   ready.setAttribute('aria-haspopup','dialog');
+ }
+ // Manter Editar e Histórico diretamente acessíveis. Mover apenas o botão original
+ // de eliminação, conservando a referência à linha e a confirmação.
+ function compactActions(row){
+   const cell=row.cells[9],actions=cell?.querySelector('.stock-actions');
+   const remove=actions?.querySelector('button.danger');
+   if(!remove||cell.querySelector('.ae-stock-more'))return;
+   const details=document.createElement('details'),summary=document.createElement('summary');
+   details.className='ae-stock-more';
+   summary.textContent='Mais';
+   const name=row.cells[0].querySelector('strong')?.textContent;
+   summary.setAttribute('aria-label',name?'Mais opções de '+name:'Mais opções');
+   details.append(summary,remove);
+   details.addEventListener('keydown',event=>{
+     if(event.key==='Escape'&&details.open){
+       event.stopPropagation();details.open=false;summary.focus();
+     }
+   });
+   actions.after(details);
+   cell.classList.add('ae-stock-row-tools');
+ }
  const container=document.createElement('div');container.id='aeStockCompactControls';container.className='ae-stock-compact-controls';
  const actions=document.createElement('div');actions.className='ae-stock-action-tabs';
  const add=makeButton('Novo artigo'),move=makeButton('Movimento rápido');
@@ -36,7 +73,8 @@ function init(){
  sizeLabel.className='ae-stock-page-size';sizeLabel.append(document.createTextNode('Artigos por página '));
  size.setAttribute('aria-label','Artigos por página');
  [10,20,50].forEach(value=>{const option=document.createElement('option');option.value=String(value);option.textContent=String(value);size.append(option)});
- size.value=String(pageSize);sizeLabel.append(size);container.append(sizeLabel);
+ size.value=String(pageSize);sizeLabel.append(size);
+ (list.querySelector('.stock-list-head')||container).append(sizeLabel);
  size.addEventListener('change',()=>{pageSize=Number(size.value);page=0;apply()});
  const headers=[...list.querySelectorAll('thead th')].map(th=>th.textContent.trim());
  function returnToList(){
@@ -67,7 +105,11 @@ function init(){
    // A posição visual muda, mas os índices das linhas e handlers inline ficam inalterados.
    const rows=Array.from(body.rows).filter(row=>!row.querySelector('td[colspan]'));
    const count=Math.max(1,Math.ceil(rows.length/pageSize));page=Math.max(0,Math.min(page,count-1));
-   rows.forEach((row,i)=>{row.hidden=i<page*pageSize||i>=(page+1)*pageSize});
+   rows.forEach((row,i)=>{
+     row.hidden=i<page*pageSize||i>=(page+1)*pageSize;
+     if(!row.hidden)compactActions(row);
+     else row.querySelector('.ae-stock-more[open]')?.removeAttribute('open');
+   });
    rows.forEach(row=>[...row.cells].forEach((cell,i)=>{if(headers[i])cell.dataset.stockLabel=headers[i]}));
    const label=`${rows.length?page*pageSize+1:0}–${Math.min((page+1)*pageSize,rows.length)} de ${rows.length} artigos · ${page+1} / ${count}`;
    indicator.textContent=indicator2.textContent=label;

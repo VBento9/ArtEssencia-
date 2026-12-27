@@ -29,3 +29,35 @@
   .app #dashboard .dashboard-today-card .ae-delivery-focus-actions{grid-column:1/-1;grid-row:3;display:flex;justify-content:flex-start}
  }
 }
+
+/* Primeiro a leitura e o próximo prazo, depois os totais e o período. */
+@media screen {
+ .app #dashboard .ae-dash-intro{align-items:center;gap:8px;margin:0 0 8px!important}
+ .app #dashboard .ae-dash-intro>div>span,.app #dashboard .ae-dash-intro .ae-ux-daily-guide{display:none}
+ .app #dashboard .ae-dash-intro h3{margin:0!important;font-size:22px!important}
+ .app #dashboard .ae-dash-intro #aeTaskDashboardShortcutV19165{margin:0;min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere;flex:0 1 auto}
+ .app #dashboard #dashboardOpsStrip:has(+ #dashboardDaily .dashboard-daily-card:nth-child(4)){display:none}
+ .app #dashboard .dashboard-today-card{margin:0 0 10px;padding:0!important}
+ .app #dashboard .dashboard-today-head{display:flex;flex-wrap:wrap;gap:3px 12px;padding:8px 10px}
+ .app #dashboard .ae-delivery-focus-controls{display:flex;flex-wrap:wrap;padding:6px 9px}
+ .app #dashboard .ae-delivery-focus-controls button{min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .app #dashboard .dashboard-today-card .ae-delivery-focus-row>div{overflow-wrap:anywhere}
+ .app #dashboard .dashboard-today-card .ae-delivery-focus-actions .ae-delivery-focus-open{min-height:44px}
+ .app #dashboard .ae-delivery-focus-actions [data-dashboard-order]{background:#624634;color:#fff;border-color:#624634}
+ .app #dashboard #setupNotice summary{display:list-item;cursor:pointer;min-height:44px;padding-block:12px}
+ .app #dashboard #setupNotice:has(details){padding-block:3px}
+ .app #dashboard #setupNotice details[open]{padding-bottom:10px}
+ .app #dashboard [hidden]{display:none!important}
+ .app #dashboard .ae-dash-compact-nav+.section-title{margin-top:5px}
+ @container (max-width:530px){
+  .app #dashboard .ae-delivery-focus-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:5px}
+  .app #dashboard .ae-delivery-focus-controls button{padding:5px 3px;border-radius:10px}
+  .app #dashboard .dashboard-daily-card{padding:9px;min-height:76px;overflow-wrap:anywhere}
+  .app #dashboard .dashboard-daily-card>div{min-width:0}
+  .app #dashboard .dashboard-daily-card small{font-size:12px;line-height:1.3}
+  .app #dashboard .ae-dash-compact-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .app #dashboard .ae-dash-compact-nav button{white-space:normal;overflow-wrap:anywhere;padding:7px 3px;min-height:44px;font-size:12px}
+  .app #dashboard.screen > .dashboard-period{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+  .app #dashboard .dashboard-today-card .ae-delivery-focus-detail{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between}
+ }
+}

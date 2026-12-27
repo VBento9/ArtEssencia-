@@ -1604,3 +1604,61 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
  #aeModulePaletteResults button.ae-palette-result {min-height:44px;white-space:normal;overflow-wrap:anywhere}
  #aeModulePaletteResults button.ae-palette-result:focus-visible {outline:3px solid #0b7285;outline-offset:-3px}
 }
+
+/* Trabalho diário. Os filtros mensais acompanham os indicadores do período. */
+@media screen {
+ .app #dashboard > .dashboard-period {margin:0 0 12px;justify-content:start}
+ .app :is(#dashboard,#orders) .ae-pickup-empty {padding:8px 12px;margin:0 0 10px}
+ .app :is(#dashboard,#orders) .ae-pickup-empty p {margin:0;font-size:13px;line-height:1.45}
+ .app :is(#pickupAgendaDashboardV1,#pickupAgendaOrdersV1) summary {cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 0}
+ .app :is(#pickupAgendaDashboardV1,#pickupAgendaOrdersV1) button {min-height:44px;max-width:100%;overflow-wrap:anywhere}
+ .app #orders .orders-mode-tabs-v1882 {display:flex;flex-wrap:wrap;gap:6px}
+ .app #orders .orders-mode-tabs-v1882 button {min-height:44px;border-radius:10px;padding:8px 14px;background:#fff;border:1px solid #d6c7b5;color:#493324}
+ .app #orders .orders-mode-tabs-v1882 button.active {color:#fff;background:#624634;border-color:#624634;font-weight:700}
+ @container (min-width:255px) and (max-width:680px) {
+  .app #production .prod-head-actions {grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px}
+  .app #production .prod-head-actions .btn {padding-inline:4px;overflow-wrap:anywhere}
+ }
+ .app #stock .stock-list-card .stock-table .stock-actions .btn {min-height:44px;overflow-wrap:anywhere}
+ @container (min-width:350px) and (max-width:479px) {
+  .app #stock .stock-list-card .stock-table tr {grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 6px}
+  .app #stock .stock-list-card .stock-table td {padding-block:4px;overflow-wrap:anywhere}
+ }
+}
+@media screen and (max-width:430px){
+ .app #dashboard .dashboard-daily-card > span {display:none}
+}
+@media screen and (max-width:650px){
+ .app #dashboard .ae-ux-daily-guide,.app #orders .orders-toolbar-title > :is(span,p) {display:none}
+ .app #orders .orders-toolbar-v1728,.app #production .prod-head-main {gap:8px}
+ .app #orders .orders-toolbar-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .app #orders .orders-mode-tabs-v1882 button {flex:1}
+ .app #dashboard .dashboard-period :is(input,select) {min-height:44px!important;font-size:16px}
+}
+
+/* Nos quatro ecrãs de operação, a paleta já permite procurar módulos e tarefas.
+   Manter a caixa original se a paleta não carregar ou houver texto a editar. */
+@media screen and (max-width:650px){
+ .app .main:has(> :is(#dashboard,#orders,#production,#stock).active) > .topbar:has(#aeJumpModule){
+  position:relative;top:auto;grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:"heading actions" "search search" "tools tools";
+  gap:0 6px;margin-bottom:8px;padding-block:calc(6px + env(safe-area-inset-top)) 6px;
+  align-items:center;
+  & .art-global-search:has(input:placeholder-shown):not(:focus-within),& #pageContext{display:none}
+  & .page-heading{display:contents}
+  & .page-heading h1{grid-area:heading;font-size:clamp(18px,5.6vw,22px)!important;margin:0!important;padding:0}
+  & .top-actions{min-width:0;gap:4px;justify-content:flex-end;overflow:visible;flex-wrap:wrap}
+  & .top-actions :is(.smallbtn,#cloudStatus){min-width:44px!important;min-height:44px!important;max-width:100%;margin:0}
+  & #cloudStatus{flex:1 1 88px;justify-content:flex-end;padding-inline:4px}
+  & .top-actions button:focus-visible{outline:2px solid #6d4e39!important;outline-offset:1px}
+  & #cloudStatusText{max-width:none;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:12px}
+  & .ae-heading-actions{grid-area:tools;margin:4px 0 0;gap:6px;flex-wrap:nowrap}
+  & .ae-heading-actions :is(#aeModuleSearch,#aeJumpModule){
+   flex:1 1 0;min-width:0;min-height:44px;height:auto;align-self:stretch;
+   padding:7px 6px;line-height:1.2;font-size:13px;white-space:normal;
+   background:#fffbf6;border:1px solid #d6c7b5;color:#513727
+  }
+  & #aeModuleSearch{flex-grow:1.25}
+ }
+ .app :is(#dashboard,#orders,#production,#stock) :is(input,select,textarea):focus{scroll-margin-block:72px 110px}
+}

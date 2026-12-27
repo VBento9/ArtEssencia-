@@ -4,6 +4,42 @@
 function init(){
  const dash=document.getElementById('dashboard');
  if(!dash||document.getElementById('aeDashCompact'))return;
+ // A escolha do período só se aplica ao resumo. Mover os nós preserva os
+ // eventos, a seleção e a ordem de leitura, também com teclado.
+ const hero=dash.querySelector(':scope > .dashboard-hero'),period=hero?.querySelector('.dashboard-period');
+ const summary=dash.querySelector(':scope > #kpis')?.previousElementSibling;
+ const shortcuts=dash.querySelector(':scope > .dashboard-actions'),heading=shortcuts?.previousElementSibling;
+ if(period&&summary?.matches('.dashboard-section-head')&&dash.querySelector('#dashboardDaily')){
+  summary.after(period);
+  if(!hero.querySelector('input,button,select,a,textarea'))hero.hidden=true;
+  if(heading?.matches('.dashboard-section-head'))summary.before(heading,shortcuts);
+ }
+ // As entregas já estão ordenadas pelo módulo existente. Antecipar o cartão
+ // mantém os atrasos e as ações acima das contagens, sem pedir dados à Cloud.
+ const read=dash.querySelector(':scope > #dashboardReadV1');
+ const today=dash.querySelector(':scope > .dashboard-today-card');
+ const guide=dash.querySelector(':scope > .ae-ux-daily-guide');
+ const intro=guide?.previousElementSibling;
+ if(read&&today&&dash.querySelector('#dashboardDaily')){
+  read.after(today);
+  if(intro?.matches('.dashboard-section-head')){
+   intro.classList.add('ae-dash-intro');
+   const title=intro.querySelector('h3');
+   if(title)title.textContent='Hoje';
+   // O gestor de tarefas insere o seu atalho imediatamente depois deste nó.
+   intro.append(guide);
+   const tasks=dash.querySelector('#aeTaskDashboardShortcutV19165');
+   if(tasks)intro.append(tasks);
+  }
+ }
+ // Não existe um estado de configuração concluída. Conservar os passos numa
+ // secção recolhível e deixar os avisos de cópia de segurança sempre fora dela.
+ const setup=dash.querySelector('#setupNotice'),title=setup?.querySelector(':scope > strong');
+ const hint=title?.nextElementSibling,actions=setup?.querySelector(':scope > .btnrow');
+ if(title&&hint&&hint!==actions&&actions&&!hint.matches('.backupwarn')){
+  const details=document.createElement('details'),caption=document.createElement('summary');
+  caption.append(title);details.append(caption,hint,actions);setup.prepend(details);
+ }
  // IDs are carried as HTML data, never interpolated into JavaScript handlers.
  dash.addEventListener('click',event=>{
    const production=event.target.closest('[data-dashboard-production]');
@@ -16,9 +52,15 @@ function init(){
  });
  const bodyIds=['pendingOrders','receivablesBody','quotePipelineBody'];
  const blocks=bodyIds.map(id=>{
-   const body=document.getElementById(id),wrap=body?.closest('.tablewrap'),heading=wrap?.previousElementSibling;
-   if(!body||!wrap||!heading||!heading.classList.contains('section-title')||!dash.contains(wrap))return null;
-   return {heading,wrap};
+   const body=document.getElementById(id),wrap=body?.closest('.tablewrap');
+   // O resumo e o acesso a todas as contas ficam entre o título e a tabela.
+   let heading=wrap?.previousElementSibling;
+   const extras=[];
+   if(id==='receivablesBody'){
+    while(heading?.matches('button,small')){extras.push(heading);heading=heading.previousElementSibling}
+   }
+   if(!heading?.classList.contains('section-title')||!dash.contains(wrap))return null;
+   return {heading,wrap,extras};
  });
  if(blocks.some(x=>!x))return; // falha segura: não modificar DOM incompleto
  const nav=document.createElement('div');nav.id='aeDashCompact';nav.className='ae-dash-compact-nav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Listagens do Dashboard');
@@ -35,6 +77,7 @@ function init(){
  function select(index){
    blocks.forEach((b,i)=>{
     const active=i===index;b.heading.hidden=!active;b.wrap.hidden=!active;
+    b.extras.forEach(el=>{el.hidden=!active});
     buttons[i].setAttribute('aria-selected',String(active));buttons[i].tabIndex=active?0:-1;
    });
  }

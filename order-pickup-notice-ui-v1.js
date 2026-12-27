@@ -138,11 +138,16 @@
   const groups=root.ArtEssenciaOrderPickupNotice.agenda(orders,today);
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   const definitions=[['overdue','Levantamentos atrasados'],['today','Levantamentos de hoje'],['upcoming','Próximos levantamentos'],['awaiting','A aguardar resposta'],['unplanned','Por combinar']];
-  const heading=el('h3','Agenda de levantamentos');container.replaceChildren(heading,el('p','Agendamentos acordados com clientes; não ocupam capacidade de produção.','muted'));
-  for(const [key,label] of definitions){
+  const visible=definitions.filter(([key])=>groups[key].length);
+  container.classList.toggle('ae-pickup-empty',!visible.length);
+  if(!visible.length){
+   container.replaceChildren(el('p','Sem levantamentos pendentes.','muted'));
+   return;
+  }
+  container.replaceChildren(el('h3','Agenda de levantamentos'),el('p','Os levantamentos não ocupam capacidade de produção.','muted'));
+  for(const [key,label] of visible){
    const rows=groups[key],details=el('details');details.open=key==='overdue'||key==='today'||(!options.compact&&key==='upcoming');
    details.append(el('summary',label+' · '+rows.length));
-   if(!rows.length)details.append(el('p','Sem encomendas.','muted'));
    for(const row of rows){
     const button=el('button',[row.id,row.client,row.date&&row.date.split('-').reverse().join('/') ,row.time,row.place].filter(Boolean).join(' · '),'btn');
     button.type='button';button.style.display='block';button.style.margin='6px 0';button.style.whiteSpace='normal';

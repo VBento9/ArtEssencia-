@@ -4089,22 +4089,26 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     </div>
     <div class="card prod-head">
       <div class="prod-head-main">
-        <div>
-          <div class="section-title" style="margin:0">Produção por encomenda</div>
-          <small>Planeia cada encomenda a partir da ficha técnica individual de cada produto.</small>
-          <button class="btn primary" type="button" onclick="openReadyStock()">Produção para stock</button>
-        </div>
         <div class="prod-head-actions">
+          <div id="aeProductionDates" hidden role="group" aria-label="Entregas com produção pendente neste dispositivo"></div>
           <div class="field">
-            <label for="prodDate">Data de entrega (planeamento)</label>
-            <input id="prodDate" type="date" onchange="renderProduction()">
+            <label for="prodDate">Ver por data de entrega</label>
+            <input id="prodDate" type="date" aria-describedby="aeProductionDateHelp" onchange="renderProduction()">
+            <small id="aeProductionDateHelp">A data real de produção é confirmada ao concluir.</small>
           </div>
           <button class="btn" onclick="productionShiftDateV12653(-1)" title="Dia anterior">‹ Dia</button>
           <button class="btn" onclick="productionTodayV12653()">Hoje</button>
           <button class="btn" onclick="productionShiftDateV12653(1)" title="Dia seguinte">Dia ›</button>
-          <button class="btn" onclick="previewProductionPDFV12653()">Ver ordem PDF</button>
-          <button class="btn" onclick="downloadProductionPDFV12653()">Guardar PDF</button>
-          <button class="btn primary" onclick="renderProduction()">Atualizar</button>
+          <button class="btn" type="button" onclick="openReadyStock()">Produção para stock</button>
+          <details class="ae-production-pdf">
+            <summary>Ordem PDF</summary>
+            <div>
+              <button class="btn" onclick="previewProductionPDFV12653()">Ver ordem PDF</button>
+              <button class="btn" onclick="downloadProductionPDFV12653()">Guardar PDF</button>
+            </div>
+          </details>
+          <button class="btn" onclick="renderProduction()">Atualizar</button>
+          <button id="aeReviewProduction" class="btn primary" type="button" aria-controls="productionOrders" hidden>Ver encomendas por produzir</button>
           <button class="btn production-complete-action" onclick="consumeProduction()">Concluir produção do dia</button>
         </div>
       </div>
@@ -4113,13 +4117,14 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div id="productionFlowV147" class="card production-flow-v147"></div>
     <div id="productionSummary" class="prod-summary"></div>
     <div id="productionDayAlertsV12653" class="prod-day-alerts-v12653"></div>
-    <div class="card prod-day-agenda-v12653">
+    <details class="card prod-day-agenda-v12653">
+      <summary>Agenda do dia e pagamentos</summary>
       <div class="prod-day-agenda-head-v12653">
-        <div><div class="section-title">Agenda operacional do dia</div><small>Todos os pedidos da data, incluindo confirmação, pagamento, personalizações e entrega.</small></div>
+        <div><small>Todos os pedidos da data, incluindo confirmação, pagamento, personalizações e entrega.</small></div>
         <div id="productionDayMetaV12653" class="prod-day-agenda-meta-v12653"></div>
       </div>
       <div id="productionDayAgendaV12653" class="prod-day-list-v12653"></div>
-    </div>
+    </details>
 
     <div class="production-stack-v1729" style="margin-top:14px">
       <section class="card production-section-v1729">
@@ -4278,7 +4283,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <button class="btn" type="button" onclick="openReadyStock(true)" style="font-size:14px;min-height:44px">Produtos acabados</button>
       </div>
       <div class="stock-tools">
-        <input id="stockSearch" aria-label="Pesquisar material ou embalagem" placeholder="Pesquisar material ou embalagem…" oninput="renderStock()">
+        <input id="stockSearch" aria-label="Pesquisar material ou embalagem" placeholder="Material ou embalagem…" oninput="renderStock()">
         <select id="stockStateFilter" aria-label="Estado do stock" onchange="renderStock()">
           <option value="all">Todos</option>
           <option value="replenish">A repor (sem stock + stock baixo)</option>
@@ -11033,7 +11038,9 @@ function renderProduction(){
  setTimeout(renderProductionFlowV147,0);
  const d=prodDate.value||todayISO(),done=orderAlreadyProducedIds();
  renderOrderAgendaContext(d);
- const ords=db.orders.filter(o=>o.delivery===d&&['Confirmada','Em produção','Confirmado','Produção'].includes(o.status)&&!done.has(o.id)&&!productionReadyOnlyV1(o));
+ const pending=o=>['Confirmada','Em produção','Confirmado','Produção'].includes(o.status)&&!done.has(o.id)&&!productionReadyOnlyV1(o);
+ const ords=db.orders.filter(o=>o.delivery===d&&pending(o));
+ globalThis.renderProductionDatesUI?.(db.orders,pending,d,todayISO());
  const grouped=new Map();
  ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name||'Produto',cur=grouped.get(key)||{p,name:p?.name||line.name||line.code||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);grouped.set(key,cur)}));
  const products=[...grouped.values()],total=products.reduce((s,x)=>s+x.qty,0),manufactured=products.filter(x=>x.p&&productManufacturedV130(x.p));
@@ -16113,7 +16120,7 @@ function renderProductionFlowV147(){
   {n:4,t:'Produção concluída',v:produced.length+' produzida(s)',done:produced.length>0,blocked:missing.length>0},
   {n:5,t:'Pronta / entrega',v:delivered.length+' entregue(s)',done:delivered.length>0,current:produced.length>delivered.length}
  ];
- el.innerHTML=`<div class="production-flow-head-v147"><div><strong>Fluxo da encomenda → produção</strong><br><small>Revê os materiais na confirmação. O desconto só ocorre ao concluir a produção.</small></div>${missing.length?`<span class="badge bad">Falta ficha: ${escapeHtml(missing.join(' · '))}</span>`:'<span class="badge ok">Fichas técnicas verificadas</span>'}</div><div class="production-flow-steps-v147">${steps.map(x=>`<div class="production-flow-step-v147 ${x.blocked?'blocked':x.current?'current':x.done?'done':''}"><span>${x.done?'✓':x.n}</span><div><b>${x.t}</b><small>${escapeHtml(x.v)}</small></div></div>`).join('')}</div>`;
+ el.innerHTML=`<div class="production-flow-head-v147"><div><small>Revê os materiais na confirmação. O desconto só ocorre ao concluir a produção.</small></div>${missing.length?`<span class="badge bad">Falta ficha: ${escapeHtml(missing.join(' · '))}</span>`:'<span class="badge ok">Fichas técnicas verificadas</span>'}</div><details class="ae-production-steps"${el.querySelector('details[open]')?' open':''}><summary>Etapas da encomenda</summary><div class="production-flow-steps-v147">${steps.map(x=>`<div class="production-flow-step-v147 ${x.blocked?'blocked':x.current?'current':x.done?'done':''}"><span>${x.done?'✓':x.n}</span><div><b>${x.t}</b><small>${escapeHtml(x.v)}</small></div></div>`).join('')}</div></details>`;
 }
 function productionLisbonTodayV1(now=new Date()){
  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
