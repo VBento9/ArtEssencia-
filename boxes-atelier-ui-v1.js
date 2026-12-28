@@ -533,7 +533,7 @@ function install(){
    toast(message||'Não foi possível confirmar a retirada pública. A Box foi preservada.');
   };
   try{
-   const current=guardBoxMutationV1(box);
+   const current=guardBoxMutationV1(box,true);
    const {c,u}=await publicClient();
    const unchanged=()=>current(c,u);
    if(!unchanged())return toast('A sessão ou os dados mudaram. Confirma a Box antes de apagar.');
@@ -547,10 +547,17 @@ function install(){
   const previous=db.themedBoxes;
   db.themedBoxes=previous.filter(x=>x!==box);
   let saved=false;
-  try{saved=save()===true}catch{saved=false}
-  if(!saved)db.themedBoxes=previous;
+  try{saved=save('boxesOnly',{previousBoxes:previous})===true}catch{saved=false}
+  if(!saved){
+   // save() pode falhar ao marcar a sincronização depois de gravar os dados.
+   let committed=false;
+   try{committed=JSON.stringify(JSON.parse(localStorage.getItem(KEY))?.themedBoxes)===JSON.stringify(db.themedBoxes)}catch{}
+   if(!committed)db.themedBoxes=previous;
+   renderPublicationButtonsV1();
+   return toast(committed?'Box retirada e apagada neste dispositivo. Falta confirmar a sincronização.':'A versão pública foi retirada, mas a gravação local falhou. Confirma a Box neste dispositivo.');
+  }
   renderPublicationButtonsV1();
-  toast(saved?'Box apagada':'A versão pública foi retirada, mas a gravação local falhou. Confirma a Box neste dispositivo.');
+  toast('Box apagada');
  };
  showTab('pdf');
 }
@@ -620,20 +627,41 @@ async function publicClient(){
  return {c,u};
 }
 // A cópia partilhada pode já ter mudado noutro separador antes do clique.
-function guardBoxMutationV1(box){
+// Antes da eliminação, verificar os campos comerciais já gravados,
+// aceitando os valores por omissão que o ecrã acrescentou ao abrir a ficha.
+function boxSharedStateMatchesV1(saved,local){
+ if(saved===local)return true;
+ if(!saved||!local||typeof saved!=='object'||typeof local!=='object')return false;
+ if(Array.isArray(saved)!==Array.isArray(local))return false;
+ if(Array.isArray(saved)&&saved.length!==local.length)return false;
+ return Object.keys(saved).every(k=>boxSharedStateMatchesV1(saved[k],local[k]));
+}
+function guardBoxMutationV1(box,removing=false){
  const key=String(box?.id??''),owner=cloudUser?.id,client=cloudClient;
  const stored=localStorage.getItem(KEY),snapshot=JSON.stringify(db.themedBoxes);
  const single=()=>{
   const matches=(db.themedBoxes||[]).filter(x=>String(x.id)===key);
   return matches.length===1&&matches[0]===box;
  };
- let saved;
- try{saved=JSON.parse(stored)?.themedBoxes}catch{}
+ let shared;
+ try{shared=JSON.parse(stored)}catch{}
+ const saved=shared?.themedBoxes;
  if(!key.trim()||!single()||!Array.isArray(saved)||JSON.stringify(saved)!==snapshot)
   throw new Error('A cópia guardada das Boxes não coincide com esta lista. Confirma os dados antes de continuar.');
+ // A apresentação de uma venda antiga pode reconstituir movimentos em memória.
+ // A gravação das Boxes não deve enviar esses movimentos para a Caixa.
+ const matchesSales=()=>{
+  if(!removing)return true;
+  if(!boxSharedStateMatchesV1(shared.orders,db.orders))return false;
+  if(!Array.isArray(shared.cash)||!Array.isArray(db.cash))return shared.cash===db.cash;
+  return shared.cash.every((entry,i)=>boxSharedStateMatchesV1(entry,db.cash[i]))&&
+   db.cash.slice(shared.cash.length).every(entry=>entry?.source==='order_payment'&&
+    entry.orderId&&entry.paymentId==='LEGACY-'+entry.orderId);
+ };
  return (c,u)=>!!owner&&owner===u?.id&&owner===cloudUser?.id&&(!client||client===c)&&
   cloudClient===c&&!localAccountMismatchV1(u)&&localStorage.getItem(KEY)===stored&&
-  single()&&JSON.stringify(db.themedBoxes)===snapshot;
+  single()&&JSON.stringify(db.themedBoxes)===snapshot&&
+  matchesSales();
 }
 async function reloadPublicBoxesV1(){
  if(publicLoading)return;
@@ -703,7 +731,7 @@ async function aePublishBoxV1(id,channel){
   if(!current(c,u))throw new Error('A sessão ou os dados mudaram. Confirma a Box antes de continuar.');
  };
  check();
- const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('active,visible_catalog,image_url').eq('id',id).maybeSingle();
+ const {data:prev,error:lookupError}=await c.from('artessencia_boxes_public_v1').select('active,visible_catalog,updated_at').eq('id',id).maybeSingle();
  if(lookupError)throw lookupError;
  check();
  const refresh=channel==='refresh';
@@ -719,23 +747,37 @@ async function aePublishBoxV1(id,channel){
  }else{
   if(!confirm('Retirar "'+box.name+'" do Catálogo Digital?'))return;
  }
- let img=prev?.image_url||'';
  check();
- if(next)img=await uploadBoxImageV1(c,u,box,check);
- check();
- const base={
-  id:String(box.id),title:String(box.name).slice(0,120),
-  description:String(box.description||''),image_url:img,
-  price:Number(box.price)||0,price_mode:'fixed',capacity:Number(box.capacity)||1,
-  items:Array.isArray(box.items)?box.items.map(x=>{
-    const p=match(x.code);return {code:String(x.code),name:String(p?.name||x.code),qty:Number(x.qty)||1};
-  }):[],
-  active:box.active!==false,
-  visible_catalog:next,
-  updated_at:new Date().toISOString()
- };
- const {error}=await c.from('artessencia_boxes_public_v1').upsert(base,{onConflict:'id'});
- if(error)throw error;
+ if(!next){
+  // Uma retirada não deve publicar edições locais nem recriar uma ficha eliminada.
+  const patch={visible_catalog:false,updated_at:new Date().toISOString()};
+  let request=c.from('artessencia_boxes_public_v1').update(patch,{count:'exact'})
+   .eq('id',String(box.id)).eq('active',true).eq('visible_catalog',true);
+  if(prev.updated_at)request=request.eq('updated_at',prev.updated_at);
+  const {error,count,data}=await request.select('id,visible_catalog');
+  if(error||count!==1||!Array.isArray(data)||data.length!==1||
+     String(data[0]?.id)!==String(box.id)||data[0]?.visible_catalog!==false){
+   publicVerified=false;
+   renderPublicationButtonsV1();
+   throw new Error('Retirada não confirmada. Volta a abrir a secção e verifica a Box.');
+  }
+ }else{
+  const img=await uploadBoxImageV1(c,u,box,check);
+  check();
+  const base={
+   id:String(box.id),title:String(box.name).slice(0,120),
+   description:String(box.description||''),image_url:img,
+   price:Number(box.price)||0,price_mode:'fixed',capacity:Number(box.capacity)||1,
+   items:Array.isArray(box.items)?box.items.map(x=>{
+     const p=match(x.code);return {code:String(x.code),name:String(p?.name||x.code),qty:Number(x.qty)||1};
+   }):[],
+   active:box.active!==false,
+   visible_catalog:next,
+   updated_at:new Date().toISOString()
+  };
+  const {error}=await c.from('artessencia_boxes_public_v1').upsert(base,{onConflict:'id'});
+  if(error)throw error;
+ }
  if(!current(c,u)){
   publicVerified=false;
   renderPublicationButtonsV1();

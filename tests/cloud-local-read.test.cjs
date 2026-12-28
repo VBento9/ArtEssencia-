@@ -595,6 +595,101 @@ function historicalSaleFixture(){
  };
  return f;
 }
+test('Antes da normalização, o histórico tolera os formatos antigos sem alterar a cópia',()=>{
+ const f=historicalSaleFixture();
+ const old={orders:{},cash:{},stock:[{name:'Amostra de ensaio',qty:5}]};
+ assert.equal(f.historyCopyV1(old),'');
+ assert.equal(f.historyCopyV1({...old,orders:[f.record]}),f.historyCopyV1({orders:[f.record],cash:[]}));
+ assert.equal(old.stock[0].qty,5);
+});
+
+function changePaymentElsewhereV1(f){
+ const other=JSON.parse(f.localStorage.getItem('data'));
+ other.orders[0].paid=32;
+ other.orders[0].paymentHistory=[{id:'p1',amount:17},{id:'p2',amount:15}];
+ other.cash[0].value=32;
+ other.stock.push({name:'Stock fictício',qty:33});
+ const saved=JSON.stringify(other);
+ f.localStorage.setItem('data',saved);
+ f.relMarkOrderPending(other.orders[0]);
+ return saved;
+}
+function addSaveFixtureV1(f){
+ for(const [a,b] of [['function productTabSnapshotV1(','function sharedProductV1('],['function save(scope=', 'function saveFromCloud(']]){
+  const i=html.indexOf(a),j=html.indexOf(b,i);
+  assert.ok(i>=0&&j>i,a);
+  vm.runInContext(html.slice(i,j),f);
+ }
+ f.renderAfterSaveV1800=()=>{};
+ f.showLocalSaveRecoveryV1926=e=>f.log.push(e.message);
+}
+for(const method of ['save','syncPendingOrdersOnly','relationalSyncCore','deleteTestOrder']){
+ test(method+' não substitui uma venda nem os recebimentos já guardados noutro separador',async()=>{
+  const f=historicalSaleFixture();
+  if(method==='save')addSaveFixtureV1(f);
+  f.visible=true;f.updated=[{id:'r1'}];
+  f.cloudClient.rpc=async()=>{f.sends.push('rpc');return {data:true}};
+  const saved=changePaymentElsewhereV1(f);
+  const result=await f[method](method==='deleteTestOrder'?f.record.id:undefined);
+  assert.notEqual(result,true);
+  assert.equal(f.localStorage.getItem('data'),saved);
+  assert.equal(f.relOrderPendingSet().size,1);
+  assert.deepEqual(f.sends,[]);
+ });
+}
+test('A mesma janela pode guardar dois recebimentos seguidos e confirmar o último',async()=>{
+ const f=historicalSaleFixture();addSaveFixtureV1(f);
+ f.visible=true;f.updated=[{id:'r1'}];
+ for(const value of [20,32]){
+  f.db.orders[0].paid=value;
+  f.db.cash[0].value=value;
+  assert.equal(f.save(),true,JSON.stringify(f.log));
+  assert.equal(JSON.parse(f.localStorage.getItem('data')).cash[0].value,value);
+  assert.equal(f.relOrderPendingSet().size,1);
+ }
+ assert.equal(await f.syncPendingOrdersOnly(),true,JSON.stringify(f.log));
+ assert.equal(f.relOrderPendingSet().size,0);
+ assert.equal(f.sends.at(-1).update,32);
+});
+for(const method of ['syncPendingOrdersOnly','relationalSyncCore']){
+ test(method+' mantém a fila se o pagamento mudar durante a verificação do número',async()=>{
+  const f=historicalSaleFixture();
+  f.relMarkOrderPending(f.db.orders[0]);f.updated=[{id:'r1'}];
+  let saved;
+  f.bindOrderRidFromCloud=async()=>{saved=changePaymentElsewhereV1(f);return {id:'r1'}};
+  assert.equal(await f[method](),false);
+  assert.equal(f.localStorage.getItem('data'),saved);
+  assert.deepEqual(f.sends,[]);
+  assert.equal(f.relOrderPendingSet().size,1);
+ });
+}
+test('Uma resposta atrasada não elimina a edição já guardada na fila partilhada',async()=>{
+ const f=historicalSaleFixture();
+ f.relMarkOrderPending(f.db.orders[0]);f.visible=true;
+ const from=f.cloudClient.from;
+ let saved;
+ f.cloudClient.from=table=>{
+  const q=from(table);
+  q.then=resolve=>{saved=changePaymentElsewhereV1(f);resolve({data:[{id:'r1'}]})};
+  return q;
+ };
+ assert.equal(await f.syncPendingOrdersOnly(),false);
+ assert.equal(f.sends.length,1);
+ assert.equal(f.localStorage.getItem('data'),saved);
+ assert.equal(f.relOrderPendingSet().size,1);
+});
+test('Eliminar uma encomenda de teste não pode repor stock antigo de outra janela',async()=>{
+ const f=historicalSaleFixture();
+ const other=JSON.parse(f.localStorage.getItem('data'));
+ other.stock.push({name:'Embalagem fictícia',qty:11});
+ const saved=JSON.stringify(other);
+ f.localStorage.setItem('data',saved);
+ f.cloudClient.rpc=async()=>{f.sends.push('rpc');return {data:true}};
+ await f.deleteTestOrder(f.record.id);
+ assert.deepEqual(f.sends,[]);
+ assert.equal(f.localStorage.getItem('data'),saved);
+});
+
 test('Uma venda ausente não é recriada ao guardar duas alterações de stock',async()=>{
  const f=historicalSaleFixture();
  assert.equal(await f.cloudStartup(),false);
@@ -669,4 +764,83 @@ test('A confirmação positiva permite limpar o teste uma única vez',async()=>{
  assert.deepEqual(f.sends,[{remove:'artessencia_v10_order_items',filter:{user_id:'test',order_id:'r1'}},'schedule']);
  assert.equal(f.db.orders.length,0);
  assert.equal(f.db.cash.length,0);
+});
+
+for(const [reason,change] of [
+ ['número repetido noutra referência',row=>{row.id='r2'}],
+ ['referência com outro número',row=>{row.data.id='WEB-OUTRA'}],
+ ['troca de origem',row=>{row.data.source='manual'}],
+ ['ficha em falta',row=>{row.data=null}]
+]){
+ test('A leitura relacional rejeita uma colisão antes de substituir a venda · '+reason,async()=>{
+  const f=historicalSaleFixture(),row={id:'r1',data:{...f.record,paid:0}};
+  change(row);
+  f.relFetchAll=async table=>table==='orders'?[row]:[];
+  const saved=f.localStorage.getItem('data');
+  assert.equal(await f.relationalHydrateCore(),false);
+  assert.equal(f.localStorage.getItem('data'),saved);
+  assert.equal(f.db.orders[0].paid,17);
+  assert.equal(f.db.cash[0].value,17);
+  assert.equal(f.relOrderPendingSet().size,0);
+ });
+}
+for(const stage of ['relacional','histórico']){
+ for(const [reason,change] of [
+  ['pagamento ausente',sale=>delete sale.paid],
+  ['pagamento vazio',sale=>{sale.paid=' '}],
+  ['pagamento inválido',sale=>{sale.paid='não confirmado'}],
+  ['pagamento nulo',sale=>{sale.paid=null}],
+  ['pagamento booleano',sale=>{sale.paid=true}],
+  ['lista de artigos ausente',sale=>delete sale.items],
+  ['lista de artigos inválida',sale=>{sale.items={}}],
+  ['artigo ilegível',sale=>{sale.items=[null]}],
+  ['movimentos omitidos',sale=>delete sale.paymentHistory]
+ ]){
+  test(stage+' mantém a venda paga e a caixa perante '+reason,async()=>{
+   const f=historicalSaleFixture(),sale=f.db.orders[0];
+   sale.items=[{code:'DEMO',qty:1,price:20}];
+   sale.paymentHistory=[{id:'p1',amount:17}];
+   const saved=JSON.stringify(f.db);
+   f.localStorage.setItem('data',saved);
+   const row={id:'r1',data:structuredClone(sale)};
+   change(row.data);
+   f.relFetchAll=async table=>table==='orders'&&stage==='relacional'?[row]:[];
+   f.cloudClient.rpc=()=>({abortSignal:async()=>({data:[row],count:1,error:null})});
+   assert.equal(await f.cloudStartup(),false);
+   for(const state of [f.db,JSON.parse(f.localStorage.getItem('data'))]){
+    assert.equal(state.orders[0].paid,17);
+    assert.equal(state.orders[0].items[0].code,'DEMO');
+    assert.equal(state.orders[0].paymentHistory[0].amount,17);
+    assert.equal(state.cash[0].value,17);
+   }
+   assert.notEqual(f.cloudPresentationV1(f.m).label,'Sincronizado');
+   assert.equal(f.sends.length,0);
+  });
+ }
+ test(stage+' aceita uma correção explícita para zero e retoma a leitura',async()=>{
+  const f=historicalSaleFixture(),row={id:'r1',data:{...f.record,paid:0}};
+  f.relFetchAll=async table=>table==='orders'&&stage==='relacional'?[row]:[];
+  f.cloudClient.rpc=()=>({abortSignal:async()=>({data:[row],count:1,error:null})});
+  assert.equal(await f.cloudStartup(),true,JSON.stringify(f.log));
+  assert.equal(f.db.orders[0].paid,0);
+  assert.equal(f.relOrderPendingSet().size,0);
+ });
+}
+
+test('O histórico vazio adicionado pelo ecrã da Caixa não adia a próxima leitura',async()=>{
+ const f=historicalSaleFixture();
+ f.db.orders[0].paymentHistory=[];
+ f.cloudClient.rpc=()=>({abortSignal:async()=>({data:[{id:'r1',data:f.record}],count:1,error:null})});
+ for(let i=0;i<2;i++){
+  assert.equal(await f.pullOnlineOrders(),true,JSON.stringify(f.log));
+  assert.equal(f.db.orders[0].paid,17);
+  assert.equal(f.db.orders[0].paymentHistory.length,0);
+  f.relDetectChangedOrders();
+  assert.equal(f.relOrderPendingSet().size,0);
+ }
+ const shared=JSON.parse(f.localStorage.getItem('data'));
+ shared.orders[0].paymentHistory=[{id:'p1',amount:17}];
+ f.localStorage.setItem('data',JSON.stringify(shared));
+ assert.equal(await f.pullOnlineOrders(),false);
+ assert.equal(JSON.parse(f.localStorage.getItem('data')).orders[0].paymentHistory[0].amount,17);
 });

@@ -27,6 +27,9 @@ module.exports=async(req,res)=>{
   const owner=await fetch(CLOUD+'/rest/v1/rpc/artessencia_is_owner_v1',{method:'POST',headers:{apikey:PUB,Authorization:auth,'Content-Type':'application/json'},body:'{}',signal:AbortSignal.timeout(8000),redirect:'error'});
   if(!owner.ok||(await owner.json())!==true)return res.status(403).json({ok:false,error:'owner_required'});
   const privateOrigin=JSON.parse(process.env.ARTESSENCIA_DELIVERY_ORIGIN||'null');
+  // Reservar tempo para responder dentro dos 60 s da função, mesmo após os
+  // 8 s de validação da conta. A pesquisa e as tentativas partilham este prazo.
+  const mapsOptions={apiKey:process.env.ORS_API_KEY,signal:AbortSignal.timeout(45000)};
   // Owner may simulate unsaved numeric costs, never inject the private origin, revision or a route.
   const fields=['fixedFeeCents','consumptionWhPerKm','electricityCentsPerKwh','chargingPermille','wearCentsPerKm','hourlyCents','serviceSeconds','roundingStepCents','maxRoundTripMetres','maxFeeCents','routeShareCount'];
   const input=Object.fromEntries(fields.map(k=>[k,body.pricing?.[k]]));
@@ -37,15 +40,21 @@ module.exports=async(req,res)=>{
   const municipality=typeof body.municipality==='string'?body.municipality.trim():'';
   if(district.length>100||municipality.length>100)return res.status(400).json({ok:false,error:'invalid_request'});
   const locality=body.locality.trim(),base={ok:true,notForCheckout:true,currency:'EUR',locality,routeShareCount:c.routeShareCount};
-  if(body.action==='search'){const maps=createMapsClient({apiKey:process.env.ORS_API_KEY});const candidates=(await maps.localityCandidates(locality,{district,municipality})).map(({coordinates,...c})=>c);return res.status(200).json({...base,candidates});}
-  if(locality.toLocaleLowerCase('pt-PT')==='castelejo'&&!candidateId&&!district&&!municipality){
+  if(body.action==='search'){const maps=createMapsClient(mapsOptions);const candidates=(await maps.localityCandidates(locality,{district,municipality})).map(({coordinates,...c})=>c);return res.status(200).json({...base,candidates});}
+  const fixedQuote=()=>{
    if(c.fixedFeeCents>c.maxFeeCents)return res.status(422).json({ok:false,error:'estimate_limit_exceeded'});
    return res.status(200).json({...base,fee_cents:c.fixedFeeCents,referencePrecision:'fixed_locality',referenceLabel:'Tarifa fixa do Castelejo'});
-  }
+  };
+  if(locality.toLocaleLowerCase('pt-PT')===c.fixedLocality&&!candidateId&&!district&&!municipality)return fixedQuote();
   const cacheKey=createHash('sha256').update(JSON.stringify([privateOrigin,locality.toLocaleLowerCase('pt-PT'),district.toLocaleLowerCase('pt-PT'),municipality.toLocaleLowerCase('pt-PT'),candidateId])).digest('hex');
   let entry=routes.get(cacheKey);
   if(!entry||Date.now()-entry.created>12*3600000){
-   const maps=createMapsClient({apiKey:process.env.ORS_API_KEY}),reference=await maps.referenceLocality(locality,{district,municipality,candidateId}),route=await maps.roundTrip(privateOrigin,reference.coordinates,{planningReference:true});
+   const maps=createMapsClient(mapsOptions);
+   const reference=await maps.referenceLocality(locality,{district,municipality,candidateId});
+   // O código do concelho vem dos limites administrativos verificados no servidor.
+   // Só Castelejo no Fundão (0504) beneficia da tarifa fixa após a escolha.
+   if(reference.locality.toLocaleLowerCase('pt-PT')===c.fixedLocality&&reference.municipalityCode==='0504')return fixedQuote();
+   const route=await maps.roundTrip(privateOrigin,reference.coordinates,{planningReference:true});
    entry={created:Date.now(),reference,route};if(routes.size>=100)routes.clear();routes.set(cacheKey,entry);
   }
   let price;try{price=travelFee({...c,enabled:true},entry.route)}catch{return res.status(422).json({ok:false,error:'estimate_limit_exceeded'})}

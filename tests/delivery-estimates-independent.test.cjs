@@ -61,3 +61,90 @@ test('a pré-visualização bloqueia estimativas antes de qualquer pedido extern
   vars.forEach((key,i)=>{if(saved[i]===undefined)delete process.env[key];else process.env[key]=saved[i]});
  }
 });
+
+test('Castelejo confirmado no Fundão mantém a tarifa fixa sem pedir rota. Os homónimos e a cidade do Fundão mantêm o cálculo por distância',async t=>{
+ const env={VERCEL_ENV:'production',ARTESSENCIA_DELIVERY_ESTIMATES_ENABLED:'true',ARTESSENCIA_DELIVERY_ORIGIN:JSON.stringify(config.origin),ORS_API_KEY:'synthetic'};
+ for(const [key,value] of Object.entries(env)){
+  const before=process.env[key];
+  t.after(()=>{if(before===undefined)delete process.env[key];else process.env[key]=before});
+  process.env[key]=value;
+ }
+ const features=[
+  ['local','Castelejo',[-7.60,40.13]],
+  ['homonimo','Castelejo',[-7.35,40.35]],
+  ['cidade','Fundão',[-7.50,40.13]]
+ ].map(([gid,name,coordinates])=>({properties:{gid,name,layer:'locality',country_a:'PRT'},geometry:{coordinates}}));
+ let routeCount=0;
+ t.mock.method(global,'fetch',async url=>{
+  const path=new URL(url).pathname;
+  if(path==='/rest/v1/rpc/artessencia_is_owner_v1')return {ok:true,json:async()=>true};
+  if(path==='/pelias/v1/search')return {ok:true,json:async()=>({features})};
+  assert.equal(path,'/openrouteservice/v2/directions/driving-car/json');
+  routeCount++;
+  return {ok:true,json:async()=>({routes:[{segments:[{distance:5000,duration:600},{distance:5000,duration:600}]}]})};
+ });
+ async function estimate(fields){
+  const res=response();
+  await handler({method:'POST',headers:{authorization:'Bearer synthetic-token-only-for-test','content-type':'application/json'},body:{locality:'Castelejo',pricing,...fields}},res);
+  return res;
+ }
+ const scope={municipality:'Fundão',district:'Castelo Branco'};
+ const search=await estimate({action:'search',...scope});
+ assert.deepEqual(search.data.candidates.map(c=>c.id),['local']);
+ for(const fields of [scope,{candidateId:'local'},{...scope,candidateId:'local'}]){
+  const res=await estimate(fields);
+  assert.equal(res.code,200);
+  assert.equal(res.data.fee_cents,pricing.fixedFeeCents);
+  assert.equal(res.data.referencePrecision,'fixed_locality');
+  assert.equal(res.data.notForCheckout,true);
+ }
+ const limit=await estimate({...scope,candidateId:'local',pricing:{...pricing,maxFeeCents:50}});
+ assert.equal(limit.data.error,'estimate_limit_exceeded');
+ assert.equal((await estimate({...scope,candidateId:'homonimo'})).data.error,'reference_unresolved');
+ assert.equal(routeCount,0);
+ for(const fields of [{candidateId:'homonimo'},{locality:'Fundão',candidateId:'cidade'}]){
+  const res=await estimate(fields);
+  assert.equal(res.data.referencePrecision,'locality');
+  assert.equal(res.data.fee_cents,550);
+ }
+ assert.equal(routeCount,2);
+});
+
+test('Adicionar à simulação pesquisa com o distrito e o concelho, mesmo numa linha já existente',()=>{
+ const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+ const code=html.slice(html.indexOf('function appendDeliveryEstimateRowV1911('),html.indexOf('function bindDeliveryEstimatePricingV1911('));
+ const element=tag=>({tag,children:[],dataset:{},style:{},setAttribute(){},append(...nodes){this.children.push(...nodes)},
+  querySelector(selector){return this.children.find(x=>x.tag===selector||'.'+x.className===selector)}});
+ const box=element('div'),input={value:' Belmonte '};
+ const nodes={deliveryEstimateRowsV1911:box,deliveryEstimateLocalityV1911:input,deliveryEstimateDistrictV1914:{value:' Castelo Branco '},deliveryEstimateMunicipalityV1914:{value:'Belmonte'}};
+ const calls=[];
+ const ctx={document:{createElement:element,getElementById:id=>nodes[id]},calculateDeliveryEstimateV1911(...args){calls.push(args)}};
+ require('node:vm').runInNewContext(code,ctx);
+ ctx.addDeliveryEstimateV1911();
+ assert.equal(calls.length,1);
+ const [row]=box.children;
+ assert.equal(row._planningSearch,true);
+ assert.deepEqual({...row._planningSearchScope},{district:'Castelo Branco',municipality:'Belmonte'});
+ assert.deepEqual(calls[0],['Belmonte',row.querySelector('.delivery-estimate-result'),row.querySelector('button')]);
+ assert.equal(input.value,'');
+ input.value='belmonte';
+ nodes.deliveryEstimateMunicipalityV1914.value='';
+ ctx.addDeliveryEstimateV1911();
+ assert.equal(box.children.length,1);
+ assert.equal(calls.length,2);
+ assert.equal(row._planningSearchScope.municipality,'');
+});
+
+test('o prazo partilhado interrompe a rota e impede pedidos adicionais',async()=>{
+ const deadline=new AbortController();
+ let calls=0;
+ const maps=createMapsClient({apiKey:'synthetic',signal:deadline.signal,fetchImpl:async(url,{signal})=>{
+  calls++;
+  deadline.abort();
+  assert.ok(signal.aborted);
+  throw signal.reason;
+ }});
+ await assert.rejects(maps.roundTrip([-7.5,40.1],[-7.4,40.2],{planningReference:true}),/maps_timeout/);
+ await assert.rejects(maps.localityCandidates('Fundão'),/maps_timeout/);
+ assert.equal(calls,1);
+});

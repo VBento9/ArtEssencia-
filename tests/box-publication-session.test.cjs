@@ -83,3 +83,42 @@ test('Uma troca de sessão durante a gravação não anuncia sucesso',async()=>{
  await assert.rejects(publish(),/enviada/);
  assert.equal(messages.length,0);
 });
+
+function withdrawal(reply){
+ const f=fixture(),filters={};
+ const previous={id:'b1',active:true,visible_catalog:true,updated_at:'2026-01-01T04:05:06Z'};
+ f.w.cloudClient.from=()=>({
+  select(){return {data:[],eq:()=>({maybeSingle:async()=>({data:previous})})}},
+  update(data,opts){
+   assert.equal(opts.count,'exact');
+   assert.deepEqual(Object.keys(data).sort(),['updated_at','visible_catalog']);
+   assert.equal(data.visible_catalog,false);
+   f.writes.push(data);
+   return {eq(k,v){filters[k]=v;return this},select(k){assert.equal(k,'id,visible_catalog');return reply}};
+  },
+  upsert(){assert.fail('Uma retirada não pode publicar a ficha nem criar outra linha')}
+ });
+ return {...f,filters,previous};
+}
+test('A retirada altera apenas a visibilidade e a data da versão consultada',async()=>{
+ const f=withdrawal({count:1,data:[{id:'b1',visible_catalog:false}]});
+ await f.publish();
+ assert.deepEqual(f.filters,f.previous);
+ assert.equal(f.writes.length,1);
+ assert.deepEqual(f.messages,['Box retirada do Catálogo Digital']);
+});
+for(const [reason,reply] of [
+ ['a ficha entretanto mudou ou desapareceu',{count:0,data:[]}],
+ ['não houve contagem',{count:null,data:[{id:'b1',visible_catalog:false}]}],
+ ['o canal continua ativo',{count:1,data:[{id:'b1',visible_catalog:true}]}],
+ ['a referência é outra',{count:1,data:[{id:'b2',visible_catalog:false}]}],
+ ['houve erro ao gravar',{error:{message:'recusado'}}]
+]){
+ test('A retirada não é anunciada se '+reason,async()=>{
+  const f=withdrawal(reply);
+  await assert.rejects(f.publish(),/Retirada não confirmada/);
+  assert.equal(f.messages.length,0);
+  assert.equal(f.writes.length,1);
+  assert.equal(vm.runInNewContext('publicVerified',f.w),false);
+ });
+}

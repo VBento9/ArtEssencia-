@@ -79,6 +79,13 @@ test('Uma Box só pode ser publicada, atualizada e retirada no Catálogo',async 
   return {select(fields){
    assert.doesNotMatch(fields,/visible_shop|\*/);
    return {data:[row],eq:()=>({maybeSingle:async()=>({data:row})})};
+  },update(patch,opts){
+   assert.equal(opts.count,'exact');
+   assert.deepEqual(Object.keys(patch).sort(),['updated_at','visible_catalog']);
+   return {eq(k,v){assert.equal(row[k],v);return this},select(){
+    changes.push(patch.visible_catalog);row={...row,...patch};
+    return {count:1,data:[{id:row.id,visible_catalog:row.visible_catalog}]};
+   }};
   },async upsert(data){assert.equal(Object.hasOwn(data,'visible_shop'),false);changes.push(data.visible_catalog);row={...row,...data};return {}}};
  }};
  run(extract(src,'let publicRows=new Map()', 'window.aeBoxesRenderPublicV1='));

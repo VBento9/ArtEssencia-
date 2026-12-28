@@ -40,7 +40,7 @@ const code=new vm.Script([
  section(js,'let publicRows=new Map()', 'window.aeBoxesRenderPublicV1='),
  section(js,'window.aeBoxesShowTabV1=showTab;', " showTab('pdf');"),
  ...['parseLocal','stableStringify','dataFingerprint','relClone','orderNumberConflictV1','requireOrderIdentityV1',
-   'requireDistinctOrderRowsV1','bindOrderRidFromCloud','pullOnlineOrders','storedOrderV1',
+   'requireDistinctOrderRowsV1','requireOrderDetailsV1','bindOrderRidFromCloud','pullOnlineOrders','storedOrderV1',
    'persistOrderConfirmationV1','syncSingleOrderToCloud'].map(declaration),
  section(html,'function relOrderKey(', '// ArtEssencia V1.7.53')
 ].join('\n'));
@@ -101,10 +101,18 @@ async function main(){
  await alice.aePublishBoxV1('DEMO-A','refresh');
  await alice.aePublishBoxV1('DEMO-A','catalog');
  assert.equal((await visible(anon,'DEMO-A')).length,0);
- for(const on of [true,false]){
-  await alice.aePublishBoxV1('DEMO-OLD','catalog');
-  assert.deepEqual(await visible(a,'DEMO-OLD'),[{id:'DEMO-OLD',visible_catalog:on,visible_shop:true}]);
- }
+ const previous=alice.db.themedBoxes.find(b=>b.id==='DEMO-OLD');
+ previous.items[0].qty=2;previous.capacity=2;alice.save();
+ await alice.aePublishBoxV1(previous.id,'catalog');
+ assert.deepEqual(await visible(a,previous.id),[{id:previous.id,visible_catalog:true,visible_shop:true}]);
+ const published=async()=>rows(a.from(boxes).select('title,description,price,capacity,items,active,image_url,visible_shop').eq('id',previous.id));
+ const before=await published();
+ assert.equal(before[0].items[0].qty,2);
+ previous.name='Unpublished';previous.price=25;previous.items[0].qty=1;alice.save();
+ await alice.aePublishBoxV1(previous.id,'catalog');
+ assert.deepEqual(await visible(a,previous.id),[{id:previous.id,visible_catalog:false,visible_shop:true}]);
+ assert.deepEqual(await published(),before);
+ assert.equal((await rows(anon.from(boxes).select('id').eq('id',previous.id).eq('visible_catalog',true))).length,0);
  await alice.deleteThemedBox('DEMO-LOCAL');
  assert.equal(alice.db.themedBoxes.length,3);
  await alice.deleteThemedBox('DEMO-A');

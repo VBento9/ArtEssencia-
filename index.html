@@ -6960,6 +6960,15 @@ function relOrderKey(o){
  if(!o)return '';
  return o._rid?'rid:'+String(o._rid):(o.id?'id:'+String(o.id):'');
 }
+// A fila é comum aos separadores. Só a cópia que originou uma venda ou
+// recebeu a respetiva atualização pode voltar a gravá-la.
+function historyCopyV1(data,number=null){
+ const orders=(Array.isArray(data?.orders)?data.orders:[]).filter(o=>o?.source==='online_store'&&(number===null||o.id===number));
+ if(!orders.length)return '';
+ const numbers=new Set(orders.map(o=>o.id));
+ const cash=(Array.isArray(data?.cash)?data.cash:[]).filter(x=>numbers.has(x?.orderId));
+ return stableStringify(JSON.parse(JSON.stringify([orders.map(o=>({...o,paymentHistory:o.paymentHistory??[]})),cash])));
+}
 function relOrderPendingSet(){
  const a=parseLocal(REL_ORDER_PENDING);
  return new Set(Array.isArray(a)?a.map(String):[]);
@@ -7020,6 +7029,7 @@ function relIsOrderPending(o,set=null){
  return !!(o&&((o._rid&&s.has('rid:'+String(o._rid)))||(o.id&&s.has('id:'+String(o.id)))));
 }
 function relShadowRememberOrders(rows,merge=false){
+ historyCopyV1.seen=historyCopyV1(db);
  const sh=merge?relOrderShadowMap():{};
  (rows||[]).forEach(o=>{
    if(!o)return;
@@ -7198,6 +7208,7 @@ function meaningfulState(s){return !!(s&&((s.orders||[]).length||(s.quotes||[]).
 function load(){
  try{
    const s=parseLocal(KEY);
+   historyCopyV1.seen=historyCopyV1(s);
    if(s&&typeof s==='object'){
     // A ficha apresentada recebe valores por omissão. O envio usa o original
     // apenas se a fila, a ficha guardada e a cópia apresentada continuarem iguais.
@@ -7338,6 +7349,11 @@ function planProductSaveV1(shared,intent){
  const local=productIndexTabV1(drafts.products);
  const next=productIndexTabV1(shared.products);
  const selected=intent?.code;
+ if(!selected){
+  const storedHistory=historyCopyV1(shared);
+  if(storedHistory!==historyCopyV1.seen&&storedHistory!==historyCopyV1(db))
+   throw Object.assign(Error('As vendas ou os recebimentos mudaram noutro separador. Revê a cópia guardada antes de continuar.'),{productTabConflict:true});
+ }
  // No editor, limitar a gravação ao código escolhido. As restantes fichas
  // podem ter recebido valores por omissão durante a apresentação da lista.
  for(const code of selected?[selected]:new Set([...base.keys(),...local.keys()])){
@@ -7493,9 +7509,15 @@ function save(scope='all',editorIntent=null){
  try{
   save.productTabWarningV1='';
   const previousSerializedV19102=localStorage.getItem(KEY);
-  if(!cloudApplying&&typeof reconcileCatalogBatchV191==='function')reconcileCatalogBatchV191(previousSerializedV19102,editorIntent);
+  const boxesOnly=scope==='boxesOnly';
+  if(!boxesOnly&&!cloudApplying&&typeof reconcileCatalogBatchV191==='function')reconcileCatalogBatchV191(previousSerializedV19102,editorIntent);
   const before=previousSerializedV19102?JSON.parse(previousSerializedV19102):null;
-  const candidate=cloudApplying||!before?db:planProductSaveV1(before,editorIntent);
+  // Ao remover uma Box, manter as restantes áreas tal como estão no dispositivo.
+  if(boxesOnly&&(!Array.isArray(before?.themedBoxes)||cloudApplying||
+     JSON.stringify(before.themedBoxes)!==JSON.stringify(editorIntent?.previousBoxes)))
+   throw Object.assign(Error('As Boxes mudaram. Confirma a cópia guardada antes de continuar.'),{productTabConflict:true});
+  const candidate=boxesOnly?{...before,themedBoxes:db.themedBoxes}:
+    cloudApplying||!before?db:planProductSaveV1(before,editorIntent);
   const serialized=JSON.stringify(candidate);
   if(!cloudApplying&&!editorIntent)relDetectChangedOrders();
   hasChanges=previousSerializedV19102!==serialized;
@@ -7506,8 +7528,8 @@ function save(scope='all',editorIntent=null){
    if(localStorage.getItem(KEY)!==previousSerializedV19102)productTabConflictV1(editorIntent?.code||'','mudou durante a gravação');
    // A proposta foi conciliada com a última ficha partilhada. A primeira
    // base de um rascunho pendente, se existir, continua a ter prioridade.
-   const intent=editorIntent&&before&&!editorIntent.catalogConflictV1?{...editorIntent,base:before.products.find(p=>p.code===editorIntent.code)??null}:editorIntent;
-   if(!cloudApplying&&typeof trackLocalProductEditsV19102==='function'){
+   const intent=!boxesOnly&&editorIntent&&before&&!editorIntent.catalogConflictV1?{...editorIntent,base:before.products.find(p=>p.code===editorIntent.code)??null}:editorIntent;
+   if(!boxesOnly&&!cloudApplying&&typeof trackLocalProductEditsV19102==='function'){
     for(const key of [PRODUCT_PENDING_V19102,'ae_product_sync_19107',CLOUD_META])undo.push([key,localStorage.getItem(key)]);
     trackLocalProductEditsV19102(previousSerializedV19102,intent,candidate.products,true);
    }
@@ -7515,7 +7537,8 @@ function save(scope='all',editorIntent=null){
    localStorage.setItem(KEY,serialized);
   }
   persisted=true;
-  if(typeof rememberTabProductsV1==='function')rememberTabProductsV1(candidate);
+  if(!editorIntent)historyCopyV1.seen=historyCopyV1(candidate);
+  if(!boxesOnly&&typeof rememberTabProductsV1==='function')rememberTabProductsV1(candidate);
   localSaveFailedV1926=false;document.getElementById('localSaveRecoveryV1926')?.remove();
  }catch(error){
   if(!persisted)for(const [key,value] of undo.reverse()){
@@ -10107,6 +10130,7 @@ async function deleteTestOrder(id){
  msg+=' O teste será eliminado na origem.';
  if(!confirm(msg))return;
 
+ const snapshot=JSON.stringify(db);
  const u=cloudUser||await ensureCloudSession(),c=cloudClient;
  if(!u||!c)return toast('Liga a Cloud antes de eliminar uma encomenda online de teste');
  if(o.source!=='online_store'||!o._rid)return toast('Confirma a origem e a referência da encomenda antes de eliminar o teste.');
@@ -10114,7 +10138,10 @@ async function deleteTestOrder(id){
  // A ausência de uma venda não é prova de eliminação nem autoriza desfazer movimentos.
  let removed=false;
  try{
-   const stored=localStorage.getItem(KEY),snapshot=JSON.stringify(db);
+   const stored=localStorage.getItem(KEY);
+   if(!stored||stableStringify(JSON.parse(stored))!==stableStringify(JSON.parse(snapshot))||
+      db.orders.filter(x=>x.id===o.id||x._rid===o._rid).length!==1)
+    return toast('A cópia guardada não confirma a encomenda. Revê os dados antes de eliminar o teste.');
    const check=()=>{
      if(cloudClient!==c||!u.id||cloudUser?.id!==u.id||localAccountMismatchV1(u)||
         localStorage.getItem(KEY)!==stored||JSON.stringify(db)!==snapshot||!db.orders.includes(o))
@@ -10161,7 +10188,7 @@ async function deleteTestOrder(id){
 
  // Guardar localmente sem voltar a enviar a encomenda eliminada.
  cloudApplying=true;
- try{localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+ try{localStorage.setItem(KEY,JSON.stringify(db));historyCopyV1.seen=historyCopyV1(db);renderAll()}
  finally{cloudApplying=false}
  localStorage.setItem(REL_DIRTY,'1');
  setCloudMeta({dirty:true,verified:false,conflict:false,localChangedAt:new Date().toISOString()});
@@ -13802,15 +13829,27 @@ function syncDeliveryEstimateZoneRowsV1911(){
 }
 function appendDeliveryEstimateRowV1911(name){
  const box=document.getElementById('deliveryEstimateRowsV1911');if(!box||typeof name!=='string'||name.trim().length<2||name.length>100)return;
- name=name.trim();if([...box.children].some(r=>r.dataset.locality.toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT')))return;
+ name=name.trim();
+ const existing=[...box.children].find(r=>r.dataset.locality.toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT'));
+ if(existing)return existing;
  const row=document.createElement('div');row.dataset.locality=name;row.className='delivery-estimate-row';row.style.cssText='border:1px solid var(--line,#ddd);border-radius:12px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
  const title=document.createElement('strong');title.textContent=name;title.style.flex='1 1 100px';
  const result=document.createElement('span');result.className='delivery-estimate-result';result.setAttribute('role','status');result.textContent='Por calcular';result.style.cssText='flex:2 1 180px;overflow-wrap:anywhere';
  const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Calcular estimativa';button.onclick=()=>calculateDeliveryEstimateV1911(name,result,button);
  const change=document.createElement('button');change.type='button';change.className='btn';change.textContent='Escolher localidade';change.onclick=()=>{if(button.disabled)return;row._planningReference=null;row._planningSearch=true;calculateDeliveryEstimateV1911(name,result,button)};
  row.append(title,result,button,change);box.append(row);
+ return row;
 }
-function addDeliveryEstimateV1911(){const el=document.getElementById('deliveryEstimateLocalityV1911');if(!el)return;const row=appendDeliveryEstimateRowV1911(el.value);if(!row)return;row._planningSearchScope={district:document.getElementById('deliveryEstimateDistrictV1914')?.value.trim()||'',municipality:document.getElementById('deliveryEstimateMunicipalityV1914')?.value.trim()||''};row._planningSearch=true;calculateDeliveryEstimateV1911(row.dataset.locality,row.querySelector('.delivery-estimate-result'),row.querySelector('button'));el.value=''}
+function addDeliveryEstimateV1911(){
+ const el=document.getElementById('deliveryEstimateLocalityV1911');if(!el)return;
+ const row=appendDeliveryEstimateRowV1911(el.value);if(!row)return;
+ const button=row.querySelector('button');if(button.disabled)return;
+ row.querySelector('.delivery-reference-choice')?.remove();
+ row._planningSearchScope={district:document.getElementById('deliveryEstimateDistrictV1914')?.value.trim()||'',municipality:document.getElementById('deliveryEstimateMunicipalityV1914')?.value.trim()||''};
+ row._planningSearch=true;
+ calculateDeliveryEstimateV1911(row.dataset.locality,row.querySelector('.delivery-estimate-result'),button);
+ el.value='';
+}
 function bindDeliveryEstimatePricingV1911(){for(const [key] of DELIVERY_PRICING_FIELDS_V199)document.getElementById('deliveryPricing_'+key)?.addEventListener('input',invalidateDeliveryEstimatesV1911)}
 function invalidateDeliveryEstimatesV1911(){deliveryEstimatesGenerationV1911++;for(const el of document.querySelectorAll('.delivery-estimate-result'))if(el.dataset.calculated==='true'){el.textContent='Custos alterados — recalcular';el.dataset.calculated='false'}}
 let deliveryEstimateQueueV1911=Promise.resolve();
@@ -21383,6 +21422,17 @@ function requireDistinctOrderRowsV1(rows){
    numbers.set(number,row.id);ids.set(row.id,number);
  }
 }
+// Não transformar uma leitura parcial em recibo de zero euros ou lista vazia.
+// Uma correção expressa, incluindo zero, continua a ser aceite.
+function requireOrderDetailsV1(data,local){
+ const amount=value=>(typeof value==='number'||typeof value==='string'&&value.trim()!=='')&&
+   Number.isFinite(Number(value))&&Number(value)>=0;
+ const lines=value=>Array.isArray(value)&&value.every(line=>line&&typeof line==='object'&&!Array.isArray(line));
+ if((Object.hasOwn(data,'paid')||Number(local?.paid)>0)&&!amount(data.paid)||
+    (Object.hasOwn(data,'items')||local?.items?.length)&&!lines(data.items)||
+    (Object.hasOwn(data,'paymentHistory')||local?.paymentHistory?.length)&&!lines(data.paymentHistory))
+   throw Error('A encomenda '+(local?.id||data.id||'recebida')+' tem dados incompletos de pagamento ou artigos. Cópia local preservada.');
+}
 async function bindOrderRidFromCloud(order,u){
  if(!order?.id||!u||!cloudClient)throw Error('Referência da encomenda por verificar.');
  const number=order.id,rid=order._rid;
@@ -21496,7 +21546,17 @@ async function syncSingleOrderToCloud(order){
  if(!order)throw new Error('Encomenda inválida');
  if(order.promoReconciliationPending?.ownerId&&order.promoReconciliationPending.ownerId!==u.id)throw Error('Retoma a encomenda na conta de origem.');
 
- let priorOrder=JSON.stringify(storedOrderV1(order,JSON.parse(localStorage.getItem(KEY)||'null')));
+ const sourceClient=cloudClient,historicalOrder=order.source==='online_store';
+ const sentHistory=historicalOrder?historyCopyV1(db,order.id):null;
+ const checkHistory=()=>{
+  const shared=JSON.parse(localStorage.getItem(KEY)||'null');
+  const previous=storedOrderV1(order,shared);
+  if(historicalOrder&&(!previous||!db.orders.includes(order)||order.source!=='online_store'||
+     cloudUser?.id!==u.id||cloudClient!==sourceClient||historyCopyV1(shared,order.id)!==sentHistory))
+   throw Error('A encomenda anterior mudou noutro separador ou a sessão mudou. Fila preservada.');
+  return previous;
+ };
+ let priorOrder=JSON.stringify(checkHistory());
  // Um número público pode coincidir entre sessões. A criação com voucher
  // já tem um identificador fixo, que também identifica a reserva no servidor.
  if(order.promoReconciliationPending?.newOrder){
@@ -21511,9 +21571,11 @@ async function syncSingleOrderToCloud(order){
    relUuid(order);
    if(db.orders.includes(order)){persistOrderConfirmationV1(order,order,priorOrder);priorOrder=JSON.stringify(order)}
  }
+ if(historicalOrder)checkHistory();
  if(await reconcilePromoOrderBeforeWriteV1(order,u,priorOrder))return true;
  globalThis.requireLocalAccountV1?.(u);
 
+ if(historicalOrder)checkHistory();
  const client=order.source==='direct_sale'?null:((db.clients||[]).find(c=>c.id===order.clientId)||
               (db.clients||[]).find(c=>normText(c.name)===normText(order.client||'')));
  let clientRid=null;
@@ -21539,6 +21601,7 @@ async function syncSingleOrderToCloud(order){
    }
  };
 
+ if(historicalOrder&&client)checkHistory();
  const row=buildRow();
  // Uma venda de origem online pode ter sido apagada noutro dispositivo
  // entre a consulta e a escrita. Atualizar apenas a mesma linha existente.
@@ -21572,6 +21635,7 @@ async function syncSingleOrderToCloud(order){
  }
 
  globalThis.requireLocalAccountV1?.(u);
+ if(historicalOrder)checkHistory();
  persistOrderConfirmationV1(order,order,priorOrder,client);
  relShadowRememberOrder(order);
  relClearOrderPending(order);
@@ -21742,9 +21806,14 @@ async function pullOnlineOrders(showToast=false){
    // Uma edição de outra janela pode já existir antes de começar o pedido.
    const savedHistory=JSON.parse(nowHistory||'null');
    if(savedHistory){
+    // O ecrã da Caixa inicializa o histórico vazio das encomendas antigas.
+    // A falta desse campo equivale a [] e nunca a uma lista com recebimentos.
+    const snapshot=(key,rows)=>stableStringify(key==='orders'?rows.map(order=>
+      order&&!Object.hasOwn(order,'paymentHistory')?{...order,paymentHistory:[]}:order
+    ):rows);
     for(const key of ['orders','clients']){
      const saved=savedHistory[key]??[],local=db[key]??[];
-     if(!Array.isArray(saved)||stableStringify(saved)!==stableStringify(JSON.parse(JSON.stringify(local)))){
+     if(!Array.isArray(saved)||!Array.isArray(local)||snapshot(key,saved)!==snapshot(key,JSON.parse(JSON.stringify(local)))){
       cloudLogMsg('Receção do histórico adiada. Há encomendas ou clientes diferentes neste dispositivo.');
       return false;
      }
@@ -21759,6 +21828,7 @@ async function pullOnlineOrders(showToast=false){
      // Uma ficha antiga pode trazer outra etiqueta. Nesse caso, exigir os dois identificadores.
      if(row.data.source&&row.data.source!=='online_store'&&local?._rid!==row.id)
        throw new Error('A origem da encomenda não foi confirmada.');
+     if(!local||!relIsOrderPending(local,pending))requireOrderDetailsV1(row.data,local);
    }
    // A contagem confirma apenas as linhas visíveis. Uma restrição de acesso pode
    // ocultar vendas sem erro. A ausência na lista não autoriza eliminá-las.
@@ -21785,6 +21855,7 @@ async function pullOnlineOrders(showToast=false){
        email:d.email||'',
        payment:d.payment||'A definir',
        paid:Number(d.paid)||0,
+       paymentHistory:d.paymentHistory??[],
        items:Array.isArray(d.items)?d.items:[],
        source:'online_store',
        clientDeleted:false
@@ -22118,6 +22189,11 @@ async function relationalSyncCore(showToast=false){
 // de outra tabela não pode repor a versão antiga desta lista.
 function withSharedProductsV1(data,{keepSharedStockAndRecipes=false,keepSharedRelations=false}={}){
  const current=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(keepSharedStockAndRecipes){
+  const storedHistory=historyCopyV1(current);
+  if(storedHistory!==historyCopyV1.seen&&storedHistory!==historyCopyV1(data))
+   throw Error('As vendas ou os recebimentos mudaram noutro separador. Fila preservada.');
+ }
  if(!Array.isArray(current?.products))return data;
  const result={...data,products:current.products};
  if(keepSharedRelations){
@@ -22266,10 +22342,16 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      const remoteByNumber=new Map(remoteHydratedOrders.map(o=>[o.id,o]));
      const remoteByUuid=new Map(remoteHydratedOrders.map(o=>[o._rid,o]));
      for(const local of localOrders){
-       if(!relIsOrderPending(local,pending)&&!(legacyPending&&local.source!=='online_store'))continue;
        const numbered=remoteByNumber.get(local.id),identified=local._rid&&remoteByUuid.get(local._rid);
-       if((numbered&&numbered._rid!==local._rid)||(identified&&identified.id!==local.id))
+       const queued=relIsOrderPending(local,pending),remote=identified||numbered;
+       if(!remote)continue;
+       // Uma encomenda manual não pode substituir uma venda anterior, mesmo
+       // quando não há edições locais na fila e só um identificador coincide.
+       const historical=local.source==='online_store';
+       if((numbered&&(local._rid||queued||legacyPending||historical)&&numbered._rid!==local._rid)||
+          (identified&&identified.id!==local.id)||historical!==(remote.source==='online_store'))
          throw orderNumberConflictV1(local);
+       if(!queued&&historical)requireOrderDetailsV1(remote,local);
      }
 
      // Migração única: se ainda não existe shadow e havia dirty da versão anterior,

@@ -14,7 +14,7 @@ function declaration(name) {
 }
 const functions = [
   'parseLocal', 'relOrderPendingSet', 'relIsOrderPending', 'relClone',
-  'orderNumberConflictV1', 'requireDistinctOrderRowsV1', 'ensureOnlineOrderCostSnapshotV12644',
+  'orderNumberConflictV1', 'requireDistinctOrderRowsV1', 'requireOrderDetailsV1', 'ensureOnlineOrderCostSnapshotV12644',
   'pullOnlineOrders', 'knownLineCostV20261202', 'calcOrder', 'orderPaymentPositionV19164',
   'isOrderHistoryV1882', 'isOrderProduced', 'orderDeliveryStateV2', 'orderOverviewV1',
   'escapeHtml', 'orderDatesV1', 'orderDatesBlockV1', 'orderSummaryHtmlV1',

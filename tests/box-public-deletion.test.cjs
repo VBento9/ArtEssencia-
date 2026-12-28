@@ -115,3 +115,88 @@ test('Uma cópia em falta ou ilegível bloqueia a eliminação',async()=>{
   await preserves(f);assert.equal(f.calls.length,0);
  }
 });
+
+// Exercitar a gravação da aplicação. Uma gravação simulada
+// apenas com as Boxes não detetaria alterações no pagamento de uma venda.
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+function appSlice(first,last){
+ const a=html.indexOf(first),b=html.indexOf(last,a);
+ assert.ok(a>=0&&b>a,first);
+ return html.slice(a,b);
+}
+const saveApp=new vm.Script([
+ appSlice('function stableStringify(','// Backoffice-only production transaction'),
+ appSlice('function productTabSnapshotV1(','function sharedProductV1('),
+ appSlice('function relOrderKey(', '// ArtEssencia V1.7.53'),
+ appSlice("function save(scope='all',editorIntent=null)",'function saveFromCloud(')
+].join('\n'));
+function realSave(failKey){
+ const f=fixture(),{w}=f;
+ Object.assign(w.db,{orders:[{id:'W',_rid:'order-id',paid:0}],products:[],cash:[]});
+ const mem=new Map([[w.KEY,JSON.stringify(w.db)]]);
+ Object.assign(w,{REL_DIRTY:'dirty',CLOUD_META:'meta',REL_ORDER_PENDING:'pending',REL_ORDER_SHADOW:'shadow',
+  localStorage:{getItem:k=>mem.get(k)??null,removeItem:k=>mem.delete(k),setItem(k,v){
+   if(k===failKey)throw Error('quota');
+   mem.set(k,String(v));
+  }},
+  cloudApplying:false,localSaveFailedV1926:false,relClone:structuredClone,productionBlockedV1926:()=>false,
+  cloudMeta:()=>({}),setCloudMeta(){},scheduleCloudPushV1860(){},renderAfterSaveV1800(){},
+  document:{getElementById:()=>null},showLocalSaveRecoveryV1926(e){assert.equal(e.message,'quota')}
+ });
+ saveApp.runInNewContext(w);
+ return {...f,mem,read:()=>JSON.parse(mem.get(w.KEY))};
+}
+for(const [change,edit] of [
+ ['pagamento',d=>{d.orders[0].paid=9}],
+ ['movimento de caixa',d=>{d.cash.push({value:9})}],
+ ['remoção de uma venda',d=>{d.orders=[]}]
+]){
+ test('A eliminação não perde uma alteração noutro separador antes do clique — '+change,async()=>{
+  const f=realSave(),shared=f.read();edit(shared);
+  f.mem.set(f.w.KEY,JSON.stringify(shared));
+  await preserves(f);
+  assert.equal(f.calls.length,0);
+  assert.deepEqual(f.read(),shared);
+  assert.equal(f.mem.has('pending'),false);
+ });
+}
+test('Os valores de apresentação acrescentados ao abrir uma venda não impedem apagar uma Box',async()=>{
+ const f=realSave();
+ f.w.db.orders[0].paymentHistory=[];
+ f.w.db.orders[0].items=[];
+ await f.remove();
+ assert.equal(f.calls.length,1);
+ assert.deepEqual(f.read().themedBoxes,[f.b]);
+ assert.equal(f.mem.get('dirty'),'1');
+ assert.ok(f.messages.includes('Box apagada'));
+});
+test('Uma falha na escrita principal preserva a Box em memória e no dispositivo',async()=>{
+ const f=realSave('ensaio');
+ await f.remove();
+ assert.equal(f.calls.length,1);
+ assert.deepEqual(f.read().themedBoxes,[f.a,f.b]);
+ assert.deepEqual(Array.from(f.w.db.themedBoxes),[f.a,f.b]);
+ assert.ok(!f.messages.includes('Box apagada'));
+});
+test('Uma falha depois de gravar os dados não ressuscita a Box em memória',async()=>{
+ const f=realSave('dirty');
+ await f.remove();
+ assert.equal(f.calls.length,1);
+ assert.deepEqual(f.read().themedBoxes,[f.b]);
+ assert.deepEqual(Array.from(f.w.db.themedBoxes),[f.b]);
+ assert.match(f.messages.at(-1),/sincronização/);
+ assert.ok(!f.messages.includes('Box apagada'));
+});
+test('A remoção isolada não grava um recebimento reconstruído na apresentação da venda',async()=>{
+ const f=realSave();
+ const before=f.read();
+ f.w.db.cash.push({orderId:'W',source:'order_payment',paymentId:'LEGACY-W',value:9});
+ f.w.db.orders[0].paymentHistory=[];
+ f.w.db.clients=[{id:'temporário'}];
+ const shared={...before,quotes:[{id:'orçamento de outro separador'}]};
+ f.mem.set(f.w.KEY,JSON.stringify(shared));
+ await f.remove();
+ assert.equal(f.calls.length,1);
+ assert.deepEqual(f.read(),{...shared,themedBoxes:[f.b]});
+ assert.equal(f.mem.has('pending'),false);
+});
