@@ -2,7 +2,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
 for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);
-const helpers=html.slice(html.indexOf('// Backoffice-only production transaction'),html.indexOf('function relOrderKey(o)'));
+const start=html.indexOf('// Backoffice-only production transaction');
+const end=html.indexOf('function relOrderPendingSet()',start);
+assert.ok(start>=0&&end>start,'Production and history helpers must be available to save');
+const helpers=html.slice(start,end);
 function fixture(){
  const storage=new Map(),els=new Map(),listeners={};let calls=0,fail=null;
  function el(){return {id:'',style:{},children:[],setAttribute(){},append(...c){this.children.push(...c);for(const e of c)if(e.id)els.set(e.id,e)},replaceChildren(){this.children=[]},remove(){els.delete(this.id)},focus(){}}}
@@ -19,7 +22,28 @@ function fixture(){
  const q=fixture();q.fail('quota');await q.c.completeProductionAtomicV1926(run,[q.order]);assert.equal(q.calls(),0);assert.equal(q.c.db.stock[0].qty,100);
  const reload=fixture();reload.storage.set('artessencia_production_pending_v1926',JSON.stringify(pending));reload.listeners.load();assert.ok(reload.els.has('productionTransactionV1926'));assert.equal(reload.c.productionBlockedV1926(),true);await reload.c.resumeProductionV1926();assert.equal(reload.c.db.stock[0].qty,80);
  console.log('PASS: no optimistic consumption; ambiguous response retains journal; retry/restart; rejection; no RPC without durable journal.');
- const quota=fixture();let scheduled=0;Object.assign(quota.c,{cloudApplying:false,renderAfterSaveV1800:()=>{},scheduleCloudPushV1860:()=>scheduled++});const saveStart=html.indexOf("function save(scope='all',editorIntent=null){"),saveEnd=html.indexOf('function saveFromCloud()',saveStart);assert.ok(saveStart>=0&&saveEnd>saveStart,'Current save function must be extracted for quota recovery test');vm.runInContext(html.slice(saveStart,saveEnd),quota.c);quota.fail('quota');assert.equal(quota.c.save(),false);assert.equal(scheduled,1);assert.ok(quota.els.has('localSaveRecoveryV1926'));let prevented=false;quota.listeners.beforeunload({preventDefault:()=>prevented=true});assert.ok(prevented);quota.fail(null);assert.equal(quota.c.save(),true);assert.equal(quota.els.has('localSaveRecoveryV1926'),false);console.log('PASS: quota failure is visible, preserves memory, schedules sync, protects closing and supports retry.');
+ const quota=fixture();
+ let scheduled=0;
+ Object.assign(quota.c,{cloudApplying:false,renderAfterSaveV1800:()=>{},scheduleCloudPushV1860:()=>scheduled++});
+ const saveStart=html.indexOf("function save(scope='all',editorIntent=null){"),saveEnd=html.indexOf('function saveFromCloud()',saveStart);
+ assert.ok(saveStart>=0&&saveEnd>saveStart,'Current save function must be extracted for quota recovery test');
+ vm.runInContext(html.slice(saveStart,saveEnd),quota.c);
+ quota.c.db.orders.push({id:'DEMO-PAID',source:'online_store',paid:17});
+ quota.fail('quota');
+ assert.equal(quota.c.save(),false);
+ assert.equal(scheduled,1);
+ assert.ok(quota.els.has('localSaveRecoveryV1926'));
+ assert.equal(quota.c.historyCopyV1.seen,undefined);
+ let prevented=false;
+ quota.listeners.beforeunload({preventDefault:()=>prevented=true});
+ assert.ok(prevented);
+ quota.fail(null);
+ assert.equal(quota.c.save(),true);
+ assert.equal(quota.els.has('localSaveRecoveryV1926'),false);
+ const restored=quota.c.parseLocal(quota.c.KEY);
+ assert.equal(restored.orders.find(o=>o.id==='DEMO-PAID').paid,17);
+ assert.equal(quota.c.historyCopyV1.seen,quota.c.historyCopyV1(restored));
+ console.log('PASS: quota failure is visible, preserves memory, schedules sync, protects closing and supports retry.');
  const x=fixture();Object.assign(x.c,{stockDialogTitle:{},stockHistoryDetail:{},stockDialog:{showModal(){}},stockTargetValueV135:()=>0,formatUnitCostV145:()=>'',euro:()=>''});x.c.db.stock=[{name:'Test',unit:'g',qty:1}];x.c.db.purchases=[];x.c.db.stockMoves=[{item:'Test',note:'<img src=x onerror="alert(1)">',type:'in',qty:1}];vm.runInContext(html.split('\n').find(l=>l.startsWith('function escapeHtml(s)')),x.c);vm.runInContext(html.split('\n').find(l=>l.startsWith('function showStockHistory(i)')),x.c);x.c.showStockHistory(0);assert.ok(!x.c.stockHistoryDetail.innerHTML.includes('<img'));assert.ok(x.c.stockHistoryDetail.innerHTML.includes('&lt;img'));console.log('PASS: stock history displays hostile notes as text.');
  const handlers={},cache=new Map();let offline=false;const sw={URL,Response,self:{location:{origin:'https://test.invalid'},addEventListener:(n,f)=>handlers[n]=f,skipWaiting(){},clients:{claim:async()=>{}}},caches:{open:async()=>({addAll:async urls=>{for(const u of urls)cache.set(u,new Response('cached:'+u))},put:async(r,v)=>cache.set(r.url,v),match:async r=>cache.get(typeof r==='string'?r:r.url)||cache.get(new URL(r.url).pathname)})},fetch:async()=>{if(offline)throw new Error('offline');return new Response('fresh')}};vm.createContext(sw);vm.runInContext(fs.readFileSync('sw.js','utf8'),sw);let task;handlers.install({waitUntil:p=>task=p});await task;offline=true;for(const path of ['/pwa-update.js','/stock-compact-ui.js','/stock-compact-ui.css']){handlers.fetch({request:{method:'GET',url:'https://test.invalid'+path},respondWith:p=>task=p});assert.match(await(await task).text(),/cached:/)}handlers.fetch({request:{method:'GET',url:'https://test.invalid/version.json'},respondWith:p=>task=p});await assert.rejects(task,/offline/);console.log('PASS: current-release code/CSS recover offline; version discovery never uses stale cache.');
 })().catch(e=>{console.error(e);process.exitCode=1});
