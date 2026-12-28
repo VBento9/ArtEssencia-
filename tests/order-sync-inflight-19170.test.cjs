@@ -7,7 +7,8 @@ const html=fs.readFileSync('index.html','utf8');
 const from=html.indexOf('async function relationalSyncCore(showToast=false){');
 const to=html.indexOf('async function relationalHydrateCore(',from);
 assert.ok(from>0&&to>from,'É necessário testar a função real de sincronização relacional');
-const source=html.slice(from,to);
+const history=html.slice(html.indexOf('function historyCopyV1('),html.indexOf('function relOrderPendingSet('));
+const source=history+html.slice(from,to);
 const clone=o=>JSON.parse(JSON.stringify(o));
 
 function fixture({pause=false}={}){

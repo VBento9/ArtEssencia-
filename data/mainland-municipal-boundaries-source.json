@@ -1,0 +1,9 @@
+{
+  "source": "Direção-Geral do Território",
+  "url": "https://infogeo.dgterritorio.gov.pt/arcgis/rest/services/Hosted/Concelhos_CAOP_Continente/FeatureServer/4",
+  "retrieved": "2026-10-19",
+  "municipalities": 278,
+  "rawSha256": "4511883dff6a6a59fb32deed10527552c427838365774569026dd47a1b26aa25",
+  "purpose": "Label public planning settlement points only; never validate checkout addresses.",
+  "encoding": "gzip base64 JSON; polygon rings store integer deltas at 1e-5 degrees from the API output."
+}

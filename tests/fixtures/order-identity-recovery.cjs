@@ -33,7 +33,11 @@ function fixture(order,rows,pending=true){
   parseLocal:k=>JSON.parse(saved.get(k)??'null'),stableStringify:JSON.stringify,dataFingerprint:JSON.stringify,
   AbortController,setTimeout,clearTimeout,REL_TABLES:{orders:'orders',clients:'clients',quotes:'quotes'},
   cloudClient:{
-   rpc(name){assert.equal(name,'artessencia_get_online_orders_v1');return {abortSignal:async()=>({data:structuredClone(cloud)})}},
+   rpc(name,args,options){
+    assert.equal(name,'artessencia_get_online_orders_v1');
+    assert.equal(options?.count,'exact');
+    return {abortSignal:async()=>({data:structuredClone(cloud),count:cloud.length})};
+   },
    from(table){
     const filters={};let remove=false;
     return {select(){return this},eq(k,v){filters[k]=v;return this},delete(){remove=true;return this},

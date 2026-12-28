@@ -1,0 +1,24 @@
+name: Independent delivery estimates
+on:
+  pull_request:
+    paths:
+      - 'api/delivery-estimates.js'
+      - 'lib/heigit-maps.cjs'
+      - 'lib/delivery-distance.cjs'
+      - 'lib/planning-administration.cjs'
+      - 'data/**'
+      - 'tests/delivery-estimates-independent.test.cjs'
+      - '.github/workflows/delivery-estimates-independent.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test tests/delivery-estimates-independent.test.cjs

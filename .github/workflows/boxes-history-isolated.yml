@@ -1,0 +1,55 @@
+name: Boxes and order history
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'boxes-atelier-ui-v1.js'
+      - 'tests/box-*.cjs'
+      - 'tests/boxes-history-postgrest.cjs'
+      - 'tests/fixtures/boxes-history-local.sql'
+      - 'tests/order-history*.cjs'
+      - 'tests/cloud-local-read.test.cjs'
+      - '.github/workflows/boxes-history-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-history:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Fixtures and local regressions
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fixture" --ignore-scripts --no-save --no-audit --no-fund @supabase/supabase-js@2.105.0 jsdom@26.1.0
+          export NODE_PATH="$RUNNER_TEMP/fixture/node_modules"
+          node --test tests/box-*.test.cjs tests/catalog-only-admin.test.cjs tests/order-history*.test.cjs tests/cloud-local-read.test.cjs tests/cloud-incomplete-read.test.cjs tests/client-order-identity-19157.test.cjs tests/order-sync-inflight-19170.test.cjs
+      - name: Authenticated PostgREST on a disposable database
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NODE_PATH="$RUNNER_TEMP/fixture/node_modules"
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export PGRST_JWT_SECRET="$(openssl rand -hex 32)"
+          readonly api_password="$(openssl rand -hex 24)"
+          cleanup() {
+            docker rm -f demo-rest demo-db >/dev/null 2>&1 || true
+            docker network rm demo-local >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker network create demo-local >/dev/null
+          docker run -d --name demo-db --network demo-local -e POSTGRES_PASSWORD -e POSTGRES_DB=demo_local postgres:16
+          for i in {1..60}; do
+            if docker exec demo-db pg_isready -h 127.0.0.1 -U postgres -d demo_local >/dev/null; then break; fi
+            sleep 1
+          done
+          docker exec -i demo-db psql -X -U postgres -d demo_local -v ON_ERROR_STOP=1 -v api_password="$api_password" < tests/fixtures/boxes-history-local.sql
+          export PGRST_DB_URI="postgres://demo_api:$api_password@demo-db:5432/demo_local"
+          docker run -d --name demo-rest --network demo-local -p 127.0.0.1:3101:3000 \
+            -e PGRST_DB_URI -e PGRST_JWT_SECRET -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public postgrest/postgrest:v12.2.0
+          curl --retry 20 --retry-delay 1 --retry-connrefused --silent --show-error --fail http://127.0.0.1:3101/ >/dev/null
+          node tests/boxes-history-postgrest.cjs

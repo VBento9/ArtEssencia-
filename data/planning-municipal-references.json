@@ -1,0 +1,40 @@
+{
+  "municipality": "Fundão",
+  "region": "Castelo Branco",
+  "reviewedOn": "2026-10-18",
+  "parishes": {
+    "alcaide": {
+      "name": "Alcaide",
+      "source": "https://cm-fundao.pt/index.php/12-juntas-de-freguesia/39-alcaide"
+    },
+    "enxabarda": {
+      "name": "Enxabarda",
+      "localadmin": "Castelejo",
+      "source": "https://www.cm-fundao.pt/PDM/016_PLANO%20FINAL_posDP_set2023_%20pasta%2001%20a%2005/03_Vol_III/05%20Relat%C3%B3rio%20de%20Fundamenta%C3%A7%C3%A3o%20e%20Fichas%20de%20Caracterizacao%20das%20Areas%20Ed.Dispersa.pdf"
+    }
+  },
+  "purpose": "Planning locality references only. Never delivery authorization or postal validation.",
+  "planningPoints": {
+    "donas": {
+      "name": "Donas",
+      "coordinates": [
+        -7.47509,
+        40.13065
+      ],
+      "osmNode": "1180242645",
+      "source": "https://www.openstreetmap.org/node/1180242645",
+      "precision": "village_reference"
+    },
+    "aldeia nova do cabo": {
+      "name": "Aldeia Nova do Cabo",
+      "coordinates": [
+        -7.52937,
+        40.1332
+      ],
+      "osmNode": "3334754029",
+      "source": "https://www.openstreetmap.org/node/3334754029",
+      "precision": "village_reference"
+    }
+  },
+  "planningPointsPurpose": "Manual, public OpenStreetMap settlement reference points for owner-only indicative estimates. Never geocoding fallback for delivery addresses, locality eligibility or checkout."
+}

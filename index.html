@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.288">
+<meta name="artessencia-version" content="1.9.289">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -185,20 +185,7 @@ if (businessAccountMode) {
 .special-product-option small{display:block;color:#806b62;margin-top:2px}
 .special-products-empty{padding:12px;border:1px dashed #d9c8be;border-radius:12px;color:#806b62}
 
-/* V10.3.2 — Entregas Loja: melhoria visual sem alterar lógica */
-#view-shopDelivery .card{border-radius:20px}
-#view-shopDelivery .grid{gap:14px}
-#view-shopDelivery .field{padding:10px;border:1px solid #eadfdb;border-radius:14px;background:#fffaf8}
-#view-shopDelivery .field label{font-weight:800;color:#5d3933;margin-bottom:7px}
-#view-shopDelivery input,#view-shopDelivery select,#view-shopDelivery textarea{background:#fff;border:1px solid #e5d8d2}
-#view-shopDelivery [data-weekday]{accent-color:#5d3933}
-#view-shopDelivery .primary{min-height:46px;border-radius:14px;padding-left:24px;padding-right:24px}
-@media(min-width:760px){
- #view-shopDelivery .card>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-
-
-/* V10.3.3 — Entregas Loja, estrutura completa */
+/* Entregas */
 .delivery-v33{display:flex;flex-direction:column;gap:14px}
 .delivery-v33-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:4px 2px}
 .delivery-v33-head .section-title{margin:0}
@@ -2022,7 +2009,7 @@ if (businessAccountMode) {
 
 /* ArtEssencia V12.6.26 — Campanhas Push Marketing */
 
-/* V12.6.39 — Edições futuras preparadas para carrossel da loja */
+/* V12.6.39 — Edições futuras preparadas para carrossel do Catálogo */
 .homepage-hero{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px}.homepage-hero p{font-size:9px}.homepage-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:12px;margin-top:10px}.homepage-card{padding:14px}.homepage-preview{position:relative;overflow:hidden;min-height:300px;border-radius:20px;background:#2a140e;color:#fff}.homepage-preview img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.homepage-preview:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(28,8,3,.78),rgba(28,8,3,.15))}.homepage-preview-copy{position:relative;z-index:2;padding:28px;max-width:70%}.homepage-preview-copy small{color:#f5c16f;font-weight:900;letter-spacing:.16em}.homepage-preview-copy h3{font-family:Georgia,serif;font-size:34px;line-height:1;margin:10px 0}.homepage-preview-copy p{font-size:12px}.homepage-benefits-admin{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.homepage-benefit-box{border:1px solid var(--line);border-radius:14px;padding:10px;background:#fff}.homepage-category-admin{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.homepage-category-card{border:1px solid var(--line);border-radius:16px;padding:11px;background:#fff}.homepage-category-card img{width:100%;height:110px;object-fit:cover;border-radius:12px;background:#f5efeb;margin-bottom:8px}.homepage-upload-row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.homepage-upload-row input[type=file]{max-width:210px}.homepage-note{padding:10px 12px;border-radius:12px;background:#fff8e4;font-size:10px;color:#6f584f;margin-top:10px}@media(max-width:850px){.homepage-grid{grid-template-columns:1fr}.homepage-category-admin{grid-template-columns:1fr}.homepage-benefits-admin{grid-template-columns:1fr}.homepage-preview-copy{max-width:86%}}
 .campaign-hero{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}.campaign-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(300px,.9fr);gap:12px;margin-top:10px}.campaign-card{border:1px solid var(--line)}.campaign-preview{border:1px solid var(--line);border-radius:18px;padding:14px;background:#fff;box-shadow:0 8px 24px rgba(78,45,40,.08)}.campaign-preview-title{font-weight:900;font-size:16px}.campaign-preview-body{margin-top:6px;color:#6e554e;white-space:pre-wrap}.campaign-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
 .campaign-links-v1856{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}.campaign-links-v1856 button{border:1px solid #eadfd9;border-radius:12px;background:#fff;padding:9px 10px;text-align:left;cursor:pointer}.campaign-links-v1856 b{display:block;font-size:10px;color:#4f3a32}.campaign-links-v1856 small{display:block;margin-top:2px;font-size:7.5px;color:#88756d;line-height:1.3}@media(max-width:760px){.campaign-links-v1856{grid-template-columns:1fr 1fr}}.campaign-kpi{padding:10px;border:1px solid var(--line);border-radius:14px;background:#fff}.campaign-kpi b{display:block;font-size:20px}.campaign-history{display:grid;gap:8px;margin-top:10px}.campaign-row{border:1px solid var(--line);border-radius:14px;padding:11px;background:#fff}.campaign-row .row{align-items:center}.campaign-row small{display:block;margin-top:4px}.campaign-status{font-size:11px;font-weight:900;border-radius:999px;padding:5px 8px;background:#eef9fa}.campaign-status.sent{background:#e9f8ef}.campaign-status.failed{background:#fff0f3}.campaign-note{padding:10px 12px;border-radius:12px;background:#fff8e4;font-size:12px;color:#6f584f;margin-top:9px}@media(max-width:760px){.campaign-grid{grid-template-columns:1fr}.campaign-kpis{grid-template-columns:1fr 1fr}}
@@ -2247,7 +2234,7 @@ if (businessAccountMode) {
 
 
 
-/* ArtEssencia V12.8.6 LEGAL — Gestão central da informação legal da Loja.
+/* ArtEssencia V12.8.6 LEGAL — Gestão central da informação legal pública.
    Módulo aditivo; restantes módulos e integrações preservados. */
 #catalogs .catalog-dashboard{
   display:flex;align-items:center;justify-content:space-between;gap:16px;
@@ -2401,7 +2388,7 @@ if (businessAccountMode) {
 /* ArtEssencia V1.7.12 — associações seguras + pesquisa final de email */
 .email1711-assoc{margin:12px 0;padding:12px;border:1px solid #e4d7ce;border-radius:14px;background:#fbf8f5}.email1711-assoc-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.email1711-assoc-head strong{color:#513b33}.email1711-assoc-head small{color:#846f67}.email1711-assoc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:9px}.email1711-assoc-card{border:1px solid #eadfd8;border-radius:11px;padding:9px 10px;background:#fff}.email1711-assoc-card span{display:block;font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:.07em;color:#9a8178}.email1711-assoc-card b{display:block;margin-top:3px;font-size:11px;color:#513b33;overflow-wrap:anywhere}.email1711-assoc-card small{display:block;margin-top:2px;font-size:9px;color:#806c64;overflow-wrap:anywhere}.email1711-assoc-card.matched{background:#f2f8f3;border-color:#d3e5d5}.email1711-assoc-card.unmatched{background:#fbf7f4}.email1711-assoc-actions{display:flex;justify-content:flex-end;margin-top:9px}.email1711-assoc-editor{margin-top:10px;padding-top:10px;border-top:1px solid #eadfd8}.email1711-assoc-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.email1711-assoc-form label{display:grid;gap:4px;font-size:9px;font-weight:800;color:#6b554c}.email1711-assoc-form select{width:100%;min-height:40px;border:1px solid #dfd1c5;border-radius:9px;background:#fff;padding:7px;color:#3f302b}.email1711-assoc-save{display:flex;justify-content:flex-end;gap:8px;margin-top:9px}.email1711-assoc-note{margin-top:8px;font-size:9px;color:#806b63}.email1711-search-clear{border:1px solid #dfd1c5;background:#fff;border-radius:999px;padding:8px 11px;cursor:pointer;color:#6a5149}.email1711-search-meta{font-size:10px;color:#816e66;flex-basis:100%}@media(max-width:700px){.email1711-assoc-grid,.email1711-assoc-form{grid-template-columns:1fr}.email1711-assoc-head{flex-direction:column}.email1711-assoc-save .btn{flex:1}}
 
-/* V1.7.73 — personalização estruturada da Loja: 1–3 cores + fragrância */
+/* V1.7.73 — personalização estruturada de encomendas: 1–3 cores + fragrância */
 .product-personalization-v1773{border:1px solid #eadfd8!important;background:#fffaf7!important;border-radius:14px!important;padding:12px!important}
 .product-personalization-grid-v1773{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:9px}
 .product-personalization-grid-v1773 .span2{grid-column:1/-1}
@@ -5264,7 +5251,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="field span2"><label for="homeFaqQ5V184">Pergunta 5</label><input id="homeFaqQ5V184" maxlength="180" placeholder="Pergunta do cliente"><textarea id="homeFaqA5V184" rows="2" maxlength="700" placeholder="Resposta"></textarea></div>
             <div class="field span2"><label for="homeFooterTextV184">Texto adicional do rodapé</label><textarea id="homeFooterTextV184" rows="2" maxlength="350" placeholder="Informação comercial curta apresentada no rodapé público."></textarea></div>
           </div>
-          <div class="homepage-note"><b>Regra de segurança:</b> guardar estes campos não altera produtos, publicação, favoritos, campanhas, Push, carrinho ou checkout. O Catálogo oculta a secção enquanto estiver desativada.</div>
+          <div class="homepage-note"><b>Regra de segurança:</b> guardar estes campos não altera produtos, publicação, favoritos, campanhas, notificações ou encomendas. O Catálogo oculta a secção enquanto estiver desativada.</div>
         </div>
 
         <div class="card homepage-card homepage-block-v12649 homepage-block-v1735">
@@ -5527,7 +5514,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <span class="pricing-method-pill-v1748">método artesanal</span>
         </div>
 
-        <div class="pricing-settings-section-title-v1748"><span>1</span><div><strong>Parâmetros gerais</strong><small>Mão de obra, horas produtivas, margem e canal online.</small></div></div>
+        <div class="pricing-settings-section-title-v1748"><span>1</span><div><strong>Parâmetros gerais</strong><small>Mão de obra, horas produtivas e margem.</small></div></div>
         <div class="apreco-config-grid-v1744">
           <div class="field"><label for="cfgPricingLaborModeV1745">Como valorizar a mão de obra</label><select id="cfgPricingLaborModeV1745" onchange="renderPricingLaborModeV1745()"><option value="hourly">Valor por hora</option><option value="salary">Rendimento mensal pretendido</option></select></div>
           <div class="field" id="cfgPricingHourlyFieldV1745"><label for="cfgPricingHourlyRateV1745">Valor da hora de trabalho</label><div class="cost-input-suffix-v110"><input id="cfgPricingHourlyRateV1745" type="number" min="0" step="0.01"><span>€/h</span></div></div>
@@ -5819,11 +5806,9 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="reports-hero card">
       <div>
         <div class="section-title" style="margin:0">Estatísticas Digitais</div>
-        <small>Visitas e interações do Catálogo Digital e do histórico da antiga Loja, apresentadas separadamente.</small>
+        <small>Visitas e interações do Catálogo Digital.</small>
       </div>
       <div class="reports-actions">
-        <button class="btn" id="digitalStatsShopBtnV1795" onclick="setDigitalStatsSourceV1795('shop')">Loja Online (histórico)</button>
-        <button class="btn" id="digitalStatsCatalogBtnV1795" onclick="setDigitalStatsSourceV1795('catalog')">Catálogo</button>
         <button class="btn primary" onclick="loadDigitalStatsV1795(true)">Atualizar</button>
       </div>
     </div>
@@ -6665,7 +6650,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.288';
+const APP_VERSION='1.9.289';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6975,6 +6960,15 @@ function relOrderKey(o){
  if(!o)return '';
  return o._rid?'rid:'+String(o._rid):(o.id?'id:'+String(o.id):'');
 }
+// A fila é comum aos separadores. Só a cópia que originou uma venda ou
+// recebeu a respetiva atualização pode voltar a gravá-la.
+function historyCopyV1(data,number=null){
+ const orders=(Array.isArray(data?.orders)?data.orders:[]).filter(o=>o?.source==='online_store'&&(number===null||o.id===number));
+ if(!orders.length)return '';
+ const numbers=new Set(orders.map(o=>o.id));
+ const cash=(Array.isArray(data?.cash)?data.cash:[]).filter(x=>numbers.has(x?.orderId));
+ return stableStringify(JSON.parse(JSON.stringify([orders.map(o=>({...o,paymentHistory:o.paymentHistory??[]})),cash])));
+}
 function relOrderPendingSet(){
  const a=parseLocal(REL_ORDER_PENDING);
  return new Set(Array.isArray(a)?a.map(String):[]);
@@ -7034,8 +7028,9 @@ function relIsOrderPending(o,set=null){
  const s=set||relOrderPendingSet();
  return !!(o&&((o._rid&&s.has('rid:'+String(o._rid)))||(o.id&&s.has('id:'+String(o.id)))));
 }
-function relShadowRememberOrders(rows){
- const sh={};
+function relShadowRememberOrders(rows,merge=false){
+ historyCopyV1.seen=historyCopyV1(db);
+ const sh=merge?relOrderShadowMap():{};
  (rows||[]).forEach(o=>{
    if(!o)return;
    const fp=relOrderFingerprint(o);
@@ -7213,6 +7208,7 @@ function meaningfulState(s){return !!(s&&((s.orders||[]).length||(s.quotes||[]).
 function load(){
  try{
    const s=parseLocal(KEY);
+   historyCopyV1.seen=historyCopyV1(s);
    if(s&&typeof s==='object'){
     // A ficha apresentada recebe valores por omissão. O envio usa o original
     // apenas se a fila, a ficha guardada e a cópia apresentada continuarem iguais.
@@ -7353,6 +7349,11 @@ function planProductSaveV1(shared,intent){
  const local=productIndexTabV1(drafts.products);
  const next=productIndexTabV1(shared.products);
  const selected=intent?.code;
+ if(!selected){
+  const storedHistory=historyCopyV1(shared);
+  if(storedHistory!==historyCopyV1.seen&&storedHistory!==historyCopyV1(db))
+   throw Object.assign(Error('As vendas ou os recebimentos mudaram noutro separador. Revê a cópia guardada antes de continuar.'),{productTabConflict:true});
+ }
  // No editor, limitar a gravação ao código escolhido. As restantes fichas
  // podem ter recebido valores por omissão durante a apresentação da lista.
  for(const code of selected?[selected]:new Set([...base.keys(),...local.keys()])){
@@ -7508,9 +7509,15 @@ function save(scope='all',editorIntent=null){
  try{
   save.productTabWarningV1='';
   const previousSerializedV19102=localStorage.getItem(KEY);
-  if(!cloudApplying&&typeof reconcileCatalogBatchV191==='function')reconcileCatalogBatchV191(previousSerializedV19102,editorIntent);
+  const boxesOnly=scope==='boxesOnly';
+  if(!boxesOnly&&!cloudApplying&&typeof reconcileCatalogBatchV191==='function')reconcileCatalogBatchV191(previousSerializedV19102,editorIntent);
   const before=previousSerializedV19102?JSON.parse(previousSerializedV19102):null;
-  const candidate=cloudApplying||!before?db:planProductSaveV1(before,editorIntent);
+  // Ao remover uma Box, manter as restantes áreas tal como estão no dispositivo.
+  if(boxesOnly&&(!Array.isArray(before?.themedBoxes)||cloudApplying||
+     JSON.stringify(before.themedBoxes)!==JSON.stringify(editorIntent?.previousBoxes)))
+   throw Object.assign(Error('As Boxes mudaram. Confirma a cópia guardada antes de continuar.'),{productTabConflict:true});
+  const candidate=boxesOnly?{...before,themedBoxes:db.themedBoxes}:
+    cloudApplying||!before?db:planProductSaveV1(before,editorIntent);
   const serialized=JSON.stringify(candidate);
   if(!cloudApplying&&!editorIntent)relDetectChangedOrders();
   hasChanges=previousSerializedV19102!==serialized;
@@ -7521,8 +7528,8 @@ function save(scope='all',editorIntent=null){
    if(localStorage.getItem(KEY)!==previousSerializedV19102)productTabConflictV1(editorIntent?.code||'','mudou durante a gravação');
    // A proposta foi conciliada com a última ficha partilhada. A primeira
    // base de um rascunho pendente, se existir, continua a ter prioridade.
-   const intent=editorIntent&&before&&!editorIntent.catalogConflictV1?{...editorIntent,base:before.products.find(p=>p.code===editorIntent.code)??null}:editorIntent;
-   if(!cloudApplying&&typeof trackLocalProductEditsV19102==='function'){
+   const intent=!boxesOnly&&editorIntent&&before&&!editorIntent.catalogConflictV1?{...editorIntent,base:before.products.find(p=>p.code===editorIntent.code)??null}:editorIntent;
+   if(!boxesOnly&&!cloudApplying&&typeof trackLocalProductEditsV19102==='function'){
     for(const key of [PRODUCT_PENDING_V19102,'ae_product_sync_19107',CLOUD_META])undo.push([key,localStorage.getItem(key)]);
     trackLocalProductEditsV19102(previousSerializedV19102,intent,candidate.products,true);
    }
@@ -7530,7 +7537,8 @@ function save(scope='all',editorIntent=null){
    localStorage.setItem(KEY,serialized);
   }
   persisted=true;
-  if(typeof rememberTabProductsV1==='function')rememberTabProductsV1(candidate);
+  if(!editorIntent)historyCopyV1.seen=historyCopyV1(candidate);
+  if(!boxesOnly&&typeof rememberTabProductsV1==='function')rememberTabProductsV1(candidate);
   localSaveFailedV1926=false;document.getElementById('localSaveRecoveryV1926')?.remove();
  }catch(error){
   if(!persisted)for(const [key,value] of undo.reverse()){
@@ -9379,7 +9387,7 @@ function renderDashboardDaily(){
        ? `<span class="dashboard-priority tomorrow">AMANHÃ</span>`
        : `<span class="dashboard-priority later">${escapeHtml(o.delivery)}</span>`;
    return `<div class="dashboard-today-row" data-dashboard-order="${safeId}">
-     <div class="dashboard-today-id">${escapeHtml(o.id)}${o.sourceCatalogRequestId?' · Catálogo Digital':o.source==='online_store'?' · Loja Online (histórico)':''}<br>${pr}</div>
+     <div class="dashboard-today-id">${escapeHtml(o.id)}${o.sourceCatalogRequestId?' · Catálogo Digital':o.source==='online_store'?' · Encomenda anterior':''}<br>${pr}</div>
      <div class="dashboard-today-client"><b>${escapeHtml(o.client||'Cliente')}</b><small>${due>.001?'Falta '+euro(due):'Pagamento OK'}</small></div>
      <div class="dashboard-today-date">${escapeHtml(o.delivery)}</div>
      <div class="dashboard-today-total">${euro(c.total)}</div>
@@ -9565,7 +9573,7 @@ function renderDashboard(){
  document.getElementById('kpis').innerHTML=kpiData.map(([icon,l,v,state])=>`<button class="card kpi dashboard-kpi-card ${state}" type="button" onclick="dashboardKpiGo('${l}')"><div class="dashboard-kpi-icon">${icon}</div><div><div class="label">${l}</div><div class="value">${v}</div></div><span class="dashboard-kpi-arrow">›</span></button>`).join('');renderSmartAlertsV1810();
  const rows=filteredOrders().filter(o=>o.status!=='Entregue').slice(-8).reverse();
  renderDashboardProfitabilityV1769(d.profitability);
- document.getElementById('pendingOrders').innerHTML=rows.length?rows.map(o=>{const c=calcOrder(o);return`<tr><td><button type="button" class="btn dashboard-order-open" data-dashboard-order="${escapeAttr(o.id)}" aria-label="Abrir encomenda ${escapeAttr(o.id)}">${escapeHtml(o.id)}</button>${o.sourceCatalogRequestId?'<br><span class="badge">Catálogo Digital</span>':o.source==='online_store'?'<br><span class="badge">Loja Online (histórico)</span>':''}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(c.total)}</td><td>${euro(o.paid)}</td><td><span class="badge warn">${escapeHtml(o.status)}</span></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Sem encomendas pendentes</td></tr>`;renderDashboardDaily();renderReceivables();renderQuotePipeline();renderTrend()
+ document.getElementById('pendingOrders').innerHTML=rows.length?rows.map(o=>{const c=calcOrder(o);return`<tr><td><button type="button" class="btn dashboard-order-open" data-dashboard-order="${escapeAttr(o.id)}" aria-label="Abrir encomenda ${escapeAttr(o.id)}">${escapeHtml(o.id)}</button>${o.sourceCatalogRequestId?'<br><span class="badge">Catálogo Digital</span>':o.source==='online_store'?'<br><span class="badge">Encomenda anterior</span>':''}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(c.total)}</td><td>${euro(o.paid)}</td><td><span class="badge warn">${escapeHtml(o.status)}</span></td></tr>`}).join(''):`<tr><td colspan="6" class="empty">Sem encomendas pendentes</td></tr>`;renderDashboardDaily();renderReceivables();renderQuotePipeline();renderTrend()
 }
 // O rascunho é só uma cópia temporária do formulário. Não integra a base
 // operacional, os pagamentos, a validação do voucher ou a fila de envio.
@@ -10119,35 +10127,39 @@ async function deleteTestOrder(id){
  if((+o.paid||0)>0||cashCount)msg+=' Os movimentos de Caixa ligados à encomenda serão removidos.';
  if(exclusiveRuns.length)msg+=' O stock consumido em produções exclusivas deste teste será reposto.';
  if(sharedRuns.length)msg+=' A encomenda será retirada das produções partilhadas sem alterar o stock dessas produções.';
- msg+=' O teste será também marcado como eliminado na origem para não reaparecer.';
+ msg+=' O teste será eliminado na origem.';
  if(!confirm(msg))return;
 
- const u=cloudUser||await ensureCloudSession();
- if(!u||!cloudClient)return toast('Liga a Cloud antes de eliminar uma encomenda online de teste');
+ const snapshot=JSON.stringify(db);
+ const u=cloudUser||await ensureCloudSession(),c=cloudClient;
+ if(!u||!c)return toast('Liga a Cloud antes de eliminar uma encomenda online de teste');
+ if(o.source!=='online_store'||!o._rid)return toast('Confirma a origem e a referência da encomenda antes de eliminar o teste.');
 
- // A fonte do pullOnlineOrders() é a RPC artessencia_get_online_orders_v1.
- // Primeiro tombstone na própria origem via RPC segura; só depois removemos a cópia relacional/local.
+ // A ausência de uma venda não é prova de eliminação nem autoriza desfazer movimentos.
+ let removed=false;
  try{
-   const {error:sourceError}=await cloudClient.rpc('artessencia_delete_online_test_order_v1',{p_order_id:o._rid,p_public_id:o.id});
-   if(sourceError)throw sourceError;
-
-   if(o._rid){
-     const {error:itemsError}=await cloudClient.from('artessencia_v10_order_items').delete().eq('user_id',u.id).eq('order_id',o._rid);
-     if(itemsError)throw itemsError;
-     const {error:orderError}=await cloudClient.from(REL_TABLES.orders).delete().eq('user_id',u.id).eq('id',o._rid);
-     if(orderError)throw orderError;
-   }
+   const stored=localStorage.getItem(KEY);
+   if(!stored||stableStringify(JSON.parse(stored))!==stableStringify(JSON.parse(snapshot))||
+      db.orders.filter(x=>x.id===o.id||x._rid===o._rid).length!==1)
+    return toast('A cópia guardada não confirma a encomenda. Revê os dados antes de eliminar o teste.');
+   const check=()=>{
+     if(cloudClient!==c||!u.id||cloudUser?.id!==u.id||localAccountMismatchV1(u)||
+        localStorage.getItem(KEY)!==stored||JSON.stringify(db)!==snapshot||!db.orders.includes(o))
+       throw Error('A sessão ou os dados locais mudaram.');
+   };
+   check();
+   const {data,error}=await c.rpc('artessencia_delete_online_test_order_v1',{p_order_id:o._rid,p_public_id:o.id});
+   if(error)throw error;
+   if(data!==true)throw Error('A Cloud não confirmou a eliminação.');
+   removed=true;
+   check();
+   const {error:itemsError}=await c.from('artessencia_v10_order_items').delete().eq('user_id',u.id).eq('order_id',o._rid);
+   if(itemsError)throw itemsError;
+   check();
  }catch(e){
-   const detail=cloudErrText(e);
-   const alreadyGone=(String(e?.code||'')==='P0001'&&/online test order not found/i.test(detail));
-   if(alreadyGone){
-     cloudLogMsg('Teste já não existe no registo de origem · limpeza local autorizada: '+id);
-   }else{
-     cloudLogMsg('Falha ao eliminar teste no registo de origem: '+detail);
-     toast('Erro Supabase na limpeza do teste');
-     setTimeout(()=>alert('Erro Supabase ao eliminar '+id+'\n\n'+detail+'\n\nNada foi apagado localmente.'),80);
-     return;
-   }
+   cloudLogMsg('Limpeza do teste interrompida. '+cloudErrText(e));
+   toast(removed?'A Cloud removeu o teste. Verifica a cópia local antes de continuar.':'Eliminação não confirmada. A encomenda local foi preservada.');
+   return;
  }
 
  // Produções exclusivas: repor stock e remover o run.
@@ -10176,7 +10188,7 @@ async function deleteTestOrder(id){
 
  // Guardar localmente sem voltar a enviar a encomenda eliminada.
  cloudApplying=true;
- try{localStorage.setItem(KEY,JSON.stringify(db));renderAll()}
+ try{localStorage.setItem(KEY,JSON.stringify(db));historyCopyV1.seen=historyCopyV1(db);renderAll()}
  finally{cloudApplying=false}
  localStorage.setItem(REL_DIRTY,'1');
  setCloudMeta({dirty:true,verified:false,conflict:false,localChangedAt:new Date().toISOString()});
@@ -10401,9 +10413,9 @@ function orderSummaryHtmlV1(o,c,detail=false){
  const item=(label,value,extra='')=>`<span class="ae-order-fact ${extra}"><small>${label}</small><b>${escapeHtml(value)}</b></span>`;
  return `<span class="ae-order-summary${detail?' ae-order-detail-customer':''}">
   <span class="ae-order-identity"><strong>${escapeHtml(o.client||'Cliente')}</strong><b>${euro(c.total)}</b></span>
-  ${detail&&(o.sourceCatalogRequestId||o.source==='online_store')?'<span class="ae-order-contact">Origem · '+(o.sourceCatalogRequestId?'Catálogo Digital':'Loja Online (histórico)')+'</span>':''}
+  ${detail&&(o.sourceCatalogRequestId||o.source==='online_store')?'<span class="ae-order-contact">Origem · '+(o.sourceCatalogRequestId?'Catálogo Digital':'Encomenda anterior')+'</span>':''}
   ${orderDatesBlockV1(o)}
-  ${!detail?`<span class="ae-order-contact">${escapeHtml([o.contact,c.qty+' un.',o.sourceCatalogRequestId?'Catálogo Digital':o.source==='online_store'?'Loja Online (histórico)':''].filter(Boolean).join(' · '))}</span>`:''}
+  ${!detail?`<span class="ae-order-contact">${escapeHtml([o.contact,c.qty+' un.',o.sourceCatalogRequestId?'Catálogo Digital':o.source==='online_store'?'Encomenda anterior':''].filter(Boolean).join(' · '))}</span>`:''}
   <span class="ae-order-next${o.promoReconciliationPending?.newOrder?' ae-promo-pending':''}"><small>${o.promoReconciliationPending?.newOrder?'Total provisório':'Próxima ação'}</small><b>${escapeHtml(v.action)}</b></span>
   <span class="ae-order-facts">${item('Produção',v.production)}${item('Pagamento',v.paymentLabel,v.paid?'is-paid':'is-due')}${item('Entrega',v.delivery)}</span>
  </span>`;
@@ -10490,7 +10502,7 @@ function renderOrders(){
    }).join(''):`<div class="orders-empty" role="status"><b>${empty}</b>${emptyAction}</div>`;
  }
  const body=document.getElementById('ordersBody');
- if(body)body.innerHTML=rows.length?pageRows.map(o=>{const c=calcOrder(o),v=orderOverviewV1(o);return `<tr><td>${escapeHtml(o.id)}<br><span class="badge">${escapeHtml(o.status)}</span>${o.sourceCatalogRequestId?'<br><span class="badge">Catálogo Digital</span>':o.source==='online_store'?'<br><span class="badge">Loja Online (histórico)</span>':''}</td><td>${escapeHtml(o.client||'—')}</td><td>${orderDatesBlockV1(o)}<small>${escapeHtml(v.delivery)}</small></td><td>${euro(c.total)}</td><td><strong class="${v.paid?'paid':'due'}">${escapeHtml(v.paymentLabel)}</strong></td><td>${escapeHtml(v.production)}<small class="ae-table-next">${escapeHtml(v.action)}</small></td><td><button class="btn primary" data-order-open="${escapeHtml(o.id)}" onclick="showOrder('${escapeHtml(o.id)}')">Abrir</button></td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${empty} ${emptyAction}</td></tr>`;
+ if(body)body.innerHTML=rows.length?pageRows.map(o=>{const c=calcOrder(o),v=orderOverviewV1(o);return `<tr><td>${escapeHtml(o.id)}<br><span class="badge">${escapeHtml(o.status)}</span>${o.sourceCatalogRequestId?'<br><span class="badge">Catálogo Digital</span>':o.source==='online_store'?'<br><span class="badge">Encomenda anterior</span>':''}</td><td>${escapeHtml(o.client||'—')}</td><td>${orderDatesBlockV1(o)}<small>${escapeHtml(v.delivery)}</small></td><td>${euro(c.total)}</td><td><strong class="${v.paid?'paid':'due'}">${escapeHtml(v.paymentLabel)}</strong></td><td>${escapeHtml(v.production)}<small class="ae-table-next">${escapeHtml(v.action)}</small></td><td><button class="btn primary" data-order-open="${escapeHtml(o.id)}" onclick="showOrder('${escapeHtml(o.id)}')">Abrir</button></td></tr>`}).join(''):`<tr><td colspan="7" class="empty">${empty} ${emptyAction}</td></tr>`;
  setOrdersView(ordersView);
 }
 document.addEventListener('catalogInboxUpdated',()=>{
@@ -12610,7 +12622,7 @@ th{font-size:8px}.muted,small{font-size:7.5px}
 .footer{margin-top:4px;padding-top:3px;font-size:7px}
 @media print{.print-toolbar{display:none!important}.card,.product{break-inside:auto}.product h4,.card h3{break-after:avoid}tr{break-inside:avoid}body{font-size:9px}}
 .print-toolbar{padding:12px;margin:0 0 12px;border-bottom:1px solid #ddd;background:#fff;position:sticky;top:0;z-index:10}.print-toolbar button{padding:10px 18px;cursor:pointer;background:#552f35;color:#fff;border:0;border-radius:7px;font-size:14px}@media print{.print-toolbar{display:none!important}}</style></head><body><div class="print-toolbar"><button type="button" id="ae-print-order-action">🖨️ Imprimir / Guardar PDF</button><p id="ae-print-help" style="font:12px Arial,sans-serif;margin:6px 0 0;color:#655">No Safari do iPhone/iPad, se não abrir a impressão, usa Partilhar → Imprimir. Para PDF, escolhe Guardar em Ficheiros na pré-visualização de impressão.</p></div><header><div>${logo?`<img class="logo" src="${h(logo)}">`:'<strong style="font-size:22px">ArtEssencia</strong>'}</div><div class="doc-title"><h1>Ficha completa da encomenda</h1><b>${h(o.id)}</b><br><span class="badge">${h(o.status||'—')}</span></div></header>
- <div class="grid"><section class="card"><h3>Cliente</h3><div class="line"><b>Nome</b><span>${h(o.client||'—')}</span></div><div class="line"><b>Contacto</b><span>${h(o.contact||'—')}</span></div><div class="line"><b>Email</b><span>${h(o.email||'—')}</span></div><div class="line"><b>Origem</b><span>${o.sourceCatalogRequestId?'Catálogo Digital':o.source==='online_store'?'Loja Online (histórico)':'Backoffice'}</span></div></section>
+ <div class="grid"><section class="card"><h3>Cliente</h3><div class="line"><b>Nome</b><span>${h(o.client||'—')}</span></div><div class="line"><b>Contacto</b><span>${h(o.contact||'—')}</span></div><div class="line"><b>Email</b><span>${h(o.email||'—')}</span></div><div class="line"><b>Origem</b><span>${o.sourceCatalogRequestId?'Catálogo Digital':o.source==='online_store'?'Encomenda anterior':'Backoffice'}</span></div></section>
  <section class="card"><h3>Entrega</h3><div class="line"><b>Data</b><span>${h(datePt(o.delivery))}${o.deliveryTime?' · '+h(o.deliveryTime):''}</span></div><div class="line"><b>Método</b><span>${h(deliveryMethod)}</span></div>${o.deliveryMethod==='local_delivery'?`<div class="line"><b>Morada</b><span>${h(o.address||'—')}</span></div><div class="line"><b>Cód. postal</b><span>${h(o.postalCode||'—')}</span></div>`:''}<div class="line"><b>Embalagem</b><span>${h((catalogReplacesBoxV1(o)?'Substituída pelos extras':o.box)||((o.thematicBoxes||[])[0]?.box)||'—')}${productionOrderBoxesV12653(o)?' · '+h(productionOrderBoxesV12653(o))+' caixa(s)':''}</span></div></section>
  <section class="card"><h3>Pagamento</h3><div class="line"><b>Pretendido</b><span>${h(paymentRequested)}</span></div><div class="line"><b>Registado</b><span>${h(o.payment||'Por definir')}</span></div><div class="line"><b>Estado</b><span>${remaining<=0.001&&c.total>0?'PAGO':'PENDENTE'}</span></div><div class="line"><b>Produção</b><span>${produced?'Concluída':'Pendente'}</span></div></section>
  <section class="card"><h3>Observações</h3><div>${h(o.notes||'—')}</div></section></div>
@@ -12776,11 +12788,11 @@ function showOrder(id){
  const deliveredInfo=o.status==='Entregue'?`<div class="section-title">Conclusão</div><div class="soft-note" style="line-height:1.65"><strong>Encomenda entregue ✅</strong><br><strong>Data/hora:</strong> ${o.deliveredAt?String(o.deliveredAt).slice(0,16).replace('T',' '):'—'}<br><strong>Saldo:</strong> ${Math.max(c.total-(+o.paid||0),0)<=0?'Pago':'Por liquidar '+euro(Math.max(c.total-(+o.paid||0),0))}</div>`:'';
  const onlineInfo=isOnline&&!o.sourceCatalogRequestId?`<div class="section-title">Dados da encomenda original</div>
  <div class="soft-note" style="line-height:1.65">
- <strong>Origem:</strong> Loja Online (histórico)<br>
+ <strong>Origem:</strong> Encomenda anterior<br>
  <strong>Método:</strong> ${o.deliveryMethod==='local_delivery'?'Entrega local':'Levantamento'}<br>
  <strong>Data pretendida:</strong> ${escapeHtml(o.delivery||'—')}${o.deliveryTime?' · '+escapeHtml(o.deliveryTime):''}<br>
  <strong>Pagamento pretendido:</strong> ${o.paymentRequested==='mbway_manual'?'MB WAY':o.paymentRequested==='multibanco'?'Multibanco':o.paymentRequested==='bank_transfer'?'Transferência':o.paymentRequested==='pay_later'?'No levantamento/entrega':'Por definir'}<br>
- <strong>Estado pagamento online:</strong> <span class="badge ${(+o.paid||0)>=c.total&&c.total>0?'ok':'warn'}">${(+o.paid||0)>=c.total&&c.total>0?'PAGO':'PENDENTE'}</span><br>
+ <strong>Estado do pagamento:</strong> <span class="badge ${(+o.paid||0)>=c.total&&c.total>0?'ok':'warn'}">${(+o.paid||0)>=c.total&&c.total>0?'PAGO':'PENDENTE'}</span><br>
  <strong>Email:</strong> ${escapeHtml(o.email||'—')}<br>
  ${o.deliveryMethod==='local_delivery'?`<strong>Código postal:</strong> ${escapeHtml(o.postalCode||'—')}<br><strong>Morada:</strong> ${escapeHtml(o.address||'—')}<br><strong>Taxa de entrega:</strong> ${euro(o.deliveryFee||0)}<br>`:''}
  <strong>Observações:</strong> ${escapeHtml(o.notes||'—')}
@@ -12809,7 +12821,7 @@ function showOrder(id){
  <strong>Entrega / levantamento:</strong> ${c.fulfillmentFee>0?'+'+euro(c.fulfillmentFee):'Sem custo'}<br>
  <strong>Total final:</strong> ${euro(c.total)}
  </div>`:''}
- ${isOnline?`<div class="section-title">Pagamento Online</div>
+ ${isOnline?`<div class="section-title">Pagamento da encomenda original</div>
  <div class="soft-note" style="line-height:1.65">
  <strong>Preferência do cliente:</strong> ${o.paymentRequested==='mbway_manual'?'MB Way':o.paymentRequested==='multibanco'?'Multibanco':o.paymentRequested==='bank_transfer'?'Transferência':o.paymentRequested==='pay_later'?'Pagar no levantamento/entrega':'Por definir'}<br>
  <strong>Recebido:</strong> ${euro(o.paid)} · <strong>Falta:</strong> ${euro(remaining)} ·
@@ -13723,7 +13735,7 @@ function renderDeliveryOverview(){
   ['Levantamento',s.pickupEnabled?'Ativo':'Inativo',s.pickupEnabled?`${s.pickupStart||'10:00'}–${s.pickupEnd||'19:00'}`:'Não disponível'],
   ['Entrega local',s.localDeliveryEnabled?'Ativa':'Inativa',s.localDeliveryEnabled?(s.distancePricing?.enabled?'Portes por morada':'Portes por zona'):'Bloqueia todas as zonas'],
   ['Antecedência','48 horas','Domingo e segunda · hora de Lisboa'],
-  ['Configuração',readiness.ok?'Verificação final pendente':'Em falta',readiness.ok?'Confirmar referência postal e checkout antes de abrir':readiness.issues[0]||'Rever definições']
+  ['Configuração',readiness.ok?'Verificação final pendente':'Em falta',readiness.ok?'Confirmar a referência postal e as zonas de entrega':readiness.issues[0]||'Rever definições']
  ].map(([a,b,c])=>`<div class="card delivery-kpi"><span>${a}</span><strong>${b}</strong><small>${escapeHtml(String(c))}</small></div>`).join('');
 }
 async function saveShopDeliverySettings(){
@@ -13804,7 +13816,7 @@ function selectDeliveryReferenceV1914(candidates,locality,result,button){
  group.append(label,select,confirm);row.append(group);result.textContent=candidates.length?'Seleciona uma correspondência para calcular.':'Sem correspondências confirmadas. Confirma a grafia ou acrescenta o concelho na pesquisa.';
 }
 
-function deliveryEstimatesCardV1911(){return `<section class="delivery-v33-card delivery-v33-wide"><div class="delivery-v33-cardhead"><div><strong>Estimativas por localidade</strong><small>Valores de referência para planeamento. O checkout calcula a morada concreta e só aceita zonas autorizadas.</small></div></div><p class="soft-note">Usa os custos atualmente apresentados acima, mesmo antes de guardar. Cada estimativa usa um ponto da localidade, não todas as suas moradas. Não é um intervalo mínimo/máximo nem uma tarifa garantida.</p><div class="delivery-v33-fields two"><div class="field"><label for="deliveryEstimateLocalityV1911">Outra localidade de Portugal continental</label><input id="deliveryEstimateLocalityV1911" maxlength="100" placeholder="Ex.: Covilhã, Belmonte ou Alcaide"></div><div class="field" style="align-self:end"><button type="button" class="btn" onclick="addDeliveryEstimateV1911()">Adicionar à simulação</button></div></div><div class="delivery-v33-fields two"><div class="field"><label for="deliveryEstimateDistrictV1914">Distrito (opcional)</label><input id="deliveryEstimateDistrictV1914" maxlength="100" placeholder="Para limitar a pesquisa"></div><div class="field"><label for="deliveryEstimateMunicipalityV1914">Concelho (opcional)</label><input id="deliveryEstimateMunicipalityV1914" maxlength="100" placeholder="Para distinguir nomes repetidos"></div></div><div id="deliveryEstimateRowsV1911" style="display:grid;gap:12px;margin-top:12px"></div><small>Adicionar aqui não cria nem ativa uma zona. Nenhuma encomenda é criada. As escolhas geográficas são guardadas neste dispositivo, por conta. As referências são sempre verificadas pelo servidor e não alteram zonas nem moradas.</small></section>`}
+function deliveryEstimatesCardV1911(){return `<section class="delivery-v33-card delivery-v33-wide"><div class="delivery-v33-cardhead"><div><strong>Estimativas por localidade</strong><small>Valores de referência para planeamento. Confirma a morada e a zona de entrega antes de combinar os portes.</small></div></div><p class="soft-note">Usa os custos atualmente apresentados acima, mesmo antes de guardar. Cada estimativa usa um ponto da localidade, não todas as suas moradas. Não é um intervalo mínimo/máximo nem uma tarifa garantida.</p><div class="delivery-v33-fields two"><div class="field"><label for="deliveryEstimateLocalityV1911">Outra localidade de Portugal continental</label><input id="deliveryEstimateLocalityV1911" maxlength="100" placeholder="Ex.: Covilhã, Belmonte ou Alcaide"></div><div class="field" style="align-self:end"><button type="button" class="btn" onclick="addDeliveryEstimateV1911()">Adicionar à simulação</button></div></div><div class="delivery-v33-fields two"><div class="field"><label for="deliveryEstimateDistrictV1914">Distrito (opcional)</label><input id="deliveryEstimateDistrictV1914" maxlength="100" placeholder="Para limitar a pesquisa"></div><div class="field"><label for="deliveryEstimateMunicipalityV1914">Concelho (opcional)</label><input id="deliveryEstimateMunicipalityV1914" maxlength="100" placeholder="Para distinguir nomes repetidos"></div></div><div id="deliveryEstimateRowsV1911" style="display:grid;gap:12px;margin-top:12px"></div><small>Adicionar aqui não cria nem ativa uma zona. Nenhuma encomenda é criada. As escolhas geográficas são guardadas neste dispositivo, por conta. As referências são sempre verificadas pelo servidor e não alteram zonas nem moradas.</small></section>`}
 function renderDeliveryEstimateRowsV1911(){
  const box=document.getElementById('deliveryEstimateRowsV1911');if(!box)return;box.replaceChildren();
  const names=Array.isArray(deliveryZonesV197)?deliveryZonesV197.map(z=>z.locality):[];
@@ -13817,15 +13829,27 @@ function syncDeliveryEstimateZoneRowsV1911(){
 }
 function appendDeliveryEstimateRowV1911(name){
  const box=document.getElementById('deliveryEstimateRowsV1911');if(!box||typeof name!=='string'||name.trim().length<2||name.length>100)return;
- name=name.trim();if([...box.children].some(r=>r.dataset.locality.toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT')))return;
+ name=name.trim();
+ const existing=[...box.children].find(r=>r.dataset.locality.toLocaleLowerCase('pt-PT')===name.toLocaleLowerCase('pt-PT'));
+ if(existing)return existing;
  const row=document.createElement('div');row.dataset.locality=name;row.className='delivery-estimate-row';row.style.cssText='border:1px solid var(--line,#ddd);border-radius:12px;padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center';
  const title=document.createElement('strong');title.textContent=name;title.style.flex='1 1 100px';
  const result=document.createElement('span');result.className='delivery-estimate-result';result.setAttribute('role','status');result.textContent='Por calcular';result.style.cssText='flex:2 1 180px;overflow-wrap:anywhere';
  const button=document.createElement('button');button.type='button';button.className='btn';button.textContent='Calcular estimativa';button.onclick=()=>calculateDeliveryEstimateV1911(name,result,button);
  const change=document.createElement('button');change.type='button';change.className='btn';change.textContent='Escolher localidade';change.onclick=()=>{if(button.disabled)return;row._planningReference=null;row._planningSearch=true;calculateDeliveryEstimateV1911(name,result,button)};
  row.append(title,result,button,change);box.append(row);
+ return row;
 }
-function addDeliveryEstimateV1911(){const el=document.getElementById('deliveryEstimateLocalityV1911');if(!el)return;const row=appendDeliveryEstimateRowV1911(el.value);if(!row)return;row._planningSearchScope={district:document.getElementById('deliveryEstimateDistrictV1914')?.value.trim()||'',municipality:document.getElementById('deliveryEstimateMunicipalityV1914')?.value.trim()||''};row._planningSearch=true;calculateDeliveryEstimateV1911(row.dataset.locality,row.querySelector('.delivery-estimate-result'),row.querySelector('button'));el.value=''}
+function addDeliveryEstimateV1911(){
+ const el=document.getElementById('deliveryEstimateLocalityV1911');if(!el)return;
+ const row=appendDeliveryEstimateRowV1911(el.value);if(!row)return;
+ const button=row.querySelector('button');if(button.disabled)return;
+ row.querySelector('.delivery-reference-choice')?.remove();
+ row._planningSearchScope={district:document.getElementById('deliveryEstimateDistrictV1914')?.value.trim()||'',municipality:document.getElementById('deliveryEstimateMunicipalityV1914')?.value.trim()||''};
+ row._planningSearch=true;
+ calculateDeliveryEstimateV1911(row.dataset.locality,row.querySelector('.delivery-estimate-result'),button);
+ el.value='';
+}
 function bindDeliveryEstimatePricingV1911(){for(const [key] of DELIVERY_PRICING_FIELDS_V199)document.getElementById('deliveryPricing_'+key)?.addEventListener('input',invalidateDeliveryEstimatesV1911)}
 function invalidateDeliveryEstimatesV1911(){deliveryEstimatesGenerationV1911++;for(const el of document.querySelectorAll('.delivery-estimate-result'))if(el.dataset.calculated==='true'){el.textContent='Custos alterados — recalcular';el.dataset.calculated='false'}}
 let deliveryEstimateQueueV1911=Promise.resolve();
@@ -16272,7 +16296,7 @@ function editThemedBox(id){
  if(editor){editor.open=true;editor.scrollIntoView({behavior:'smooth',block:'start'});themeBoxName.focus({preventScroll:true})}
  else window.scrollTo({top:0,behavior:'smooth'});
 }
-function deleteThemedBox(id){const b=(db.themedBoxes||[]).find(x=>x.id===id);if(!b)return;if(!confirm('Apagar a conjunto personalizado "'+b.name+'"?'))return;db.themedBoxes=db.themedBoxes.filter(x=>x.id!==id);save();toast('Conjunto personalizado apagado')}
+function deleteThemedBox(id){operationWarning('A gestão de Boxes não carregou. Volta a abrir a aplicação antes de apagar uma Box.')}
 
 function syncThemedPackagingSelect(){
  const e=document.getElementById('themeBoxBasePackaging');if(!e)return;
@@ -17206,19 +17230,16 @@ async function deletePromoCodeV1786(id){
  try{const {error}=await c.rpc('artessencia_delete_promo_code_admin_v1',{p_id:id});if(error)throw error;toast('Código atualizado');await loadPromoCodesV1786(false)}catch(e){console.error(e);operationWarning('Não foi possível atualizar o código')}
 }
 
-let publicChannelStatusV1785={store:{mode:'updating',public_message:''},catalog:{mode:'open',public_message:''}};
+let publicChannelStatusV1785={catalog:{mode:'open',public_message:''}};
 const PUBLIC_CHANNEL_DEFAULT_MESSAGES_V1802={
- store:{
-  updating:'Estamos a atualizar a Loja ArtEssencia. Podes consultar os produtos e coleções disponíveis, mas as encomendas online ainda não estão abertas.',
-  closed:'A Loja ArtEssencia está temporariamente fechada. Podes consultar os produtos e coleções disponíveis, mas não estamos a aceitar encomendas online neste momento.'
- },
  catalog:{
   updating:'Estamos a atualizar o Catálogo ArtEssencia. Podes continuar a consultar os produtos enquanto concluímos a atualização.',
   closed:'Catálogo temporariamente fechado. A informação apresentada pode estar indisponível ou em revisão.'
  }
 };
 function syncPublicChannelMessageV1802(channel){
- const prefix=channel==='store'?'store':'catalog';
+ if(channel!=='catalog')return;
+ const prefix='catalog';
  const mode=String(document.getElementById(prefix+'PublicModeV1785')?.value||'open');
  const msg=document.getElementById(prefix+'PublicMessageV1785');if(!msg)return;
  const current=String(msg.value||'').trim();
@@ -17233,6 +17254,7 @@ function syncPublicChannelMessageV1802(channel){
  }
 }
 async function loadPublicChannelStatusV1785(channel){
+ if(channel!=='catalog')return null;
  const c=initCloudClient();if(!c)return null;
  const u=cloudUser||await ensureCloudSession();if(!u)return null;
  try{
@@ -17240,9 +17262,9 @@ async function loadPublicChannelStatusV1785(channel){
   if(error)throw error;
   const v=data&&typeof data==='object'?data:{};
   publicChannelStatusV1785[channel]=v;
-  const prefix=channel==='store'?'store':'catalog';
+  const prefix='catalog';
   const mode=document.getElementById(prefix+'PublicModeV1785'),msg=document.getElementById(prefix+'PublicMessageV1785');
-  if(mode)mode.value=['open','updating','closed'].includes(v.mode)?v.mode:(channel==='store'?'updating':'open');
+  if(mode)mode.value=['open','updating','closed'].includes(v.mode)?v.mode:'open';
   if(msg)msg.value=String(v.public_message||'');
   syncPublicChannelMessageV1802(channel);
   return v;
@@ -17252,7 +17274,7 @@ async function savePublicChannelStatusV1785(channel){
  if(channel!=='catalog')return toast('Canal indisponível');
  const c=initCloudClient();if(!c)return toast('Liga primeiro a Cloud');
  const u=cloudUser||await ensureCloudSession();if(!u)return toast('Inicia sessão na Cloud');
- const prefix=channel==='store'?'store':'catalog';
+ const prefix='catalog';
  const mode=document.getElementById(prefix+'PublicModeV1785')?.value||'open';
  syncPublicChannelMessageV1802(channel);
  const message=(document.getElementById(prefix+'PublicMessageV1785')?.value||'').trim();
@@ -17260,7 +17282,7 @@ async function savePublicChannelStatusV1785(channel){
   const {data,error}=await c.rpc('artessencia_save_public_channel_status_admin_v1',{p_channel:channel,p_mode:mode,p_message:message});
   if(error)throw error;
   publicChannelStatusV1785[channel]=data||{mode,public_message:message};
-  toast(channel==='store'?'Estado da Loja atualizado':'Estado do Catálogo atualizado');
+  toast('Estado do Catálogo atualizado');
   cloudLogMsg('Estado público '+channel+' atualizado para '+mode);
  }catch(e){console.error(e);cloudLogMsg('Falha ao guardar estado público '+channel+': '+cloudErrText(e));operationWarning('Não foi possível guardar o estado público')}
 }
@@ -18684,7 +18706,7 @@ async function deleteQuote(id){
 }
 function quoteConversion(){const qs=db.quotes||[],decided=qs.filter(q=>q.orderId||['Aceite','Convertido','Recusado'].includes(q.status)),accepted=decided.filter(q=>q.orderId||['Aceite','Convertido'].includes(q.status)).length;return{total:qs.length,accepted,refused:decided.filter(q=>q.status==='Recusado').length,rate:decided.length?accepted/decided.length:0}}
 
-let digitalStatsStateV1795={source:'shop',data:null,loading:false,error:'',updatedAt:null};
+let digitalStatsStateV1795={source:'catalog',data:null,loading:false,error:'',updatedAt:null};
 let digitalStatsAutoRefreshV1907=null;
 let digitalStatsRequestV1938=0;
 function startDigitalStatsAutoRefreshV1907(){
@@ -18724,19 +18746,10 @@ function digitalStatsPeriodChangedV1795(){
  if(tw)tw.style.display=custom?'block':'none';
  if(custom){digitalStatsRequestV1938++;digitalStatsStateV1795.loading=false;digitalStatsStateV1795.data=null;digitalStatsStateV1795.updatedAt=null;digitalStatsStateV1795.error='Seleciona as datas e clica Atualizar.';renderDigitalStatsV1795()}else loadDigitalStatsV1795(false)
 }
-function setDigitalStatsSourceV1795(source){
- digitalStatsStateV1795.source=source==='catalog'?'catalog':'shop';
- digitalStatsStateV1795.data=null;digitalStatsStateV1795.updatedAt=null;
- renderDigitalStatsV1795();
- loadDigitalStatsV1795(false)
-}
 function renderDigitalStatsV1795(){
- const st=digitalStatsStateV1795,shop=st.source==='shop';
- const sb=document.getElementById('digitalStatsShopBtnV1795'),cb=document.getElementById('digitalStatsCatalogBtnV1795');
- if(sb)sb.className='btn '+(shop?'primary':'');
- if(cb)cb.className='btn '+(!shop?'primary':'');
+ const st=digitalStatsStateV1795;
  const status=document.getElementById('digitalStatsStatusV1795');
- if(status){const stamp=st.updatedAt?' · Atualizado às '+st.updatedAt.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):'';status.textContent=st.loading?'A carregar estatísticas…':st.error?st.error:(st.data?(shop?'Loja Online (histórico)':'Dados do Catálogo')+stamp:'A aguardar dados.')}
+ if(status){const stamp=st.updatedAt?' · Atualizado às '+st.updatedAt.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'}):'';status.textContent=st.loading?'A carregar estatísticas…':st.error?st.error:(st.data?'Dados do Catálogo'+stamp:'A aguardar dados.')}
  const k=document.getElementById('digitalStatsKpisV1795'),p=document.getElementById('digitalStatsProductsV1795'),d=document.getElementById('digitalStatsDailyV1795'),internal=document.getElementById('digitalStatsInternalSummaryV1947');
  if(!k||!p||!d)return;
  if(!st.data){
@@ -18746,19 +18759,9 @@ function renderDigitalStatsV1795(){
   d.innerHTML='<div class="empty">'+(st.loading?'A carregar…':'Sem dados carregados.')+'</div>';
   return
  }
- const t=st.data.totals||{},sessions=Number(t.sessions)||0,visitors=Number(t.visitors)||0,orders=Number(t.order_submitted)||0,contacts=Number(t.contact_clicks)||0,shares=Number(t.share_clicks)||0,favorites=Number(t.favorite_adds)||0,campaignClicks=Number(t.campaign_clicks)||0,productViews=Number(t.product_views)||0;
+ const t=st.data.totals||{},sessions=Number(t.sessions)||0,visitors=Number(t.visitors)||0,contacts=Number(t.contact_clicks)||0,shares=Number(t.share_clicks)||0,favorites=Number(t.favorite_adds)||0,campaignClicks=Number(t.campaign_clicks)||0,productViews=Number(t.product_views)||0;
  const interestActions=campaignClicks+productViews+favorites+shares+contacts;
- const rate=shop?(sessions?orders/sessions:0):(sessions?Math.min(sessions,interestActions)/sessions:0);
- const rows=shop?[
-  ['Visitas',Number(t.visits)||0,'Sessões únicas registadas'],
-  ['Sessões',sessions,'Sessões anónimas distintas'],
-  ['Produtos vistos',Number(t.product_views)||0,'Aberturas de detalhe'],
-  ['Cliques em coleções',Number(t.campaign_clicks)||0,'Interações com campanhas'],
-  ['Adições ao carrinho',Number(t.add_to_cart)||0,'Produtos adicionados'],
-  ['Checkouts iniciados',Number(t.checkout_started)||0,'Inícios de finalização'],
-  ['Encomendas enviadas',orders,'Pedidos registados com sucesso'],
-  ['Conversão',pct(rate),'Encomendas ÷ sessões']
- ]:[
+ const rows=[
   ['Visitantes',visitors,'Dispositivos/visitantes anónimos distintos'],
   ['Sessões',sessions,'Sessões reais distintas'],
   ['Coleções abertas',campaignClicks,'Cliques em edições e coleções'],
@@ -18781,12 +18784,12 @@ function renderDigitalStatsV1795(){
     '<small class="muted" style="display:block;margin-top:9px">Os totais acima já excluem visitantes identificados na Cloud ou eventos marcados como internos. Não é possível reconhecer automaticamente todos os dispositivos internos; apenas os previamente identificados. O histórico não foi eliminado.</small>';
  }
  const products=Array.isArray(st.data.top_products)?st.data.top_products:[];
- p.innerHTML=products.length?products.map((x,i)=>'<div class="report-product"><span class="report-rank">'+(i+1)+'</span><div><strong>'+escapeHtml(x.name||x.product_id||'Produto')+'</strong><small>'+Number(x.views||0)+' visualizações'+(shop?' · '+Number(x.cart_adds||0)+' carrinho':' · '+Number(x.contacts||0)+' contactos')+'</small></div><strong>'+Number(x.views||0)+'</strong></div>').join(''):'<div class="empty">Sem visualizações de produtos neste período</div>';
+ p.innerHTML=products.length?products.map((x,i)=>'<div class="report-product"><span class="report-rank">'+(i+1)+'</span><div><strong>'+escapeHtml(x.name||x.product_id||'Produto')+'</strong><small>'+Number(x.views||0)+' visualizações'+' · '+Number(x.contacts||0)+' contactos'+'</small></div><strong>'+Number(x.views||0)+'</strong></div>').join(''):'<div class="empty">Sem visualizações de produtos neste período</div>';
  const daily=Array.isArray(st.data.daily)?st.data.daily:[];
- d.innerHTML=daily.length?daily.map(x=>'<div class="report-line"><span>'+escapeHtml(String(x.day||''))+'</span><strong>'+(x.visitors==null?'—':Number(x.visitors))+' visitantes · '+Number(x.visits||0)+' visitas · '+Number(x.product_views||0)+' produtos'+(shop?' · '+Number(x.orders||0)+' encomendas':' · '+Number(x.campaign_clicks||0)+' coleções · '+Number(x.favorites||0)+' favoritos')+'</strong></div>').join(''):'<div class="empty">Sem atividade neste período</div>'
+ d.innerHTML=daily.length?daily.map(x=>'<div class="report-line"><span>'+escapeHtml(String(x.day||''))+'</span><strong>'+(x.visitors==null?'—':Number(x.visitors))+' visitantes · '+Number(x.visits||0)+' visitas · '+Number(x.product_views||0)+' produtos'+' · '+Number(x.campaign_clicks||0)+' coleções · '+Number(x.favorites||0)+' favoritos'+'</strong></div>').join(''):'<div class="empty">Sem atividade neste período</div>'
 }
 async function loadDigitalStatsV1795(showToast=false){
- const request=++digitalStatsRequestV1938,source=digitalStatsStateV1795.source,range=digitalStatsRangeV1795();
+ const request=++digitalStatsRequestV1938,range=digitalStatsRangeV1795();
  digitalStatsStateV1795.loading=false;
  if(!range.from||!range.to){
   digitalStatsStateV1795.error='Seleciona as datas inicial e final.';
@@ -18805,7 +18808,7 @@ async function loadDigitalStatsV1795(showToast=false){
   const u=cloudUser||await ensureCloudSession();
   if(!u||!cloudClient)throw new Error('Liga primeiro o Backoffice à Cloud para consultar as estatísticas.');
   const {data,error}=await cloudClient.rpc('artessencia_analytics_summary_v1',{
-   p_source:source,
+   p_source:'catalog',
    p_from:range.from,
    p_to:range.to
   });
@@ -21419,6 +21422,17 @@ function requireDistinctOrderRowsV1(rows){
    numbers.set(number,row.id);ids.set(row.id,number);
  }
 }
+// Não transformar uma leitura parcial em recibo de zero euros ou lista vazia.
+// Uma correção expressa, incluindo zero, continua a ser aceite.
+function requireOrderDetailsV1(data,local){
+ const amount=value=>(typeof value==='number'||typeof value==='string'&&value.trim()!=='')&&
+   Number.isFinite(Number(value))&&Number(value)>=0;
+ const lines=value=>Array.isArray(value)&&value.every(line=>line&&typeof line==='object'&&!Array.isArray(line));
+ if((Object.hasOwn(data,'paid')||Number(local?.paid)>0)&&!amount(data.paid)||
+    (Object.hasOwn(data,'items')||local?.items?.length)&&!lines(data.items)||
+    (Object.hasOwn(data,'paymentHistory')||local?.paymentHistory?.length)&&!lines(data.paymentHistory))
+   throw Error('A encomenda '+(local?.id||data.id||'recebida')+' tem dados incompletos de pagamento ou artigos. Cópia local preservada.');
+}
 async function bindOrderRidFromCloud(order,u){
  if(!order?.id||!u||!cloudClient)throw Error('Referência da encomenda por verificar.');
  const number=order.id,rid=order._rid;
@@ -21532,21 +21546,36 @@ async function syncSingleOrderToCloud(order){
  if(!order)throw new Error('Encomenda inválida');
  if(order.promoReconciliationPending?.ownerId&&order.promoReconciliationPending.ownerId!==u.id)throw Error('Retoma a encomenda na conta de origem.');
 
- let priorOrder=JSON.stringify(storedOrderV1(order,JSON.parse(localStorage.getItem(KEY)||'null')));
+ const sourceClient=cloudClient,historicalOrder=order.source==='online_store';
+ const sentHistory=historicalOrder?historyCopyV1(db,order.id):null;
+ const checkHistory=()=>{
+  const shared=JSON.parse(localStorage.getItem(KEY)||'null');
+  const previous=storedOrderV1(order,shared);
+  if(historicalOrder&&(!previous||!db.orders.includes(order)||order.source!=='online_store'||
+     cloudUser?.id!==u.id||cloudClient!==sourceClient||historyCopyV1(shared,order.id)!==sentHistory))
+   throw Error('A encomenda anterior mudou noutro separador ou a sessão mudou. Fila preservada.');
+  return previous;
+ };
+ let priorOrder=JSON.stringify(checkHistory());
  // Um número público pode coincidir entre sessões. A criação com voucher
  // já tem um identificador fixo, que também identifica a reserva no servidor.
  if(order.promoReconciliationPending?.newOrder){
   if(typeof savingManualOrderV19244!=='undefined'&&savingManualOrderV19244)throw Error('A criação da encomenda ainda está em curso.');
   if(!order._rid||order._rid!==order.promoReconciliationPending.orderId)throw Error('Confirma a referência original da encomenda antes de repetir.');
+ }else if(order.source==='online_store'){
+   if(!order.id||!order._rid||!await bindOrderRidFromCloud(order,u))
+    throw Error('A encomenda anterior não foi confirmada na Cloud. Edição local preservada.');
  }else if(order.id)await bindOrderRidFromCloud(order,u);
  globalThis.requireLocalAccountV1?.(u);
  if(!order._rid){
    relUuid(order);
    if(db.orders.includes(order)){persistOrderConfirmationV1(order,order,priorOrder);priorOrder=JSON.stringify(order)}
  }
+ if(historicalOrder)checkHistory();
  if(await reconcilePromoOrderBeforeWriteV1(order,u,priorOrder))return true;
  globalThis.requireLocalAccountV1?.(u);
 
+ if(historicalOrder)checkHistory();
  const client=order.source==='direct_sale'?null:((db.clients||[]).find(c=>c.id===order.clientId)||
               (db.clients||[]).find(c=>normText(c.name)===normText(order.client||'')));
  let clientRid=null;
@@ -21572,8 +21601,17 @@ async function syncSingleOrderToCloud(order){
    }
  };
 
+ if(historicalOrder&&client)checkHistory();
  const row=buildRow();
- const {error}=await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
+ // Uma venda de origem online pode ter sido apagada noutro dispositivo
+ // entre a consulta e a escrita. Atualizar apenas a mesma linha existente.
+ const historical=row.data.source==='online_store';
+ const {error,data:written}=historical
+  ?await cloudClient.from(REL_TABLES.orders).update(row).eq('user_id',u.id).eq('id',row.id)
+    .eq('data->>source','online_store').eq('data->>id',row.data.id).select('id')
+  :await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
+ if(historical&&!error&&(!Array.isArray(written)||written.length!==1||written[0]?.id!==row.id))
+  throw Error('Não foi possível confirmar a atualização da encomenda anterior. Edição local preservada.');
  globalThis.requireLocalAccountV1?.(u);
  // Outro dispositivo pode ter gravado entre a leitura e o envio. Nunca repetir
  // a escrita com a identidade encontrada pelo número, mesmo após um erro 23505.
@@ -21597,6 +21635,7 @@ async function syncSingleOrderToCloud(order){
  }
 
  globalThis.requireLocalAccountV1?.(u);
+ if(historicalOrder)checkHistory();
  persistOrderConfirmationV1(order,order,priorOrder,client);
  relShadowRememberOrder(order);
  relClearOrderPending(order);
@@ -21722,15 +21761,17 @@ async function pullOnlineOrders(showToast=false){
  let previousHistory=null;
  try{
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
-   let data,error;
+   let data,error,count;
    const historyClient=cloudClient,beforeHistory=localStorage.getItem(KEY);
-   try{({data,error}=await cloudClient.rpc('artessencia_get_online_orders_v1').abortSignal(controller.signal))}
+   try{({data,error,count}=await cloudClient.rpc('artessencia_get_online_orders_v1',{},{count:'exact'}).abortSignal(controller.signal))}
    finally{clearTimeout(timer)}
    if(error)throw error;
    if(cloudUser?.id!==u.id)throw new Error('A sessão Cloud mudou durante a receção das encomendas');
    if(productionBlockedV1926())return false;
    if(historyClient!==cloudClient)throw new Error('A ligação à Cloud mudou durante a leitura do histórico.');
    if(!Array.isArray(data))throw new Error('Histórico de vendas sem uma lista válida. Cópia local preservada.');
+   if(!Number.isSafeInteger(count)||count!==data.length)
+    throw new Error('Leitura do histórico incompleta ou sem contagem. Cópia local preservada.');
    const rows=data;
    const pending=relOrderPendingSet();
 
@@ -21750,7 +21791,8 @@ async function pullOnlineOrders(showToast=false){
    }
    // Uma resposta malformada não prova que uma venda antiga desapareceu.
    if(rows.some(r=>!(typeof r?.id==='string'&&r.id.trim()||Number.isSafeInteger(r?.id))||
-       (r.data!=null&&(typeof r.data!=='object'||Array.isArray(r.data)))))
+       !r.data||typeof r.data!=='object'||Array.isArray(r.data)||
+       (!r.data.id&&r.data.source!=='online_store')))
     throw new Error('Histórico com uma venda inválida. Cópia local preservada.');
    const remoteRids=new Set(rows.map(r=>String(r.id)));
    const remotePublicIds=new Set(rows.map(r=>{
@@ -21764,9 +21806,14 @@ async function pullOnlineOrders(showToast=false){
    // Uma edição de outra janela pode já existir antes de começar o pedido.
    const savedHistory=JSON.parse(nowHistory||'null');
    if(savedHistory){
+    // O ecrã da Caixa inicializa o histórico vazio das encomendas antigas.
+    // A falta desse campo equivale a [] e nunca a uma lista com recebimentos.
+    const snapshot=(key,rows)=>stableStringify(key==='orders'?rows.map(order=>
+      order&&!Object.hasOwn(order,'paymentHistory')?{...order,paymentHistory:[]}:order
+    ):rows);
     for(const key of ['orders','clients']){
      const saved=savedHistory[key]??[],local=db[key]??[];
-     if(!Array.isArray(saved)||stableStringify(saved)!==stableStringify(JSON.parse(JSON.stringify(local)))){
+     if(!Array.isArray(saved)||!Array.isArray(local)||snapshot(key,saved)!==snapshot(key,JSON.parse(JSON.stringify(local)))){
       cloudLogMsg('Receção do histórico adiada. Há encomendas ou clientes diferentes neste dispositivo.');
       return false;
      }
@@ -21778,19 +21825,21 @@ async function pullOnlineOrders(showToast=false){
      const local=(db.orders||[]).find(o=>o.id===number||o._rid===row.id);
      if(local&&(local.source!=='online_store'||local.id!==number||local._rid&&local._rid!==row.id))
        throw orderNumberConflictV1(local);
+     // Uma ficha antiga pode trazer outra etiqueta. Nesse caso, exigir os dois identificadores.
+     if(row.data.source&&row.data.source!=='online_store'&&local?._rid!==row.id)
+       throw new Error('A origem da encomenda não foi confirmada.');
+     if(!local||!relIsOrderPending(local,pending))requireOrderDetailsV1(row.data,local);
    }
+   // A contagem confirma apenas as linhas visíveis. Uma restrição de acesso pode
+   // ocultar vendas sem erro. A ausência na lista não autoriza eliminá-las.
+   const missing=(db.orders||[]).some(o=>o?.source==='online_store'&&!relIsOrderPending(o,pending)&&
+     (!remotePublicIds.has(String(o.id))||(o._rid&&!remoteRids.has(String(o._rid)))));
+   if(missing)throw new Error('Faltam encomendas no histórico recebido. Cópia local preservada. Confirma o acesso às encomendas antes de repetir a leitura.');
    // Uma falha ao guardar também tem de preservar a cópia em memória.
    previousHistory=relClone({orders:db.orders,clients:db.clients});
-   const before=(db.orders||[]).length;
-   db.orders=(db.orders||[]).filter(o=>{
-     if(o?.source!=='online_store')return true;
-     if(relIsOrderPending(o,pending))return true;
-     const byRid=o?._rid&&remoteRids.has(String(o._rid));
-     const byPublic=o?.id&&remotePublicIds.has(String(o.id));
-     return !!(byRid||byPublic);
-   });
-   const removed=Math.max(0,before-db.orders.length);
+   db.orders=db.orders||[];
 
+   const receivedOrders=[];
    let added=0,updated=0,skippedPending=0;
    rows.forEach(r=>{
      const d=(r.data&&typeof r.data==='object')?relClone(r.data):{};
@@ -21806,6 +21855,7 @@ async function pullOnlineOrders(showToast=false){
        email:d.email||'',
        payment:d.payment||'A definir',
        paid:Number(d.paid)||0,
+       paymentHistory:d.paymentHistory??[],
        items:Array.isArray(d.items)?d.items:[],
        source:'online_store',
        clientDeleted:false
@@ -21820,6 +21870,7 @@ async function pullOnlineOrders(showToast=false){
      }
      if(target){Object.assign(target,base);updated++}
      else{db.orders.push(base);added++}
+     receivedOrders.push(target||base);
    });
 
    ensureClientsFromOrders();
@@ -21830,15 +21881,15 @@ async function pullOnlineOrders(showToast=false){
      if(localStorage.getItem(KEY)!==nowHistory)throw Error('A cópia local mudou ao confirmar o histórico.');
      localStorage.setItem(KEY,JSON.stringify({...(savedHistory??db),orders:db.orders,clients:db.clients}));
      previousHistory=null;
+     if(receivedOrders.length)relShadowRememberOrders(receivedOrders,true);
      renderAll();
    }finally{
      cloudApplying=false;
    }
 
-   cloudLogMsg(`Histórico comercial · ${rows.length} Cloud · ${added} nova(s) · ${updated} atualizada(s) · ${removed} removida(s) · ${skippedPending} pendente(s) preservada(s)`);
+   cloudLogMsg(`Histórico comercial · ${rows.length} Cloud · ${added} nova(s) · ${updated} atualizada(s) · ${skippedPending} pendente(s) preservada(s)`);
    if(showToast){
-     if(removed)toast(`${removed} encomenda(s) online antiga(s) removida(s)`);
-     else toast(rows.length?`${rows.length} encomenda(s) online verificadas`:'Sem encomendas online');
+     toast(rows.length?`${rows.length} encomenda(s) anteriores verificadas`:'Sem encomendas anteriores');
    }
    return true
  }catch(e){
@@ -22018,7 +22069,7 @@ async function relationalSyncCore(showToast=false){
    }
    if(pendingPublicProfilesV19100.size)
      localStorage.setItem(publicProfilePendingKeyV19100,JSON.stringify([...pendingPublicProfilesV19100]));
-   // Só publicar na Loja produtos realmente alterados e confirmados.
+   // Só publicar no Catálogo produtos realmente alterados e confirmados.
    if(productsToWriteV19100.length)await syncStoreCatalogV1421(u,new Set(productsToWriteV19100.map(r=>String(r.data?.code||''))));
    for(const p of (db.products||[])){
      const code=String(p?.code||'');
@@ -22047,11 +22098,11 @@ async function relationalSyncCore(showToast=false){
    }
    clearConfirmedProductEditsV19102(productsToWriteV19100);
    const pendingOrders=relOrderPendingSet();
-   // Promotion cancellation can restore totals in a trigger: read its canonical result before snapshots.
-   for(const promoOrder of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.campaignPromo||o.promoReconciliationPending))){
-     await syncSingleOrderToCloud(promoOrder);
+   // Confirmar promoções e atualizar vendas anteriores sem recriar uma ficha eliminada.
+   for(const order of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.source==='online_store'||o.campaignPromo||o.promoReconciliationPending))){
+     await syncSingleOrderToCloud(order);
    }
-   const ordersToSync=db.orders.filter(o=>relIsOrderPending(o,relOrderPendingSet()));
+   const ordersToSync=db.orders.filter(o=>o.source!=='online_store'&&relIsOrderPending(o,relOrderPendingSet()));
    // A resolução manual de conflitos também pode chegar diretamente ao envio em lote.
    for(const order of ordersToSync)await bindOrderRidFromCloud(order,u);
    if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
@@ -22138,6 +22189,11 @@ async function relationalSyncCore(showToast=false){
 // de outra tabela não pode repor a versão antiga desta lista.
 function withSharedProductsV1(data,{keepSharedStockAndRecipes=false,keepSharedRelations=false}={}){
  const current=JSON.parse(localStorage.getItem(KEY)||'null');
+ if(keepSharedStockAndRecipes){
+  const storedHistory=historyCopyV1(current);
+  if(storedHistory!==historyCopyV1.seen&&storedHistory!==historyCopyV1(data))
+   throw Error('As vendas ou os recebimentos mudaram noutro separador. Fila preservada.');
+ }
  if(!Array.isArray(current?.products))return data;
  const result={...data,products:current.products};
  if(keepSharedRelations){
@@ -22286,10 +22342,16 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      const remoteByNumber=new Map(remoteHydratedOrders.map(o=>[o.id,o]));
      const remoteByUuid=new Map(remoteHydratedOrders.map(o=>[o._rid,o]));
      for(const local of localOrders){
-       if(!relIsOrderPending(local,pending)&&!(legacyPending&&local.source!=='online_store'))continue;
        const numbered=remoteByNumber.get(local.id),identified=local._rid&&remoteByUuid.get(local._rid);
-       if((numbered&&numbered._rid!==local._rid)||(identified&&identified.id!==local.id))
+       const queued=relIsOrderPending(local,pending),remote=identified||numbered;
+       if(!remote)continue;
+       // Uma encomenda manual não pode substituir uma venda anterior, mesmo
+       // quando não há edições locais na fila e só um identificador coincide.
+       const historical=local.source==='online_store';
+       if((numbered&&(local._rid||queued||legacyPending||historical)&&numbered._rid!==local._rid)||
+          (identified&&identified.id!==local.id)||historical!==(remote.source==='online_store'))
          throw orderNumberConflictV1(local);
+       if(!queued&&historical)requireOrderDetailsV1(remote,local);
      }
 
      // Migração única: se ainda não existe shadow e havia dirty da versão anterior,
@@ -22308,8 +22370,8 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
        relSaveOrderPending(pending)
      }
 
-     // A tabela relacional pode não conter o histórico. Só uma leitura válida
-     // desse histórico pode retirar vendas antigas da cópia deste dispositivo.
+     // A tabela relacional pode não conter o histórico. A ausência numa
+     // leitura não confirma a eliminação de uma venda anterior.
      const retainedHistory=localOrders.filter(o=>o?.source==='online_store'&&!relIsOrderPending(o,pending)&&
        !remoteByNumber.has(o.id)&&!(o._rid&&remoteByUuid.has(o._rid)));
      const pendingLocal=localOrders.filter(o=>relIsOrderPending(o,pending));
@@ -22337,8 +22399,9 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
       rowsCommittedV19245=true;
      localStorage.setItem(REL_MIGRATED,'1');
 
-     // Shadow representa apenas o último estado confirmado da Cloud.
-     relShadowRememberOrders(remoteHydratedOrders);
+     // Uma venda mantida por precaução não é uma nova edição local.
+     // Não a colocar na fila só porque outra ficha foi guardada.
+     relShadowRememberOrders(remoteHydratedOrders.concat(retainedHistory));
 
      if(allowLocalOverwriteV19102)localStorage.removeItem(PRODUCT_PENDING_V19102);
      if(!relOrderPendingSet().size&&!hasPendingProductEditsV19102())localStorage.removeItem(REL_DIRTY);
@@ -23049,7 +23112,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 @media(max-width:980px){#costs .costs-recipe-grid-v1720{grid-template-columns:1fr 1fr}#costs .costs-recipe-action-v1720{padding-top:0}#costs .costs-recipe-action-v1720,#costs .costs-recipe-grid-v1720>.field:nth-child(3){align-self:end}}
 @media(max-width:700px){#costs .costs-recipe-grid-v1720{grid-template-columns:1fr}#costs .recipe-touch-choice-v1763{grid-template-columns:minmax(0,1fr) auto}#costs .recipe-search-results-v1763{max-height:280px}#costs .costs-recipe-action-v1720 #recipeSaveBtnV143{width:100%}}
 </style>
-<!-- V1.7.59 — catálogo sazonal sincronizado e PVP Loja coerente nas Edições Especiais -->
+<!-- V1.7.59 — catálogo sazonal sincronizado e PVP público coerente nas Edições Especiais -->
 <!-- V1.7.60 — remoção de fotografia de produto persistente: campo vazio passa a significar remoção explícita e já não recupera a URL anterior -->
 
 <style id="artessencia-v1764-layout-modules">
