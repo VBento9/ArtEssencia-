@@ -6,6 +6,10 @@ const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-2026
 const extrasPreview = todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('Este ensaio exige um ambiente de pré-visualização.');
+// Impedir que uma pasta de saída reutilizada retenha a demonstração de outro build.
+if (!todayPreview && fs.existsSync('public/hoje.html') &&
+    fs.readFileSync('public/hoje.html','utf8').includes('name="artessencia-demo" content="hoje-fase1"'))
+  fs.unlinkSync('public/hoje.html');
 // Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
 if (todayPreview && process.env.VERCEL==='1') {
   const run = (args)=>require('node:child_process').execFileSync(process.execPath,args,
@@ -181,15 +185,19 @@ if (process.env.VERCEL_ENV === 'preview') {
   replaceOnce('<h1>Iniciar sessão</h1>','<h1>Ambiente de ensaio</h1>');
   replaceOnce('<p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p>', permitted
     ? quoteReview ? '<p>Ensaio de leitura. O início de sessão e os envios estão desativados.</p><p id="quotePreviewStatus" role="status">A verificar a ligação…</p>'
-      : todayPreview ? '<p>Introduz o email e a palavra-passe da conta de ensaio. A biometria está disponível apenas na aplicação oficial.</p>'
+      : todayPreview ? '<p>Para consultar a base de ensaio, entra com uma conta de teste autorizada.</p>'
       : '<p>Utiliza a conta de teste ArtEssencia, independente da aplicação instalada. A palavra-passe de produção não é aceite automaticamente neste ambiente.</p>'
     : '<p>Configuração de ensaio indisponível. Não introduzas credenciais da aplicação instalada.</p>');
   if (todayPreview) {
+    const demo = '<a href="/hoje.html" style="display:block;text-align:center;padding:13px 10px;margin:12px auto 6px;border-radius:12px;background:#573928;color:#fff;text-decoration:none;font:600 15px system-ui">Ver demonstração de Hoje</a>'+
+      '<small style="display:block;color:#644735;text-align:center;margin-bottom:16px">Dados fictícios · Sem sessão no Backoffice · Sem gravação</small>';
+    replaceOnce('<h1>Ambiente de ensaio</h1>', '<h1>Ambiente de ensaio</h1>'+demo);
+    replaceOnce('Contactos e notificações desativados</div>', 'Contactos e notificações desativados · <a style="color:inherit;text-decoration:underline" href="/hoje.html">Ver demonstração de Hoje</a></div>');
     // O domínio de ensaio não suporta a biometria. Mudar apenas a apresentação, sem tocar no SDK ou na sessão.
     replaceOnce("document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!PASSKEY_PREVIEW_V20261008);",
       "document.getElementById('authGatePasskeyV20261008')?.classList.add('hidden');");
     replaceOnce('Indica o email e a palavra-passe.', 'Indica o email e a palavra-passe da conta de ensaio.');
-    replaceOnce('<h1 id="lockTitleV19135">ArtEssencia</h1>', '<h1 id="lockTitleV19135">Ambiente de ensaio</h1>');
+    replaceOnce('<h1 id="lockTitleV19135">ArtEssencia</h1>', '<h1 id="lockTitleV19135">Ambiente de ensaio</h1>'+demo);
     replaceOnce('Palavra-passe da conta ArtEssencia', 'Palavra-passe da conta de ensaio');
     replaceOnce('Desbloqueia a aplicação para aceder ao Backoffice.', 'A verificar a sessão de ensaio…');
     replaceOnce('Desbloqueia a Conta ArtEssencia com a palavra-passe ou biometria.', 'Introduz a palavra-passe da conta de ensaio.');
@@ -269,4 +277,4 @@ if (quoteReview || extrasPreview) {
     "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n");
 }
 fs.writeFileSync('public/index.html', html);
-
+if (todayPreview) require('./hoje-ensaio/build.cjs')();
