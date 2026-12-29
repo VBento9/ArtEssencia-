@@ -181,8 +181,22 @@ if (process.env.VERCEL_ENV === 'preview') {
   replaceOnce('<h1>Iniciar sessão</h1>','<h1>Ambiente de ensaio</h1>');
   replaceOnce('<p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p>', permitted
     ? quoteReview ? '<p>Ensaio de leitura. O início de sessão e os envios estão desativados.</p><p id="quotePreviewStatus" role="status">A verificar a ligação…</p>'
+      : todayPreview ? '<p>Introduz o email e a palavra-passe da conta de ensaio. A biometria está disponível apenas na aplicação oficial.</p>'
       : '<p>Utiliza a conta de teste ArtEssencia, independente da aplicação instalada. A palavra-passe de produção não é aceite automaticamente neste ambiente.</p>'
     : '<p>Configuração de ensaio indisponível. Não introduzas credenciais da aplicação instalada.</p>');
+  if (todayPreview) {
+    // O domínio de ensaio não suporta a biometria. Mudar apenas a apresentação, sem tocar no SDK ou na sessão.
+    replaceOnce("document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!PASSKEY_PREVIEW_V20261008);",
+      "document.getElementById('authGatePasskeyV20261008')?.classList.add('hidden');");
+    replaceOnce('Indica o email e a palavra-passe.', 'Indica o email e a palavra-passe da conta de ensaio.');
+    replaceOnce('<h1 id="lockTitleV19135">ArtEssencia</h1>', '<h1 id="lockTitleV19135">Ambiente de ensaio</h1>');
+    replaceOnce('Palavra-passe da conta ArtEssencia', 'Palavra-passe da conta de ensaio');
+    replaceOnce('Desbloqueia a aplicação para aceder ao Backoffice.', 'A verificar a sessão de ensaio…');
+    replaceOnce('Desbloqueia a Conta ArtEssencia com a palavra-passe ou biometria.', 'Introduz a palavra-passe da conta de ensaio.');
+    replaceOnce('Introduz a palavra-passe ou utiliza a biometria para aceder ao Backoffice.', 'Introduz a palavra-passe da conta de ensaio.');
+    replaceOnce('Não foi possível confirmar a palavra-passe. Verifica a ligação e tenta novamente.',
+      'Não foi possível desbloquear a sessão. Verifica a ligação e a palavra-passe da conta de ensaio.');
+  }
   replaceOnce("cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');",
     "cloudUser=null;authGateShowV1880(error?.code==='invalid_credentials'?'Credenciais da conta de ensaio recusadas. Confirma a conta de teste.':navigator.onLine===false?'Sem ligação à internet.':error?.status===429?'Demasiadas tentativas. Tenta novamente mais tarde.':'Não foi possível validar a conta de ensaio. Confirma a ligação e a configuração.');");
 }
