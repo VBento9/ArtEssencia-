@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.289">
+<meta name="artessencia-version" content="1.9.290">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3789,12 +3789,30 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
     </div>
 
-    <div class="dashboard-section-head"><div><span>HOJE</span><h3>Centro de controlo diário</h3></div></div>
+    <div class="dashboard-section-head"><div><h3>Hoje</h3><time id="aeTodayDate"></time></div></div>
     <p class="ae-ux-daily-guide">Começa pelas tarefas urgentes, confirma as encomendas em curso e verifica as próximas entregas.</p>
     <p id="dashboardReadV1" role="status" aria-live="polite" aria-atomic="true">Cópia local · Valores por confirmar.</p>
-    <div class="dashboard-ops-strip" id="dashboardOpsStrip" aria-describedby="dashboardReadV1"></div>
-    <div class="dashboard-daily" id="dashboardDaily" aria-describedby="dashboardReadV1"></div>
     <div class="card dashboard-today-card">
+      <div class="ae-today-board">
+        <section id="aeNextDeadline" aria-label="Próximo prazo" aria-describedby="dashboardReadV1" hidden>
+          <div class="ae-next-content">
+            <div class="ae-next-tag"></div>
+            <h4></h4>
+            <p></p>
+            <button type="button" class="ae-next-open" hidden>Abrir encomenda</button>
+          </div>
+          <svg class="ae-wax" viewBox="0 0 118 140" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="46" cy="68" rx="29" ry="7"/><path d="M17 68v48c0 11 58 11 58 0V68M23 79v33m23-44v-9M46 59C27 53 48 34 44 24c20 17 11 32 2 35Zm0 0c-4-7 3-10 2-17"/>
+            <path d="M59 128Q99 113 99 32M93 78Q70 68 79 46Q95 56 93 78Zm-10 27q1-23 27-25-7 20-27 25Zm15-46q0-18 17-22-2 17-17 22Zm1-25Q84 22 96 6q9 14 3 28ZM31 34l-7-8m3 20H15m45-14 6-7"/>
+          </svg>
+        </section>
+        <div class="dashboard-ops-strip" id="dashboardOpsStrip" aria-describedby="dashboardReadV1"></div>
+        <div class="dashboard-daily" id="dashboardDaily" aria-describedby="dashboardReadV1"></div>
+      </div>
+      <details id="aeTodayAlerts" aria-describedby="dashboardReadV1" hidden>
+        <summary><b>Alertas do atelier</b><span id="aeTodayAlertCount"></span></summary>
+        <section id="smartAlertsV1810" class="smart-alerts-v1810" aria-label="Verificações do atelier"></section>
+      </details>
       <div class="dashboard-today-head">
         <strong>Entregas e trabalho mais próximo</strong>
         <span id="dashboardTodayLabel">Hoje e próximos dias</span>
@@ -6650,7 +6668,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.289';
+const APP_VERSION='1.9.290';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9320,17 +9338,26 @@ function dashboardDailyOpen(id){
  setTimeout(()=>showOrder(id),120);
 }
 function dashboardGoProduction(id){
- const o=db.orders.find(x=>String(x.id)===String(id));
- if(!o)return toast('Encomenda não encontrada');
- go('production');
- setTimeout(()=>{
-   try{
-     if(typeof prodDate!=='undefined'){
-       prodDate.value=o.delivery||todayISO();
-       renderProduction();
-     }
-   }catch(e){}
- },120);
+ const order=db.orders.find(o=>String(o.id)===String(id));
+ if(!order)return toast('Encomenda não encontrada');
+ if(!dashboardProductionPendingV1(order,orderAlreadyProducedIds()))return dashboardDailyOpen(order.id);
+ viewOrderProductionV1915(order.id);
+}
+function dashboardProductionPendingV1(o,done){
+ return o&&!o.voidedAt&&['Confirmada','Confirmado','Em produção','Produção'].includes(o.status)&&
+   !done.has(o.id)&&!productionReadyOnlyV1(o);
+}
+function dashboardTomorrowV1(today){
+ const date=new Date(today+'T12:00:00Z');
+ date.setUTCDate(date.getUTCDate()+1);
+ return date.toISOString().slice(0,10);
+}
+function dashboardPaymentV1(o,total){
+ const position=receivablesPositionV19223([o],()=>({total}));
+ if(position.unconfirmed)return {label:'Pedido por confirmar',due:0};
+ if(position.invalid)return {label:'Pagamento por confirmar',due:0};
+ const due=position.total/100;
+ return {label:due?'Por receber '+euro(due):'Pagamento OK',due};
 }
 function renderPickupAgendaV1(){
  const api=window.ArtEssenciaOrderPickupNoticeUI;if(!api)return;
@@ -9340,17 +9367,22 @@ function renderDashboardDaily(){
  renderPickupAgendaV1();
  const cards=document.getElementById('dashboardDaily'),list=document.getElementById('dashboardTodayList'),label=document.getElementById('dashboardTodayLabel'),strip=document.getElementById('dashboardOpsStrip');
  if(!cards||!list)return;
- const today=todayISO();
- const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
+ const today=productionLisbonTodayV1();
+ const dayLabel=document.getElementById('aeTodayDate');
+ if(dayLabel){
+   dayLabel.dateTime=today;
+   dayLabel.textContent=new Date(today+'T12:00:00').toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'});
+ }
+ const tomorrow=dashboardTomorrowV1(today),done=orderAlreadyProducedIds();
  const live=(db.orders||[]).filter(o=>completed(o)&&o.status!=='Cancelado');
  const deliveriesToday=live.filter(o=>(o.delivery||'')===today);
- const deliveredToday=deliveriesToday.filter(o=>o.status==='Entregue');
  const remainingToday=deliveriesToday.filter(o=>o.status!=='Entregue');
- const inProd=live.filter(o=>o.status==='Em produção');
+ const inProd=live.filter(o=>['Em produção','Produção'].includes(o.status)&&dashboardProductionPendingV1(o,done));
  const ready=live.filter(o=>o.status==='Pronta');
- const unpaid=live.filter(o=>{const c=calcOrder(o);return Math.max(0,(Number(c.total)||0)-(Number(o.paid)||0))>.001});
- const unpaidTotal=unpaid.reduce((sum,o)=>{const c=calcOrder(o);return sum+Math.max(0,(Number(c.total)||0)-(Number(o.paid)||0))},0);
- const prodUnits=inProd.reduce((sum,o)=>sum+calcOrder(o).qty,0);
+ const position=receivablesPositionV19223(live,calcOrder);
+ const unpaid=position.rows,unpaidTotal=position.total/100;
+ const prodUnits=inProd.reduce((sum,o)=>sum+(o.items||[]).reduce((n,line)=>
+   productionLineIgnoredV148(line)?n:n+Math.max(0,Number(line?.qty)||0),0),0);
 
  if(strip)strip.innerHTML=[
    [`📅`,deliveriesToday.length,'entregas hoje'],
@@ -9359,10 +9391,10 @@ function renderDashboardDaily(){
  ].map(([i,n,txt])=>`<div class="dashboard-ops-pill">${i}<b>${n}</b>${txt}</div>`).join('');
 
  const daily=[
-  ['📅',deliveriesToday.length,'Entregas hoje',deliveriesToday.length?'good':'neutral',"go('orders')",`${deliveredToday.length} concluída(s) · ${remainingToday.length} por entregar`],
-  ['🕯️',inProd.length,'Produção',inProd.length?'warn':'good',"go('production')",`${prodUnits} unidade(s) por terminar`],
-  ['✅',ready.length,'Prontas',ready.length?'good':'neutral',"go('orders')",ready.length?'À espera de entrega':'Sem encomendas prontas'],
-  ['💶',unpaid.length,'Pagamentos pendentes',unpaid.length?'bad':'good',"go('cash')",`${euro(unpaidTotal)} por receber`]
+  ['📅',deliveriesToday.length,'Entregas hoje',deliveriesToday.length?'good':'neutral',"go('orders')",`${remainingToday.length} por entregar`],
+  ['🕯️',inProd.length,'Em produção',inProd.length?'warn':'good',"go('production')",`${prodUnits} ${prodUnits===1?'unidade':'unidades'} por terminar`],
+  ['✅',ready.length,ready.length===1?'Pronta':'Prontas',ready.length?'good':'neutral',"go('orders')",ready.length?'À espera de entrega':'Sem encomendas prontas'],
+  ['💶',unpaid.length,'Por receber',position.invalid?'warn':unpaid.length?'bad':'good',"openReceivablesOverviewV19223()",position.invalid?`${euro(unpaidTotal)} · total por confirmar`:`${euro(unpaidTotal)} em falta`]
  ];
  cards.innerHTML=daily.map(([icon,n,txt,state,action,note])=>`<button class="dashboard-daily-card ${state}" type="button" onclick="${action}"><span>${icon}</span><div><b>${n}</b><small>${txt}<br><em>${note}</em></small></div></button>`).join('');
 
@@ -9375,9 +9407,9 @@ function renderDashboardDaily(){
  if(label)label.textContent=new Date().toLocaleDateString('pt-PT',{weekday:'long',day:'2-digit',month:'long'});
  list.innerHTML=upcoming.length?upcoming.map(o=>{
    const c=calcOrder(o);
-   const due=Math.max(0,(Number(c.total)||0)-(Number(o.paid)||0));
+   const payment=dashboardPaymentV1(o,c.total);
    const safeId=escapeAttr(o.id);
-   const productionAction=['Confirmada','Em produção','Produção','Confirmado'].includes(o.status)
+   const productionAction=dashboardProductionPendingV1(o,done)
      ? `<button type="button" class="dashboard-mini-btn production" data-dashboard-production="${safeId}">Produção</button>`
      : '';
    const openLabel=o.status==='Pronta'?'Finalizar':'Abrir';
@@ -9388,7 +9420,7 @@ function renderDashboardDaily(){
        : `<span class="dashboard-priority later">${escapeHtml(o.delivery)}</span>`;
    return `<div class="dashboard-today-row" data-dashboard-order="${safeId}">
      <div class="dashboard-today-id">${escapeHtml(o.id)}${o.sourceCatalogRequestId?' · Catálogo Digital':o.source==='online_store'?' · Encomenda anterior':''}<br>${pr}</div>
-     <div class="dashboard-today-client"><b>${escapeHtml(o.client||'Cliente')}</b><small>${due>.001?'Falta '+euro(due):'Pagamento OK'}</small></div>
+     <div class="dashboard-today-client"><b>${escapeHtml(o.client||'Cliente')}</b><small>${escapeHtml(payment.label)}</small></div>
      <div class="dashboard-today-date">${escapeHtml(o.delivery)}</div>
      <div class="dashboard-today-total">${euro(c.total)}</div>
      <span class="badge ${o.status==='Pronta'?'ok':o.status==='Em produção'?'warn':''} dashboard-today-status">${escapeHtml(o.status)}</span>
@@ -9485,8 +9517,9 @@ function addProductToCartV1745(code){
 }
 function renderReceivables(){
  const body=document.getElementById('receivablesBody');if(!body)return;
- const rows=filteredOrders().filter(o=>{const c=calcOrder(o);return o.status!=='Cancelado'&&!o.voidedAt&&Math.max(0,c.total-(Number(o.paid)||0))>0.005}).sort((a,b)=>String(a.delivery||'').localeCompare(String(b.delivery||''))).slice(0,12);
- body.innerHTML=rows.length?rows.map(o=>{const c=calcOrder(o),paid=Math.max(0,Number(o.paid)||0),due=Math.max(0,c.total-paid);return `<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(c.total)}</td><td>${euro(paid)}</td><td><strong>${euro(due)}</strong></td><td><button class="btn" onclick="showOrder('${escapeAttr(o.id||'')}')">Abrir</button></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Sem valores pendentes a receber.</td></tr>';
+ const rows=receivablesPositionV19223(filteredOrders(),calcOrder).rows
+  .sort((a,b)=>String(a.o.delivery||'').localeCompare(String(b.o.delivery||''))).slice(0,12);
+ body.innerHTML=rows.length?rows.map(({o,total,paid,due})=>{return `<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(total/100)}</td><td>${euro(paid/100)}</td><td><strong>${euro(due/100)}</strong></td><td><button class="btn" data-dashboard-order="${escapeAttr(o.id||'')}">Abrir</button></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Sem valores pendentes a receber.</td></tr>';
 }
 function quoteFinancialState(q){const total=quoteCalc(q).total,paid=Math.max(0,Number(q?.depositPaid)||0),required=quoteDepositRequired(q);if(total<=0||paid>=total-.005)return 'Pago';if(paid>=required-.005&&required>0)return 'Sinal pago';if(paid>0)return 'Pagamento parcial';return 'Pendente'}
 function renderQuotePipeline(){
@@ -9518,8 +9551,8 @@ function smartAlertsDataV1810(){
  const noPvp=activeProducts.filter(p=>!productHasPvpV1(p));
  const marginLow=activeProducts.filter(productBelowMarginV1);
  const archivedPublic=products.filter(p=>productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
- const today=todayISO(),tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
- const productionDue=orders.filter(o=>o&&o.status!=='Cancelado'&&o.status!=='Entregue'&&o.status!=='Pronta'&&o.delivery&&String(o.delivery)>=today&&String(o.delivery)<=tomorrow);
+ const today=productionLisbonTodayV1(),tomorrow=dashboardTomorrowV1(today),done=orderAlreadyProducedIds();
+ const productionDue=orders.filter(o=>o&&(o.delivery===today||o.delivery===tomorrow)&&dashboardProductionPendingV1(o,done));
  return {stockLow,publicNoPhoto,techIncomplete,noPvp,marginLow,archivedPublic,productionDue};
 }
 function smartAlertProductsFilterV1811(mode,associated=false,archiveMode='active'){
@@ -9553,7 +9586,17 @@ function renderSmartAlertsV1810(){
   {n:a.productionDue.length,icon:'🕯️',title:'Entrega próxima sem produção concluída',note:'Encomendas para hoje ou amanhã que ainda não estão prontas.',cls:a.productionDue.length?'warn':'good',action:"go('production')"}
  ];
  const issues=items.reduce((s,x)=>s+x.n,0);
- host.innerHTML='<div class="smart-alerts-v1810-head"><div><h3>Alertas inteligentes</h3><small>Deteção apenas informativa · nenhum dado é corrigido automaticamente</small></div><span class="badge '+(issues?'warn':'ok')+'">'+issues+' ocorrência(s)</span></div>'+
+ const details=document.getElementById('aeTodayAlerts'),count=document.getElementById('aeTodayAlertCount');
+ if(details&&count){
+  const flags=[];
+  if(a.productionDue.length)flags.push(a.productionDue.length+(a.productionDue.length===1?' encomenda por concluir':' encomendas por concluir'));
+  if(a.stockLow.length)flags.push(a.stockLow.length+(a.stockLow.length===1?' material a repor':' materiais a repor'));
+  const other=issues-a.productionDue.length-a.stockLow.length;
+  if(other)flags.push(other+(other===1?' alerta de produto':' alertas de produto'));
+  count.textContent=flags.join(' · ')||'Sem ocorrências';
+  details.hidden=false;
+ }
+ host.innerHTML=
  '<div class="smart-alerts-v1810-grid">'+items.map(x=>'<button type="button" class="smart-alert-v1810 '+x.cls+'" onclick="'+x.action+'"><span class="icon">'+x.icon+'</span><span><b>'+x.title+'</b><small>'+x.note+'</small></span><strong>'+x.n+'</strong></button>').join('')+'</div>';
 }
 function renderDashboard(){
