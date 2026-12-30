@@ -10,6 +10,12 @@ function extract(a,b,source=html){
  assert.ok(i>=0&&j>i,a);return source.slice(i,j)
 }
 const source=[
+ extract('function calcOrder(', '\n}')+'\n}',
+ extract('function receivablesPositionV19223(', 'function openReceivablesOverviewV19223('),
+ extract('function productionLisbonTodayV1(', 'function validProductionActualDateV1('),
+ extract('function orderAlreadyProducedIds(', '\n'),
+ extract('function productionReadyOnlyV1(', 'function productionUnresolvedLinesV148('),
+ extract('function dashboardProductionPendingV1(', 'function dashboardPaymentV1('),
  extract('function stockMatchesLevelV1(', 'function normalizePhone('),
  extract('function dashboardKpiGo(', 'function dashboardDailyOpen('),
  extract('function productBelowMarginV1(', 'function renderDashboard(){'),

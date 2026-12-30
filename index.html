@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.289">
+<meta name="artessencia-version" content="1.9.330">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3660,6 +3660,14 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 </style>
 <link rel="stylesheet" href="./stock-compact-ui.css" id="ae-stock-compact-styles">
 <link rel="stylesheet" href="./dashboard-compact-ui.css" id="ae-dashboard-compact-styles">
+<link rel="stylesheet" href="./dashboard-week-v1.css">
+<link rel="stylesheet" href="./dashboard-board-v1.css">
+<link rel="stylesheet" href="./dashboard-workshop-v1.css">
+<link rel="stylesheet" href="./dashboard-supplies-v1.css">
+<link rel="stylesheet" href="./dashboard-finance-v1.css">
+<link rel="stylesheet" href="./dashboard-products-v1.css">
+<link rel="stylesheet" href="./dashboard-clients-v1.css">
+<link rel="stylesheet" href="./dashboard-quotes-v1.css">
 <link rel="stylesheet" href="./products-compact-ui.css" id="ae-products-compact-styles">
 <link rel="stylesheet" href="./orders-compact-ui.css" id="ae-orders-compact-styles">
 <link rel="stylesheet" href="./product-editor-guide.css">
@@ -3789,12 +3797,30 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
     </div>
 
-    <div class="dashboard-section-head"><div><span>HOJE</span><h3>Centro de controlo diário</h3></div></div>
+    <div class="dashboard-section-head"><div><h3>Hoje</h3><time id="aeTodayDate"></time></div></div>
     <p class="ae-ux-daily-guide">Começa pelas tarefas urgentes, confirma as encomendas em curso e verifica as próximas entregas.</p>
     <p id="dashboardReadV1" role="status" aria-live="polite" aria-atomic="true">Cópia local · Valores por confirmar.</p>
-    <div class="dashboard-ops-strip" id="dashboardOpsStrip" aria-describedby="dashboardReadV1"></div>
-    <div class="dashboard-daily" id="dashboardDaily" aria-describedby="dashboardReadV1"></div>
     <div class="card dashboard-today-card">
+      <div class="ae-today-board">
+        <section id="aeNextDeadline" aria-label="Próximo prazo" aria-describedby="dashboardReadV1" hidden>
+          <div class="ae-next-content">
+            <div class="ae-next-tag"></div>
+            <h4></h4>
+            <p></p>
+            <button type="button" class="ae-next-open" hidden>Abrir encomenda</button>
+          </div>
+          <svg class="ae-wax" viewBox="0 0 118 140" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <ellipse cx="46" cy="68" rx="29" ry="7"/><path d="M17 68v48c0 11 58 11 58 0V68M23 79v33m23-44v-9M46 59C27 53 48 34 44 24c20 17 11 32 2 35Zm0 0c-4-7 3-10 2-17"/>
+            <path d="M59 128Q99 113 99 32M93 78Q70 68 79 46Q95 56 93 78Zm-10 27q1-23 27-25-7 20-27 25Zm15-46q0-18 17-22-2 17-17 22Zm1-25Q84 22 96 6q9 14 3 28ZM31 34l-7-8m3 20H15m45-14 6-7"/>
+          </svg>
+        </section>
+        <div class="dashboard-ops-strip" id="dashboardOpsStrip" aria-describedby="dashboardReadV1"></div>
+        <div class="dashboard-daily" id="dashboardDaily" aria-describedby="dashboardReadV1"></div>
+      </div>
+      <details id="aeTodayAlerts" aria-describedby="dashboardReadV1" hidden>
+        <summary><b>Alertas do atelier</b><span id="aeTodayAlertCount"></span></summary>
+        <section id="smartAlertsV1810" class="smart-alerts-v1810" aria-label="Verificações do atelier"></section>
+      </details>
       <div class="dashboard-today-head">
         <strong>Entregas e trabalho mais próximo</strong>
         <span id="dashboardTodayLabel">Hoje e próximos dias</span>
@@ -3913,6 +3939,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
   <section id="orders" class="screen">
     <section class="card" id="pickupAgendaOrdersV1"></section>
+    <button type="button" class="btn" id="aeOpenBoardFromOrders" hidden>Ver quadro de encomendas</button>
     <div class="orders-toolbar card orders-toolbar-v1728">
       <div class="orders-toolbar-title">
         <span>GESTÃO DE ENCOMENDAS</span>
@@ -4061,6 +4088,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div>
           <div class="section-title" style="margin:0">Histórico de orçamentos</div>
           <small>Consulta estados, validade, pagamentos e ações dos orçamentos guardados.</small>
+          <button type="button" class="btn" id="aeOpenQuoteList" hidden>Acompanhar orçamentos</button>
         </div>
       </div>
       <div class="tablewrap quotes-history-table-v1730"><table><thead><tr><th>N.º</th><th>Cliente</th><th>Evento</th><th>Validade</th><th>Total</th><th>Pagamento</th><th>Estado</th><th>Ações</th></tr></thead><tbody id="quotesBody"></tbody></table></div>
@@ -4089,6 +4117,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <button class="btn" onclick="productionShiftDateV12653(1)" title="Dia seguinte">Dia ›</button>
           </div>
           <div class="ae-production-tools" role="group" aria-label="Ferramentas de produção">
+            <button class="btn" type="button" id="aeOpenWorkshop" hidden>Plano do dia</button>
             <button class="btn" type="button" onclick="openReadyStock()">Produção para stock</button>
             <details class="ae-production-pdf">
               <summary>Ordem PDF</summary>
@@ -4430,6 +4459,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <div class="section-title" style="margin:0">Materiais e embalagens em stock</div>
           <small id="stockResultCount">0 artigos</small>
         </div>
+        <button class="btn" type="button" id="aeOpenSupplies" hidden>Previsão e compras</button>
       </div>
       <div class="tablewrap stock-tablewrap">
         <table class="stock-table">
@@ -5293,14 +5323,14 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
   <section id="socialAI" class="screen">
     <div class="reports-hero card">
-      <div><div class="section-title" style="margin:0">Redes Sociais / IA</div><small>Sugestões editoriais a partir dos produtos já existentes no Backoffice.</small></div>
-      <span class="badge">Leitura local</span>
+      <div><div class="section-title" style="margin:0">Redes Sociais</div><small>Escolhe um produto para escrever uma publicação ou retoma um rascunho no histórico.</small></div>
+      <span class="badge">Escrita manual</span>
     </div>
     <div class="card" style="margin-top:14px">
-      <div class="section-title">Sugestões de conteúdo</div>
-      <p class="muted">Esta área apenas lê os produtos. Mantém os produtos, o Catálogo e a sincronização inalterados.</p>
+      <div class="section-title">Produtos sugeridos</div>
+      <p class="muted">A lista dá prioridade a produtos visíveis no Catálogo, com fotografia e preço.</p>
       <div class="btnrow" style="margin-top:10px"><button class="btn primary" onclick="renderSocialSuggestionsV1()">Atualizar sugestões</button><button class="btn" onclick="go('products')">Ver produtos</button></div>
-      <div id="socialSuggestionsV1" style="margin-top:12px"><p class="muted">Carrega em “Atualizar sugestões” para analisar os produtos disponíveis.</p></div>
+      <div id="socialSuggestionsV1" style="margin-top:12px"><p class="muted">Escolhe «Atualizar sugestões» para ver até seis produtos.</p></div>
     </div>
     <div id="socialCreateV2" class="card hidden" style="margin-top:14px">
       <div class="section-title">Criar conteúdo</div>
@@ -5311,15 +5341,13 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field"><label for="socialGoalV2">Objetivo</label><select id="socialGoalV2"><option>Apresentar produto</option><option>Levar ao catálogo</option><option>Gerar interação</option><option>Promover coleção</option></select></div>
         <div class="field"><label for="socialToneV4">Tom</label><select id="socialToneV4"><option>Natural</option><option>Comercial</option><option>Inspirador</option></select></div>
       </div>
-      <div class="btnrow" style="margin-top:12px"><button type="button" class="btn primary" onclick="generateSocialProposalV3()">Gerar proposta</button></div>
-      <div id="socialProposalV3" class="hidden" style="margin-top:12px">
-        <div class="field"><label for="socialCopyV3">Texto sugerido</label><textarea id="socialCopyV3" rows="7"></textarea></div>
+      <div id="socialProposalV3" style="margin-top:12px">
+        <div class="field"><label for="socialCopyV3">Texto da publicação</label><textarea id="socialCopyV3" rows="7"></textarea></div>
         <div class="field" style="margin-top:10px"><label for="socialTagsV3">Hashtags</label><textarea id="socialTagsV3" rows="3"></textarea></div>
-        <div class="form-grid" style="margin-top:10px"><div class="field span2"><label for="socialScheduledForV7">Data prevista (opcional)</label><input id="socialScheduledForV7" type="datetime-local"></div></div><div id="socialReviewStatusV5" class="notice" style="margin-top:10px">Proposta por rever — nenhuma ação será publicada automaticamente.</div>
+        <div class="form-grid" style="margin-top:10px"><div class="field span2"><label for="socialScheduledForV7">Data prevista (opcional)</label><input id="socialScheduledForV7" type="datetime-local"></div></div><div id="socialReviewStatusV5" class="notice" style="margin-top:10px">Escreve o texto e revê-o antes de guardar.</div>
         <div class="btnrow">
-          <button type="button" class="btn" onclick="copySocialProposalV3()">Copiar conteúdo</button><button type="button" class="btn" onclick="saveSocialPublicationV7('draft')">Guardar rascunho</button>
+          <button type="button" class="btn" onclick="selectSocialProductV2(socialSelectedProductKeyV3,true)">Novo texto</button><button type="button" class="btn" onclick="copySocialProposalV3()">Copiar conteúdo</button><button type="button" class="btn" onclick="saveSocialPublicationV7('draft')">Guardar rascunho</button>
           <button type="button" class="btn primary" onclick="saveSocialPublicationV7('approved')">Aprovar e guardar</button>
-          <button type="button" class="btn" onclick="generateSocialProposalV3()">Gerar outra</button>
           <button type="button" class="btn danger" onclick="saveSocialPublicationV7('rejected')">Rejeitar e guardar</button>
         </div>
       </div>
@@ -5657,6 +5685,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div>
         <div class="section-title" style="margin:0">Caixa</div>
         <small>Entradas, saídas e pagamentos num único controlo financeiro.</small>
+        <button class="btn" type="button" id="aeOpenFinance" hidden>Resumo financeiro</button>
         <a class="btn business-account-launch" href="/conta/">Abrir Conta ArtEssencia</a>
 
       </div>
@@ -5755,6 +5784,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div>
         <div class="section-title" style="margin:0">Clientes</div>
         <small>Contactos, histórico de encomendas e valor acumulado por cliente.</small>
+        <button class="btn" type="button" id="aeOpenClientList" hidden>Consultar histórico e saldos</button>
       </div>
       <div class="clients-tools">
         <input id="clientSearch" aria-label="Pesquisar clientes por nome, telefone ou email" placeholder="Pesquisar nome, telefone ou email…" oninput="renderClients()">
@@ -6059,6 +6089,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div>
         <div class="section-title" style="margin:0">Produtos</div>
         <small>Gere velas, sabonetes, peças decorativas, preços e publicação no Catálogo Digital.</small>
+        <button class="btn" type="button" id="aeOpenProductGrid" hidden>Consultar fichas e stock</button>
       </div>
       <div class="products-tools products-tools-v1853">
         <div class="products-search-row-v1101">
@@ -6303,7 +6334,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
           <label>Descrição para o Catálogo Digital</label>
           <div class="description-assistant-v1852">
             <div class="description-assistant-head-v1852">
-              <div><strong>Assistente de descrição contextual</strong><small>Textos sobre esta peça, construídos com o nome, a temática e os detalhes registados.</small></div>
+              <div><strong>Modelos de descrição</strong><small>Textos sobre esta peça, construídos com o nome, a temática e os detalhes registados.</small></div>
               <span class="description-assistant-pill-v1852">Opcional</span>
             </div>
             <div class="description-distinctive-v1888"><label for="descriptionDetailV1888">O detalhe que distingue esta peça <small>(opcional)</small></label><input id="descriptionDetailV1888" type="text" maxlength="180" placeholder="Ex.: fantasma apoiado numa abóbora, com detalhes em relevo" aria-describedby="descriptionDetailV1888Ajuda"><small id="descriptionDetailV1888Ajuda">O detalhe só entra na descrição se aplicares o texto.</small></div>
@@ -6317,20 +6348,6 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="description-actions-v1852">
               <button id="descriptionReplaceBtnV1852" class="btn primary" type="button" onclick="applyDescriptionTemplateV1852('replace')" disabled>Substituir descrição</button>
               <button id="descriptionAppendBtnV1852" class="btn" type="button" onclick="applyDescriptionTemplateV1852('append')" disabled>Acrescentar à descrição</button>
-            </div>
-            <div class="description-photo-ai-v1890">
-              <div><strong>Descrição a partir da fotografia · IA</strong><small>Analisa até duas fotografias já carregadas na Cloud. Apenas proposta: não altera a ficha nem publica.</small></div>
-              <button id="descriptionPhotoAnalyzeV1890" type="button" class="btn" onclick="analyzeProductPhotoDescriptionV1890()">Analisar fotografias</button>
-              <small id="descriptionPhotoStatusV1890" role="status" aria-live="polite">Fotografias da secção 2 necessárias. A análise só acontece quando carregares neste botão.</small>
-              <div id="descriptionPhotoResultV1890" hidden>
-                <label for="descriptionPhotoDraftV1890">Proposta visual — podes editar antes de aplicar</label>
-                <textarea id="descriptionPhotoDraftV1890" rows="5" maxlength="2200"></textarea>
-                <small id="descriptionPhotoObservationsV1890"></small>
-                <div class="description-photo-actions-v1890">
-                  <button id="descriptionPhotoReplaceV1890" type="button" class="btn primary" onclick="applyPhotoDescriptionV1890('replace')">Usar na descrição</button>
-                  <button id="descriptionPhotoAppendV1890" type="button" class="btn" onclick="applyPhotoDescriptionV1890('append')">Acrescentar ao texto</button>
-                </div>
-              </div>
             </div>
           </div>
           <textarea id="prodShopDescription" rows="4" placeholder="Descrição curta para o Catálogo Digital"></textarea>
@@ -6650,7 +6667,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.289';
+const APP_VERSION='1.9.330';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7689,6 +7706,8 @@ function finishAppUnlockV19135(){
  // Uma leitura pode ter terminado com o ecrã bloqueado. Apenas atualizar o aviso.
  if(typeof canRepeatReadV1==='function'&&canRepeatReadV1())
   renderCloudUICore(cloudPresentationV1(cloudMeta()));
+ try{window.aeResumeDashboardListsV1?.()}
+ catch{window.toast?.('Entrada confirmada. Atualiza a lista no painel.')}
  return true;
 }
 function configureLock(){
@@ -7703,6 +7722,11 @@ function configureLock(){
  clearTimeout(idleTimer);unlocked=false;
  if(typeof window.closeDirectSalePOSOnLock==='function')window.closeDirectSalePOSOnLock();
  if(typeof window.closeReadyStockOnLock==='function')window.closeReadyStockOnLock();
+ window.aeClearQuotesV1?.();
+ window.aeClearClientsV1?.();
+ for(const id of ['aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
+  const modal=document.getElementById(id);if(modal?.open)modal.close();
+ }
  const app=document.querySelector('.app');if(app)app.inert=true;
  const input=document.getElementById('pinInput');
  const password=document.getElementById('cloudUnlockPasswordV19135');
@@ -7895,10 +7919,10 @@ function moduleEnterV1(e,buttons){
  if(e.key!=='Enter'||e.isComposing||!moduleTermV1(e.currentTarget.value))return;
  if(buttons.length===1){e.preventDefault();buttons[0].click()}
 }
-const pages=[['dashboard','Dashboard'],['sale','Vendas'],['orders','Encomendas'],['quotes','Orçamentos'],['production','Produção'],['costs','Custos'],['technicalLibrary','Biblioteca de Fragrâncias'],['stock','Stock'],['purchases','Compras'],['cash','Caixa'],['funds','Mapa de Fundos'],['clients','Clientes'],['email','Comunicações · Email'],['digitalStats','Estatísticas Digitais'],['reports','Relatórios'],['quantityPricing','Precificação em quantidade'],['products','Produtos'],['commercialCalendar','Calendário Comercial'],['catalogDigital','Catálogo Digital'],['publication','Publicação'],['homepage','Página inicial'],['specialEditions','Edições Especiais'],['visualCatalogs','Catálogos Visuais'],['catalogs','Catálogos e caixas'],['socialAI','Redes Sociais / IA'],['campaigns','Campanhas'],['delivery','Entregas'],['legal','Informação Legal pública'],['settings','Configuração'],['cloud','Cloud Sync'],['backup','Backup']];
+const pages=[['dashboard','Dashboard'],['sale','Vendas'],['orders','Encomendas'],['quotes','Orçamentos'],['production','Produção'],['costs','Custos'],['technicalLibrary','Biblioteca de Fragrâncias'],['stock','Stock'],['purchases','Compras'],['cash','Caixa'],['funds','Mapa de Fundos'],['clients','Clientes'],['email','Comunicações · Email'],['digitalStats','Estatísticas Digitais'],['reports','Relatórios'],['quantityPricing','Precificação em quantidade'],['products','Produtos'],['commercialCalendar','Calendário Comercial'],['catalogDigital','Catálogo Digital'],['publication','Publicação'],['homepage','Página inicial'],['specialEditions','Edições Especiais'],['visualCatalogs','Catálogos Visuais'],['catalogs','Catálogos e caixas'],['socialAI','Redes Sociais'],['campaigns','Campanhas'],['delivery','Entregas'],['legal','Informação Legal pública'],['settings','Configuração'],['cloud','Cloud Sync'],['backup','Backup']];
 const pageIcons={
  dashboard:'🏠',sale:'➕',orders:'🧾',quotes:'📄',production:'🛠️',costs:'🧮',technicalLibrary:'🌿',stock:'📦',purchases:'🛒',cash:'💶',funds:'📊',
- clients:'👥',email:'✉️',digitalStats:'📈',reports:'📊',quantityPricing:'🧮',products:'🕯️',commercialCalendar:'🗓️',publication:'🌐',catalogDigital:'📱',visualCatalogs:'🖼️',catalogs:'🗂️',specialEditions:'🎉',homepage:'🖼️',socialAI:'✦',campaigns:'📣',delivery:'🚚',legal:'⚖️',settings:'⚙️',cloud:'☁️',backup:'💾'
+ clients:'👥',email:'✉️',digitalStats:'📈',reports:'📊',quantityPricing:'🧮',products:'🕯️',commercialCalendar:'🗓️',publication:'🌐',catalogDigital:'📱',visualCatalogs:'🖼️',catalogs:'🗂️',specialEditions:'🎉',homepage:'🖼️',socialAI:'✎',campaigns:'📣',delivery:'🚚',legal:'⚖️',settings:'⚙️',cloud:'☁️',backup:'💾'
 };
 const navGroupsV1857={dashboard:'Visão geral',sale:'Operação',costs:'Gestão',clients:'Clientes e comunicação',digitalStats:'Análise',products:'Conteúdo público',campaigns:'Marketing',delivery:'Entregas e informação legal',settings:'Sistema'};
 document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGroupsV1857[id]||'';return `<button data-page="${id}" ${group?`class="nav-group-start-v1857" data-group-label="${group}"`:''} onclick="go('${id}')"><span class="nav-icon">${pageIcons[id]||'•'}</span><span class="nav-label">${l}</span>${id==='orders'?'<span id="navOrderBadgeV12624" class="nav-order-badge-v12624 hidden">0</span>':''}${id==='email'?'<span id="navEmailBadgeV1716" class="nav-order-badge-v12624 hidden">0</span>':''}<span class="nav-active-dot"></span></button>`}).join('');
@@ -8671,14 +8695,29 @@ function isOrderProduced(id){return (db.productionRuns||[]).some(r=>(r.orders||[
 function orderAlreadyProducedIds(){return new Set((db.productionRuns||[]).flatMap(r=>r.orders||[]))}
 let socialSelectedProductKeyV3='';
 function socialProductKeyV2(p){return String(p?.id||p?.code||p?.sku||p?.name||'')}
-function selectSocialProductV2(key){
+let socialSavedFormV11='';
+function socialFormStateV11(){
+ return JSON.stringify(['socialNetworkV2','socialFormatV2','socialGoalV2','socialToneV4','socialCopyV3','socialTagsV3','socialScheduledForV7'].map(id=>document.getElementById(id)?.value||''));
+}
+function selectSocialProductV2(key,startOver=false){
  const all=Array.isArray(db&&db.products)?db.products:[];
  const p=all.find(x=>socialProductKeyV2(x)===String(key));if(!p)return toast('Produto não encontrado');
  const box=document.getElementById('socialCreateV2'),label=document.getElementById('socialSelectedProductV2');if(!box||!label)return;
+ const sameProduct=socialSelectedProductKeyV3===socialProductKeyV2(p);
+ if(!startOver&&sameProduct&&socialSavedFormV11){
+  box.classList.remove('hidden');box.scrollIntoView({behavior:'smooth',block:'start'});
+  return true;
+ }
+ if(socialSavedFormV11&&socialSavedFormV11!==socialFormStateV11()&&!confirm('Descartar as alterações por guardar e abrir outro texto?'))return false;
+ socialEditingPublicationIdV9=null;
  socialSelectedProductKeyV3=socialProductKeyV2(p);
- label.textContent='Produto selecionado: '+String(p.name||p.code||'Produto');
- document.getElementById('socialProposalV3')?.classList.add('hidden');
+ label.textContent='Produto selecionado · '+String(p.name||p.code||'Produto');
+ for(const id of ['socialCopyV3','socialTagsV3','socialScheduledForV7'])document.getElementById(id).value='';
+ const review=document.getElementById('socialReviewStatusV5');
+ if(review){review.textContent='Escreve o texto e revê-o antes de guardar.';review.dataset.state='pending'}
+ socialSavedFormV11=socialFormStateV11();
  box.classList.remove('hidden');box.scrollIntoView({behavior:'smooth',block:'start'});
+ return true;
 }
 function renderSocialSuggestionsV1(){
  const host=document.getElementById('socialSuggestionsV1');if(!host)return;
@@ -8689,55 +8728,22 @@ function renderSocialSuggestionsV1(){
  host.innerHTML='<div class="grid3">'+scored.map(x=>'<div class="card"><div class="section-title">'+escapeHtml(String(x.p.name||x.p.code||'Produto'))+'</div><p class="muted">'+(x.visible?'Publicado no catálogo':'Disponível no Backoffice')+(x.photo?' · com fotografia':' · falta fotografia')+'</p><span class="badge">'+(x.visible?'Conteúdo / conversão':'Descoberta')+'</span><div class="btnrow"><button type="button" class="btn primary" data-social-product="'+escapeHtml(socialProductKeyV2(x.p))+'">Selecionar</button></div></div>').join('')+'</div>';
  host.querySelectorAll('[data-social-product]').forEach(btn=>btn.addEventListener('click',()=>selectSocialProductV2(btn.dataset.socialProduct)));
 }
-function renderLocalSocialProposalV6(p,network,format,goal,tone){
- const name=String(p.name||p.code||'Produto'),description=String(p.shopDescription||'').trim().replace(/\s+/g,' '),category=String(p.category||'').trim(),price=Number(p.price||0);
- const baseIntro=goal==='Levar ao catálogo'?'Descobre '+name+' no catálogo digital ArtEssencia.':goal==='Gerar interação'?'O que achas de '+name+'? Conta-nos nos comentários.':goal==='Promover coleção'?'Conhece '+name+', uma peça da seleção ArtEssencia.':'Apresentamos '+name+', criado artesanalmente pela ArtEssencia.';
- const intro=tone==='Comercial'?'Em destaque: '+baseIntro:tone==='Inspirador'?'Um detalhe especial pode transformar um espaço. '+baseIntro:baseIntro;
- const detail=description?description.slice(0,220)+(description.length>220?'…':''):(category?'Uma criação da categoria '+category+'.':'Uma peça criada com o cuidado artesanal ArtEssencia.');
- const priceLine=price>0?'Disponível a partir de '+price.toLocaleString('pt-PT',{style:'currency',currency:'EUR'})+'.':'';
- const formatLine=format==='Story'?'Vê os detalhes e acompanha as novidades no nosso catálogo.':format==='Reel'?'Descobre os detalhes desta peça e acompanha o universo criativo ArtEssencia.':'Descobre mais detalhes e opções no nosso catálogo digital.';
- const baseNetworkLine=network==='Facebook'?'Segue a ArtEssencia para acompanhares as próximas novidades.':'Guarda esta publicação e acompanha a ArtEssencia para não perderes as próximas novidades.';
- const networkLine=tone==='Comercial'?baseNetworkLine+' Consulta o catálogo e escolhe a tua opção.':tone==='Inspirador'?baseNetworkLine+' Encontra inspiração para tornar cada espaço mais teu.':baseNetworkLine;
- const categoryTag=category?' #'+category.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]/g,''):'';
- return{copy:[intro,detail,priceLine,formatLine,networkLine].filter(Boolean).join('\n\n'),tags:'#ArtEssencia #FeitoAMao #Artesanato #Decoracao'};
-}
-async function generateSocialProposalV3(){
- const all=Array.isArray(db&&db.products)?db.products:[];
- const p=all.find(x=>socialProductKeyV2(x)===socialSelectedProductKeyV3);if(!p)return toast('Seleciona primeiro um produto');
- const network=document.getElementById('socialNetworkV2')?.value||'Instagram',format=document.getElementById('socialFormatV2')?.value||'Publicação',goal=document.getElementById('socialGoalV2')?.value||'Apresentar produto',tone=document.getElementById('socialToneV4')?.value||'Natural';
- const local=renderLocalSocialProposalV6(p,network,format,goal,tone),copyEl=document.getElementById('socialCopyV3'),tagsEl=document.getElementById('socialTagsV3'),review=document.getElementById('socialReviewStatusV5');
- if(review){review.textContent='A gerar proposta com IA…';review.dataset.state='loading'}
- try{
-  const cloud=initCloudClient(),session=cloud?await cloud.auth.getSession():null,token=session?.data?.session?.access_token;
-  if(!token)throw new Error('Sessão Cloud expirada');
-  const response=await fetch('/api/social-ai',{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({product:{name:String(p.name||p.code||'Produto'),description:String(p.shopDescription||''),category:String(p.category||''),price:Number(p.price||0),imageUrl:String(p.shopImageUrl||'')},network,format,goal,tone})});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data?.ok||!data?.proposal?.copy)throw new Error(data?.error||'IA indisponível');
-  if(copyEl)copyEl.value=String(data.proposal.copy||'');
-  if(tagsEl)tagsEl.value=Array.isArray(data.proposal.hashtags)?data.proposal.hashtags.join(' '):local.tags;
-  if(review){review.textContent='Proposta criada por IA — por rever. Nenhuma ação será publicada automaticamente.';review.dataset.state='pending'}
- }catch(error){
-  if(copyEl)copyEl.value=local.copy;if(tagsEl)tagsEl.value=local.tags;
-  if(review){review.textContent='IA indisponível — apresentada proposta local de segurança, por rever.';review.dataset.state='pending'}
- }
- document.getElementById('socialProposalV3')?.classList.remove('hidden');
-}
 async function copySocialProposalV3(){
- const copy=document.getElementById('socialCopyV3')?.value||'',tags=document.getElementById('socialTagsV3')?.value||'',text=[copy,tags].filter(Boolean).join('\n\n');if(!text)return toast('Gera primeiro uma proposta');
+ const copy=document.getElementById('socialCopyV3')?.value||'',tags=document.getElementById('socialTagsV3')?.value||'',text=[copy,tags].filter(Boolean).join('\n\n');if(!text)return toast('Escreve primeiro o conteúdo');
  try{await navigator.clipboard.writeText(text);toast('Conteúdo copiado')}catch(e){operationWarning('Não foi possível copiar automaticamente')}
 }
 function reviewSocialProposalV5(state){
  const box=document.getElementById('socialReviewStatusV5');if(!box)return;
  if(state==='approved'){box.textContent='Proposta aprovada nesta sessão — pronta para utilização manual.';box.dataset.state='approved';toast('Proposta aprovada')}
- else{box.textContent='Proposta rejeitada — podes gerar outra versão.';box.dataset.state='rejected';toast('Proposta rejeitada')}
+ else{box.textContent='Proposta rejeitada. Podes rever o texto.';box.dataset.state='rejected';toast('Proposta rejeitada')}
 }
 
 function socialTagsArrayV7(v){return String(v||'').split(/\s+/).map(x=>x.trim()).filter(x=>x.startsWith('#')).slice(0,20)}
 async function socialCloudV7(){const c=initCloudClient();if(!c)throw new Error('Cloud indisponível');const x=await c.auth.getSession();if(!x?.data?.session?.access_token)throw new Error('Sessão Cloud expirada');return c}
 let socialEditingPublicationIdV9=null;
 function socialLocalDateTimeV9(v){if(!v)return '';const d=new Date(v),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())}
-async function saveSocialPublicationV7(status='draft'){const p=(db.products||[]).find(x=>socialProductKeyV2(x)===socialSelectedProductKeyV3);if(!p)return toast('Seleciona primeiro um produto');const copy=String(document.getElementById('socialCopyV3')?.value||'').trim();if(!copy)return toast('Gera ou escreve primeiro o conteúdo');try{const c=await socialCloudV7(),raw=document.getElementById('socialScheduledForV7')?.value||'',row={product_id:socialProductKeyV2(p),product_name:String(p.name||p.code||'Produto'),image_url:String(p.shopImageUrl||''),network:document.getElementById('socialNetworkV2')?.value||'Instagram',format:document.getElementById('socialFormatV2')?.value||'Publicação',goal:document.getElementById('socialGoalV2')?.value||'Apresentar produto',tone:document.getElementById('socialToneV4')?.value||'Natural',copy,hashtags:socialTagsArrayV7(document.getElementById('socialTagsV3')?.value),status,scheduled_for:raw?new Date(raw).toISOString():null};const q=socialEditingPublicationIdV9?c.from('artessencia_social_publications').update(row).eq('id',socialEditingPublicationIdV9):c.from('artessencia_social_publications').insert(row);const r=await q;if(r.error)throw r.error;socialEditingPublicationIdV9=null;const box=document.getElementById('socialReviewStatusV5');if(box)box.textContent='Proposta guardada.';toast(status==='approved'?'Proposta aprovada e guardada':status==='rejected'?'Proposta rejeitada e guardada':'Rascunho guardado');await loadSocialPublicationsV7(false)}catch(e){console.error('social publication save',e);operationWarning('Não foi possível guardar a proposta')}}
-async function openSocialDraftV9(id){try{const c=await socialCloudV7(),r=await c.from('artessencia_social_publications').select('id,product_id,network,format,goal,tone,copy,hashtags,status,scheduled_for').eq('id',id).single();if(r.error)throw r.error;const x=r.data;if(x.status!=='draft')return toast('Apenas os rascunhos podem ser editados nesta fase');const p=(db.products||[]).find(y=>socialProductKeyV2(y)===x.product_id);if(!p)return toast('O produto associado já não está disponível');selectSocialProductV2(socialProductKeyV2(p));document.getElementById('socialNetworkV2').value=x.network||'Instagram';document.getElementById('socialFormatV2').value=x.format||'Publicação';document.getElementById('socialGoalV2').value=x.goal||'Apresentar produto';document.getElementById('socialToneV4').value=x.tone||'Natural';document.getElementById('socialCopyV3').value=x.copy||'';document.getElementById('socialTagsV3').value=Array.isArray(x.hashtags)?x.hashtags.join(' '):'';document.getElementById('socialScheduledForV7').value=socialLocalDateTimeV9(x.scheduled_for);document.getElementById('socialProposalV3')?.classList.remove('hidden');socialEditingPublicationIdV9=x.id;const box=document.getElementById('socialReviewStatusV5');if(box)box.textContent='A editar rascunho guardado — ao guardar, este mesmo registo será atualizado.';document.getElementById('socialCreateV2')?.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){console.error('social draft open',e);operationWarning('Não foi possível abrir o rascunho')}}
+async function saveSocialPublicationV7(status='draft'){const p=(db.products||[]).find(x=>socialProductKeyV2(x)===socialSelectedProductKeyV3);if(!p)return toast('Seleciona primeiro um produto');const copy=String(document.getElementById('socialCopyV3')?.value||'').trim();if(!copy)return toast('Escreve primeiro o conteúdo');const submitted=socialFormStateV11(),draftId=socialEditingPublicationIdV9;try{const raw=document.getElementById('socialScheduledForV7')?.value||'',row={product_id:socialProductKeyV2(p),product_name:String(p.name||p.code||'Produto'),image_url:String(p.shopImageUrl||''),network:document.getElementById('socialNetworkV2')?.value||'Instagram',format:document.getElementById('socialFormatV2')?.value||'Publicação',goal:document.getElementById('socialGoalV2')?.value||'Apresentar produto',tone:document.getElementById('socialToneV4')?.value||'Natural',copy,hashtags:socialTagsArrayV7(document.getElementById('socialTagsV3')?.value),status,scheduled_for:raw?new Date(raw).toISOString():null};const c=await socialCloudV7(),q=draftId?c.from('artessencia_social_publications').update(row).eq('id',draftId):c.from('artessencia_social_publications').insert(row);const r=await q;if(r.error)throw r.error;if(socialSelectedProductKeyV3!==row.product_id||socialEditingPublicationIdV9!==draftId)return loadSocialPublicationsV7(false);socialSavedFormV11=submitted;socialEditingPublicationIdV9=null;const box=document.getElementById('socialReviewStatusV5');if(box)box.textContent='Proposta guardada.';toast(status==='approved'?'Proposta aprovada e guardada':status==='rejected'?'Proposta rejeitada e guardada':'Rascunho guardado');await loadSocialPublicationsV7(false)}catch(e){console.error('social publication save',e);operationWarning('Não foi possível guardar a proposta')}}
+async function openSocialDraftV9(id){try{const c=await socialCloudV7(),r=await c.from('artessencia_social_publications').select('id,product_id,network,format,goal,tone,copy,hashtags,status,scheduled_for').eq('id',id).single();if(r.error)throw r.error;const x=r.data;if(x.status!=='draft')return toast('Apenas os rascunhos podem ser editados nesta fase');const p=(db.products||[]).find(y=>socialProductKeyV2(y)===x.product_id);if(!p)return toast('O produto associado já não está disponível');if(!selectSocialProductV2(socialProductKeyV2(p),true))return;document.getElementById('socialNetworkV2').value=x.network||'Instagram';document.getElementById('socialFormatV2').value=x.format||'Publicação';document.getElementById('socialGoalV2').value=x.goal||'Apresentar produto';document.getElementById('socialToneV4').value=x.tone||'Natural';document.getElementById('socialCopyV3').value=x.copy||'';document.getElementById('socialTagsV3').value=Array.isArray(x.hashtags)?x.hashtags.join(' '):'';document.getElementById('socialScheduledForV7').value=socialLocalDateTimeV9(x.scheduled_for);socialEditingPublicationIdV9=x.id;socialSavedFormV11=socialFormStateV11();const box=document.getElementById('socialReviewStatusV5');if(box)box.textContent='A editar rascunho guardado — ao guardar, este mesmo registo será atualizado.';document.getElementById('socialCreateV2')?.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){console.error('social draft open',e);operationWarning('Não foi possível abrir o rascunho')}}
 async function loadSocialMetaStatusV11(showToast=false){const box=document.getElementById('socialMetaStatusV11');if(!box)return;box.textContent='A verificar configuração de Instagram/Facebook…';try{const cloud=initCloudClient(),session=cloud?await cloud.auth.getSession():null,token=session?.data?.session?.access_token;if(!token)throw new Error('Sessão Cloud expirada');const r=await fetch('/api/social-meta-status',{headers:{Authorization:'Bearer '+token}}),data=await r.json().catch(()=>({}));if(!r.ok||!data?.ok)throw new Error(data?.error||'Falha no diagnóstico Meta');const ig=!!data?.ready?.instagram,fb=!!data?.ready?.facebook,enabled=!!data?.publishingEnabled;box.innerHTML='<b>Instagram:</b> '+(ig?'Configurado':'Não configurado')+' · <b>Facebook:</b> '+(fb?'Configurado':'Não configurado')+'<br><small>Publicação automática: '+(enabled?'autorizada':'desativada')+'.</small>';if(showToast)toast('Estado da ligação Meta atualizado')}catch(e){console.error('social meta status',e);box.textContent='Não foi possível verificar a ligação Meta.';if(showToast)operationWarning('Não foi possível verificar a ligação Meta')}}
 async function markSocialPublishedV10(id){try{const c=await socialCloudV7(),r=await c.from('artessencia_social_publications').update({status:'published',published_at:new Date().toISOString()}).eq('id',id).eq('status','approved').select('id');if(r.error)throw r.error;if(!r.data?.length)return toast('A proposta já não está aprovada ou não pôde ser atualizada');toast('Publicação marcada como publicada');await loadSocialPublicationsV7(false)}catch(e){console.error('social publication publish',e);operationWarning('Não foi possível atualizar o estado')}}
 async function loadSocialPublicationsV7(showToast=false){const h=document.getElementById('socialPublicationsV7');if(!h)return;try{const c=await socialCloudV7(),r=await c.from('artessencia_social_publications').select('id,product_name,network,format,status,scheduled_for,created_at').order('created_at',{ascending:false}).limit(50);if(r.error)throw r.error;const d=r.data||[],labels={draft:'Rascunho',approved:'Aprovada',published:'Publicada',rejected:'Rejeitada'};h.innerHTML=d.length?'<div class="tablewrap"><table><thead><tr><th>Produto</th><th>Rede / formato</th><th>Estado</th><th>Prevista</th><th>Criada</th><th>Ações</th></tr></thead><tbody>'+d.map(x=>'<tr><td>'+escapeHtml(x.product_name||'')+'</td><td>'+escapeHtml((x.network||'')+' · '+(x.format||''))+'</td><td>'+escapeHtml(labels[x.status]||x.status||'')+'</td><td>'+escapeHtml(x.scheduled_for?new Date(x.scheduled_for).toLocaleString('pt-PT'):'—')+'</td><td>'+escapeHtml(x.created_at?new Date(x.created_at).toLocaleString('pt-PT'):'—')+'</td><td>'+(x.status==='draft'?'<button class="smallbtn social-open-draft-v9" type="button" data-social-id="'+escapeHtml(x.id||'')+'">Abrir</button>':x.status==='approved'?'<button class="smallbtn social-mark-published-v10" type="button" data-social-id="'+escapeHtml(x.id||'')+'">Marcar publicada</button>':'—')+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Ainda não existem propostas guardadas.</p>';h.querySelectorAll('.social-open-draft-v9').forEach(btn=>btn.addEventListener('click',()=>openSocialDraftV9(btn.dataset.socialId||'')));h.querySelectorAll('.social-mark-published-v10').forEach(btn=>btn.addEventListener('click',()=>markSocialPublishedV10(btn.dataset.socialId||'')));if(showToast)toast('Histórico atualizado')}catch(e){console.error('social publications load',e);h.innerHTML='<p class="muted">Não foi possível carregar o histórico.</p>'}}
@@ -9198,7 +9204,8 @@ function openStockLevelV1(mode){
 }
 function dash(){
  const v=filteredOrders(),p=dashboardProfitabilityV1769(),pending=v.filter(o=>o.status!=='Entregue').length,stockLow=db.stock.filter(x=>stockMatchesLevelV1(x,'replenish')).length;
- return{total:p.sales,paid:p.paid,due:p.due,cost:p.costTotal,profit:p.profit,margin:p.margin,pending,stockLow,orders:v.length,profitability:p}
+ const receivables=receivablesPositionV19223(v,calcOrder);
+ return{total:p.sales,paid:p.paid,due:receivables.total/100,dueInvalid:receivables.invalid,cost:p.costTotal,profit:p.profit,margin:p.margin,pending,stockLow,orders:v.length,profitability:p}
 }
 function normalizePhone(v){return String(v||'').replace(/\D/g,'')}
 function customerPhoneKey(v){
@@ -9230,6 +9237,12 @@ function clientByPhoneThenEmailV1713(phoneValue,emailValue=''){
  }
  return null
 }
+// Guardar apenas em memória a origem das ligações anteriores à associação automática.
+const clientLinksBeforeAutoV1=new WeakMap();
+function clientHistoryIdV1(o){
+ const source=clientLinksBeforeAutoV1.get(o);
+ return source&&source.automatic===o.clientId?source.previous:o.clientId;
+}
 function ensureClientsFromOrders(){
  db.clients=db.clients||[];
  db.orders.forEach(o=>{
@@ -9239,6 +9252,7 @@ function ensureClientsFromOrders(){
    if(!c&&!phone&&!mail)c=db.clients.find(x=>!isQuarantinedProductClient(x)&&normText(x.name)===nn);
    if(!c){c={id:uid('CLI'),name,phone:o.contact||'',email:o.email||'',notes:'',created:o.created||todayISO(),source:o.source==='online_store'?'online_store':'order'};db.clients.push(c)}
    else{if(!c.name&&name)c.name=name;if(!c.phone&&o.contact)c.phone=o.contact;if(!c.email&&o.email)c.email=o.email;if(o.source==='online_store'&&c.source!=='manual')c.source='online_store'}
+   if(o.clientId!==c.id)clientLinksBeforeAutoV1.set(o,{previous:clientHistoryIdV1(o),automatic:c.id});
    o.clientId=c.id
  })
 }
@@ -9313,24 +9327,42 @@ function dashboardKpiGo(label){
  const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem estimada':'reports','Pendentes':'orders'};
  go(map[label]||'dashboard');
 }
+function dashboardUniqueOrderV1(id){
+ const key=String(id??'');
+ if(!key.trim())return null;
+ const matches=(db.orders||[]).filter(o=>o&&String(o.id??'')===key);
+ return matches.length===1?matches[0]:null;
+}
 function dashboardDailyOpen(id){
- const o=db.orders.find(x=>String(x.id)===String(id));
- if(!o)return toast('Encomenda não encontrada');
+ const o=dashboardUniqueOrderV1(id);
+ if(!o)return toast('Confirma a referência da encomenda. Deve existir uma única ficha.');
  go('orders');
- setTimeout(()=>showOrder(id),120);
+ setTimeout(()=>{
+  if(dashboardUniqueOrderV1(id)!==o)return toast('A encomenda mudou. Confirma a ficha na lista.');
+  showOrder(o.id);
+ },120);
 }
 function dashboardGoProduction(id){
- const o=db.orders.find(x=>String(x.id)===String(id));
- if(!o)return toast('Encomenda não encontrada');
- go('production');
- setTimeout(()=>{
-   try{
-     if(typeof prodDate!=='undefined'){
-       prodDate.value=o.delivery||todayISO();
-       renderProduction();
-     }
-   }catch(e){}
- },120);
+ const order=dashboardUniqueOrderV1(id);
+ if(!order)return toast('Confirma a referência da encomenda. Deve existir uma única ficha.');
+ if(!dashboardProductionPendingV1(order,orderAlreadyProducedIds()))return dashboardDailyOpen(order.id);
+ viewOrderProductionV1915(order.id);
+}
+function dashboardProductionPendingV1(o,done){
+ return o&&!o.voidedAt&&['Confirmada','Confirmado','Em produção','Produção'].includes(o.status)&&
+   !done.has(o.id)&&!productionReadyOnlyV1(o);
+}
+function dashboardTomorrowV1(today){
+ const date=new Date(today+'T12:00:00Z');
+ date.setUTCDate(date.getUTCDate()+1);
+ return date.toISOString().slice(0,10);
+}
+function dashboardPaymentV1(o,total){
+ const position=receivablesPositionV19223([o],()=>({total}));
+ if(position.unconfirmed)return {label:'Pedido por confirmar',due:0};
+ if(position.invalid)return {label:'Pagamento por confirmar',due:0};
+ const due=position.total/100;
+ return {label:due?'Por receber '+euro(due):'Pagamento OK',due};
 }
 function renderPickupAgendaV1(){
  const api=window.ArtEssenciaOrderPickupNoticeUI;if(!api)return;
@@ -9340,17 +9372,22 @@ function renderDashboardDaily(){
  renderPickupAgendaV1();
  const cards=document.getElementById('dashboardDaily'),list=document.getElementById('dashboardTodayList'),label=document.getElementById('dashboardTodayLabel'),strip=document.getElementById('dashboardOpsStrip');
  if(!cards||!list)return;
- const today=todayISO();
- const tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
+ const today=productionLisbonTodayV1();
+ const dayLabel=document.getElementById('aeTodayDate');
+ if(dayLabel){
+   dayLabel.dateTime=today;
+   dayLabel.textContent=new Date(today+'T12:00:00').toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long'});
+ }
+ const tomorrow=dashboardTomorrowV1(today),done=orderAlreadyProducedIds();
  const live=(db.orders||[]).filter(o=>completed(o)&&o.status!=='Cancelado');
  const deliveriesToday=live.filter(o=>(o.delivery||'')===today);
- const deliveredToday=deliveriesToday.filter(o=>o.status==='Entregue');
  const remainingToday=deliveriesToday.filter(o=>o.status!=='Entregue');
- const inProd=live.filter(o=>o.status==='Em produção');
+ const inProd=live.filter(o=>['Em produção','Produção'].includes(o.status)&&dashboardProductionPendingV1(o,done));
  const ready=live.filter(o=>o.status==='Pronta');
- const unpaid=live.filter(o=>{const c=calcOrder(o);return Math.max(0,(Number(c.total)||0)-(Number(o.paid)||0))>.001});
- const unpaidTotal=unpaid.reduce((sum,o)=>{const c=calcOrder(o);return sum+Math.max(0,(Number(c.total)||0)-(Number(o.paid)||0))},0);
- const prodUnits=inProd.reduce((sum,o)=>sum+calcOrder(o).qty,0);
+ const position=receivablesPositionV19223(live,calcOrder);
+ const unpaid=position.rows,unpaidTotal=position.total/100;
+ const prodUnits=inProd.reduce((sum,o)=>sum+(o.items||[]).reduce((n,line)=>
+   productionLineIgnoredV148(line)?n:n+Math.max(0,Number(line?.qty)||0),0),0);
 
  if(strip)strip.innerHTML=[
    [`📅`,deliveriesToday.length,'entregas hoje'],
@@ -9359,10 +9396,10 @@ function renderDashboardDaily(){
  ].map(([i,n,txt])=>`<div class="dashboard-ops-pill">${i}<b>${n}</b>${txt}</div>`).join('');
 
  const daily=[
-  ['📅',deliveriesToday.length,'Entregas hoje',deliveriesToday.length?'good':'neutral',"go('orders')",`${deliveredToday.length} concluída(s) · ${remainingToday.length} por entregar`],
-  ['🕯️',inProd.length,'Produção',inProd.length?'warn':'good',"go('production')",`${prodUnits} unidade(s) por terminar`],
-  ['✅',ready.length,'Prontas',ready.length?'good':'neutral',"go('orders')",ready.length?'À espera de entrega':'Sem encomendas prontas'],
-  ['💶',unpaid.length,'Pagamentos pendentes',unpaid.length?'bad':'good',"go('cash')",`${euro(unpaidTotal)} por receber`]
+  ['📅',deliveriesToday.length,'Entregas hoje',deliveriesToday.length?'good':'neutral',"go('orders')",`${remainingToday.length} por entregar`],
+  ['🕯️',inProd.length,'Em produção',inProd.length?'warn':'good',"go('production')",`${prodUnits} ${prodUnits===1?'unidade':'unidades'} por terminar`],
+  ['✅',ready.length,ready.length===1?'Pronta':'Prontas',ready.length?'good':'neutral',"go('orders')",ready.length?'À espera de entrega':'Sem encomendas prontas'],
+  ['💶',unpaid.length,'Por receber',position.invalid?'warn':unpaid.length?'bad':'good',"openReceivablesOverviewV19223()",position.invalid?`${euro(unpaidTotal)} · total por confirmar`:`${euro(unpaidTotal)} em falta`]
  ];
  cards.innerHTML=daily.map(([icon,n,txt,state,action,note])=>`<button class="dashboard-daily-card ${state}" type="button" onclick="${action}"><span>${icon}</span><div><b>${n}</b><small>${txt}<br><em>${note}</em></small></div></button>`).join('');
 
@@ -9375,9 +9412,9 @@ function renderDashboardDaily(){
  if(label)label.textContent=new Date().toLocaleDateString('pt-PT',{weekday:'long',day:'2-digit',month:'long'});
  list.innerHTML=upcoming.length?upcoming.map(o=>{
    const c=calcOrder(o);
-   const due=Math.max(0,(Number(c.total)||0)-(Number(o.paid)||0));
+   const payment=dashboardPaymentV1(o,c.total);
    const safeId=escapeAttr(o.id);
-   const productionAction=['Confirmada','Em produção','Produção','Confirmado'].includes(o.status)
+   const productionAction=dashboardProductionPendingV1(o,done)
      ? `<button type="button" class="dashboard-mini-btn production" data-dashboard-production="${safeId}">Produção</button>`
      : '';
    const openLabel=o.status==='Pronta'?'Finalizar':'Abrir';
@@ -9388,7 +9425,7 @@ function renderDashboardDaily(){
        : `<span class="dashboard-priority later">${escapeHtml(o.delivery)}</span>`;
    return `<div class="dashboard-today-row" data-dashboard-order="${safeId}">
      <div class="dashboard-today-id">${escapeHtml(o.id)}${o.sourceCatalogRequestId?' · Catálogo Digital':o.source==='online_store'?' · Encomenda anterior':''}<br>${pr}</div>
-     <div class="dashboard-today-client"><b>${escapeHtml(o.client||'Cliente')}</b><small>${due>.001?'Falta '+euro(due):'Pagamento OK'}</small></div>
+     <div class="dashboard-today-client"><b>${escapeHtml(o.client||'Cliente')}</b><small>${escapeHtml(payment.label)}</small></div>
      <div class="dashboard-today-date">${escapeHtml(o.delivery)}</div>
      <div class="dashboard-today-total">${euro(c.total)}</div>
      <span class="badge ${o.status==='Pronta'?'ok':o.status==='Em produção'?'warn':''} dashboard-today-status">${escapeHtml(o.status)}</span>
@@ -9485,8 +9522,9 @@ function addProductToCartV1745(code){
 }
 function renderReceivables(){
  const body=document.getElementById('receivablesBody');if(!body)return;
- const rows=filteredOrders().filter(o=>{const c=calcOrder(o);return o.status!=='Cancelado'&&!o.voidedAt&&Math.max(0,c.total-(Number(o.paid)||0))>0.005}).sort((a,b)=>String(a.delivery||'').localeCompare(String(b.delivery||''))).slice(0,12);
- body.innerHTML=rows.length?rows.map(o=>{const c=calcOrder(o),paid=Math.max(0,Number(o.paid)||0),due=Math.max(0,c.total-paid);return `<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(c.total)}</td><td>${euro(paid)}</td><td><strong>${euro(due)}</strong></td><td><button class="btn" onclick="showOrder('${escapeAttr(o.id||'')}')">Abrir</button></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Sem valores pendentes a receber.</td></tr>';
+ const rows=receivablesPositionV19223(filteredOrders(),calcOrder).rows
+  .sort((a,b)=>String(a.o.delivery||'').localeCompare(String(b.o.delivery||''))).slice(0,12);
+ body.innerHTML=rows.length?rows.map(({o,total,paid,due})=>{return `<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(total/100)}</td><td>${euro(paid/100)}</td><td><strong>${euro(due/100)}</strong></td><td><button class="btn" data-dashboard-order="${escapeAttr(o.id||'')}">Abrir</button></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Sem valores pendentes a receber.</td></tr>';
 }
 function quoteFinancialState(q){const total=quoteCalc(q).total,paid=Math.max(0,Number(q?.depositPaid)||0),required=quoteDepositRequired(q);if(total<=0||paid>=total-.005)return 'Pago';if(paid>=required-.005&&required>0)return 'Sinal pago';if(paid>0)return 'Pagamento parcial';return 'Pendente'}
 function renderQuotePipeline(){
@@ -9518,8 +9556,8 @@ function smartAlertsDataV1810(){
  const noPvp=activeProducts.filter(p=>!productHasPvpV1(p));
  const marginLow=activeProducts.filter(productBelowMarginV1);
  const archivedPublic=products.filter(p=>productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
- const today=todayISO(),tomorrow=new Date(Date.now()+86400000).toISOString().slice(0,10);
- const productionDue=orders.filter(o=>o&&o.status!=='Cancelado'&&o.status!=='Entregue'&&o.status!=='Pronta'&&o.delivery&&String(o.delivery)>=today&&String(o.delivery)<=tomorrow);
+ const today=productionLisbonTodayV1(),tomorrow=dashboardTomorrowV1(today),done=orderAlreadyProducedIds();
+ const productionDue=orders.filter(o=>o&&(o.delivery===today||o.delivery===tomorrow)&&dashboardProductionPendingV1(o,done));
  return {stockLow,publicNoPhoto,techIncomplete,noPvp,marginLow,archivedPublic,productionDue};
 }
 function smartAlertProductsFilterV1811(mode,associated=false,archiveMode='active'){
@@ -9553,7 +9591,17 @@ function renderSmartAlertsV1810(){
   {n:a.productionDue.length,icon:'🕯️',title:'Entrega próxima sem produção concluída',note:'Encomendas para hoje ou amanhã que ainda não estão prontas.',cls:a.productionDue.length?'warn':'good',action:"go('production')"}
  ];
  const issues=items.reduce((s,x)=>s+x.n,0);
- host.innerHTML='<div class="smart-alerts-v1810-head"><div><h3>Alertas inteligentes</h3><small>Deteção apenas informativa · nenhum dado é corrigido automaticamente</small></div><span class="badge '+(issues?'warn':'ok')+'">'+issues+' ocorrência(s)</span></div>'+
+ const details=document.getElementById('aeTodayAlerts'),count=document.getElementById('aeTodayAlertCount');
+ if(details&&count){
+  const flags=[];
+  if(a.productionDue.length)flags.push(a.productionDue.length+(a.productionDue.length===1?' encomenda por concluir':' encomendas por concluir'));
+  if(a.stockLow.length)flags.push(a.stockLow.length+(a.stockLow.length===1?' material a repor':' materiais a repor'));
+  const other=issues-a.productionDue.length-a.stockLow.length;
+  if(other)flags.push(other+(other===1?' alerta de produto':' alertas de produto'));
+  count.textContent=flags.join(' · ')||'Sem ocorrências';
+  details.hidden=false;
+ }
+ host.innerHTML=
  '<div class="smart-alerts-v1810-grid">'+items.map(x=>'<button type="button" class="smart-alert-v1810 '+x.cls+'" onclick="'+x.action+'"><span class="icon">'+x.icon+'</span><span><b>'+x.title+'</b><small>'+x.note+'</small></span><strong>'+x.n+'</strong></button>').join('')+'</div>';
 }
 function renderDashboard(){
@@ -9563,7 +9611,9 @@ function renderDashboard(){
  const kpiData=[
   ['💰','Encomendado',euro(d.total),'total'],
   ['✅','Recebido',euro(d.paid),'good'],
-  ['⏳','Por receber',euro(d.due),d.due>0?'warn':'good'],
+  ['⏳','Por receber',d.dueInvalid
+    ? (d.due ? euro(d.due)+'<br><small>Total por confirmar</small>' : 'Total por confirmar')
+    : euro(d.due),d.dueInvalid||d.due>0?'warn':'good'],
   ['🧾','Encomendas',d.orders,'neutral'],
   ['📈','Lucro calculado',d.profitability.missingOrders?'—':euro(d.profit),d.profitability.missingOrders?'warn':d.profit>=0?'good':'bad'],
   ['％','Margem estimada',d.profitability.missingOrders?'—':pct(d.margin),d.profitability.missingOrders?'warn':d.margin>=.5?'good':'neutral'],
@@ -15150,7 +15200,7 @@ function renderDescriptionPreviewV1888(){
  if(!area)return;
  const text=descriptionTextV1888(selectedDescriptionTemplateV1852,ctx);
  const preview=area.querySelector('p'),sources=document.getElementById('descriptionSourcesV1888'),hint=document.getElementById('descriptionHintV1888');
- if(preview)preview.textContent=text||'Indica o nome do produto na Secção 1 para gerar uma descrição própria.';
+ if(preview)preview.textContent=text||'Indica o nome do produto na Secção 1 para pré-visualizar o modelo.';
  if(sources)sources.textContent='Baseado em: '+(ctx.sources.join(' · ')||'nenhum dado registado');
  if(hint)hint.textContent='Sugestão editorial: confirma os detalhes. Cores e fragrâncias são configuráveis e não devem ser descritas como únicas opções disponíveis.';
  for(const id of ['descriptionReplaceBtnV1852','descriptionAppendBtnV1852']){
@@ -15179,111 +15229,7 @@ function applyDescriptionTemplateV1852(mode){
  el.dispatchEvent(new Event('input',{bubbles:true}));
  el.focus();
 }
-/* ArtEssencia v1.9.90: imagem -> proposta editorial privada, sem alteração automática. */
-let descriptionPhotoGenerationV1890=0;
-let descriptionPhotoFingerprintV1890='',descriptionPhotoRunningV1890=false;
-function descriptionPhotoContextV1890(){
- const ctx=descriptionContextV1888(),imageUrls=['prodShopImageUrl','prodShopImageUrl2'].map(id=>descriptionValueV1888(id)).filter(Boolean);
- let editionNames=[];
- try{
-  const chosen=new Set([...productEditionDraftIdsV1758].map(String));
-  editionNames=(Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[])
-   .filter(ed=>chosen.has(String(editionIdV1244(ed))))
-   .map(ed=>String(ed.name||ed.slug||'').trim()).filter(Boolean).slice(0,5);
- }catch(_){}
- const facts=ctx.facts||[];
- return {
-  imageUrls,
-  style:selectedDescriptionTemplateV1852,
-  product:{
-   name:ctx.name,category:ctx.category,productionType:ctx.process,
-   seasonalTags:descriptionValueV1888('prodSeasonTagsV1761').split(',').map(x=>x.trim()).filter(Boolean).slice(0,5),
-   editionNames,visualDetail:ctx.distinctive,productFacts:facts
-  }
- };
-}
-function descriptionPhotoStatusV1890(text,state='idle'){
- const e=document.getElementById('descriptionPhotoStatusV1890');
- if(e){e.textContent=text;e.dataset.state=state}
-}
-function resetPhotoDescriptionV1890(){
- ++descriptionPhotoGenerationV1890;
- descriptionPhotoFingerprintV1890='';
- const result=document.getElementById('descriptionPhotoResultV1890');
- if(result)result.hidden=true;
- const draft=document.getElementById('descriptionPhotoDraftV1890');
- if(draft)draft.value='';
- const obs=document.getElementById('descriptionPhotoObservationsV1890');
- if(obs)obs.textContent='';
- descriptionPhotoStatusV1890('Fotografias da secção 2 necessárias. A análise só acontece quando carregares neste botão.');
- // A chamada que estiver a decorrer nunca poderá aplicar a proposta a outro produto.
-}
-async function analyzeProductPhotoDescriptionV1890(){
- if(descriptionPhotoRunningV1890)return;
- const payload=descriptionPhotoContextV1890(),fingerprint=JSON.stringify(payload);
- if(!payload.product.name)return descriptionPhotoStatusV1890('Indica primeiro o nome do produto na Secção 1.','error');
- if(!payload.imageUrls.length)return descriptionPhotoStatusV1890('Carrega primeiro uma fotografia do produto para a Cloud na Secção 2.','error');
- const client=typeof initCloudClient==='function'?initCloudClient():null;
- if(!client)return descriptionPhotoStatusV1890('Liga a conta Cloud para utilizar a análise de fotografias.','error');
- const seq=++descriptionPhotoGenerationV1890;
- descriptionPhotoFingerprintV1890='';
- const result=document.getElementById('descriptionPhotoResultV1890');
- if(result)result.hidden=true;
- const btn=document.getElementById('descriptionPhotoAnalyzeV1890');
- descriptionPhotoRunningV1890=true;if(btn)btn.disabled=true;
- descriptionPhotoStatusV1890('A analisar as fotografias…','loading');
- try{
-  const session=await client.auth.getSession(),token=session?.data?.session?.access_token;
-  if(!token)throw new Error('Sessão Cloud expirada. Volta a iniciar sessão.');
-  const response=await fetch('/api/product-description-ai',{
-   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
-   cache:'no-store',body:JSON.stringify(payload)
-  });
-  const data=await response.json().catch(()=>({}));
-  if(seq!==descriptionPhotoGenerationV1890)return;
-  if(!response.ok||!data?.ok||!data?.proposal?.description)throw new Error(data?.error||'A análise não produziu uma proposta válida.');
-  if(JSON.stringify(descriptionPhotoContextV1890())!==fingerprint){
-   descriptionPhotoStatusV1890('Os dados ou fotografias mudaram durante a análise. Gera uma nova proposta.','error');
-   return;
-  }
-  const draft=document.getElementById('descriptionPhotoDraftV1890');
-  if(draft)draft.value=String(data.proposal.description||'');
-  const notes=document.getElementById('descriptionPhotoObservationsV1890');
-  if(notes)notes.textContent=[data.proposal.visualDetails,data.proposal.reviewNotes].filter(Boolean).join(' · ');
-  descriptionPhotoFingerprintV1890=fingerprint;
-  if(result)result.hidden=false;
-  descriptionPhotoStatusV1890('Proposta disponível para revisão. Nada foi guardado ou publicado.','ready');
- }catch(error){
-  if(seq===descriptionPhotoGenerationV1890)descriptionPhotoStatusV1890(error?.message||'Análise visual indisponível. Podes continuar com os modelos locais.','error');
- }finally{
-  descriptionPhotoRunningV1890=false;
-  if(btn)btn.disabled=false;
- }
-}
-function applyPhotoDescriptionV1890(mode){
- if(!['replace','append'].includes(mode))return;
- const target=document.getElementById('prodShopDescription'),draft=document.getElementById('descriptionPhotoDraftV1890');
- if(!target||!draft||!descriptionPhotoFingerprintV1890)return;
- if(descriptionPhotoFingerprintV1890!==JSON.stringify(descriptionPhotoContextV1890())){
-  descriptionPhotoStatusV1890('A ficha mudou desde a análise. Analisa novamente antes de aplicar.','error');
-  return;
- }
- const text=String(draft.value||'').trim(),current=String(target.value||'').trim();
- if(!text)return descriptionPhotoStatusV1890('A proposta está vazia.','error');
- if(mode==='replace'){
-  if(current!==text&&current&&!confirm('Substituir a descrição atual deste produto pela proposta de IA?'))return;
-  target.value=text;
- }else{
-  if(current.includes(text))return;
-  target.value=current?current+'\n\n'+text:text;
- }
- target.dispatchEvent(new Event('input',{bubbles:true}));
- target.focus();
- descriptionPhotoStatusV1890('Texto aplicado ao editor. Carrega em «Guardar alterações» para o guardar no produto.','ready');
-}
-
 function resetDescriptionAssistantV1888(){
- resetPhotoDescriptionV1890();
  selectedDescriptionTemplateV1852='detail';
  const detail=document.getElementById('descriptionDetailV1888');
  if(detail)detail.value='';
@@ -15298,9 +15244,6 @@ function installDescriptionAssistantV1888(){
  const changed=e=>{if(tracked.has(e.target?.id))renderDescriptionPreviewV1888()};
  document.addEventListener('input',changed,true);
  document.addEventListener('change',changed,true);
- document.addEventListener('change',e=>{
-  if(['prodShopImageUrl','prodShopImageUrl2','prodShopImageUrl3','prodShopImageFile','prodShopImageFile2','prodShopImageFile3'].includes(e.target?.id))resetPhotoDescriptionV1890();
- },true);
  document.addEventListener('click',e=>{
   if(e.target?.closest?.('[data-product-panel-btn="public"]'))renderDescriptionPreviewV1888();
  },true);
@@ -19264,6 +19207,11 @@ function authGateShowV1880(message=''){
  authGateMessageV1880(message);gate.classList.remove('hidden');
  if(typeof window.closeDirectSalePOSOnLock==='function')window.closeDirectSalePOSOnLock();
  if(typeof window.closeReadyStockOnLock==='function')window.closeReadyStockOnLock();
+ window.aeClearQuotesV1?.();
+ window.aeClearClientsV1?.();
+ for(const id of ['aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
+  const modal=document.getElementById(id);if(modal?.open)modal.close();
+ }
  document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!PASSKEY_PREVIEW_V20261008);
  setTimeout(()=>{(email?.value?password:email)?.focus()},80)
 }
@@ -23001,6 +22949,19 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./funds-ledger-v1.js"></script>
 <script defer src="./order-profitability-v1.js"></script>
 <script defer src="./stock-compact-ui.js" id="ae-stock-compact-script"></script>
+<script defer src="./dashboard-board-v1.js"></script>
+<script defer src="./dashboard-workshop-v1.js"></script>
+<script defer src="./dashboard-supplies-v1.js"></script>
+<script defer src="./dashboard-finance-v1.js"></script>
+<script defer src="./product-inventory-v1.js"></script>
+<script defer src="./product-cost-review-v1.js"></script>
+<script defer src="./dashboard-products-v1.js"></script>
+<script defer src="./client-links-v1.js"></script>
+<script defer src="./client-history-v1.js"></script>
+<script defer src="./dashboard-clients-v1.js"></script>
+<script defer src="./quote-tracking-v1.js"></script>
+<script defer src="./dashboard-quotes-v1.js"></script>
+<script defer src="./dashboard-week-v1.js"></script>
 <script defer src="./dashboard-compact-ui.js" id="ae-dashboard-compact-script"></script>
 <script defer src="./products-compact-ui.js" id="ae-products-compact-script"></script>
 <script defer src="./product-technical-sheet.js"></script>

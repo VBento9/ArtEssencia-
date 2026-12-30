@@ -2,11 +2,35 @@
 const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
-const extrasPreview = checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
+const extrasPreview = todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
-  throw Error('O ensaio das embalagens exige um ambiente de pré-visualização.');
+  throw Error('Este ensaio exige um ambiente de pré-visualização.');
+// Impedir que uma pasta de saída reutilizada retenha a demonstração de outro build.
+if (!todayPreview && fs.existsSync('public/hoje.html') &&
+    fs.readFileSync('public/hoje.html','utf8').includes('name="artessencia-demo" content="hoje-fase1"'))
+  fs.unlinkSync('public/hoje.html');
 // Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
-if (extrasPreview && process.env.VERCEL==='1') {
+if (todayPreview && process.env.VERCEL==='1') {
+  const run = (args)=>require('node:child_process').execFileSync(process.execPath,args,
+    {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
+  run(['scripts/check_pwa_release_versions.cjs']);
+  const tests=[
+    'backoffice-phase7-responsive-contract','caixa-manual-258','client-history-v1',
+    'client-integration-v1','client-links-v1','client-statement',
+    'daily-layout','dashboard-board-v1','dashboard-clients-v1',
+    'dashboard-compact-functional','dashboard-finance-v1','dashboard-hoje-fase1',
+    'dashboard-manual-v1','dashboard-products-v1','dashboard-quotes-v1',
+    'dashboard-receivables-consistency','dashboard-resume-v1','dashboard-supplies-v1',
+    'dashboard-week-v1','dashboard-workshop-v1','funds-coverage',
+    'funds-period-balances-19137','funds-sales-allocation-19136','indicator-scopes',
+    'product-cost-review-v1','product-inventory-v1','product-stale-tabs',
+    'quote-simulation-v1','quote-tracking-v1','receivables-overview',
+    'retired-ai-contract','stock-compact-contract','stock-manual-258',
+    'task-dashboard-19165','ui-compact-integration-contract'
+  ];
+  run(['--test','--test-reporter=spec',...tests.map(name=>'tests/'+name+'.test.cjs')]);
+} else if (extrasPreview && process.env.VERCEL==='1') {
   const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack','order-profitability','purchase-planner'];
   require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',
     ...(checksPreview?['tests/preparation-checks-sql.test.cjs']:[]),
@@ -174,8 +198,26 @@ if (process.env.VERCEL_ENV === 'preview') {
   replaceOnce('<h1>Iniciar sessão</h1>','<h1>Ambiente de ensaio</h1>');
   replaceOnce('<p>Autentica-te com a conta ArtEssencia para aceder ao Backoffice.</p>', permitted
     ? quoteReview ? '<p>Ensaio de leitura. O início de sessão e os envios estão desativados.</p><p id="quotePreviewStatus" role="status">A verificar a ligação…</p>'
+      : todayPreview ? '<p>Para consultar a base de ensaio, entra com uma conta de teste autorizada.</p>'
       : '<p>Utiliza a conta de teste ArtEssencia, independente da aplicação instalada. A palavra-passe de produção não é aceite automaticamente neste ambiente.</p>'
     : '<p>Configuração de ensaio indisponível. Não introduzas credenciais da aplicação instalada.</p>');
+  if (todayPreview) {
+    const demo = '<a href="/hoje.html" style="display:block;text-align:center;padding:13px 10px;margin:12px auto 6px;border-radius:12px;background:#573928;color:#fff;text-decoration:none;font:600 15px system-ui">Ver demonstração de Hoje</a>'+
+      '<small style="display:block;color:#644735;text-align:center;margin-bottom:16px">Dados fictícios · Sem sessão no Backoffice · Sem gravação</small>';
+    replaceOnce('<h1>Ambiente de ensaio</h1>', '<h1>Ambiente de ensaio</h1>'+demo);
+    replaceOnce('Contactos e notificações desativados</div>', 'Contactos e notificações desativados · <a style="color:inherit;text-decoration:underline" href="/hoje.html">Ver demonstração de Hoje</a></div>');
+    // O domínio de ensaio não suporta a biometria. Mudar apenas a apresentação, sem tocar no SDK ou na sessão.
+    replaceOnce("document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!PASSKEY_PREVIEW_V20261008);",
+      "document.getElementById('authGatePasskeyV20261008')?.classList.add('hidden');");
+    replaceOnce('Indica o email e a palavra-passe.', 'Indica o email e a palavra-passe da conta de ensaio.');
+    replaceOnce('<h1 id="lockTitleV19135">ArtEssencia</h1>', '<h1 id="lockTitleV19135">Ambiente de ensaio</h1>'+demo);
+    replaceOnce('Palavra-passe da conta ArtEssencia', 'Palavra-passe da conta de ensaio');
+    replaceOnce('Desbloqueia a aplicação para aceder ao Backoffice.', 'A verificar a sessão de ensaio…');
+    replaceOnce('Desbloqueia a Conta ArtEssencia com a palavra-passe ou biometria.', 'Introduz a palavra-passe da conta de ensaio.');
+    replaceOnce('Introduz a palavra-passe ou utiliza a biometria para aceder ao Backoffice.', 'Introduz a palavra-passe da conta de ensaio.');
+    replaceOnce('Não foi possível confirmar a palavra-passe. Verifica a ligação e tenta novamente.',
+      'Não foi possível desbloquear a sessão. Verifica a ligação e a palavra-passe da conta de ensaio.');
+  }
   replaceOnce("cloudUser=null;authGateShowV1880('Não foi possível iniciar sessão. Verifica as credenciais e a ligação.');",
     "cloudUser=null;authGateShowV1880(error?.code==='invalid_credentials'?'Credenciais da conta de ensaio recusadas. Confirma a conta de teste.':navigator.onLine===false?'Sem ligação à internet.':error?.status===429?'Demasiadas tentativas. Tenta novamente mais tarde.':'Não foi possível validar a conta de ensaio. Confirma a ligação e a configuração.');");
 }
@@ -248,4 +290,4 @@ if (quoteReview || extrasPreview) {
     "self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));\n");
 }
 fs.writeFileSync('public/index.html', html);
-
+if (todayPreview) require('./hoje-ensaio/build.cjs')();

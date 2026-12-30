@@ -1,0 +1,147 @@
+/* Previsão de stock e lista de compras. */
+@media screen {
+.app #stock #aeOpenSupplies[hidden],.app #dashboard #aeSupplies[hidden],.app #dashboard #aeSupplies [hidden],.app #dashboard #aeSupplies dialog:not([open]) {display:none!important}
+.app #dashboard #aeSupplies {--sp-border:#e1d6c6;--sp-deep:#693824;--sp-muted:#715d50;min-width:0;margin:0 0 16px;color:#39291f;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.app #dashboard #aeSupplies * {box-sizing:border-box;min-width:0}
+.app #dashboard #aeSupplies :is(h3,h4,h5,p,small,button,label,input) {margin:0;letter-spacing:normal;text-transform:none}
+.app #dashboard #aeSupplies :is(h3,h4) {font:normal 23px/1.2 var(--hoje-serif);color:inherit}
+.app #dashboard #aeSupplies h3 {font-size:27px}
+.app #dashboard #aeSupplies small {display:block;font:normal 13px/1.35 system-ui,sans-serif;color:var(--sp-muted)}
+.app #dashboard #aeSupplies svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aeSupplies button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#fffdf9;color:var(--sp-deep);box-shadow:none;padding:7px 12px;border:1px solid var(--sp-border);border-radius:11px;width:auto;cursor:pointer;font:600 13px/1.25 system-ui,sans-serif;white-space:normal;gap:7px;text-align:center;transition:background .12s}
+.app #dashboard #aeSupplies button:disabled {opacity:.55;cursor:default}
+.app #dashboard #aeSupplies button:hover:not(:disabled) {border-color:#ad8063}
+.app #dashboard #aeSupplies :is(input,button):focus-visible {outline:3px solid #197875!important;outline-offset:1px}
+.app #dashboard #aeSupplies :is(.sp-header,.sp-actions,.sp-head,.sp-foot) {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app #dashboard #aeSupplies .sp-header {background:linear-gradient(112deg,#583321,#7c422c 70%,#814932);color:#fffaf0;border-radius:17px;padding:17px 19px;flex-wrap:wrap}
+.app #dashboard #aeSupplies .sp-dates {display:block;color:#f9e3ce;font-size:13px;margin-top:3px}
+.app #dashboard #aeSupplies :is(.sp-range,.sp-mode) {display:flex;gap:3px;padding:3px;background:#482d20a6;border-radius:13px}
+.app #dashboard #aeSupplies .sp-range {margin-left:auto}
+.app #dashboard #aeSupplies .sp-range button {background:none;border-color:transparent;color:#fff4e8}
+.app #dashboard #aeSupplies .sp-range [aria-pressed=true] {background:#fffaf0;color:#663d2e}
+.app #dashboard #aeSupplies [data-sp-list] {background:#f9e6c6;color:#4f291c;border:0;padding:10px 15px}
+.app #dashboard #aeSupplies [data-sp-list]:hover:not(:disabled) {background:#fff9ee}
+.app #dashboard #aeSupplies .sp-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 17px}
+.app #dashboard #aeSupplies [data-sp-filter] {justify-content:start;padding:12px 14px;text-align:left;gap:11px;border-radius:14px;color:#413229}
+.app #dashboard #aeSupplies [data-sp-filter] svg {box-sizing:content-box;width:23px;height:23px;padding:10px;border-radius:12px;background:#ede2d1;color:#755338}
+.app #dashboard #aeSupplies [data-sp-filter=gap] svg {color:#963b22;background:#f9dfd0}
+.app #dashboard #aeSupplies [data-sp-filter=low] svg {background:#f8eccf;color:#855814}
+.app #dashboard #aeSupplies [data-sp-filter=pending] svg {background:#e2ebef;color:#365b72}
+.app #dashboard #aeSupplies [data-sp-filter] b {display:block;font:normal 25px/1 var(--hoje-serif);margin-bottom:4px}
+.app #dashboard #aeSupplies [data-sp-filter][aria-pressed=true] {border-color:#75452d;box-shadow:inset 0 0 0 1px #75452d;background:#fffaf1}
+.app #dashboard #aeSupplies .sp-warnings p {border-radius:11px;border:1px solid #e8c6ac;background:#ffefe0;color:#7a331a;margin-bottom:8px;padding:10px 12px}
+.app #dashboard #aeSupplies .sp-actions {margin:12px 0 10px}
+.app #dashboard #aeSupplies .sp-actions small {margin-top:3px}
+.app #dashboard #aeSupplies .sp-actions label {display:flex;align-items:center;gap:6px;border:1px solid var(--sp-border);background:#fffdf9;padding-left:12px;min-height:44px;border-radius:12px;color:#745543;width:min(37%,345px)}
+.app #dashboard #aeSupplies .sp-actions input {flex:1;background:transparent;height:44px;padding:4px;color:#3d271f;font:14px system-ui,sans-serif;box-shadow:none;border:0}
+.app #dashboard #aeSupplies [data-sp-reset] {background:none;border:none;padding:8px;width:44px}
+.app #dashboard #aeSupplies .sp-grid {border:1px solid var(--sp-border);border-radius:14px;background:#fffdf9;overflow:hidden}
+.app #dashboard #aeSupplies [data-sp-row] {--state:#345938;--paper:#e8f0e2;--bar:#789b6b;background:none;padding:0;box-shadow:none;border:0;border-top:1px solid #eae2d7;border-radius:0}
+.app #dashboard #aeSupplies [data-supply=gap],.app #dashboard #aeSupplies [data-supply=invalid] {--state:#912f17;--paper:#fbe2d4;--bar:#ab5331}
+.app #dashboard #aeSupplies [data-supply=low] {--state:#7b5016;--paper:#f7ecd1;--bar:#c69444}
+.app #dashboard #aeSupplies [data-supply=pending] {--state:#335976;--paper:#e4edf4;--bar:#7595ae}
+.app #dashboard #aeSupplies :is(.sp-labels,.sp-line) {display:grid;width:100%;gap:12px;grid-template-columns:minmax(0,2fr) 1fr 1fr 1fr minmax(145px,1.15fr) 21px;align-items:center;padding:11px 16px;font:normal 14px/1.36 system-ui,sans-serif;color:#44372d;border:0;border-radius:0;font-variant-numeric:tabular-nums;text-align:left}
+.app #dashboard #aeSupplies .sp-labels {font-size:12px;font-weight:650;color:#715b49;background:#eee7dd}
+.app #dashboard #aeSupplies .sp-line {min-height:54px}
+.app #dashboard #aeSupplies .sp-line:hover,.app #dashboard #aeSupplies .sp-line[aria-expanded=true] {background:#faf4ec}
+.app #dashboard #aeSupplies .sp-line:focus-visible {outline-offset:-3px}
+.app #dashboard #aeSupplies .sp-name {font-weight:650}
+.app #dashboard #aeSupplies .sp-name small {font-size:12px;color:#315b74}
+.app #dashboard #aeSupplies .sp-val small {display:none}
+.app #dashboard #aeSupplies .sp-left>i {display:block;height:4px;border-radius:3px;background:#e8dfd5;width:min(80%,90px);margin-top:5px}
+.app #dashboard #aeSupplies .sp-left>i>i {display:block;background:var(--bar);border-radius:3px;height:100%}
+.app #dashboard #aeSupplies .sp-state {padding:5px 9px;border-radius:9px;color:var(--state);background:var(--paper);font-size:12px;font-weight:700;justify-self:start}
+.app #dashboard #aeSupplies .sp-line svg {color:#704c39}
+.app #dashboard #aeSupplies .sp-line[aria-expanded=true] svg {transform:rotate(180deg)}
+.app #dashboard #aeSupplies .sp-detail {padding:11px 16px 16px;background:#faf4ec;color:var(--sp-muted);font-size:13px}
+.app #dashboard #aeSupplies .sp-meta {display:flex;align-items:center;gap:7px 18px;flex-wrap:wrap}
+.app #dashboard #aeSupplies .sp-detail h5 {font:650 13px system-ui,sans-serif;color:#533528;margin:10px 0 3px}
+.app #dashboard #aeSupplies .sp-detail ul {list-style:none;padding:0;margin:0}
+.app #dashboard #aeSupplies .sp-detail li {display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-top:1px solid #e6d9c9}
+.app #dashboard #aeSupplies .sp-detail b {color:#523427}
+.app #dashboard #aeSupplies .sp-empty {text-align:center;padding:20px 10px;color:var(--sp-muted)}
+.app #dashboard #aeSupplies [data-sp-more] {margin-top:10px;width:100%}
+.app #dashboard #aeSupplies #aeBuyDialog {margin:auto;padding:21px 22px;position:fixed;inset:0;width:min(520px,94vw);height:fit-content;max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;color:#39291f;background:#fffcf6;border:1px solid var(--sp-border);border-radius:20px;box-shadow:0 18px 70px #33190830;font:14px/1.4 system-ui,sans-serif}
+.app #dashboard #aeSupplies #aeBuyDialog::backdrop {background:#37261c77}
+.app #dashboard #aeSupplies .sp-head small {margin-top:4px}
+.app #dashboard #aeSupplies .sp-mode {margin:15px 0 10px;background:#eee5d9}
+.app #dashboard #aeSupplies .sp-mode button {flex:1;background:none;color:#512f20;border:0;padding:7px}
+.app #dashboard #aeSupplies .sp-mode button[aria-pressed=true] {background:var(--sp-deep);color:#fffaf2}
+.app #dashboard #aeSupplies :is(.sp-explain,.sp-note) {color:var(--sp-muted);font-size:13px}
+.app #dashboard #aeSupplies .sp-buy-items {margin:14px 0}
+.app #dashboard #aeSupplies [data-sp-buy] {display:grid;gap:10px;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;padding:12px;border-radius:12px;background:white;border:1px solid #e3d8cb;color:#453124;font-size:14px;cursor:pointer;margin-bottom:6px}
+.app #dashboard #aeSupplies [data-sp-buy] input {width:21px;height:21px;min-height:0;appearance:auto;padding:0;accent-color:#41663d;box-shadow:none;cursor:pointer}
+.app #dashboard #aeSupplies [data-sp-buy] small {font-size:12px;margin-top:4px}
+.app #dashboard #aeSupplies [data-sp-buy] strong {font:normal 21px var(--hoje-serif);color:#703725}
+.app #dashboard #aeSupplies [data-sp-buy]:has(:checked) {background:#edf4e7;color:#335131}
+.app #dashboard #aeSupplies .sp-review:not(:empty) {padding:12px 13px;border-radius:12px;background:#e6eef2;color:#2e5062}
+.app #dashboard #aeSupplies .sp-review h4 {font-size:18px}
+.app #dashboard #aeSupplies .sp-review div {margin-top:7px}
+.app #dashboard #aeSupplies .sp-review small {color:#2e5062;margin-top:2px}
+.app #dashboard #aeSupplies .sp-foot {font-size:13px;margin:10px 0}
+.app #dashboard #aeSupplies .sp-note {border-top:1px solid var(--sp-border);padding-top:10px}
+@container (max-width:1070px){
+ .app #dashboard #aeWeekSwitch:has([data-view-supplies]) button {padding-inline:7px}
+ .app #dashboard #aeWeekSwitch:has([data-view-supplies]) svg {display:none}
+}
+@container (max-width:860px){
+ .app #dashboard #aeSupplies .sp-header {display:grid;grid-template-columns:1fr auto;padding:14px}
+ .app #dashboard #aeSupplies .sp-range {grid-row:2;grid-column:1/-1;width:100%}
+ .app #dashboard #aeSupplies .sp-range button {flex:1}
+ .app #dashboard #aeSupplies .sp-summary {gap:6px;margin:9px 0 12px}
+ .app #dashboard #aeSupplies [data-sp-filter] {padding:10px 8px;gap:8px}
+ .app #dashboard #aeSupplies [data-sp-filter] svg {width:17px;height:17px;padding:7px}
+ .app #dashboard #aeSupplies :is(.sp-labels,.sp-line) {grid-template-columns:1.6fr repeat(3,1fr) 121px 18px;gap:6px;padding:10px;font-size:13px}
+ .app #dashboard #aeSupplies .sp-labels {font-size:12px}
+}
+@container (max-width:710px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-supplies]) {display:grid;grid-template-columns:.73fr .94fr .98fr 1.2fr .76fr;width:100%;gap:1px}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-supplies]) button {padding:5px 1px;font-size:12px}
+ .app #dashboard #aeSupplies .sp-header {gap:9px;padding:11px;border-radius:15px}
+ .app #dashboard #aeSupplies h3 {font-size:22px}
+ .app #dashboard #aeSupplies .sp-dates {font-size:12px}
+ .app #dashboard #aeSupplies [data-sp-list] {padding:6px 10px;gap:5px}
+ .app #dashboard #aeSupplies [data-sp-filter] {padding:8px 1px;text-align:center;justify-content:center}
+ .app #dashboard #aeSupplies [data-sp-filter] svg {display:none}
+ .app #dashboard #aeSupplies [data-sp-filter] small {font-size:11.5px}
+ .app #dashboard #aeSupplies [data-sp-filter] b {font-size:22px;margin-bottom:3px}
+ .app #dashboard #aeSupplies [data-sp-filter=gap] b {color:#9e3d1a}
+ .app #dashboard #aeSupplies [data-sp-filter=low] b {color:#8f5a13}
+ .app #dashboard #aeSupplies [data-sp-filter=pending] b {color:#305d7b}
+ .app #dashboard #aeSupplies .sp-actions {display:block;margin:10px 0}
+ .app #dashboard #aeSupplies .sp-actions h4 {display:none}
+ .app #dashboard #aeSupplies .sp-actions label {width:100%;margin-top:7px}
+ .app #dashboard #aeSupplies .sp-actions input {font-size:16px}
+ .app #dashboard #aeSupplies .sp-actions small {font-size:12px}
+ .app #dashboard #aeSupplies .sp-labels {display:none}
+ .app #dashboard #aeSupplies .sp-grid {border:0;background:none;overflow:visible}
+ .app #dashboard #aeSupplies .sp-rows {display:grid;gap:9px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr))}
+ .app #dashboard #aeSupplies [data-sp-row] {border:1px solid var(--sp-border);border-radius:13px;overflow:hidden;background:#fffdf9}
+ .app #dashboard #aeSupplies .sp-line {grid-template-columns:1fr 1fr 1fr 17px;gap:10px 6px;padding:11px}
+ .app #dashboard #aeSupplies .sp-name {grid-row:1;grid-column:1/3;font-size:14px}
+ .app #dashboard #aeSupplies .sp-state {grid-row:1;grid-column:3/4;justify-self:end;text-align:center;padding:5px 6px}
+ .app #dashboard #aeSupplies .sp-line svg {grid-row:1;grid-column:4/5;width:17px}
+ .app #dashboard #aeSupplies .sp-val {grid-row:2;align-self:start;font-weight:600;font-size:14px}
+ .app #dashboard #aeSupplies .sp-val small {display:block;font-size:11.5px;margin-bottom:3px}
+ .app #dashboard #aeSupplies .sp-detail {padding:10px 12px}
+ .app #dashboard #aeSupplies .sp-meta {gap:5px 10px}
+}
+@container (max-width:400px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-supplies]) button {font-size:11.5px}
+ .app #dashboard #aeSupplies .sp-dates {font-size:11px}
+ .app #dashboard #aeSupplies [data-sp-list] {max-width:116px;font-size:12px}
+ .app #dashboard #aeSupplies [data-sp-filter] small {font-size:11px}
+ .app #dashboard #aeSupplies #aeBuyDialog {padding:15px}
+ .app #dashboard #aeSupplies [data-sp-buy] {padding:10px;gap:7px}
+ .app #dashboard #aeSupplies [data-sp-buy] strong {font-size:18px}
+}
+@container (max-width:325px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-supplies]) button {font-size:11px;letter-spacing:-.25px}
+ .app #dashboard #aeSupplies .sp-summary {gap:4px}
+ .app #dashboard #aeSupplies .sp-header {padding:9px;gap:6px}
+ .app #dashboard #aeSupplies h3 {font-size:19px}
+ .app #dashboard #aeSupplies [data-sp-list] {padding:5px;max-width:92px}
+ .app #dashboard #aeSupplies [data-sp-list] svg {display:none}
+ .app #dashboard #aeSupplies .sp-line {padding:9px;gap:8px 3px}
+}
+}

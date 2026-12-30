@@ -1,0 +1,134 @@
+/* Planeamento de produção por dia de entrega. */
+@media screen {
+.app #dashboard #aeWeekSwitch:has([data-view-workshop]) button {padding-inline:10px}
+.app #dashboard #aeWeekSwitch:has([data-view-workshop]) svg {flex:none}
+.app #production #aeOpenWorkshop[hidden],.app #dashboard #aeWorkshop[hidden],.app #dashboard #aeWorkshop [hidden] {display:none!important}
+.app #dashboard #aeWorkshop {--ws-border:#e1d6c6;--ws-brown:#733c29;--ws-muted:#705d50;--ws-leaf:#3c623e;min-width:0;margin:0 0 16px;color:#39291f;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.app #dashboard #aeWorkshop * {box-sizing:border-box;min-width:0}
+.app #dashboard #aeWorkshop :is(h3,h4,p,small,button,label,input) {margin:0;letter-spacing:normal;text-transform:none}
+.app #dashboard #aeWorkshop :is(h3,h4) {font:normal 23px/1.17 var(--hoje-serif);color:inherit}
+.app #dashboard #aeWorkshop small {display:block;font:normal 13px/1.4 system-ui,sans-serif;color:var(--ws-muted)}
+.app #dashboard #aeWorkshop svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aeWorkshop button, .app #dashboard #aeWorkshop input[type=date] {display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:#fffdf9;color:var(--ws-brown);box-shadow:none;padding:7px 12px;border:1px solid var(--ws-border);border-radius:11px;width:auto;cursor:pointer;font:600 13px/1.25 system-ui,sans-serif;white-space:normal}
+.app #dashboard #aeWorkshop button:hover:not(:disabled) {border-color:#a16540;box-shadow:0 3px 8px #301c0e0e}
+.app #dashboard #aeWorkshop button:disabled {opacity:.55;cursor:default}
+.app #dashboard #aeWorkshop :is(input,button):focus-visible {outline:3px solid #197875!important;outline-offset:3px}
+.app #dashboard #aeWorkshop .ws-top {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:17px 19px;background:linear-gradient(112deg,#583321,#7c422c 70%,#814932);color:#fffaf0;border-radius:17px}
+.app #dashboard #aeWorkshop .ws-top h3 {font-size:27px}
+.app #dashboard #aeWorkshop .ws-top span {color:#f9e3ce;font-size:13px}
+.app #dashboard #aeWorkshop .ws-dates {display:grid;grid-template-columns:44px minmax(150px,1fr) 44px auto;align-items:center;gap:7px}
+.app #dashboard #aeWorkshop .ws-dates button {background:#ffffff0d;color:#fffaf0;border-color:#ffffff60}
+.app #dashboard #aeWorkshop .ws-dates button:hover:not(:disabled) {background:#ffffff21;border-color:#fffc}
+.app #dashboard #aeWorkshop [data-ws-prev] svg {transform:rotate(180deg)}
+.app #dashboard #aeWorkshop input[type=date] {font-size:15px;width:100%;padding:6px 10px;color:#522e21;color-scheme:light}
+.app #dashboard #aeWorkshop .ws-summary {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 17px}
+.app #dashboard #aeWorkshop .ws-tile {display:flex;align-items:center;gap:12px;padding:13px 15px;border:1px solid var(--ws-border);border-radius:14px;background:#fffdf9}
+.app #dashboard #aeWorkshop .ws-tile svg {box-sizing:content-box;width:22px;height:22px;padding:10px;border-radius:12px;background:#ede2d1;color:#755338}
+.app #dashboard #aeWorkshop .ws-tile strong {display:block;font:normal 23px/1.1 var(--hoje-serif);color:#422c21}
+.app #dashboard #aeWorkshop .ws-tile span {display:block;color:var(--ws-muted);font-size:13px;margin-top:3px}
+.app #dashboard #aeWorkshop .ws-wax svg {background:#f9ebc9;color:#86601b}
+.app #dashboard #aeWorkshop .ws-scent svg {background:#eee5ef;color:#70517d}
+.app #dashboard #aeWorkshop .ws-check svg {background:#e4eedf;color:var(--ws-leaf)}
+.app #dashboard #aeWorkshop .ws-alert {background:#fff3e9;border-color:#e6c6ae}
+.app #dashboard #aeWorkshop .ws-alert svg {color:#a04023;background:#f7d8c6}
+.app #dashboard #aeWorkshop .ws-alert strong {color:#912f17}
+.app #dashboard #aeWorkshop .ws-warnings p {border-radius:11px;border:1px solid #e8c6ac;background:#ffefe0;color:#7a331a;margin-bottom:8px;padding:10px 12px}
+.app #dashboard #aeWorkshop .ws-body {display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:start;gap:20px}
+.app #dashboard #aeWorkshop .ws-body>section {display:block;width:100%;padding:0;background:none;box-shadow:none;border:0}
+.app #dashboard #aeWorkshop .ws-tabs {display:none}
+.app #dashboard #aeWorkshop .ws-heading,.app #dashboard #aeWorkshop .ws-name,.app #dashboard #aeWorkshop .ws-actions,.app #dashboard #aeWorkshop .ws-bottom,.app #dashboard #aeWorkshop .ws-other {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.app #dashboard #aeWorkshop .ws-heading {margin:3px 1px 11px}
+.app #dashboard #aeWorkshop .ws-heading .ws-count {font-size:13px;color:var(--ws-muted);text-align:right}
+.app #dashboard #aeWorkshop [data-ws-job],.app #dashboard #aeWorkshop .ws-tray,.app #dashboard #aeWorkshop .ws-empty {border:1px solid var(--ws-border);border-radius:15px;background:#fffdf9;box-shadow:0 3px 11px #37260f04}
+.app #dashboard #aeWorkshop [data-ws-job] {padding:14px 16px;margin-bottom:10px}
+.app #dashboard #aeWorkshop .ws-name {font-size:12px;color:#685241;font-weight:650;font-variant-numeric:tabular-nums}
+.app #dashboard #aeWorkshop .ws-name b {padding:4px 9px;border-radius:8px;font-size:12px}
+.app #dashboard #aeWorkshop .ws-making {background:#eee5ee;color:#664674}
+.app #dashboard #aeWorkshop .ws-confirmed {background:#f5e8c3;color:#735611}
+.app #dashboard #aeWorkshop .ws-item {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:11px;margin:11px 0 8px}
+.app #dashboard #aeWorkshop .ws-item b {padding:7px 10px;font:normal 23px/1.2 var(--hoje-serif);background:#f3e9dc;border-radius:11px;color:#6b3924}
+.app #dashboard #aeWorkshop .ws-item strong {font:normal 21px/1.2 var(--hoje-serif)}
+.app #dashboard #aeWorkshop .ws-item small {margin-top:3px}
+.app #dashboard #aeWorkshop .ws-ready {color:var(--ws-leaf)}
+.app #dashboard #aeWorkshop .ws-pack {margin-top:3px}
+.app #dashboard #aeWorkshop .ws-actions {margin-top:10px;padding-top:10px;border-top:1px solid #eae1d5;justify-content:flex-end;flex-wrap:wrap}
+.app #dashboard #aeWorkshop .ws-actions span {font-weight:600;margin-right:auto;font-size:13px}
+.app #dashboard #aeWorkshop [data-ws-run] {color:white;background:var(--ws-brown);border-color:transparent}
+.app #dashboard #aeWorkshop .ws-material {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:11px;padding:11px 14px;cursor:pointer;font-size:14px;font-weight:400;border-bottom:1px solid #ebdfd3}
+.app #dashboard #aeWorkshop .ws-material[data-ws-issue] {background:#fff0e3;color:#85331e;cursor:default}
+.app #dashboard #aeWorkshop .ws-material:first-child {border-radius:14px 14px 0 0}
+.app #dashboard #aeWorkshop .ws-material input {appearance:auto;display:inline-block;width:21px;height:21px;min-height:0;accent-color:#41663d;box-shadow:none;border:none;padding:0;cursor:inherit}
+.app #dashboard #aeWorkshop .ws-material strong {font-size:14px;font-weight:650}
+.app #dashboard #aeWorkshop .ws-material small {font-size:12px;margin-top:2px;line-height:1.45}
+.app #dashboard #aeWorkshop .ws-material:has(:checked) {background:#edf4e7;color:#335131}
+.app #dashboard #aeWorkshop .ws-need {text-align:right;font-variant-numeric:tabular-nums}
+.app #dashboard #aeWorkshop .ws-need small {font-weight:700;color:#9a3618}
+.app #dashboard #aeWorkshop .ws-bottom {padding:10px 14px}
+.app #dashboard #aeWorkshop .ws-bottom p,.app #dashboard #aeWorkshop .ws-other,.app #dashboard #aeWorkshop .ws-empty {font-size:13px;color:var(--ws-muted)}
+.app #dashboard #aeWorkshop .ws-empty {padding:22px 14px;text-align:center}
+.app #dashboard #aeWorkshop .ws-tray .ws-empty {border:0}
+.app #dashboard #aeWorkshop .ws-other {justify-content:flex-start;flex-wrap:wrap;margin:10px 0 0}
+.app #dashboard #aeWorkshop .ws-other button {min-height:40px}
+@container (max-width:980px){
+ .app #dashboard #aeWeekSwitch:has([data-view-workshop]) button {padding-inline:7px}
+ .app #dashboard #aeWeekSwitch:has([data-view-workshop]) svg {display:none}
+ .app #dashboard #aeWorkshop .ws-tile {gap:8px;padding:12px 9px}
+ .app #dashboard #aeWorkshop .ws-tile svg {width:20px;height:20px;padding:7px}
+ .app #dashboard #aeWorkshop .ws-tile strong {font-size:21px}
+}
+@container (max-width:859px){
+ .app #dashboard #aeWorkshop .ws-body {display:block}
+ .app #dashboard #aeWorkshop .ws-tabs {display:grid;grid-template-columns:1fr 1fr;border:1px solid #ded0bf;background:#eae0d2;border-radius:13px;padding:3px;gap:4px;margin:0 0 10px}
+ .app #dashboard #aeWorkshop .ws-tabs button {background:none;border-color:transparent;color:#4f3927}
+ .app #dashboard #aeWorkshop .ws-tabs [aria-pressed=true] {background:#fffdf9;box-shadow:0 2px 6px #4c331319;color:#77371f}
+ .app #dashboard #aeWorkshop[data-show=jobs] #aeWsMaterials,.app #dashboard #aeWorkshop[data-show=materials] #aeWsJobs {display:none}
+ .app #dashboard #aeWorkshop .ws-summary {margin:9px 0;gap:7px}
+ .app #dashboard #aeWorkshop .ws-top {padding:13px;gap:10px}
+ .app #dashboard #aeWorkshop .ws-material {min-height:56px}
+ .app #dashboard #aeWorkshop .ws-heading {margin-bottom:8px}
+ .app #dashboard #aeWorkshop .ws-heading h4 {font-size:20px}
+}
+@container (max-width:680px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-workshop]) {display:grid;grid-template-columns:.75fr .96fr .96fr 1.15fr;width:100%}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-workshop]) button {padding:5px 1px;font-size:12px}
+ .app #dashboard #aeWorkshop .ws-top>div:first-child {display:flex;align-items:baseline;gap:4px 10px;justify-content:space-between;flex-wrap:wrap;width:100%}
+ .app #dashboard #aeWorkshop .ws-top h3 {font-size:22px}
+ .app #dashboard #aeWorkshop .ws-top span {font-size:12px}
+ .app #dashboard #aeWorkshop .ws-dates {width:100%;grid-template-columns:44px minmax(0,1fr) 44px auto;gap:5px}
+ .app #dashboard #aeWorkshop .ws-dates button {padding-inline:7px}
+ .app #dashboard #aeWorkshop .ws-dates input {padding:5px 6px;font-size:14px}
+ .app #dashboard #aeWorkshop .ws-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app #dashboard #aeWorkshop .ws-tile {padding:8px;gap:9px;border-radius:12px}
+ .app #dashboard #aeWorkshop .ws-tile span {font-size:12px;margin-top:1px}
+ .app #dashboard #aeWorkshop .ws-tile strong {font-size:20px}
+ .app #dashboard #aeWorkshop .ws-material {padding:11px 9px;gap:8px;grid-template-columns:auto minmax(0,1fr) minmax(45px,auto)}
+ .app #dashboard #aeWorkshop .ws-material .ws-need {max-width:90px}
+ .app #dashboard #aeWorkshop .ws-material strong {font-size:13px}
+ .app #dashboard #aeWorkshop [data-ws-job] {padding:12px}
+ .app #dashboard #aeWorkshop .ws-item {margin-top:8px}
+ .app #dashboard #aeWorkshop .ws-actions button {padding-inline:9px}
+}
+@container (max-width:345px){
+ .app #dashboard #aeWorkshop .ws-top {padding:9px}
+ .app #dashboard #aeWorkshop .ws-dates {gap:3px;grid-template-columns:39px minmax(0,1fr) 39px auto}
+ .app #dashboard #aeWorkshop .ws-dates button {font-size:12px;padding:6px}
+ .app #dashboard #aeWorkshop .ws-dates input {font-size:13px;padding:4px 2px}
+ .app #dashboard #aeWorkshop .ws-tile svg {width:16px;height:16px;padding:5px}
+ .app #dashboard #aeWorkshop .ws-tile strong {font-size:18px}
+ .app #dashboard #aeWorkshop .ws-tile {gap:5px}
+ .app #dashboard #aeWorkshop .ws-heading h4 {font-size:18px}
+ .app #dashboard #aeWorkshop .ws-material .ws-need {max-width:76px}
+}
+}
+
+@media screen {
+.app #dashboard #aeWorkshop .ws-picker {position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;background:#fffdf9;border-radius:11px;color:#522e21}
+.app #dashboard #aeWorkshop .ws-picker span {font:600 14px system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center;gap:8px;color:inherit}
+.app #dashboard #aeWorkshop .ws-picker svg {width:17px;height:17px}
+.app #dashboard #aeWorkshop .ws-picker input {position:absolute;inset:0;width:100%;height:100%;opacity:0}
+.app #dashboard #aeWorkshop .ws-picker input:focus-visible {opacity:1}
+@container (max-width:345px){
+ .app #dashboard #aeWorkshop .ws-picker span {font-size:13px}
+ .app #dashboard #aeWorkshop .ws-picker svg {display:none}
+}
+}
