@@ -16,12 +16,15 @@
   repeat:'M3 11V9a3 3 0 0 1 3-3h14m-3-3 3 3-3 3M21 13v2a3 3 0 0 1-3 3H4m3-3-3 3 3 3'
  };
  const icon=name=>'<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="'+glyph[name]+'"/></svg>';
+ // Só os pedidos e as anulações ficam fora da consulta. Um saldo desconhecido
+ // nas restantes encomendas não permite concluir que o cliente já pagou.
+ const paymentRow=({order:o})=>!o.voidedAt&&!['Pedido','Cancelado','Cancelada'].includes(o.status);
  function snapshot(data,originalId){
   const clients=(Array.isArray(data.clients)?data.clients:[]).filter(c=>c&&(typeof isQuarantinedProductClient!=='function'||!isQuarantinedProductClient(c)));
   const {rows,unlinked}=root.aeClientLinksV1(clients,data.orders,originalId);
   return {unlinked,rows:rows.map(({client,orders,issues})=>{
    const h=root.aeClientHistoryV1(orders);
-   return {...h,client,flags:issues,partial:h.issues.some(t=>t.startsWith('Totais parciais')),
+   return {...h,client,flags:issues,partial:h.items.some(i=>paymentRow(i)&&i.due==null),
     search:term([title(client),code(client),...orders.map(o=>clean(o.id)),...h.scents.map(s=>s.name)].join(' '))};
   })};
  }
@@ -65,11 +68,13 @@
   }).join('')+'<p class="cl-foot">A data é a da entrega registada ou prevista. Se faltar, aparece a data de criação.</p>';
  }
  function payments(r){
-  const rows=r.items.filter(i=>!i.order.voidedAt&&['Entregue','Confirmada','Em produção','Pronta'].includes(i.order.status));
+  const rows=r.items.filter(paymentRow);
   if(!rows.length)return '<p>Sem encomendas com pagamentos a contabilizar.</p>';
-  return '<p class="cl-foot">Recebido nas encomendas entregues e em curso, incluindo sinais</p><strong class="cl-paid">'+money(r.paid)+(r.partial?' *':'')+'</strong>'+
-   rows.map(i=>'<div class="cl-line"><div><strong>'+escapeHtml(i.order.id)+'</strong><small>'+escapeHtml(i.order.status)+'</small></div><div class="cl-price"><strong class="'+(i.due?'pending':'done')+'">'+
-   (i.due==null?'Por confirmar':i.due?money(i.due)+' em falta':'Pago')+'</strong><small>'+money(i.paid)+' de '+money(i.total)+'</small></div></div>').join('');
+  const paid=r.partial&&!r.paid?'A confirmar':money(r.paid)+(r.partial?' *':'');
+  return '<p class="cl-foot">Recebido nas encomendas entregues e em curso, incluindo sinais</p><strong class="cl-paid">'+paid+'</strong>'+
+   rows.map(i=>'<div class="cl-line"><div><strong>'+escapeHtml(i.order.id)+'</strong><small>'+escapeHtml(i.order.status||'Estado por confirmar')+'</small></div><div class="cl-price"><strong class="'+(i.due==null?'':i.due?'pending':'done')+'">'+
+   (i.due==null?'Por confirmar':i.due?money(i.due)+' em falta':'Pago')+'</strong>'+
+   (i.paid==null&&i.total==null?'':'<small>'+money(i.paid)+' de '+money(i.total)+'</small>')+'</div></div>').join('');
  }
  function scents(r){
   if(!r.scents.length)return '<p>Sem fragrâncias identificadas nas entregas desta ficha.</p>';

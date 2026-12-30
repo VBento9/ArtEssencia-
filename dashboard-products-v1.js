@@ -6,7 +6,16 @@
   key==='missing'?row.review.cost==null:true;
  function select(rows,key,search='',category=''){
   const tokens=term(search).split(/\s+/).filter(Boolean);
-  return rows.filter(r=>(!category||r.category===category)&&byFilter(r,key)&&tokens.every(token=>r.index.includes(token)));
+  return rows.filter(r=>{
+   if((category&&r.category!==category)||!byFilter(r,key))return false;
+   const scent=tokens.filter(token=>!r.index.includes(token));
+   if(!scent.length)return true;
+   return r.stock.variants?.some(v=>{
+    if(key==='ready'&&!(v.available>0))return false;
+    const name=term(v.name);
+    return scent.every(t=>name.includes(t));
+   });
+  });
  }
  const quantity=(n,unit)=>Number.isFinite(n)?n.toLocaleString('pt-PT',{maximumFractionDigits:6})+' '+unit:'Por confirmar';
  const safeImage=src=>{
@@ -33,7 +42,8 @@
    try{if(typeof catalogBreadcrumbV191==='function')catalog=catalogBreadcrumbV191(p)}catch{}
    try{if(typeof productEditionNamesV138==='function')editions=productEditionNamesV138(p)}catch{}
    const tags=[p.tagsV1753,p.seasonalTagsV1761,editions].filter(Array.isArray).flat();
-   const index=term([code,name,category,catalog,...tags,...stock.variants.map(v=>v.name),...review.lines.map(v=>v.item)].join(' '));
+   const fields=[code,name,category,catalog,...tags,...review.lines.map(v=>v.item)];
+   const index=term(fields.join(' '));
    rows.push({p,code,name,review,stock,category,catalog,seasonal,index});
   }
   return rows;
@@ -140,12 +150,13 @@
   const read=document.getElementById('dashboardReadV1'),buttons=[...panel.querySelectorAll('[data-pg-filter]')];
   let rows=[],shown=[],key='all',limit=12,selected;
   function paint(){
-   const subset=select(rows,'all',field.value,category.value);
+   const matches=filter=>select(rows,filter,field.value,category.value);
+   shown=matches(key);
    for(const b of buttons){
-    b.setAttribute('aria-pressed',String(key===b.dataset.pgFilter));
-    b.querySelector('b').textContent=subset.filter(r=>byFilter(r,b.dataset.pgFilter)).length;
+    const filter=b.dataset.pgFilter;
+    b.setAttribute('aria-pressed',String(key===filter));
+    b.querySelector('b').textContent=(key===filter?shown:matches(filter)).length;
    }
-   shown=subset.filter(r=>byFilter(r,key));
    const page=shown.slice(0,limit);
    el('[data-pg-reset]').hidden=!field.value&&!category.value&&key==='all';
    el('[data-pg-more]').hidden=page.length>=shown.length;

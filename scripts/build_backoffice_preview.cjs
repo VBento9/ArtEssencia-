@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
 const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
-const modulesPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/backoffice-modulos-19331';
+const modulesPreview = ['ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 const extrasPreview = modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('Este ensaio exige um ambiente de pré-visualização.');
@@ -17,6 +17,9 @@ if ((todayPreview || modulesPreview) && process.env.VERCEL==='1') {
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
   const tests=[
+    'dashboard-receivables-links-v1','dashboard-workshop-bags-v1','stock-fragrance-filter-v1',
+    'order-client-consistency-v1','order-visual-states-19163','order-payment-filters-19164',
+    'order-history-catalog','order-overview-sync','client-order-identity-19157',
     'daily-cash-v1',
     'dashboard-cash-v1',
     'dashboard-funds-v1',

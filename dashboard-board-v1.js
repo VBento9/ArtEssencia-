@@ -8,7 +8,6 @@
  const stagesActive=['request','confirmed','making','ready'];
  const filters={all:'Ativas',today:'Hoje',late:'Em atraso',missing:'Sem data',due:'Por receber',delivered:'Entregues'};
  const pageSize=12;
- const normal=s=>normalizeOrderSearchV1928(s);
  const stamp=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00Z'))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
  const clock=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:'';
  const datePT=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
@@ -35,8 +34,7 @@
    const payment=!unique?{label:'Saldo por confirmar',due:0}:voucher?{label:'Voucher por confirmar',due:0}:dashboardPaymentV1(o,total);
    const canProduce=unique&&!!date&&!voucher&&dashboardProductionPendingV1(o,done);
    const items=(Array.isArray(o.items)?o.items:[]).filter(l=>l&&Number(l.qty)>0&&!['quote_discount','quote_adjustment','quote_extra'].includes(l.type));
-   const haystack=normal([id,o.client,...items.flatMap(l=>[l.name,l.code])].join(' '));
-   return {o,id,lane,unique,delivered,date,bucket,completedDate,canProduce,items,payment,total,voucher,haystack};
+   return {o,id,lane,unique,delivered,date,bucket,completedDate,canProduce,items,payment,total,voucher};
   }).sort((a,b)=>{
    if(a.delivered!==b.delivered)return a.delivered?1:-1;
    const cmp=a.delivered?b.completedDate.localeCompare(a.completedDate):
@@ -46,8 +44,8 @@
   });
  }
  function select(rows,query,filter,phase){
-  const terms=normal(query).split(/\s+/).filter(Boolean);
-  const hits=terms.length?rows.filter(r=>terms.every(t=>r.haystack.includes(t))):rows;
+  const matchesOrder=orderQueryV1(query);
+  const hits=rows.filter(r=>matchesOrder(r.o));
   const matches=(r,k)=>k==='all'?!r.delivered:k==='due'?r.payment.due>0:r.bucket===k;
   const counts=Object.fromEntries(Object.keys(filters).map(k=>[k,hits.filter(r=>matches(r,k)).length]));
   const pool=hits.filter(r=>matches(r,filter));
@@ -102,7 +100,7 @@
   panel.setAttribute('aria-labelledby','aeBoardTitle');panel.setAttribute('aria-describedby','dashboardReadV1');
   panel.innerHTML=`
    <div class="ob-title"><h3 id="aeBoardTitle">Quadro de encomendas</h3>
-    <div class="ob-tools"><label>${icon('search')}<input type="search" autocomplete="off" id="aeBoardSearch" placeholder="Pesquisar…" aria-label="Pesquisar por cliente, referência ou artigo"></label>
+    <div class="ob-tools"><label>${icon('search')}<input type="search" autocomplete="off" id="aeBoardSearch" placeholder="Cliente, artigo, fragrância…" aria-label="Pesquisar por cliente, referência, contacto, artigo ou fragrância"></label>
      <button id="aeBoardClear" type="button">Limpar</button></div>
    </div>
    <div class="ob-filters" role="group" aria-label="Filtrar encomendas">${Object.entries(filters).map(([k,t])=>'<button type="button" data-board-filter="'+k+'">'+t+' <b></b></button>').join('')}</div>
