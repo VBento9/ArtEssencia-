@@ -18,7 +18,7 @@ const day='2027-01-02';
 const order=(id,change={})=>({id,delivery:day,status:'Confirmada',client:'Teste',items:[{name:'Peça',qty:1,price:8}],paid:0,...change});
 function setup(orders){
  const nodes={},calls=[];
- const c={db:{orders,productionRuns:[],products:[]},prodDate:{value:day},nodes,calls,
+ const c={ArtEssenciaOrderPickupNotice:require('../order-pickup-notice-v1.js'),db:{orders,productionRuns:[],products:[]},prodDate:{value:day},nodes,calls,
   document:{getElementById:id=>nodes[id]??={hidden:true,contains:()=>true}},
   knownLineCostV20261202:()=>true,euro:n=>n.toFixed(2),catalogBagNeedsV1:()=>({}),orderPackagingStockNeedV1757:()=>false,
   showOrder:id=>calls.push(id),setOrderStatus:id=>calls.push(id),renderProduction:()=>calls.push('refresh')};
@@ -36,7 +36,7 @@ test('agenda, seleção e compromissos não apresentam vendas nem encomendas anu
  assert.equal(JSON.stringify(c.db),snapshot);
 });
 test('a hora combinada prevalece sem mover a data de produção',()=>{
- const o=order('A',{deliveryMethod:'local_pickup',deliveryTime:'08:00',pickupNoticeV1:{state:'agendado',date:'2027-01-04',time:'12:00'}});
+ const o=order('A',{status:'Pronta',deliveryMethod:'local_pickup',deliveryTime:'08:00',pickupNoticeV1:{state:'agendado',date:'2027-01-04',time:'12:00'}});
  const c=setup([o,order('B',{deliveryTime:'14:30'})]);
  assert.equal(c.productionDayOrdersV12653(day)[0].id,'B');
  assert.equal(c.productionDeliveryLabelV12653(o),'Levantamento · 04/01/2027 · 12:00');

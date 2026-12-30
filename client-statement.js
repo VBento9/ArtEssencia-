@@ -11,6 +11,7 @@
    const byId=new Map(),phones=new Map(),emails=new Map();
    function add(map,k,c){if(k)map.set(k,map.has(k)?null:c)}
    for(const c of db.clients||[]){
+     if(!c)continue;
      add(byId,clean(c.id),c);
      add(phones,customerPhoneKey(c.phone),c);
      add(emails,key(c.email),c);
@@ -22,7 +23,7 @@
      if(reference&&clean(o.clientId)&&reference!==clean(o.clientId))return null;
      if(!phone&&!mail&&!reference)return null;
      const c=reference?byId.get(reference):phones.get(phone)||emails.get(mail);
-     if(!c||!clean(c.id)||byId.get(clean(c.id))!==c||isQuarantinedProductClient(c))return null;
+     if(!c||c.deleted||c.deletedAt||c.clientDeleted||!clean(c.id)||byId.get(clean(c.id))!==c||isQuarantinedProductClient(c))return null;
      if(phone&&phones.get(phone)!==c||mail&&emails.get(mail)!==c)return null;
      if(clean(o.client)&&key(o.client)!==key(c.name))return null;
      return c;
@@ -31,27 +32,45 @@
  }
  function snapshot(clientId,orderId,onlyDelivered){
    const dir=directory(),orders=db.orders||[];
-   const match=orderId?orders.filter(o=>clean(o.id)===orderId):[];
-   const c=orderId?match.length===1&&dir.resolve(match[0]):dir.byId.get(clientId);
-   if(!c||!clean(c.name)||isQuarantinedProductClient(c))throw Error('Confirma a ficha e os contactos do cliente. Não foi possível identificar um único titular.');
+   const match=orderId?orders.filter(o=>clean(o?.id)===clean(orderId)):[];
+   const c=orderId?match.length===1&&dir.resolve(match[0]):dir.byId.get(clean(clientId));
+   if(!c||c.deleted||c.deletedAt||c.clientDeleted||!clean(c.name)||isQuarantinedProductClient(c))throw Error('Confirma a ficha e os contactos do cliente. Não foi possível identificar um único titular.');
    const eligible=orders.filter(o=>dir.resolve(o)===c);
-   const report=receivablesPositionV19223(eligible,calcOrder);
-   if(report.invalid)throw Error('Existem valores ou estados por validar em Caixa. Revê as encomendas antes de emitir o extrato.');
-   const ids=new Set();
+   const history=globalThis.aeClientHistoryV1;
+   const report=receivablesPositionV19223(eligible,o=>{
+     if(!history?.totalCents)return calcOrder(o);
+     const total=history.totalCents(o);
+     return {total:total===null?null:total/100};
+   });
+   if(report.invalid)throw Error('Existem referências, valores ou estados por validar em Caixa. Revê as encomendas antes de emitir o extrato.');
+   // A referência tem de ser única mesmo fora das linhas em dívida ou deste cliente.
+   const refs=new Map(),records=new Map();
+   for(const order of orders){
+     const ref=clean(order?.id),record=clean(order?._rid);
+     if(ref)refs.set(ref,1+(refs.get(ref)||0));
+     if(record)records.set(record,1+(records.get(record)||0));
+   }
    const rows=[];
    for(const {o,total,paid,due,group} of report.rows){
      const ref=clean(o.id);
-     if(!ref||ids.has(ref)||![total,paid,due].every(Number.isSafeInteger))throw Error('Revê as referências e os valores das encomendas.');
-     ids.add(ref);
-     if(!onlyDelivered||group==='delivered')rows.push({ref,day:date(o.delivery||o.created),status:o.status,total,paid,due,group});
+     if(!ref||refs.get(ref)!==1||records.get(clean(o._rid))>1||![total,paid,due].every(Number.isSafeInteger))throw Error('Revê as referências e os valores das encomendas.');
+     // A repartição de pagamentos usa a data original. Texto e PDF usam a data da consulta.
+     const shown=history?.orderDay?history.orderDay(o):o.delivery||o.created;
+     if(!onlyDelivered||group==='delivered')rows.push({ref,day:date(o.delivery||o.created),shown:date(shown),status:o.status,total,paid,due,group});
    }
    const totals={total:0,paid:0,due:0,delivered:0,ready:0,future:0};
    for(const r of rows){
      totals.total+=r.total;totals.paid+=r.paid;totals.due+=r.due;totals[r.group]+=r.due;
    }
    const phone=clean(c.phone),email=clean(c.email);
-   const conflict=orders.some(o=>!o.voidedAt&&o.status!=='Cancelado'&&o.status!=='Pedido'&&
-     (clean(o.clientId)===clean(c.id)||!o.clientId&&key(o.client)===key(c.name)&&!customerPhoneKey(o.contact)&&!key(o.email))&&dir.resolve(o)!==c&&calcOrder(o).total>Number(o.paid||0));
+   if(!Object.values(totals).every(Number.isSafeInteger))throw Error('Confirma os totais do extrato.');
+   const conflict=orders.some(o=>{
+     if(!o||o.clientDeleted||dir.resolve(o)===c)return false;
+     const same=clean(o.clientId)===clean(c.id)||!o.clientId&&key(o.client)===key(c.name)&&!customerPhoneKey(o.contact)&&!key(o.email);
+     if(!same)return false;
+     const balance=receivablesPositionV19223([o],calcOrder);
+     return balance.invalid>0||balance.total>0;
+   });
    return {id:clean(c.id),name:clean(c.name),day:date(todayISO()),onlyDelivered,rows,totals,conflict,
      phone:validCustomerPhone(phone)&&dir.phones.get(customerPhoneKey(phone))===c?phone:'',
      email:validCustomerEmail(email)&&dir.emails.get(key(email))===c?email:'',
@@ -61,7 +80,7 @@
    const t=s.totals;
    return ['Olá, '+s.name+'!', 'ArtEssencia · Extrato de conta de '+s.day,
      s.onlyDelivered?'Apenas encomendas entregues':'Encomendas com saldo pendente','',
-     ...s.rows.map(r=>r.ref+' · '+r.day+' · '+r.status+'\nTotal '+money(r.total)+' · Pago '+money(r.paid)+' · Falta '+money(r.due)),
+     ...s.rows.map(r=>r.ref+' · '+r.shown+' · '+r.status+'\nTotal '+money(r.total)+' · Pago '+money(r.paid)+' · Falta '+money(r.due)),
      '', 'Total das encomendas '+money(t.total)+' · Pago '+money(t.paid),
      ...Object.keys(groups).filter(g=>t[g]).map(g=>groups[g]+' · '+money(t[g])),
      'Saldo pendente '+money(t.due),'',...pay,'Se já efetuou o pagamento, agradecemos que nos avise. Obrigado!'].join('\n');
@@ -84,7 +103,7 @@
      row(['Encomenda','Data','Estado','Total','Pago','Pendente'],340,true);
      s.rows.slice(p*n,p*n+n).forEach((r,i)=>{
        const y=393+i*51;ctx.fillStyle=i%2?'#fffdf9':'#f3ede7';ctx.fillRect(70,y-33,1100,48);
-       row([r.ref,r.day,r.status,money(r.total),money(r.paid),money(r.due)],y,false);
+       row([r.ref,r.shown,r.status,money(r.total),money(r.paid),money(r.due)],y,false);
      });
      if(p===count-1){
        const t=s.totals;
@@ -295,10 +314,10 @@
      prepared=null;actions.replaceChildren();status.textContent='';
      note.textContent=state.conflict?'Há encomendas sem identificação segura. Confirma os dados em Clientes antes de partilhar.':'Data de entrega ou, na sua ausência, de criação.';
      contacts.textContent='';
+     if(state.conflict){preview.textContent='Revê a associação das encomendas antes de gerar o documento.';return}
      if(!state.rows.length){preview.textContent='Sem saldo pendente nesta seleção.';return}
      const message=lines(state,payment());
      preview.textContent=message;
-     if(state.conflict){preview.textContent='Revê a associação das encomendas antes de gerar o documento.';return}
      contacts.textContent='WhatsApp · '+(state.phone||'Sem contacto único válido')+'   |   Email · '+(state.email||'Sem contacto único válido');
      button(actions,'Registar pagamento',()=>{try{validate();paymentForm()}catch(e){blocked(e)}}).classList.add('primary');
      const build=async()=>{

@@ -1,4 +1,4 @@
-/* Agenda de entregas. O prazo é o da encomenda, não o agendamento de levantamento. */
+/* Agenda de entregas e levantamentos. O fabrico continua associado ao prazo da encomenda. */
 (function(root){
  'use strict';
  const atNoon=iso=>new Date(iso+'T12:00:00Z');
@@ -7,6 +7,8 @@
   d.setUTCDate(d.getUTCDate()+n);
   return d.toISOString().slice(0,10);
  }
+ const dateOf=row=>row.date??row.o.delivery;
+ const piece=line=>line&&['number','string'].includes(typeof line.qty)&&Number.isFinite(Number(line.qty))&&Number(line.qty)>0;
  function period(rows,today,offset,filter,ignored){
   const first=add(today,offset*7);
   const days=Array.from({length:7},(_,i)=>({date:add(first,i),rows:[]}));
@@ -14,18 +16,23 @@
   const late=[],missing=[];
   for(const row of rows){
    if(row.bucket==='missing'){missing.push(row);continue}
-   if(row.o.delivery<today)late.push(row);
-   dates.get(row.o.delivery)?.push(row);
+   const date=dateOf(row);
+   if(date<today)late.push(row);
+   dates.get(date)?.push(row);
   }
   const all=days.flatMap(day=>day.rows);
   const active=filter==='late'?late:filter==='missing'?missing:dates.get(filter)||all;
   const jobs=[];
   for(const {o,productionAllowed} of active){
-   if(!productionAllowed)continue;
-   for(const line of o.items||[]){
-    const qty=Number(line?.qty);
-    if(ignored(line)||!Number.isFinite(qty)||qty<=0)continue;
-    jobs.push({qty,name:line.name||line.code||'Artigo',id:o.id,date:o.delivery});
+   if(!productionAllowed||!Array.isArray(o.items))continue;
+   for(const line of o.items){
+    if(!piece(line)||ignored(line))continue;
+    // Aplicar o mesmo critério do Ateliê quando há fichas de produto.
+    if(typeof productionProductForLineV130==='function'&&typeof productManufacturedV130==='function'){
+     const p=productionProductForLineV130(line);
+     if(!p||!productManufacturedV130(p))continue;
+    }
+    jobs.push({qty:Number(line.qty),name:line.name||line.code||'Artigo',id:o.id,date:o.delivery});
    }
   }
   return {days,late,missing,all,active,jobs,units:jobs.reduce((sum,j)=>sum+j.qty,0)};
@@ -40,19 +47,22 @@
  const calendar='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg>';
  const sun='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>';
  const arrow='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
- function rowCard({o,bucket,payment,productionAllowed,refIssue}){
+ function rowCard({o,bucket,payment,productionAllowed,refIssue,scheduled,time}){
   const id=esc(o.id),valid=!refIssue&&id.trim()!=='',noDate=bucket==='missing';
-  const lines=(o.items||[]).filter(l=>l&&Number(l.qty)>0&&!['quote_discount','quote_adjustment','quote_extra'].includes(l.type));
+  const lines=(Array.isArray(o.items)?o.items:[]).filter(l=>piece(l)&&!['quote_discount','quote_adjustment','quote_extra'].includes(l.type));
   const lead=lines[0];
   const detail=lead?esc(lead.qty)+' × '+esc(lead.name||lead.code||'Artigo')+
    (lines.length>1?' · +'+(lines.length-1):''):'Sem artigos identificados';
+  const appointment=noDate?'':scheduled?'Levantamento · '+time:
+   o.status==='Pronta'&&o.pickupNoticeV1?.state==='agendado'?'Entrega prevista'+(time?' · '+time:''):time;
   const status=o.status==='Pedido'?'Por confirmar':o.status||'Estado por definir';
   const tone=o.status==='Pronta'?'ready':o.status==='Pedido'?'check':productionAllowed?'work':'plain';
   const production=valid&&!noDate&&productionAllowed?'<button type="button" class="aw-make" data-dashboard-production="'+id+'" aria-label="Abrir produção da encomenda '+id+'">Produção</button>':'';
   const open=valid?'<button type="button" class="aw-open" data-dashboard-order="'+id+'" aria-label="Abrir encomenda '+id+'">Abrir</button>':esc(refIssue||'Sem referência');
-  return '<article data-week-row class="aw-row"><div class="aw-client"><div><strong>'+esc(o.client||'Cliente')+'</strong><small>'+id+'</small></div><p>'+detail+'</p></div>'+
+  return '<article data-week-row class="aw-row"><div class="aw-client"><div><strong>'+esc(o.client||'Cliente')+'</strong><small>'+id+'</small></div><p>'+detail+'</p>'+
+   (appointment?'<p>'+esc(appointment)+'</p>':'')+'</div>'+
    '<div class="aw-state"><b data-tone="'+tone+'">'+esc(status)+'</b>'+
-   (o.status==='Pedido'?'':'<span class="'+(payment.due?'aw-due':'')+'">'+esc(payment.label)+'</span>')+'</div>'+
+   (o.status==='Pedido'&&!o.promoReconciliationPending?.newOrder?'':'<span class="'+(payment.due?'aw-due':'')+'">'+esc(payment.label)+'</span>')+'</div>'+
    '<div class="aw-actions">'+production+open+'</div></article>';
  }
  function groups(model,today,range){
@@ -64,7 +74,7 @@
   }
   const grouped=new Map();
   for(const row of model.active){
-   const date=row.bucket==='missing'?'':row.o.delivery;
+   const date=row.bucket==='missing'?'':dateOf(row);
    if(!grouped.has(date))grouped.set(date,[]);
    grouped.get(date).push(row);
   }

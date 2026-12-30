@@ -29,7 +29,7 @@ const sample=()=>({id:'ENS-01',status:'Entregue',delivery:'2027-06-30',delivered
 function setup(orders=[sample()]){
  const db={orders,products:[],cash:[],purchases:[],productionRuns:[],stockMoves:[]};
  const elements={dashYear:{value:'2027'},dashMonth:{value:'7'},accountCashMonth:{value:'2027-07'},cashMethodFilter:{},cashSearch:{},cashResultCount:{}};
- const c=vm.createContext({db,aeDailyCashV1,aeOrderReportCostV1,businessAccountMode:true,ensureOrderPaymentCashLedger(){},
+ const c=vm.createContext({db,aeDailyCashV1,ArtEssenciaOrderPickupNotice:require('../order-pickup-notice-v1.js'),aeOrderReportCostV1,businessAccountMode:true,ensureOrderPaymentCashLedger(){},
   ensureRecordIds(){},cashBody:{},cashKpis:{},reportPaymentGroups:()=>[],normText:String,
   document:{getElementById:id=>elements[id],documentElement:{classList:{contains:()=>true}}},
   reportPeriodV1927:()=>c.period,downloadCSV:(name,headers,rows)=>{c.csv=rows}});
@@ -84,7 +84,7 @@ test('Caixa · procura por origem e referência, sinónimos de pagamento, comiss
  assert.deepEqual(db,before);
 });
 test('Encomendas · levantamento marcado, pesquisa por orçamento e pagamento por verificar',()=>{
- const {c}=setup(),o={...sample(),status:'Pronta',sourceQuoteId:'ORC-02',paid:null,
+ const {c}=setup(),o={...sample(),status:'Pronta',deliveredAt:null,sourceQuoteId:'ORC-02',paid:null,
   pickupNoticeV1:{state:'agendado',date:'2027-07-05',time:'09:45'}};
  assert.equal(c.orderDeliverySortKeyV1940(o),'2027-07-05T09:45');
  assert.equal(c.orderQueryV1('orc-02 peca')(o),true);

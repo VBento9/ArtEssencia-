@@ -13,6 +13,18 @@
   function eligible(order){
     return !!order&&order.status==='Pronta'&&!order.voidedAt&&order.source!=='direct_sale'&&order.deliveryMethod!=='local_delivery';
   }
+  function pending(order){
+    return eligible(order)&&!order.deliveredAt&&!order.promoReconciliationPending?.newOrder;
+  }
+  // Registos antigos podem ter dia e hora combinados sem indicar o local.
+  function appointment(order){
+    const t=order?.pickupNoticeV1;
+    if(!pending(order)||t?.state!=='agendado'||typeof t.date!=='string'||typeof t.time!=='string'||
+       !/^\d{4}-\d{2}-\d{2}$/.test(t.date)||t.date.startsWith('0000-')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time))return null;
+    const day=new Date(t.date+'T00:00:00Z');
+    if(!Number.isFinite(day.getTime())||day.toISOString().slice(0,10)!==t.date)return null;
+    return {date:t.date,time:t.time,place:typeof t.place==='string'?t.place.trim():''};
+  }
   function prepare(order,options={}){
     if(!eligible(order))throw new Error('Aviso de levantamento indisponível para esta encomenda');
     const id=field(order.id,100,'Referência');
@@ -76,19 +88,23 @@
   }
   function agenda(orders,today){
     const groups={overdue:[],today:[],upcoming:[],awaiting:[],unplanned:[]};
-    const seen=new Set();
-    for(const order of Array.isArray(orders)?orders:[]){
-      if(!eligible(order)||!order.id||seen.has(String(order.id)))continue;
-      seen.add(String(order.id));
-      const t=tracking(order);
-      const item={id:String(order.id),client:String(order.client||''),place:t.place,date:t.date,time:t.time};
-      const day=new Date(t.date+'T00:00:00Z');
-      const valid=Number.isFinite(day.getTime())&&day.toISOString().slice(0,10)===t.date&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)&&!!t.place;
-      if(t.state==='agendado'&&valid)groups[t.date<today?'overdue':t.date===today?'today':'upcoming'].push(item);
-      else groups[t.state==='aguardar_resposta'?'awaiting':'unplanned'].push(item);
+    const all=Array.isArray(orders)?orders:[],seen=new Set(),counts=new Map();
+    for(const order of all){
+      const id=String(order?.id??'');
+      counts.set(id,(counts.get(id)||0)+1);
+    }
+    for(const order of all){
+      const id=String(order?.id??'');
+      if(!pending(order)||!id.trim()||seen.has(id))continue;
+      seen.add(id);
+      const t=appointment(order);
+      const item={id,client:String(order.client||''),place:t?.place||'',date:t?.date||'',time:t?.time||''};
+      if(counts.get(id)>1)item.refIssue='Referência repetida';
+      if(t)groups[t.date<today?'overdue':t.date===today?'today':'upcoming'].push(item);
+      else groups[order.pickupNoticeV1?.state==='aguardar_resposta'?'awaiting':'unplanned'].push(item);
     }
     for(const key of ['overdue','today','upcoming'])groups[key].sort((a,b)=>(a.date+'T'+a.time).localeCompare(b.date+'T'+b.time)||a.id.localeCompare(b.id));
     return groups;
   }
-  return Object.freeze({eligible,prepare,whatsappBusinessLink,tracking,record,agenda});
+  return Object.freeze({eligible,appointment,prepare,whatsappBusinessLink,tracking,record,agenda});
 });

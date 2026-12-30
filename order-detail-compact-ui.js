@@ -4,29 +4,39 @@
 async function customerOrderPdf(order){
  const items=(order.items||[]).filter(item=>!['quote_discount','quote_adjustment'].includes(item.type));
  if(!items.length)throw new Error('A encomenda não tem produtos.');
- const calculated=calcOrder(order),total=calculated.total,paid=Number(order.paid)||0;
+ const calculated=calcOrder(order),total=calculated.total;
+ const raw=order.paid,paid=Math.round(Number(raw)*100);
+ const verified=(typeof raw==='number'||typeof raw==='string'&&raw.trim())&&Number(raw)>=0&&Number.isSafeInteger(paid)&&
+  Number.isSafeInteger(Math.round(total*100))&&total>=0&&!order.voidedAt&&!['Cancelado','Cancelada'].includes(order.status)&&!order.promoReconciliationPending?.newOrder;
  const discount=Math.round(Math.max(0,Number(calculated.discountTotal)||0)*100)/100;
  const extras=order.catalogExtrasV1;
  const gross=(Math.round((total+discount)*100)-(extras?.total_cents||0))/100;
  const discountLabel=order.campaignPromo&&!order.promoPreviousCode?'Desconto promocional':'Desconto';
- const due=Math.max(0,total-paid);
+ const due=verified?Math.max(0,Math.round(total*100)-paid)/100:null;
  const method=order.paymentRequested==='pay_later'?'No levantamento ou entrega':
   order.paymentRequested?onlineRequestedPaymentLabel(order):order.payment;
  const details=[];
  if(order.client)details.push('Cliente: '+order.client);
- if(order.delivery||order.deliveryTime){
+ const appointment=globalThis.ArtEssenciaOrderPickupNotice?.appointment?.(order);
+ const delivered=order.status==='Entregue'&&order.deliveredAt&&globalThis.aeDailyCashV1?.dayOf(order.deliveredAt);
+ if(appointment){
+  details.push('Levantamento combinado: '+appointment.date.split('-').reverse().join('/')+' · '+appointment.time);
+  if(appointment.place)details.push('Local: '+appointment.place);
+ }else if(delivered)details.push('Entregue em '+delivered.split('-').reverse().join('/'));
+ else if(order.delivery||order.deliveryTime){
   const date=String(order.delivery||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
   details.push('Entrega prevista: '+[date,order.deliveryTime].filter(Boolean).join(' · '));
  }
  if(order.deliveryMethod==='local_delivery')details.push(['Entrega local',order.address,order.postalCode].filter(Boolean).join(' · '));
- if(order.deliveryMethod==='pickup')details.push('Levantamento no atelier');
+ if(!appointment&&!delivered&&order.deliveryMethod==='pickup')details.push('Levantamento no atelier');
  details.push('Meio de pagamento: '+(method||'A combinar'));
  if(due>0.005){
   const mb=mbWayInstructionsForOrderV1800(order).trim().split('\n')[0];
   if(mb)details.push(mb);
   if(method==='Transferência'&&db.settings?.iban)details.push('IBAN: '+db.settings.iban);
  }
- if(paid>0)details.push('Pago: '+euro(paid)+'     Por pagar: '+euro(due));
+ if(!verified)details.push('Pagamento por confirmar');
+ else if(paid>0)details.push('Pago: '+euro(paid/100)+'     Por pagar: '+euro(due));
  const pages=[],canvas=createCatalogPrintCanvas(),ctx=canvas.getContext('2d');
  let y;
  async function startPage(){
@@ -77,21 +87,21 @@ async function customerOrderPdf(order){
   for(const entry of personalization)options.push(entry.slice(entry.indexOf(' — ')+3));
   await writeEntry(box.box||box.name||('Conjunto '+(index+1)),box.qty||1,options);
  }
- if(extras?.items.length){
+ if(extras?.items?.length){
   for(const item of extras.items){
    const options=item.bag_size?[catalogBagChoiceTextV1(extras),'Tamanho '+item.bag_size]:[];
    await writeEntry('Extra · '+item.name,item.qty,options,item.price_cents/100);
   }
- }else if(extras){
+ }else if(extras?.standard?.name){
   await writeEntry(extras.standard.name,'—',['Incluída no preço']);
  }
  if(extras?.bag_choice?.mode==='review')await writeEntry('Pedido de avaliação de saco conjunto','—',['Sem cobrança de saco']);
- const summaryLines=(discount>0||extras?.items.length?1:0)+(discount>0?1:0)+(extras?.items.length?1:0);
+ const summaryLines=(discount>0||extras?.items?.length?1:0)+(discount>0?1:0)+(extras?.items?.length?1:0);
  if(y+125+42*summaryLines>1590){await finishPage();await startPage()}
  ctx.fillStyle='#5a240b';ctx.fillRect(70,y,1100,2);
- if(discount>0||extras?.items.length){
+ if(discount>0||extras?.items?.length){
   ctx.font='26px Arial';
-  ctx.fillText(discount===0?'Subtotal dos artigos':extras?.items.length?'Artigos antes do desconto':'Subtotal antes do desconto',70,y+38);
+  ctx.fillText(discount===0?'Subtotal dos artigos':extras?.items?.length?'Artigos antes do desconto':'Subtotal antes do desconto',70,y+38);
   ctx.textAlign='right';ctx.fillText(euro(gross),1170,y+38);ctx.textAlign='left';
   y+=42;
   if(discount>0){
@@ -100,7 +110,7 @@ async function customerOrderPdf(order){
    y+=42;
   }
  }
- if(extras?.items.length){
+ if(extras?.items?.length){
   ctx.font='26px Arial';ctx.fillText('Embalagens e extras',70,y+38);
   ctx.textAlign='right';ctx.fillText(euro(extras.total_cents/100),1170,y+38);ctx.textAlign='left';
   y+=42;
@@ -182,19 +192,26 @@ function init(){
    hint.setAttribute('aria-live','polite');
    const instructions='Escolhe o WhatsApp e o contacto do cliente para enviar o PDF em anexo.';
    hint.textContent=instructions;
-   let preparedFile=null;
+   let preparedFile=null,preparedFor='';
+   const current=()=>{
+    const matches=(db.orders||[]).filter(o=>o&&String(o.id)===id);
+    return matches.length===1&&matches[0]===order&&order&&!order.promoReconciliationPending?.newOrder&&!order.voidedAt&&
+      !['Cancelado','Cancelada'].includes(order.status)&&root.dataset.orderId===id&&customerPdf.isConnected;
+   };
    customerPdf.addEventListener('click',async()=>{
-    const order=(db.orders||[]).find(entry=>String(entry.id)===id);
-    if(!order)return toast('Encomenda não encontrada');
+    if(!current())return toast('A encomenda mudou. Reabre a ficha antes de preparar o PDF.');
     const fileName='ArtEssencia_Encomenda_'+id.replace(/[^a-z0-9_-]/gi,'_')+'.pdf';
     customerPdf.disabled=true;
     try{
-     const file=preparedFile||new File([await customerOrderPdf(order)],fileName,{type:'application/pdf'});
-     preparedFile=null;
+     const stamp=()=>JSON.stringify([order,db.settings?.iban,db.settings?.businessPhone]);
+     const before=stamp(),cached=preparedFor===before?preparedFile:null;
+     preparedFile=null;preparedFor='';
+     const file=cached||new File([await customerOrderPdf(order)],fileName,{type:'application/pdf'});
+     if(!current()||before!==stamp())return toast('A encomenda mudou. Volta a preparar o PDF.');
      const payload={files:[file]};
      if(navigator.share&&navigator.canShare?.(payload)){
       if(navigator.userActivation&&!navigator.userActivation.isActive){
-       preparedFile=file;customerPdf.textContent='Partilhar PDF preparado';
+       preparedFile=file;preparedFor=before;customerPdf.textContent='Partilhar PDF preparado';
        hint.textContent='O PDF está pronto. Toca para escolher o WhatsApp.';return;
       }
       try{await navigator.share(payload);return}
