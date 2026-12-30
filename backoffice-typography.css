@@ -292,4 +292,375 @@
       white-space: normal !important;
     }
   }
+
+  /* Planeamento. O menu lateral reduz a largura útil mesmo em tablets grandes. */
+  .app #aeTaskManagerV2 {
+    container-type: inline-size;
+    font-size: var(--ae-label-size);
+    --tm-sub: #6a594b;
+  }
+  .app #aeTaskManagerV2 :is(.ae-tm-heading small,.ae-tm-kpi small,.ae-tm-task-content small,
+    .ae-tm-task-content p,.ae-tm-subtext,.ae-tm-priority,.ae-tm-done-mark,.ae-tm-info,
+    .ae-tm-detail-field small,.ae-tm-detail-heading small,.ae-tm-rule-info small,
+    .ae-tm-edition,.ae-season-card small,.ae-tm-footer,.ae-tm-weekday,.ae-cap-day-head,
+    .ae-cap-day-head small,.ae-cap-warning,.ae-tm-capacity-summary,.ae-tm-pagination small) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #aeTaskManagerV2 :is(.ae-tm-task-content strong,.ae-tm-detail-field strong,
+    .ae-tm-detail-notes p,.ae-tm-field,.ae-cap-field,.ae-tm-rule-info strong,.ae-tm-footer summary) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #aeTaskManagerV2 :is(.btn,.ae-tm-more > summary,.ae-tm-tab,.ae-tm-day,.ae-tm-week-choice) {
+    font-size: var(--ae-note-size);
+    line-height: 1.35;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #aeTaskManagerV2 .ae-tm-more > summary { min-width: 44px; padding: 11px 8px; text-align: center; }
+  .app #aeTaskManagerV2 :is(.ae-tm-kpi strong,.ae-tm-day,.ae-cap-day-head) { font-variant-numeric: tabular-nums; }
+  .app #aeTaskManagerV2 :is(.ae-tm-header,.ae-tm-task-buttons,.ae-tm-actions,.ae-tm-pagination) { flex-wrap: wrap; }
+  .app #aeTaskManagerV2 .ae-tm-tabs { flex-wrap: wrap; }
+  .app #aeTaskManagerV2 .ae-tm-tab:focus-visible { outline-offset: -3px; }
+  @container (max-width: 680px) {
+    .app #aeTaskManagerV2 .ae-tm-task { flex-wrap: wrap; }
+    .app #aeTaskManagerV2 .ae-tm-task-buttons { flex-basis: 100%; justify-content: flex-end; }
+    .app #aeTaskManagerV2 .ae-tm-task-buttons .ae-tm-priority { margin-right: auto; }
+    .app #aeTaskManagerV2 :is(.ae-tm-kpis,.ae-tm-detail-grid,.ae-tm-form-grid,.ae-cap-config) {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+  }
+  @container (max-width: 440px) {
+    .app #aeTaskManagerV2 :is(.ae-tm-form-grid,.ae-cap-config,.ae-cap-days) { grid-template-columns: minmax(0,1fr); }
+    .app #aeTaskManagerV2 .ae-tm-day { padding-inline: 1px; }
+    .app #aeTaskManagerV2 .ae-tm-tab { padding-inline: 8px; }
+  }
+
+  /* Biblioteca, consumos e venda direta. Respeitar o tamanho dos controlos de seleção. */
+  .app #aeTaskManagerV2 :is(.ae-tm-field input,.ae-tm-field select,.ae-tm-search,.ae-cap-field input),
+  .app #technicalLibrary :is(.fl-quick-use input,.fl-filters input,.fl-filters select),
+  :is(.fl-history-dialog,.fl-report-dialog) :is(.fl-history-controls,.fl-report-controls) :is(input,select),
+  dialog:is(#directSalePOS,#readyStockDialog) :is(.pos-body,.ready-body) :is(input:not([type=checkbox],[type=radio],[type=hidden]),select),
+  dialog#readyOrderV1 :is(input:not([type=checkbox],[type=radio],[type=hidden]),select) {
+    font-size: var(--ae-value-size);
+    font-family: var(--ae-ui-font);
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .app #technicalLibrary :is(.fl-filters label,.fl-quick-use label,.fl-card-identity p,
+    .fl-library-intro p,.fl-library-summary button span,.fl-quick-preview,.fl-quick-error),
+  dialog:is(#directSalePOS,#readyStockDialog,#readyOrderV1) :is(label,.pos-line,.ready-row) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #technicalLibrary :is(.fl-status-label,.fl-family-label,.fl-card-identity small,
+    .fl-card-balance .fl-gauge small,.fl-pdf-action small,.fl-tools-body p,.fl-card-more summary),
+  .app #technicalLibrary #aeFlCountsV1,
+  .fl-history-dialog :is(.fl-history-stat span,.fl-history-line time,.fl-history-flow,.fl-history-note),
+  .fl-report-dialog :is(.fl-report-total span,.fl-report-identity small,.fl-report-measures span,.fl-report-description),
+  dialog:is(#directSalePOS,#readyStockDialog,#readyOrderV1) :is(header small,.pos-product small,.pos-confirm,.ready-confirm,small) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #technicalLibrary .fl-library-shell .btn {
+    font-size: var(--ae-note-size);
+    min-height: 44px;
+    line-height: 1.35;
+  }
+  .app #technicalLibrary .fl-library-eyebrow { font-size: .75rem; color: #705035; letter-spacing: .075em; }
+  .app #technicalLibrary .fl-library-intro h2,
+  .app #taskPlanning .ae-task-screen-intro-v19165 h2 {
+    font: 500 clamp(1.375rem, 3vw, 1.875rem)/1.35 var(--ae-title-font);
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  @container (max-width: 570px) {
+    .app #technicalLibrary .fl-library-summary button:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0,1fr) auto;
+      align-items: center;
+      min-height: 48px;
+    }
+  }
+  @container (max-width: 465px) {
+    .app #technicalLibrary .fl-filters { grid-template-columns: minmax(0,1fr); }
+  }
+
+  /* Campanhas e redação manual. */
+  .app #campaigns :is(.campaign-links-v1856 small,.campaign-kpi small,.campaign-row small,.campaign-status),
+  .app #socialAI :is(.reports-hero small,.badge,.btnrow .btn) {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #campaigns .campaign-links-v1856 small { color: #70594b; }
+  .app #campaigns :is(.campaign-links-v1856 b,.campaign-preview-body,.campaign-note),
+  .app #socialAI :is(.card .muted,.notice) {
+    font-size: var(--ae-label-size);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+  .app #socialAI #socialCreateV2 textarea { line-height: 1.55; }
+  .app #campaigns .campaign-row .row { flex-wrap: wrap; }
+
+  /* Compras, fundos, relatórios e preços de lote. */
+  .app #purchases .purchase-summary .purchase-kpi :is(span,small),
+  .app #purchases .purchase-preview-item span,
+  .app #purchases :is(.purchase-form-head,.purchase-list-head,.purchase-main-grid-v1722) small,
+  .app #purchases.ae-purchases-compact .purchase-list-card .purchase-table :is(td,small,.badge,.btn),
+  .app #purchases.ae-purchases-compact .purchase-list-card .purchase-table td::before,
+  .app #funds :is(.funds-kpi-v1929,.funds-card-head-v1929,.funds-movement-table-v1929,.funds-history-row-v1) small,
+  .app #funds :is(.funds-part-v1936,.funds-auto-v1929,.funds-quality-v1929,.funds-history-intro-v1,.funds-pagination-v1929),
+  .app #funds .funds-card-v1929 .funds-tablewrap-v1929 td::before,
+  .app #funds #fundsCoverage td span,
+  .app #reports .reports-kpis .report-kpi :is(small,span),
+  .app #reports :is(.report-product,.reports-section-head-v1725,.report-period-v1927,.reports-hero) small,
+  .app #quantityPricing :is(.quantity-pricing-card-v1750,.aeq-main-summary,.aeq-panel) small,
+  .app #quantityPricing :is(.quantity-pricing-material-head-v1750,.quantity-pricing-material-total-v1750,
+    .quantity-pricing-reference-v1750,.quantity-pricing-results-v1750,.pricing-margin-guide-copy-v1772) span,
+  .app #quantityPricing :is(.material-unit-v1750,.aeq-summary-profit,.aeq-data-issues,.aeq-product-choice,
+    .aeq-quick-quantity,.aeq-tab,.aeq-tier-choose,.aeq-status-expired-v25,.aeq-table-scroll td,.aeq-table-scroll th),
+  .app #quantityPricing .aeq-main-summary .quantity-pricing-warning-v1750 {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+  }
+  .app #purchases.ae-purchases-compact .purchase-list-card .purchase-table td strong,
+  .app #purchases .purchase-actions-v1722 .btn,
+  .app #funds :is(.funds-controls-v1929,.funds-rule-fields-v1929,.funds-history-grid-v1) label,
+  .app #reports .report-period-fields-v1927 label,
+  .app #reports .reports-section-v1725 .report-line span,
+  .app #quantityPricing :is(.quantity-pricing-section-v1750 strong,.material-cost-v1750,.aeq-panel label,summary) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #purchases :is(.purchase-tools,.ae-purchases-pages) :is(input,select),
+  .app #funds :is(input[type=number],select,.funds-history-reason-v1 textarea),
+  .app #reports .report-period-fields-v1927 :is(input,select),
+  .app #quantityPricing :is(.aeq-panel,.quantity-pricing-material-row-v1750) :is(input:not([type=checkbox]),select,textarea) {
+    font-size: var(--ae-value-size);
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  .app #purchases .purchase-preview-item strong,
+  .app #purchases.ae-purchases-compact .purchase-list-card .purchase-table td:nth-child(5) strong,
+  .app #funds #fundsTableBodyV1929 > tr > td:nth-child(5) > strong,
+  .app #funds #fundsMovementBodyV1929 > tr > td:nth-child(4),
+  .app #reports .reports-section-v1725 :is(.report-line,.report-product) > strong:last-child,
+  .app #quantityPricing :is(.aeq-summary-profit,.quantity-pricing-material-total-v1750,.quantity-pricing-reference-v1750) strong {
+    font-size: var(--ae-value-size);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #funds .funds-part-v1936, .app #quantityPricing .quantity-pricing-material-total-v1750 { flex-wrap: wrap; }
+  .app #quantityPricing .aeq-main-summary-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,10rem),1fr)); }
+  .app #quantityPricing .aeq-main-summary-grid strong { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+  @container (max-width: 480px) {
+    .app #purchases.ae-purchases-compact .purchase-list-card .purchase-table td:nth-child(5),
+    .app #funds #fundsMovementBodyV1929 > tr > td:nth-child(4) { grid-column: 1 / -1; }
+    .app #reports .reports-section-v1725 .report-line { grid-template-columns: minmax(0,1fr); gap: 3px; }
+    .app #reports .reports-section-v1725 .report-line strong { text-align: left; }
+    .app #quantityPricing .quantity-pricing-base-grid-v1750 { grid-template-columns: minmax(0,1fr) !important; }
+    .app #quantityPricing .pricing-margin-guide-options-v1772 { grid-template-columns: minmax(0,1fr); }
+  }
+  .app #funds .funds-controls-v1929 :is(input,select) {
+    border: 1px solid #cbbbaa;
+    border-radius: 10px;
+    background-color: #fffdf9;
+    color: #402f24;
+    padding: 8px 10px;
+    font-weight: 500;
+  }
+
+  /* Catálogos, publicação e planeamento comercial no Backoffice. */
+  .app #catalogs :is(.catalog-doc-kicker,.catalog-kpi span,.catalog-kpi small),
+  .app #visualCatalogs :is(#visualFilterCountV192,.visual-pick small),
+  .app #publication :is(.publication-kpi-v1812 span,.publication-kpi-v1812 small,.publication-sync-v1812 small,
+    .publication-shortcuts-label-v1926,.publication-identity-meta-v1926 small,.publication-item-v1925 .badge,
+    .publication-item-quick-v1925 small,.publication-item-detail-v1925 small),
+  .app #catalogDigital :is(.ae-catalog-routes small,.catalog-center-step small,.catalog-center-section-head-v1733 p,
+    .catalog-center-kpi span,.catalog-center-kpi small),
+  .app #specialEditions :is(.special-saved-result-v1964,.special-picker-status-v1962,.special-edition-status,
+    .special-edition-meta,.special-pro-foot > span,.special-pro-metrics small,.special-pro-dates),
+  .app #specialEditions #specialEditionProducts :is(.special-product-option small,.special-product-exclusive),
+  .app #digitalStats :is(.ds-dashboard-heading-v1966 small,.ds-summary-head-v1966 small,.ds-takeaway-v1966 span,
+    .ds-insight-kpi-v1966 span,.ds-insight-kpi-v1966 small,.ds-method-v1966,.ds-state-v1966,.ds-sample-v1966,
+    .ds-ranked-main-v1966 small,.ae-compare-metric-v1967 small,.ae-compare-note-v1967),
+  .app #commercialCalendar :is(.commercial-note-v1850,.commercial-kpi-v1850 span,.commercial-kpi-v1850 small,
+    .commercial-card-head-v1850 small,.commercial-state-v1850,.commercial-dates-v1850 span,.commercial-metrics-v1850 small,
+    .commercial-tags-v1850 .badge,.commercial-readiness-v1850,.commercial-readiness-v1850 b) {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+  }
+  .app #catalogs .catalog-kpi :is(span,small),
+  .app #catalogDigital .catalog-center-kpi :is(span,small),
+  .app #commercialCalendar :is(.commercial-dates-v1850 span,.commercial-metrics-v1850 small) {
+    color: var(--ae-modern-muted);
+  }
+  .app #catalogDigital .catalog-center-step b,
+  .app #visualCatalogs :is(.visual-pick strong,.visual-filter-field-v20261023 label),
+  .app #publication .publication-item-quick-v1925 strong,
+  .app #specialEditions :is(.special-saved-filters-v1964 label span,.special-picker-tools-v1962 label),
+  .app #specialEditions #specialEditionProducts .special-product-option b,
+  .app #commercialCalendar :is(.commercial-dates-v1850 b,.commercial-metrics-v1850 strong) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #catalogs :is(.catalog-actions-v1731 .btn,.catalog-fold > summary),
+  .app #visualCatalogs :is(.visual-filter-actions-v20261023 button,#visualFilterMoreV192),
+  .app #publication :is(.publication-hero-v1812 .btnrow .btn,.publication-shortcuts-v1926 .btn,
+    .publication-filter-drawer-v1925 > summary,.publication-item-more-v1925 > summary,.publication-item-v1925 .publication-actions-v1812 .btn),
+  .app #catalogDigital :is(.catalog-center-actions .btn,.ae-catalog-checks summary),
+  .app #commercialCalendar .commercial-actions-v1850 .btn {
+    font-size: var(--ae-label-size);
+    min-height: 44px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #specialEditions .special-picker-tools-v1962 .special-clear-filters-v1963 {
+    font-size: var(--ae-note-size) !important;
+    min-height: 46px !important;
+    white-space: normal;
+  }
+  .app #visualCatalogs :is(#visualFilterSearchV192,.visual-filter-field-v20261023 select),
+  .app #specialEditions :is(.special-saved-filters-v1964,.special-picker-tools-v1962) :is(input,select),
+  .app #digitalStats .ds-trend-head-v1966 select { font-size: var(--ae-value-size); }
+  .app #digitalStats .ds-day-v1966 { min-width: max-content; white-space: nowrap; }
+  .app #digitalStats .ds-day-v1966 :is(small,.ds-day-count-v1966) {
+    font-size: var(--ae-note-size);
+    font-variant-numeric: tabular-nums;
+  }
+  @container (max-width: 660px) {
+    .app #catalogs .catalog-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .app #visualCatalogs .visual-catalog-picker { grid-template-columns: minmax(0,1fr) !important; }
+  }
+  @container (max-width: 400px) {
+    .app #commercialCalendar .commercial-metrics-v1850 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .app #commercialCalendar .commercial-metrics-v1850 > div:last-child { grid-column: 1 / -1; }
+    .app #specialEditions .special-pro-dates { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+  }
+
+  /* Configuração, comunicações e editores internos. */
+  .app :is(#settings,#delivery,#cloud,#backup) :is(.settings-kpi,.delivery-kpi,.cloud-pro-kpi,.backup-kpi) :is(span,small),
+  .app #settings :is(.settings-card-head,.pricing-settings-section-title-v1748,.settings-pack-row) small,
+  .app #settings .apreco-config-grid-v1744 > .field small,
+  .app #settings :is(.pricing-fixed-columns-v1746,.apreco-config-summary-v1744,.pricing-fixed-row-v1744 .cost-input-suffix-v110) span,
+  .app #email :is(.email177-count,.email177-pill,.email177-status,.email1711-search-meta,.email179-thread-count),
+  .app #email :is(.email177-row,.email179-thread,.email1715-compose-head) :is(small,time),
+  .app #delivery :is(.delivery-hero p,.delivery-v33-cardhead small,.delivery-overview-mode,.delivery-quickclose-chip),
+  .app #delivery .delivery-settings-pro .delivery-block-head small,
+  .app #delivery #deliveryZonesRowsV197 p span,
+  .app #cloud :is(.cloud-pro-hero p,.cloud-pro-card-head small,.cloud-info-item small,.cloud-safety-note,.push-note-v12625,.cloud-log),
+  .app #backup :is(.backup-pro-hero p,.backup-status,.backup-card-head small,.backup-main-action small,.backup-info-line,
+    .backup-history-row small,.backup-history-row span,.backup-safety-note,.backup-preview),
+  .app #legal :is(.legal-section-head-v1286,.legal-doc-v1286,.legal-check-v1286) small,
+  .app #homepage :is(.homepage-hero p,.homepage-block-head-v12649 small,.homepage-note),
+  .app #homepage #catalogCoverEditor .cover-help {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #settings .apreco-config-grid-v1744 > .field label,
+  .app #settings :is(.pricing-settings-section-title-v1748,.settings-pack-row) strong,
+  .app #settings .apreco-fixed-head-v1744 > .btn,
+  .app #email :is(.email177-tab,.email177-row b,.email179-thread b),
+  .app #delivery #deliveryZonesFormV197 .btn,
+  .app #backup :is(.backup-main-action strong,.backup-history-row strong,.backup-actions .btn),
+  .app #cloud :is(.cloud-info-item strong,.cloud-hero-status,.cloud-state-pro),
+  .app #legal .legal-doc-v1286 label {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #settings .apreco-config-summary-v1744 strong,
+  .app #cloud .cloud-pro-kpi strong, .app #backup .backup-kpi strong {
+    font-size: var(--ae-value-size) !important;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .app #settings .apreco-config-grid-v1744 > .field :is(input[type=number],select),
+  .app #settings .pricing-fixed-row-v1744 input,
+  .app #cloud .field input[type=password], .app #email .email177-search,
+  .app #legal .field input[type=url], .app #legal .legal-doc-v1286 textarea {
+    font-size: var(--ae-value-size) !important;
+    min-width: 0;
+    line-height: 1.45;
+  }
+  .app #settings .apreco-config-grid-v1744 > .field :is(input[type=number],select),
+  .app #settings .pricing-fixed-row-v1744 :is(input,.cost-input-suffix-v110) {
+    height: auto !important;
+    min-height: 44px !important;
+  }
+  .app #settings :is(.pricing-fixed-columns-v1746,.pricing-fixed-row-v1744) {
+    grid-template-columns: minmax(0,1fr) 155px 44px !important;
+  }
+  .app #settings .pricing-fixed-remove-v1746 { width: 44px !important; height: 44px !important; }
+  .app #legal .legal-hero-v1286, .app #delivery .delivery-quickclose-nav { flex-wrap: wrap; }
+  @container (max-width: 460px) {
+    .app #settings .pricing-fixed-row-v1744 { grid-template-columns: minmax(0,1fr) 44px !important; }
+    .app #settings .pricing-fixed-row-v1744 > input { grid-column: 1 / -1; }
+    .app #settings .apreco-config-grid-v1744, .app #homepage .homepage-benefits-admin,
+    .app #delivery .delivery-v33-fields:is(.two,.three) { grid-template-columns: minmax(0,1fr) !important; }
+    .app #backup .backup-history-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .app #backup .backup-history-row > div { grid-column: 1 / -1; }
+  }
+  .app #legal .legal-doc-v1286 label,
+  .app :is(#settings,#costs) .apreco-config-summary-v1744 span { margin-inline-end: .5em; }
+  .app #legal .legal-doc-v1286 textarea,
+  .app #email #emailSearchV177,
+  .app #settings .pricing-fixed-row-v1744 > input {
+    border: 1px solid #cbbbaa;
+    border-radius: 10px;
+    background-color: #fffdf9;
+    color: #402f24;
+    padding: 9px 11px;
+    box-sizing: border-box;
+    font-family: var(--ae-ui-font);
+  }
+  .app #legal .legal-doc-v1286 textarea {
+    min-height: 11.25rem;
+    margin-top: 8px;
+    resize: vertical;
+  }
+  .app #email #emailSearchV177::placeholder { color: #786658; font-size: var(--ae-label-size); }
+  .app #email .email177-tab { min-height: 44px; }
+  .app #email .email177-search:focus-visible,
+  .app #legal .legal-doc-v1286 textarea:focus-visible {
+    outline: 2px solid #70513d !important;
+    outline-offset: 2px;
+  }
+
+  /* Legendas sobre cartões claros. As cores dos estados ficam a cargo de cada módulo. */
+  .app #clients :is(.client-info small,.client-card-foot > span),
+  .app #orders #ordersFlow .orders-flow-step small,
+  .app #socialAI .reports-hero small,
+  .app #publication .publication-kpi-v1812 small,
+  .app #commercialCalendar .commercial-kpi-v1850 :is(span,small),
+  .app #settings :is(.settings-kpi span,.settings-kpi small,.apreco-config-grid-v1744 > .field small),
+  .app #delivery :is(.delivery-kpi span,.delivery-kpi small,.delivery-block-head small),
+  .app #backup :is(.backup-main-action small,.backup-history-row span,.backup-history-row small,.backup-kpi span,.backup-kpi small),
+  .app #cloud :is(.cloud-pro-card-head small,.cloud-info-item small,.cloud-safety-note,.cloud-pro-kpi span,.cloud-pro-kpi small) {
+    color: var(--ae-modern-muted, #6d5a4d);
+  }
 }

@@ -43,3 +43,30 @@ test('Montantes podem quebrar linha e mantêm algarismos alinhados', () => {
   assert.match(values, /white-space:\s*normal/);
   assert.doesNotMatch(css, /word-break:\s*break-all/);
 });
+
+test('O formulário manual preserva os critérios de pesquisa e dá espaço aos textos longos', () => {
+  const page = read('index.html');
+  const search = page.match(/<input\b[^>]*\bid="emailSearchV177"[^>]*>/g);
+  assert.equal(search?.length, 1);
+  assert.match(search[0], /placeholder="Pesquisar mensagens…"/);
+  assert.match(search[0], /aria-label="[^"]*assunto, email, conteúdo, cliente, encomenda ou orçamento"/);
+  assert.match(search[0], /oninput="renderEmailModuleV177\(\)"/);
+  assert.match(css, /\.legal-doc-v1286 textarea\s*\{[^}]*min-height:\s*11\.25rem;[^}]*resize:\s*vertical/);
+});
+
+test('As tarefas podem mudar de linha sem esconder separadores ou o menu de ações', () => {
+  const tasks = read('task-manager-v2.js');
+  assert(tasks.includes("node('div','ae-tm-tabs')"));
+  assert.match(css, /#aeTaskManagerV2 \.ae-tm-tabs\s*\{[^}]*flex-wrap:\s*wrap/);
+  assert.match(css, /\.ae-tm-more > summary\s*\{[^}]*min-width:\s*44px/);
+  assert.match(css, /\.ae-tm-tab,\.ae-tm-day,\.ae-tm-week-choice\)\s*\{[^}]*min-height:\s*44px/);
+});
+
+test('Os campos da biblioteca e da venda direta preservam os controlos de seleção', () => {
+  const inputs = css.split('}').find(rule => rule.includes('.fl-quick-use input'));
+  assert(inputs.includes('#directSalePOS'));
+  assert(inputs.includes('#readyStockDialog'));
+  assert(inputs.includes('input:not([type=checkbox],[type=radio],[type=hidden])'));
+  assert.match(inputs, /font-size:\s*var\(--ae-value-size\)/);
+  assert.match(inputs, /min-height:\s*44px/);
+});
