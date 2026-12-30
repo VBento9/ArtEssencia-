@@ -1,7 +1,7 @@
 /* Planeamento de leitura por prazo. As marcações vivem apenas nesta vista. */
 (function(root){
  'use strict';
- const safeDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00Z'))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
+ const safeDate=s=>typeof s==='string'&&s>='0001-01-01'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00Z'))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
  const shift=(day,n)=>{const d=new Date(day+'T12:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
  const clean=n=>Math.round(Number(n)*1e9)/1e9;
  const validNumber=x=>['number','string'].includes(typeof x)&&String(x).trim()!==''&&Number.isFinite(Number(x));
@@ -28,17 +28,35 @@
   const deadlines=[...new Set(pending.map(o=>o.delivery).filter(safeDate))].sort();
   const model=()=>({orders,jobs,pieces,materials:[],issues,blocked,missingDates,deadlines});
   if(!aggregate&&!orders.length)return model();
+  // Uma unidade incompatível numa reserva anterior afeta o saldo do mesmo
+  // material hoje. Aplicar a mesma verificação às duas fichas.
+  function recipeIssue(o,line,index){
+   const snap=orderSnapshotLineV1757(o,line,index);
+   const recipe=productionRecipeForOrderLineV1757(o,line,index);
+   if(snap?.code&&line.code&&snap.code!==line.code)return 'Verifica a ficha guardada.';
+   if(!Array.isArray(recipe)||!recipe.length||recipe.some(r=>!r?.item?.trim()||!validNumber(r.qty)||Number(r.qty)<=0))
+    return 'Falta uma ficha técnica válida.';
+   for(const [i,r] of recipe.entries()){
+    const unit=snap?.materialsCaptured?snap.materials?.[i]?.unit:r.unit;
+    if(unit&&units(unit)!==units(stockByName(r.item)?.unit))mismatched.add(r.item);
+   }
+   return '';
+  }
   for(const o of orders){
    const id=String(o.id??''),unique=!!id.trim()&&hits.get(id)===1;
    if(!unique)block((id.trim()||'Sem referência')+' · Confirma a referência da encomenda.');
    if(o.promoReconciliationPending?.newOrder)block(id+' · Falta confirmar o voucher.');
+   if(o.deliveredAt)block(id+' · Existe uma data de entrega efetiva. Confirma o estado da encomenda.');
    if(!Array.isArray(o.items)){block(id+' · Faltam os artigos da encomenda.');continue}
    const job={o,id,unique,lines:[],ready:0,pack:[]};
    jobs.push(job);
    for(const [index,line] of o.items.entries()){
     if(!line){block(id+' · Verifica os artigos da encomenda.');continue}
     if(productionLineIgnoredV148(line)){
-     if(line.fulfillment==='ready'&&Number(line.qty)>0)job.ready+=Number(line.qty);
+     if(line.fulfillment==='ready'){
+      if(!validNumber(line.qty)||Number(line.qty)<=0)block(id+' · Quantidade de peças prontas por confirmar.');
+      else job.ready+=Number(line.qty);
+     }
      continue;
     }
     const p=productionProductForLineV130(line),name=line.name||p?.name||line.code||'Artigo';
@@ -51,16 +69,8 @@
     if(matches.length!==1)block(id+' · '+name+' · Confirma a referência do artigo.');
     if(!built)continue;
     pieces+=qty;
-    const snap=orderSnapshotLineV1757(o,line,index);
-    const recipe=productionRecipeForOrderLineV1757(o,line,index);
-    if(snap?.code&&line.code&&snap.code!==line.code)block(id+' · '+name+' · Verifica a ficha guardada.');
-    if(!Array.isArray(recipe)||!recipe.length||recipe.some(r=>!r?.item?.trim()||!validNumber(r.qty)||Number(r.qty)<=0)){
-     block(id+' · '+name+' · Falta uma ficha técnica válida.');continue;
-    }
-    for(const [i,r] of recipe.entries()){
-     const unit=snap?.materialsCaptured?snap.materials?.[i]?.unit:r.unit;
-     if(unit&&units(unit)!==units(stockByName(r.item)?.unit))mismatched.add(r.item);
-    }
+    const warning=recipeIssue(o,line,index);
+    if(warning)block(id+' · '+name+' · '+warning);
    }
    const pkg=orderPackagingStockNeedV1757(o);
    if(pkg)job.pack.push(pkg.qty+' × '+pkg.name);
@@ -83,26 +93,32 @@
    }
   }
   for(const o of orders)add(o,productionOrderNeedsV12632(o));
-  if(aggregate){
-   // Os sacos ficam reservados desde a confirmação, mesmo fora do prazo selecionado.
-   const selected=new Set(orders);
-   for(const o of pending){
-    if(selected.has(o))continue;
-    const extras=catalogBagNeedsV1(o);
-    if(!Object.keys(extras).length)continue;
-    if(!String(o.id??'').trim()||hits.get(String(o.id))!==1||o.promoReconciliationPending?.newOrder){
-     block('Confirma a reserva de sacos da encomenda '+String(o.id||'sem referência')+'.');continue;
-    }
-    add(o,extras,true);
+  // Os sacos ficam reservados desde a confirmação, mesmo fora do prazo selecionado.
+  const selected=new Set(orders),uncertainBags=new Set();
+  for(const o of pending){
+   if(selected.has(o)||!o.catalogExtrasV1)continue;
+   const extras=catalogBagNeedsV1(o),names=Object.keys(extras);
+   if(!names.length)continue;
+   if(!String(o.id??'').trim()||hits.get(String(o.id))!==1||o.promoReconciliationPending?.newOrder||o.deliveredAt){
+    if(aggregate)block('Confirma a reserva de sacos da encomenda '+String(o.id||'sem referência')+'.');
+    else for(const name of names)uncertainBags.add(name);
+    continue;
    }
-   return {...model(),needs,sources,bags,mismatched};
+   if(aggregate)add(o,extras,true);
   }
+  if(aggregate)return {...model(),needs,sources,bags,mismatched};
   if(blocked)return model();
   const reserved=productionOtherCommitmentsV20261021(day,orders);
-  const earlier=pending.filter(o=>safeDate(o.delivery)&&o.delivery<day);
-  const doubtful=earlier.some(o=>o.status==='Confirmado'||hits.get(String(o.id))!==1||o.promoReconciliationPending?.newOrder)||
-   !!productionUnresolvedLinesV148(earlier).length||!!productionMissingRecipesV1757(earlier).length||
-   all.some(o=>o&&!done.has(o.id)&&!orders.includes(o)&&
+  const earlier=pending.filter(o=>o.delivery&&String(o.delivery)<day);
+  const doubtful=earlier.some(o=>!safeDate(o.delivery)||o.deliveredAt||o.status==='Confirmado'||!String(o.id??'').trim()||
+    hits.get(String(o.id))!==1||o.promoReconciliationPending?.newOrder||!Array.isArray(o.items)||
+    o.items.some((line,index)=>{
+     if(productionLineIgnoredV148(line))return false;
+     if(!validNumber(line?.qty)||Number(line.qty)<=0)return true;
+     const product=productionProductForLineV130(line);
+     return !product||productManufacturedV130(product)&&!!recipeIssue(o,line,index);
+    }))||
+   all.some(o=>o&&!done.has(o.id)&&!selected.has(o)&&
     ((o.voidedAt||o.source==='direct_sale')&&['Confirmada','Em produção','Produção'].includes(o.status)&&
       (o.delivery&&o.delivery<=day||o.catalogExtrasV1)||o.status==='Confirmado'&&o.catalogExtrasV1));
   if(doubtful)issues.push('Há reservas por confirmar noutras encomendas. Confere o stock antes de separar materiais.');
@@ -116,8 +132,9 @@
     !['un','unidade','unidades','uni'].includes(String(item?.unit||'').trim().toLowerCase()));
    const invalid=entries.length!==1||!validNumber(item?.qty)||stock<0||!unit||mismatched.has(name)||
     invalidBag||!Number.isFinite(prior)||prior<0;
-   const known=!invalid&&!doubtful;
+   const known=!invalid&&!doubtful&&!uncertainBags.has(name);
    if(invalid)issues.push(name+' · Confirma o registo, a quantidade e a unidade no stock.');
+   if(uncertainBags.has(name))issues.push(name+' · Confirma as encomendas com sacos reservados.');
    const free=known?clean(Math.max(0,stock-prior)):null;
    const short=known?clean(Math.max(0,need-free)):null;
    materials.push({name,kind:kind(name),unit:invalid?'':unit,stock,prior,need,free,short,known});
@@ -171,7 +188,7 @@
    (pack.length?'<small class="ws-pack">'+esc(pack.join(' · '))+'</small>':'')+
    '<div class="ws-actions"><span>'+esc(o.client||'Cliente')+'</span>'+
    (unique?'<button type="button" data-ws-order="'+esc(id)+'" aria-label="Abrir encomenda '+esc(id)+'">Ficha</button>'+
-   (o.promoReconciliationPending?.newOrder?'':'<button type="button" data-ws-run="'+esc(id)+'" aria-label="Ver produção de '+esc(id)+'">Ver produção</button>'):'')+'</div></article>';
+   (o.promoReconciliationPending?.newOrder||o.deliveredAt?'':'<button type="button" data-ws-run="'+esc(id)+'" aria-label="Ver produção de '+esc(id)+'">Ver produção</button>'):'')+'</div></article>';
  }
  function materialRow(m,marks,offline){
   const invalid=!m.known||offline,locked=invalid||m.short>0;
@@ -220,7 +237,7 @@
   anchor.after(panel);
   const find=s=>panel.querySelector(s),date=find('#aeWorkshopDate'),rows=find('.ws-rows');
   const decisions=new Map();
-  let day=dateISO(),model=null,marks=new Set(),lastOwner=null;
+  let day=dateISO(),followToday=true,model=null,marks=new Set(),lastOwner=null;
   panel.dataset.show='jobs';
   const html=(el,s)=>{if(el._wsHtml!==s){el.innerHTML=s;el._wsHtml=s}};
   function progress(){
@@ -233,6 +250,7 @@
    if(panel.hidden)return;
    const owner=typeof cloudUser!=='undefined'?cloudUser?.id:null;
    if(lastOwner!==owner){decisions.clear();lastOwner=owner}
+   if(followToday)day=dateISO();
    date.value=day;
    find('.ws-local').textContent=dateLabel(day)+'/'+day.slice(0,4);
    find('[data-ws-prev]').disabled=day==='0001-01-01';
@@ -240,14 +258,15 @@
    try{model=plan(day)}
    catch(_){model={jobs:[],orders:[],issues:['Não foi possível calcular este dia. Confere as fichas e as quantidades na Produção.'],pieces:0,materials:[],deadlines:[],missingDates:0,blocked:true}}
    const {orders,pieces,jobs,materials,issues,deadlines,missingDates}=model;
-   const offline=document.getElementById('dashboardReadV1')?.dataset.confirmed!=='true';
+   let offline=true;
+   try{offline=read?.dataset.confirmed!=='true'||!!root.aeStockReadPendingV1?.()||!!root.stockReadActiveV1?.()}catch{}
    const fingerprint=JSON.stringify([offline,jobs.map(j=>[j.id,j.o.status,j.o.items,j.pack]),materials,issues]);
    if(decisions.get(day)?.fingerprint!==fingerprint)decisions.set(day,{fingerprint,marks:new Set()});
    marks=decisions.get(day).marks;
    const short=materials.filter(m=>m.short>0).length;
    const unknown=offline||issues.length>0;
    const status=!orders.length&&!issues.length?'Sem trabalho':unknown?'A rever':short?short+' em falta':'Sem faltas';
-   html(find('.ws-summary'),tile('pieces',count(pieces,'peça','peças'),'A fabricar')+tile('wax',groupTotal(model,'wax'),'Cera')+
+   html(find('.ws-summary'),tile('pieces',model.blocked&&!materials.length?'A rever':count(pieces,'peça','peças'),'A fabricar')+tile('wax',groupTotal(model,'wax'),'Cera')+
     tile('scent',groupTotal(model,'scent'),'Fragrâncias')+tile(unknown||short?'alert':'check',status,'Stock previsto'));
    html(find('.ws-warnings'),issues.map(t=>'<p data-ws-issue>'+esc(t)+'</p>').join(''));
    find('#aeWsJobs .ws-count').textContent=count(orders.length,'encomenda','encomendas');
@@ -260,7 +279,7 @@
    html(find('.ws-other'),(other.length?'<span>Outros prazos</span>'+other.slice(0,6).map(d=>'<button type="button" data-ws-date="'+d+'">'+dateLabel(d)+(d.slice(0,4)!==day.slice(0,4)?'/'+d.slice(0,4):'')+'</button>').join(''):'')+
     (missingDates?'<span>'+count(missingDates,'encomenda sem data','encomendas sem data')+' · Ver no Quadro</span>':''));
   }
-  function choose(d){if(safeDate(d)&&d>='0001-01-01')day=d;refresh()}
+  function choose(d,today=false){if(safeDate(d)){day=d;followToday=today}refresh()}
   date.addEventListener('click',()=>{
    // A representação estável é dia/mês/ano. A edição por teclado fica a cargo do navegador.
    try{date.showPicker?.()}catch(_){}
@@ -280,7 +299,7 @@
    if(d.wsPanel){
     panel.dataset.show=d.wsPanel;
     for(const option of panel.querySelectorAll('[data-ws-panel]'))option.setAttribute('aria-pressed',String(option===b));
-   }else if(d.wsToday!=null)choose(dateISO());
+   }else if(d.wsToday!=null)choose(dateISO(),true);
    else if(d.wsNext!=null||d.wsPrev!=null)choose(shift(day,d.wsNext!=null?1:-1));
    else if(d.wsDate)choose(d.wsDate);
    else if(d.wsReset!=null){marks.clear();refresh();rows.querySelector('input:enabled')?.focus({preventScroll:true})}
@@ -290,12 +309,13 @@
     if(!order||matches.length!==1||matches[0]!==order||order.delivery!==day||!isPending(order,orderAlreadyProducedIds())){
      refresh();return toast('A encomenda mudou. Confirma o plano atualizado.');
     }
-    if(d.wsRun!=null&&!order.promoReconciliationPending?.newOrder)return dashboardGoProduction(order.id);
+    if(d.wsRun!=null&&!order.promoReconciliationPending?.newOrder&&!order.deliveredAt)return dashboardGoProduction(order.id);
     showOrder(order.id);
    }
   });
   document.getElementById('orderDialog')?.addEventListener('close',refresh);
   const read=document.getElementById('dashboardReadV1');
+  root.addEventListener?.('ae-stock-read-change',refresh);
   if(read&&typeof MutationObserver==='function'){
    new MutationObserver(records=>{
     if(records.some(x=>x.oldValue!==read.dataset.confirmed))refresh();
@@ -308,7 +328,7 @@
     const asked=document.getElementById('prodDate')?.value;
     go('dashboard');
     if(!document.getElementById('dashboard')?.classList.contains('active'))return;
-    day=safeDate(asked)?asked:dateISO();tab.click();tab.focus({preventScroll:true});
+    followToday=!safeDate(asked);day=followToday?dateISO():asked;tab.click();tab.focus({preventScroll:true});
    });
   }
   return {panel,refresh};

@@ -18,6 +18,7 @@
    const row={product:p,code,name,price:Number(p.price),category:clean(p.category),
     available:known?balance.available:null,reserved:known?balance.reserved:null,
     variants:known?balance.variants:[],locations:[],notice:''};
+   if(known&&balance.exhausted)row.exhausted=balance.exhausted;
    if(!known)row.notice=!code||code!==p.code?'Referência por confirmar.':
     !registered?'Sem registo de peças prontas.':balance?.reason||'Stock por confirmar.';
    else if(balance.reason)row.notice='Sem detalhe fiável por fragrância.';
@@ -50,15 +51,10 @@
   const tokens=term(query).split(/\s+/).filter(Boolean);
   return rows.filter(r=>{
    if(mode==='ready'&&!(r.available>0)||mode==='reserved'&&!(r.reserved>0)||mode==='check'&&r.available!==null)return false;
-   // Um saldo de outra fragrância não satisfaz a pesquisa de peças livres ou reservadas.
-   const variants=mode==='ready'?r.variants.filter(v=>v.available>0):
-    mode==='reserved'?r.variants.filter(v=>v.reserved>0):r.variants;
-   const text=term([r.code,r.name,r.category,...r.locations.map(l=>l.name)].join(' '));
-   const scent=tokens.filter(t=>!text.includes(t));
-   return !scent.length||variants.some(v=>{
-    const name=term(v.name);
-    return scent.every(t=>name.includes(t));
-   });
+   const code=term(r.code),text=term([r.code,r.name,r.category].join(' '));
+   if(stockOf.matches(tokens,text,r,mode,code))return true;
+   // Os locais só distribuem peças livres. Não juntar duas lojas numa pesquisa.
+   return mode!=='reserved'&&r.locations.some(l=>stockOf.matches(tokens,text+' '+term(l.name),r,mode,code));
   });
  }
  const api=Object.freeze({catalog,filter});

@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.334">
+<meta name="artessencia-version" content="1.9.335">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4149,7 +4149,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <details class="card prod-day-agenda-v12653">
       <summary>Agenda do dia e pagamentos</summary>
       <div class="prod-day-agenda-head-v12653">
-        <div><small>Todos os pedidos da data, incluindo confirmação, pagamento, personalizações e entrega.</small></div>
+        <div><small>Encomendas ativas da data, com pagamento, personalização e entrega. As peças reservadas já estão prontas.</small></div>
         <div id="productionDayMetaV12653" class="prod-day-agenda-meta-v12653"></div>
       </div>
       <div id="productionDayAgendaV12653" class="prod-day-list-v12653"></div>
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.334';
+const APP_VERSION='1.9.335';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -8054,7 +8054,7 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  sync();
 })();
 function updateTopDateTimeV1906(){const el=document.getElementById('today');if(!el)return;const now=new Date(),date=now.toLocaleDateString('pt-PT',{weekday:'short',day:'2-digit',month:'short'}),time=now.toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'});el.textContent=date+' · '+time}updateTopDateTimeV1906();setInterval(updateTopDateTimeV1906,30000);
-function todayISO(){const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}document.getElementById('saleDate').value=todayISO();document.getElementById('prodDate').value=todayISO();
+function todayISO(){const d=new Date(),y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}document.getElementById('saleDate').value=todayISO();document.getElementById('prodDate').value=productionLisbonTodayV1();
 setTimeout(()=>{if(document.getElementById('purchaseDate'))document.getElementById('purchaseDate').value=todayISO();if(document.getElementById('cashDate'))document.getElementById('cashDate').value=todayISO()},0);
 document.getElementById('dashYear').value=new Date().getFullYear();
 document.getElementById('dashMonth').value=String(new Date().getMonth()+1);
@@ -10413,9 +10413,18 @@ function showOrderDeliveryDay(){
 function productionSelectionV2(day){
  const context=document.getElementById('orderProductionContextV1915');
  const done=orderAlreadyProducedIds();
- const eligible=(db.orders||[]).filter(o=>o.delivery===day&&!o.voidedAt&&['Em produção','Produção'].includes(o.status)&&!done.has(o.id)&&
+ const eligible=(db.orders||[]).filter(o=>o&&o.delivery===day&&!o.voidedAt&&!o.deliveredAt&&o.source!=='direct_sale'&&!o.promoReconciliationPending?.newOrder&&['Em produção','Produção'].includes(o.status)&&!done.has(o.id)&&
   (!o.items?.some(i=>i.fulfillment==='ready')||!productionReadyOnlyV1(o)));
- if(!context||context.hidden)return {orders:eligible};
+ if(!context||context.hidden){
+  const ids=new Map();
+  for(const order of db.orders||[]){
+   const key=String(order?.id??'');
+   ids.set(key,(ids.get(key)||0)+1);
+  }
+  if(eligible.some(o=>!String(o.id??'').trim()||ids.get(String(o.id))!==1))
+   return {orders:[],reason:'Confirma as referências repetidas ou em falta antes de concluir a produção.'};
+  return {orders:eligible};
+ }
  const origin=productionListOriginV1915,id=origin?.id;
  const matches=(db.orders||[]).filter(o=>String(o.id)===id);
  const order=matches.length===1?matches[0]:null;
@@ -11075,19 +11084,33 @@ function dynamicPersonalizationLabelsV12658(p){
 
 // ArtEssencia V12.6.55 RC — Centro de Produção Diário; apenas projeta dados já existentes.
 function productionDayOrdersV12653(date){
- return (db.orders||[]).filter(o=>o.delivery===date&&o.status!=='Cancelado').slice().sort((a,b)=>String(a.deliveryTime||'99:99').localeCompare(String(b.deliveryTime||'99:99'))||String(a.id||'').localeCompare(String(b.id||'')));
+ return (db.orders||[]).filter(o=>o&&o.delivery===date&&!o.voidedAt&&!o.deliveredAt&&o.source!=='direct_sale'&&
+  ['Pedido','Confirmada','Confirmado','Em produção','Produção','Pronta'].includes(o.status))
+  .sort((a,b)=>orderDeliverySortKeyV1940(a).localeCompare(orderDeliverySortKeyV1940(b))||String(a.id||'').localeCompare(String(b.id||'')));
 }
 function productionOrderBoxesV12653(o){
- if(Array.isArray(o.thematicBoxes)&&o.thematicBoxes.length)return o.thematicBoxes.length;
+ if(Array.isArray(o.thematicBoxes)&&o.thematicBoxes.length)return o.thematicBoxes.reduce((n,b)=>n+Math.max(1,Number(b?.qty)||1),0);
  return o.box&&(!o.catalogExtrasV1||!catalogReplacesBoxV1(o))?Math.max(1,Number(o.boxes)||1):0;
 }
 function productionOrderPersonalizationV12653(o){
  const arr=[];
  const extras=o.catalogExtrasV1;
  if(extras?.bag_choice)arr.push(catalogBagChoiceTextV1(extras));
- if(extras)arr.push(extras.items.length?'Embalagens e extras · '+extras.items.map(i=>i.qty+' × '+i.name+(i.bag_size?' · tamanho '+i.bag_size:'')).join(' · '):extras.standard.name+' · incluída');
- (Array.isArray(o.items)?o.items:[]).filter(i=>!['quote_discount','quote_adjustment'].includes(i.type)).forEach(i=>{
+ const options=Array.isArray(extras?.items)?extras.items.filter(Boolean):[];
+ if(options.length)arr.push('Embalagens e extras · '+options.map(i=>i.qty+' × '+i.name+(i.bag_size?' · tamanho '+i.bag_size:'')).join(' · '));
+ else if(extras?.standard?.name)arr.push(extras.standard.name+' · incluída');
+ (Array.isArray(o.items)?o.items:[]).filter(i=>i&&!['quote_discount','quote_adjustment'].includes(i.type)).forEach(i=>{
+  if(i.type==='quote_extra'){arr.push('Extra · '+i.qty+' × '+(i.name||i.code||'Por confirmar'));return}
   const parts=directOrderLineInstructionsV19158(i);
+  const split=i.fragranceSelectionV1;
+  if(Array.isArray(split)&&split.length>1){
+   const valid=split.every(g=>String(g?.name||'').trim()&&Number.isSafeInteger(Number(g.qty))&&Number(g.qty)>0)&&
+    split.reduce((n,g)=>n+Number(g.qty),0)===Number(i.qty);
+   const detail=valid?split.map(g=>g.qty+' × '+g.name).join(' · '):'quantidades por confirmar';
+   const index=parts.findIndex(p=>p.startsWith('Fragrância: '));
+   if(valid&&index>=0)parts.splice(index,1);
+   parts.push('Fragrâncias: '+detail);
+  }
   if(parts.length)arr.push((Number(i.qty)||0)+' × '+(i.name||i.code||'Produto')+' — '+parts.join(' · '));
  });
  (Array.isArray(o.thematicBoxes)?o.thematicBoxes:[]).forEach((b,idx)=>{
@@ -11104,27 +11127,67 @@ function productionOrderPersonalizationV12653(o){
  return arr;
 }
 function productionDeliveryLabelV12653(o){
- const method=String(o.deliveryMethod||'').toLowerCase()==='local_delivery'?'Entrega local':String(o.deliveryMethod||'').toLowerCase()==='pickup'?'Levantamento':(o.deliveryMethod||'A definir');
- return method+(o.deliveryTime?' · '+o.deliveryTime:'');
+ const t=o.pickupNoticeV1,method=String(o.deliveryMethod||'').toLowerCase();
+ if(t?.state==='agendado'&&t.date)return 'Levantamento · '+productionPrintDateV1(t.date)+(t.time?' · '+t.time:'');
+ if(t?.state==='aguardar_resposta')return 'Levantamento · a aguardar resposta';
+ const label=method==='local_delivery'?'Entrega local':['pickup','local_pickup','atelier_pickup','levantamento'].includes(method)?'Levantamento':o.deliveryMethod||'A definir';
+ return label+(o.deliveryTime?' · '+o.deliveryTime:'');
+}
+function productionPrintDateV1(value){
+ const day=String(value||'').slice(0,10),date=new Date(day+'T00:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day?day.split('-').reverse().join('/'):'Data por confirmar';
 }
 function productionPaymentStateV12653(o){
- const total=Math.max(0,Number(calcOrder(o).total)||0),paid=Math.max(0,Number(o.paid)||0),remaining=Math.max(0,total-paid);
- if(total>0&&remaining<=0.005)return{key:'ok',label:'Pago',remaining:0};
- if(paid>0)return{key:'warn',label:'Falta '+euro(remaining),remaining};
- return{key:'bad',label:'Pendente '+euro(total),remaining:total};
+ const status=({Confirmado:'Confirmada','Produção':'Em produção'})[o.status]||o.status;
+ const {kind,due}=orderPaymentPositionV19164(status===o.status?o:{...o,status});
+ if(kind==='paid')return {key:'ok',label:'Pago',remaining:0};
+ if(kind==='unknown')return {key:'warn',label:'Por confirmar',remaining:null};
+ return {key:kind==='partial'?'warn':'bad',label:(kind==='partial'?'Falta ':'Pendente ')+euro(due),remaining:due};
+}
+function productionDailyPiecesV1(o){
+ const items=(Array.isArray(o.items)?o.items:[]).filter(i=>i&&(i.fulfillment==='ready'||!productionLineIgnoredV148(i))&&
+  !['quote_discount','quote_adjustment','quote_extra'].includes(i.type));
+ let qty=0,reserved=0;
+ const products=items.map(i=>{
+  const units=Number(i.qty)||0,ready=i.fulfillment==='ready';
+  qty+=units;if(ready)reserved+=units;
+  return units+' × '+(i.name||i.code||'Produto')+(ready?' (stock acabado)':'');
+ }).join(' · ');
+ return {items,qty,reserved,products:products||'—'};
+}
+function productionDaySummaryV1(orders){
+ const done=orderAlreadyProducedIds();
+ const rows=orders.map(o=>{
+  const pieces=productionDailyPiecesV1(o),blocked=o.promoReconciliationPending?.newOrder||!dashboardUniqueOrderV1(o.id);
+  const check=o.promoReconciliationPending?.newOrder?'Confirmar voucher':blocked?'Confirmar referência':'';
+  const pending=!blocked&&dashboardProductionPendingV1(o,done);
+  const count=pieces.qty+' unidades'+(pieces.reserved?' · '+pieces.reserved+' de stock acabado':'')+' · '+productionOrderBoxesV12653(o)+' caixa(s)';
+  return {o,...pieces,pending,check,count,pay:productionPaymentStateV12653(o),pers:productionOrderPersonalizationV12653(o),
+   status:check||(done.has(o.id)&&o.status!=='Pronta'?'Produção concluída':o.status)};
+ });
+ const total=rows.reduce((s,r)=>s+r.qty,0),reserved=rows.reduce((s,r)=>s+r.reserved,0);
+ const boxes=orders.reduce((s,o)=>s+productionOrderBoxesV12653(o),0);
+ return {rows,summary:[orders.length+' encomenda(s)',total+' unidades',reserved+' de stock acabado',boxes+' caixa(s)']};
 }
 function productionStatusClassV12653(status){
  if(status==='Confirmada')return 'confirmed';if(['Em produção','Produção'].includes(status))return 'production';if(status==='Pronta')return 'ready';if(status==='Entregue')return 'done';if(status==='Cancelado')return 'cancel';return 'request';
 }
 function productionShiftDateV12653(days){
- const base=new Date((prodDate.value||todayISO())+'T12:00:00');base.setDate(base.getDate()+Number(days||0));prodDate.value=base.toISOString().slice(0,10);renderProduction();
+ const base=new Date((prodDate.value||productionLisbonTodayV1())+'T12:00:00Z');
+ base.setUTCDate(base.getUTCDate()+Number(days||0));prodDate.value=base.toISOString().slice(0,10);renderProduction();
 }
-function productionTodayV12653(){prodDate.value=todayISO();renderProduction()}
+function productionTodayV12653(){prodDate.value=productionLisbonTodayV1();renderProduction()}
 function renderProductionDailyCenterV12653(date){
- const all=productionDayOrdersV12653(date),pending=all.filter(o=>o.status==='Pedido'),ready=all.filter(o=>o.status==='Pronta'),inProd=all.filter(o=>['Em produção','Produção'].includes(o.status)),total=all.reduce((a,o)=>a+calcOrder(o).qty,0),boxes=all.reduce((a,o)=>a+productionOrderBoxesV12653(o),0),personalized=all.filter(o=>productionOrderPersonalizationV12653(o).length).length,payPending=all.filter(o=>productionPaymentStateV12653(o).remaining>0.005);
- const meta=document.getElementById('productionDayMetaV12653');if(meta)meta.innerHTML=`<span>${all.length} pedido(s)</span><span>${total} unidades</span><span>${boxes} caixa(s)</span><span>${personalized} personalização(ões)</span>`;
+ const all=productionDayOrdersV12653(date),plan=productionDaySummaryV1(all);
+ const matching=fn=>plan.rows.filter(fn).map(r=>r.o);
+ const pending=matching(r=>!r.check&&r.status==='Pedido'),ready=matching(r=>!r.check&&r.status==='Pronta');
+ const inProd=matching(r=>r.pending&&['Em produção','Produção'].includes(r.status));
+ const payPending=matching(r=>r.pay.remaining>0),review=matching(r=>r.check);
+ const meta=document.getElementById('productionDayMetaV12653');
+ if(meta)meta.innerHTML=plan.summary.map(text=>`<span>${escapeHtml(text)}</span>`).join('');
  const alerts=document.getElementById('productionDayAlertsV12653');if(alerts){const rows=[];
   if(!all.length)rows.push(['ok','✓','Dia livre','Não existem encomendas ativas para esta data.','—']);
+  if(review.length)rows.push(['warn','!','Rever referência ou voucher',review.map(o=>o.id||'Sem referência').join(' · '),review.length]);
   if(pending.length)rows.push(['warn','!','Encomendas por confirmar',pending.map(o=>o.id).join(' · '),pending.length]);
   if(payPending.length)rows.push(['bad','€','Pagamentos pendentes',payPending.map(o=>o.id).join(' · '),payPending.length]);
   if(inProd.length)rows.push(['warn','🕯️','Produção em curso',inProd.map(o=>o.id).join(' · '),inProd.length]);
@@ -11132,39 +11195,108 @@ function renderProductionDailyCenterV12653(date){
   alerts.innerHTML=rows.map(([cls,icon,title,txt,n])=>`<div class="prod-alert-v12653 ${cls}"><span>${icon}</span><div><b>${escapeHtml(title)}</b><small>${escapeHtml(txt)}</small></div><strong>${escapeHtml(n)}</strong></div>`).join('');
  }
  const box=document.getElementById('productionDayAgendaV12653');if(!box)return;
- box.innerHTML=all.length?all.map(o=>{
-  const c=calcOrder(o),pay=productionPaymentStateV12653(o),pers=productionOrderPersonalizationV12653(o),products=(o.items||[]).map(i=>`${Number(i.qty)||0}× ${i.name||i.code||'Produto'}`).join(' · ')||'—',status=o.status||'Pedido',method=productionDeliveryLabelV12653(o),notes=String(o.notes||'').trim();
-  let actions=`<button class="btn" onclick="showOrder('${escapeHtml(o.id)}')">Detalhe</button>`;
-  if(status==='Pedido')actions+=`<button class="btn primary" onclick="setOrderStatus('${escapeHtml(o.id)}','Confirmada')">Confirmar</button>`;
-  if(status==='Confirmada'&&!productionReadyOnlyV1(o))actions+=`<button class="btn primary" onclick="setOrderStatus('${escapeHtml(o.id)}','Em produção')">Iniciar</button>`;
-  if(['Em produção','Produção'].includes(status))actions+=`<button class="btn primary" onclick="showOrder('${escapeHtml(o.id)}')">Em produção</button>`;
-  if(status==='Pronta')actions+=`<button class="btn primary" onclick="focusDeliveryPaymentV12631('${escapeHtml(o.id)}')">Entrega / pagamento</button>`;
-  return `<div class="prod-day-row-v12653"><div class="prod-day-row-main-v12653"><div><small>Encomenda</small><strong class="prod-day-id-v12653">${escapeHtml(o.id)}</strong><small>${escapeHtml(o.client||'—')}</small></div><div><small>Entrega</small><strong>${escapeHtml(method)}</strong></div><div><small>Produção</small><strong>${c.qty} unidades · ${productionOrderBoxesV12653(o)} caixa(s)</strong></div><div><small>Pagamento</small><strong class="prod-payment-v12653 ${pay.key}">${escapeHtml(pay.label)}</strong><small>${escapeHtml(o.payment||'A definir')}</small></div></div><div class="prod-day-row-detail-v12653"><div class="prod-day-detail-block-v12653"><small>Produtos da encomenda</small><span>${escapeHtml(products)}</span></div><div class="prod-day-detail-block-v12653"><small>Personalização / notas</small>${pers.length?`<span class="prod-person-v12653">${pers.map(escapeHtml).join('<br>')}</span>`:`<span class="prod-no-person-v12653">Sem personalização</span>`}${notes?`<span>Nota: ${escapeHtml(notes)}</span>`:''}</div><div class="prod-day-actions-v12653"><span class="order-status-pill ${productionStatusClassV12653(status)}">${escapeHtml(status)}</span>${actions}</div></div></div>`;
+ box.innerHTML=all.length?plan.rows.map(({o,pay,pers,products,status,pending,count},index)=>{
+  const method=productionDeliveryLabelV12653(o),notes=String(o.notes||'').trim();
+  const button=(label,action)=>`<button type="button" class="btn${action==='detail'?'':' primary'}" data-row="${index}" data-action="${action}">${label}</button>`;
+  let actions=dashboardUniqueOrderV1(o.id)?button('Detalhe','detail'):'';
+  if(status==='Pedido')actions+=button('Confirmar','confirm');
+  if(status==='Confirmada'&&pending)actions+=button('Iniciar','start');
+  if(status==='Pronta')actions+=button('Entrega / pagamento','deliver');
+  return `<div class="prod-day-row-v12653"><div class="prod-day-row-main-v12653"><div><small>Encomenda</small><strong class="prod-day-id-v12653">${escapeHtml(o.id)}</strong><small>${escapeHtml(o.client||'—')}</small></div><div><small>Entrega</small><strong>${escapeHtml(method)}</strong></div><div><small>Produção</small><strong>${escapeHtml(count)}</strong></div><div><small>Pagamento</small><strong class="prod-payment-v12653 ${pay.key}">${escapeHtml(pay.label)}</strong><small>${escapeHtml(o.payment||'A definir')}</small></div></div><div class="prod-day-row-detail-v12653"><div class="prod-day-detail-block-v12653"><small>Produtos da encomenda</small><span>${escapeHtml(products)}</span></div><div class="prod-day-detail-block-v12653"><small>Personalização / notas</small>${pers.length?`<span class="prod-person-v12653">${pers.map(escapeHtml).join('<br>')}</span>`:`<span class="prod-no-person-v12653">Sem personalização</span>`}${notes?`<span>Nota: ${escapeHtml(notes)}</span>`:''}</div><div class="prod-day-actions-v12653"><span class="order-status-pill ${productionStatusClassV12653(status)}">${escapeHtml(status)}</span>${actions}</div></div></div>`;
  }).join(''):'<div class="empty">Sem encomendas ativas para esta data.</div>';
+ box.onclick=event=>{
+  const btn=event.target.closest('button[data-row]');if(!btn||!box.contains(btn))return;
+  const row=plan.rows[Number(btn.dataset.row)],o=row?.o;
+  if(!o||dashboardUniqueOrderV1(o.id)!==o||o.delivery!==date||o.voidedAt||o.deliveredAt)return renderProduction();
+  const action=btn.dataset.action;
+  if(action==='detail')return showOrder(o.id);
+  if(o.status!==row.status||o.promoReconciliationPending?.newOrder)return renderProduction();
+  if(action==='confirm'&&o.status==='Pedido')return setOrderStatus(o.id,'Confirmada');
+  if(action==='start'&&o.status==='Confirmada'&&dashboardProductionPendingV1(o,orderAlreadyProducedIds()))return setOrderStatus(o.id,'Em produção');
+  if(action==='deliver'&&o.status==='Pronta')return focusDeliveryPaymentV12631(o.id);
+  renderProduction();
+ };
+}
+function productionPrintLinesV1(ctx,text){
+ const lines=[];
+ for(const paragraph of String(text).split(/\r\n?|\n/)){
+  let line='';
+  for(const word of paragraph.split(/\s+/).filter(Boolean)){
+   const next=line?line+' '+word:word;
+   if(ctx.measureText(next).width<=1040){line=next;continue}
+   if(line)lines.push(line);
+   line='';
+   for(const letter of word){
+    if(line&&ctx.measureText(line+letter).width>1040){lines.push(line);line=''}
+    line+=letter;
+   }
+  }
+  lines.push(line);
+ }
+ return lines;
+}
+function productionPrintPagesV1(ctx,plan){
+ ctx.font='19px Arial';
+ const pages=[[]],top=210,end=1610,step=26,head=66;
+ let y=top+92;
+ function nextPage(){pages.push([]);y=top}
+ for(const row of plan.rows){
+  const {o,status,pay,pers,products,items,pending,count}=row;
+  const lines=[String(o.client||'—')+' · '+productionDeliveryLabelV12653(o),
+   'Estado: '+status+' · Pagamento: '+pay.label,count,'Produtos: '+products];
+  if(pending)for(const item of items.filter(i=>i.fulfillment!=='ready')){
+   const p=productionProductForLineV130(item);
+   if(p)lines.push('Processo · '+(p.name||item.code)+' · '+productionProfileSummaryV130(p));
+  }
+  if(pers.length)lines.push('Personalização e preparação',...pers);
+  if(o.notes)lines.push('Notas: '+o.notes);
+  const wrapped=lines.flatMap(line=>productionPrintLinesV1(ctx,line));
+  // Manter a ficha junta se couber numa folha. Nas restantes, repetir a referência.
+  const height=head+wrapped.length*step;
+  if((pages[pages.length-1].length&&height<=end-top&&y+height>end)||y+head+4*step>end)nextPage();
+  let at=0;
+  while(at<wrapped.length){
+   const part=wrapped.slice(at,at+Math.floor((end-y-head)/step));
+   const h=head+part.length*step;
+   pages[pages.length-1].push({y,h,title:String(o.id||'Sem referência')+(at?' · continuação':''),lines:part});
+   at+=part.length;y+=h+16;
+   if(at<wrapped.length)nextPage();
+  }
+ }
+ return pages;
 }
 async function buildProductionDailyPdfBlobV12653(){
- const date=prodDate.value||todayISO(),orders=productionDayOrdersV12653(date);if(!orders.length)throw new Error('Sem encomendas para esta data');
- const rows=[];orders.forEach(o=>{const c=calcOrder(o),pay=productionPaymentStateV12653(o),pers=productionOrderPersonalizationV12653(o),products=(o.items||[]).map(i=>`${Number(i.qty)||0}x ${i.name||i.code||'Produto'}`).join(' | ');rows.push({o,c,pay,pers,products})});
- const pages=[],perPage=4,totalPages=Math.ceil(rows.length/perPage);
- for(let pg=0;pg<totalPages;pg++){
-  const canvas=createCatalogPrintCanvas();const ctx=canvas.getContext('2d');await drawArtEssenciaHeader(ctx,'ORDEM DE PRODUÇÃO',`${datePt(date)} · página ${pg+1}/${totalPages}`);let y=225;
-  if(pg===0){const total=orders.reduce((a,o)=>a+calcOrder(o).qty,0),boxes=orders.reduce((a,o)=>a+productionOrderBoxesV12653(o),0);ctx.fillStyle='#f8efec';ctx.fillRect(70,y,1100,72);ctx.fillStyle='#5A240B';ctx.font='700 23px Arial';ctx.fillText(`${orders.length} encomenda(s) · ${total} unidades · ${boxes} caixa(s)`,92,y+31);ctx.font='18px Arial';ctx.fillStyle='#806b62';ctx.fillText('Documento operacional — conferir personalizações e pagamento antes da entrega.',92,y+57);y+=100}
-  for(const r of rows.slice(pg*perPage,pg*perPage+perPage)){
-   const o=r.o;ctx.strokeStyle='#e4d7d1';ctx.lineWidth=2;ctx.strokeRect(70,y,1100,245);ctx.fillStyle='#5A240B';ctx.font='900 24px Arial';ctx.fillText(String(o.id||'—'),92,y+34);ctx.font='700 20px Arial';ctx.fillStyle='#6d5149';ctx.fillText(String(o.client||'—').slice(0,46),92,y+64);ctx.textAlign='right';ctx.fillStyle='#F12473';ctx.font='900 21px Arial';ctx.fillText(`${r.c.qty} unidades · ${productionOrderBoxesV12653(o)} caixa(s)`,1148,y+34);ctx.fillStyle='#6d5149';ctx.font='18px Arial';ctx.fillText(productionDeliveryLabelV12653(o),1148,y+64);ctx.textAlign='left';
-   const tech=(o.items||[]).filter(line=>line.fulfillment!=='ready').map(line=>{const p=productionProductForLineV130(line);return p?productionProfileSummaryV130(p):''}).filter(Boolean).join(' | ');const lines=[`Estado: ${o.status||'Pedido'} · Pagamento: ${r.pay.label}`,`Produtos: ${r.products||'—'}`];if(tech)lines.push('Processos: '+tech);if(r.pers.length)lines.push('Personalização: '+r.pers.join(' | '));if(o.notes)lines.push('Notas: '+o.notes);ctx.font='18px Arial';ctx.fillStyle='#5e4a44';let ly=y+104;for(const line of lines){const words=String(line).split(' ');let cur='';for(const w of words){const test=cur?cur+' '+w:w;if(ctx.measureText(test).width>1030&&cur){ctx.fillText(cur,92,ly);ly+=24;cur=w}else cur=test}if(cur){ctx.fillText(cur,92,ly);ly+=24}if(ly>y+222)break}y+=267;
+ const date=prodDate.value||productionLisbonTodayV1(),orders=productionDayOrdersV12653(date);
+ if(!orders.length)throw new Error('Sem encomendas ativas para esta data');
+ const plan=productionDaySummaryV1(orders),pages=[],canvas=createCatalogPrintCanvas();
+ try{
+  const ctx=canvas.getContext('2d'),layout=productionPrintPagesV1(ctx,plan);
+  for(const [pg,blocks] of layout.entries()){
+   await drawArtEssenciaHeader(ctx,'ORDEM DE PRODUÇÃO',`${productionPrintDateV1(date)} · página ${pg+1}/${layout.length}`);
+   if(!pg){
+    ctx.fillStyle='#f8efec';ctx.fillRect(70,210,1100,74);
+    ctx.fillStyle='#5A240B';ctx.font='700 22px Arial';ctx.fillText(plan.summary.join(' · '),92,241,1040);
+    ctx.fillStyle='#6d5149';ctx.font='18px Arial';ctx.fillText('Confirmar personalização e pagamento antes da entrega.',92,268);
+   }
+   for(const block of blocks){
+    ctx.strokeStyle='#e4d7d1';ctx.lineWidth=2;ctx.strokeRect(70,block.y,1100,block.h);
+    ctx.fillStyle='#5A240B';ctx.font='700 23px Arial';ctx.fillText(block.title,92,block.y+33,1040);
+    ctx.fillStyle='#5e4a44';ctx.font='19px Arial';
+    block.lines.forEach((line,i)=>ctx.fillText(line,92,block.y+63+i*26));
+   }
+   drawCatalogFooter(ctx);
+   pages.push(await new Promise((res,rej)=>canvas.toBlob(b=>b?res(b):rej(new Error('PDF')),'image/jpeg',0.98)));
   }
-  drawCatalogFooter(ctx);pages.push(await new Promise((res,rej)=>canvas.toBlob(b=>b?res(b):rej(new Error('PDF')),'image/jpeg',0.98)));
-  canvas.width=0;canvas.height=0;
- }
+ }finally{canvas.width=0;canvas.height=0}
  return jpegBlobsToPDF(pages,2480,3508);
 }
 function previewProductionPDFV12653(){return openPdfBlob(buildProductionDailyPdfBlobV12653)}
-function downloadProductionPDFV12653(){const d=prodDate.value||todayISO();return downloadPdfBlob(buildProductionDailyPdfBlobV12653,'ArtEssencia_Ordem_Producao_'+d+'.pdf')}
+function downloadProductionPDFV12653(){const d=prodDate.value||productionLisbonTodayV1();return downloadPdfBlob(buildProductionDailyPdfBlobV12653,'ArtEssencia_Ordem_Producao_'+d+'.pdf')}
 
 function productionActiveCommitmentOrdersV136(cutoffDate){
  const done=orderAlreadyProducedIds();
  return (db.orders||[]).filter(o=>{
-  if(done.has(o.id)||o.status==='Cancelado'||o.status==='Entregue'||o.status==='Pronta')return false;
+  if(!o||o.voidedAt||o.source==='direct_sale'||done.has(o.id))return false;
   if(!['Confirmada','Em produção','Produção'].includes(o.status))return false;
   if(!o.delivery)return false;
   return !cutoffDate||String(o.delivery)<=String(cutoffDate);
@@ -11203,10 +11335,10 @@ function productionOrderInstructionsV136(o){
 }
 function renderProduction(){
  setTimeout(renderProductionFlowV147,0);
- const d=prodDate.value||todayISO(),done=orderAlreadyProducedIds();
+ const d=prodDate.value||productionLisbonTodayV1(),done=orderAlreadyProducedIds();
  renderOrderAgendaContext(d);
- const pending=o=>['Confirmada','Em produção','Confirmado','Produção'].includes(o.status)&&!done.has(o.id)&&!productionReadyOnlyV1(o);
- const ords=db.orders.filter(o=>o.delivery===d&&pending(o));
+ const pending=o=>o&&!o.voidedAt&&!o.deliveredAt&&o.source!=='direct_sale'&&!o.promoReconciliationPending?.newOrder&&['Confirmada','Em produção','Confirmado','Produção'].includes(o.status)&&!done.has(o.id)&&!productionReadyOnlyV1(o);
+ const ords=db.orders.filter(o=>o&&o.delivery===d&&pending(o));
  globalThis.renderProductionDatesUI?.(db.orders,pending,d,todayISO());
  const grouped=new Map();
  ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name||'Produto',cur=grouped.get(key)||{p,name:p?.name||line.name||line.code||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);grouped.set(key,cur)}));
@@ -11223,7 +11355,18 @@ function renderProduction(){
  }
  const packTotal=Object.values(packs).reduce((a,v)=>a+v,0);
  const sum=document.getElementById('productionSummary');if(sum)sum.innerHTML=[['Encomendas',ords.length,'Para produzir'],['Peças',total,'Total do dia'],['Fichas técnicas',Math.max(0,manufactured.length-Math.min(manufactured.length,missingProductCount))+'/'+manufactured.length,blocked?'Existem produtos por localizar/configurar':'Produtos fabricados configurados'],['Stock',!ords.length?'—':blocked?'PRODUTO/FICHA EM FALTA':shortages.length?shortages.length+' falta(s)':'OK',!ords.length?'Sem produção para verificar':blocked?'Corrija os produtos e fichas antes de produzir':shortages.length?'Repor antes de concluir':'Consumos disponíveis']].map(([label,value,note])=>`<div class="card prod-kpi ${(label==='Stock'&&(blocked||shortages.length))?'prod-kpi-alert':''}"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
- const po=document.getElementById('productionOrders');if(po)po.innerHTML=ords.length?ords.map(o=>{const c=calcOrder(o),reserved=(o.items||[]).reduce((n,l)=>n+(l.fulfillment==='ready'?Number(l.qty):0),0),inProd=['Em produção','Produção'].includes(o.status),orderNeeds=productionOrderNeedsV12632(o);const orderMissing=productionMissingRecipesV1757([o]);const prep=Object.entries(orderNeeds).map(([name,q])=>{const st=stockByName(name);return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,st?.unit||'')}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(st?.unit||'')}</strong></div>`}).join('');const tech=(o.items||[]).filter(line=>line.fulfillment!=='ready').map(line=>{const p=productionProductForLineV130(line);return p?`<div class="prod-notes-v130"><strong>${escapeHtml(p.name)} × ${Number(line.qty)||0}</strong><span class="prod-tech-v130">${escapeHtml(productionProfileSummaryV130(p))}</span>${p.productionNotes?`<span class="prod-tech-v130"><b>Produção:</b> ${escapeHtml(p.productionNotes)}</span>`:''}${p.qualityNotes?`<span class="prod-tech-v130"><b>Qualidade:</b> ${escapeHtml(p.qualityNotes)}</span>`:''}</div>`:''}).join(''),instructions=productionOrderInstructionsV136(o),instructionsHtml=instructions.length?`<div class="soft-note" style="margin:8px 0"><strong>Personalização / instruções</strong><br>${instructions.map(escapeHtml).join('<br>')}</div>`:'';return `<div class="prod-order-card ${orderMissing.length?'prod-missing-v130':''}"><button class="prod-order-main" onclick="showOrder('${escapeHtml(o.id)}')"><span class="prod-order-id"><strong>${escapeHtml(o.id)}</strong><small>${escapeHtml(o.client||'—')}</small></span><span><small>Peças</small><strong>${reserved? (c.qty-reserved)+' por preparar · '+reserved+' prontas' : c.qty+' un.'}</strong></span><span><small>Embalagem</small><strong>${catalogReplacesBoxV1(o)?'Substituída pelos extras':o.box?escapeHtml(o.box)+' × '+(Number(o.boxes)||1):'—'}</strong></span></button><div class="prod-order-foot"><span class="badge ${inProd?'warn':'ok'}">${escapeHtml(o.status||'—')}</span><div class="prod-order-actions"><button class="btn" onclick="showOrder('${escapeHtml(o.id)}')">Ver detalhe</button>${inProd?'':`<button class="btn primary" onclick="setStatus('${escapeHtml(o.id)}','Em produção')">Iniciar produção</button>`}</div></div><details class="prod-order-prep-v12632" open><summary><strong>Preparação desta encomenda</strong><span>${c.qty-reserved} peças</span></summary>${instructionsHtml}${tech}<div class="prod-order-recipe-v12632">${orderMissing.length?`<div class="empty prod-warning">Ficha técnica em falta: ${orderMissing.map(p=>escapeHtml(p.name)).join(' · ')}</div>`:prep||'<div class="empty">Sem materiais a descontar.</div>'}</div></details></div>`}).join(''):'<div class="empty">Sem encomendas para esta data.</div>';
+ const po=document.getElementById('productionOrders');
+ if(po)po.innerHTML=ords.length?ords.map((o,index)=>{
+  const attrs=dashboardUniqueOrderV1(o.id)?'data-prod-row="'+index+'"':'disabled';
+  const c=productionDailyPiecesV1(o),reserved=c.reserved,inProd=['Em produção','Produção'].includes(o.status),orderNeeds=productionOrderNeedsV12632(o);const orderMissing=productionMissingRecipesV1757([o]);const prep=Object.entries(orderNeeds).map(([name,q])=>{const st=stockByName(name);return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,st?.unit||'')}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(st?.unit||'')}</strong></div>`}).join('');const tech=c.items.filter(line=>line.fulfillment!=='ready').map(line=>{const p=productionProductForLineV130(line);return p?`<div class="prod-notes-v130"><strong>${escapeHtml(p.name)} × ${Number(line.qty)||0}</strong><span class="prod-tech-v130">${escapeHtml(productionProfileSummaryV130(p))}</span>${p.productionNotes?`<span class="prod-tech-v130"><b>Produção:</b> ${escapeHtml(p.productionNotes)}</span>`:''}${p.qualityNotes?`<span class="prod-tech-v130"><b>Qualidade:</b> ${escapeHtml(p.qualityNotes)}</span>`:''}</div>`:''}).join(''),instructions=productionOrderInstructionsV136(o),instructionsHtml=instructions.length?`<div class="soft-note" style="margin:8px 0"><strong>Personalização / instruções</strong><br>${instructions.map(escapeHtml).join('<br>')}</div>`:'';return `<div class="prod-order-card ${orderMissing.length?'prod-missing-v130':''}"><button type="button" class="prod-order-main" ${attrs}><span class="prod-order-id"><strong>${escapeHtml(o.id)}</strong><small>${escapeHtml(o.client||'—')}</small></span><span><small>Peças</small><strong>${reserved? (c.qty-reserved)+' por preparar · '+reserved+' prontas' : c.qty+' un.'}</strong></span><span><small>Embalagem</small><strong>${catalogReplacesBoxV1(o)?'Substituída pelos extras':o.box?escapeHtml(o.box)+' × '+(Number(o.boxes)||1):'—'}</strong></span></button><div class="prod-order-foot"><span class="badge ${inProd?'warn':'ok'}">${escapeHtml(o.status||'—')}</span><div class="prod-order-actions">${attrs==='disabled'?'<span>Confirmar referência</span>':`<button type="button" class="btn" ${attrs}>Ver detalhe</button>${inProd?'':`<button type="button" class="btn primary" ${attrs} data-start>Iniciar produção</button>`}`}</div></div><details class="prod-order-prep-v12632" open><summary><strong>Preparação desta encomenda</strong><span>${c.qty-reserved} peças</span></summary>${instructionsHtml}${tech}<div class="prod-order-recipe-v12632">${orderMissing.length?`<div class="empty prod-warning">Ficha técnica em falta: ${orderMissing.map(p=>escapeHtml(p.name)).join(' · ')}</div>`:prep||'<div class="empty">Sem materiais a descontar.</div>'}</div></details></div>`}).join(''):'<div class="empty">Sem encomendas para esta data.</div>';
+ if(po)po.onclick=event=>{
+  const btn=event.target.closest('button[data-prod-row]');if(!btn||!po.contains(btn))return;
+  const o=ords[Number(btn.dataset.prodRow)];
+  if(!o||dashboardUniqueOrderV1(o.id)!==o||o.delivery!==d||!pending(o))return renderProduction();
+  if(!btn.hasAttribute('data-start'))return showOrder(o.id);
+  if(!['Confirmada','Confirmado'].includes(o.status)||orderAlreadyProducedIds().has(o.id))return renderProduction();
+  setOrderStatus(o.id,'Em produção');
+ };
  const ppd=document.getElementById('productionProducts');if(ppd)ppd.innerHTML=products.length?products.sort((a,b)=>b.qty-a.qty).map(x=>`<div class="prod-line ${!x.p?'prod-missing-v130':''}"><span><strong>${escapeHtml(x.name)}</strong><small class="prod-tech-v130">${escapeHtml(productionProfileSummaryV130(x.p))}${x.p&&!productManufacturedV130(x.p)?' · sem desconto de materiais':''}</small></span><strong>${x.qty} un.</strong></div>`).join(''):'<div class="empty">Sem produção pendente para esta data.</div>';
  const missingLabels=[...unresolved.map(x=>x.name+' ('+x.orderId+')'),...missing.map(x=>x.name)];const pr=document.getElementById('productionRecipe');if(pr)pr.innerHTML=blocked?`<div class="empty prod-warning">Não é seguro calcular o total: falta localizar/configurar ${missingLabels.map(escapeHtml).join(' · ')}.</div>`:needEntries.length?`<div class="prod-recipe-head"><span>Consumo total calculado</span><strong>${manufactured.length} produto(s)</strong></div>${needEntries.map(([name,q])=>{const st=stockByName(name),unit=st?.unit||'';return `<div class="prod-line"><span>${escapeHtml(name)}${productionOperationalHintV12633(name,q,unit)}</span><strong>${productionFmtQtyV12632(q)} ${escapeHtml(unit)}</strong></div>`}).join('')}`:'<div class="empty">Sem materiais a preparar.</div>';
  const stockBox=document.getElementById('productionStockCheck');if(stockBox){stockBox.innerHTML=blocked?'<div class="empty prod-warning">Verificação bloqueada enquanto existirem produtos por localizar ou fichas técnicas em falta.</div>':needEntries.length?needEntries.map(([name,need])=>{const x=stockByName(name),have=x?Number(x.qty)||0:0,unit=x?.unit||'',committedToDate=Number(committed[name])||0,prior=Math.max(0,committedToDate-(Number(need)||0)),availableAfterPrior=Math.max(0,have-prior),ok=!!x&&availableAfterPrior+1e-9>=need;return `<div class="prod-stock-line ${ok?'':'prod-stock-missing'}"><div><strong>${escapeHtml(name)}</strong><small>Hoje precisa ${productionFmtQtyV12632(need)} ${escapeHtml(unit)} · já comprometido antes/até à data ${productionFmtQtyV12632(prior)} ${escapeHtml(unit)}</small></div><div class="prod-stock-right"><strong>${productionFmtQtyV12632(availableAfterPrior)} ${escapeHtml(unit)} disponíveis</strong><span class="badge ${ok?'ok':'bad'}">${ok?'OK':'FALTA'}</span></div></div>`}).join(''):(ords.length?'<div class="empty">Esta produção não tem materiais para descontar.</div>':'<div class="empty">Sem necessidades de stock para esta data.</div>');}
@@ -16246,13 +16389,16 @@ function saveCostSettings(){
 
 function renderProductionFlowV147(){
  const el=document.getElementById('productionFlowV147');if(!el)return;
- const d=prodDate?.value||todayISO(),dayOrders=(db.orders||[]).filter(o=>o.delivery===d&&!o.voidedAt&&o.status!=='Cancelado'),done=orderAlreadyProducedIds();
- const confirmed=dayOrders.filter(o=>['Confirmada','Em produção','Produção','Pronta','Entregue'].includes(o.status));
- const inProd=dayOrders.filter(o=>['Em produção','Produção'].includes(o.status)&&!done.has(o.id));
+ const d=prodDate?.value||productionLisbonTodayV1(),done=orderAlreadyProducedIds();
+ const open=productionDayOrdersV12653(d).filter(o=>!o.promoReconciliationPending?.newOrder);
+ const dayOrders=open.concat((db.orders||[]).filter(o=>o&&o.delivery===d&&!o.voidedAt&&o.source!=='direct_sale'&&o.status==='Entregue'));
+ const confirmed=dayOrders.filter(o=>['Confirmada','Confirmado','Em produção','Produção','Pronta','Entregue'].includes(o.status));
+ const actionable=open.filter(o=>dashboardProductionPendingV1(o,done));
+ const inProd=actionable.filter(o=>['Em produção','Produção'].includes(o.status));
  const produced=dayOrders.filter(o=>done.has(o.id)||['Pronta','Entregue'].includes(o.status));
  const delivered=dayOrders.filter(o=>o.status==='Entregue');
- let missing=productionUnresolvedLinesV148(confirmed).map(x=>x.name+' ('+x.orderId+')');
- productionMissingRecipesV1757(confirmed).forEach(x=>missing.push(x.name+' ('+x.orderId+')'));
+ let missing=productionUnresolvedLinesV148(actionable).map(x=>x.name+' ('+x.orderId+')');
+ productionMissingRecipesV1757(actionable).forEach(x=>missing.push(x.name+' ('+x.orderId+')'));
  missing=[...new Set(missing)];
  const steps=[
   {n:1,t:'Encomenda',v:dayOrders.length+' para o dia',done:dayOrders.length>0},
@@ -16333,7 +16479,7 @@ function requestProductionActualDateV1(orders,delivery,needs){
 async function consumeProduction(confirmation=null){
  if(!orderEditorAvailableV2()||productionBusyV1926||localAccountMismatchV1())return false;
  if(productionPendingV1926())return resumeProductionV1926();
- const d=prodDate.value||todayISO(),selection=productionSelectionV2(d),ords=selection.orders;
+ const d=prodDate.value||productionLisbonTodayV1(),selection=productionSelectionV2(d),ords=selection.orders;
  if(!ords.length)return toast(selection.reason||'Sem encomendas em produção para concluir');
  const bagProblem=ords.some(o=>o.catalogExtrasV1)&&catalogBagProblemV1(ords);if(bagProblem)return toast(bagProblem);
  const unresolved=productionUnresolvedLinesV148(ords);if(unresolved.length)return toast('Produção bloqueada — produto não encontrado no catálogo: '+unresolved.map(x=>x.name+' ('+x.orderId+')').join(' · '));
@@ -21136,7 +21282,8 @@ function readyStockInputsV1(state,orders){
    if(!Array.isArray(order.items))throw Error('Venda incompleta');
    sale.lines=order.items.filter(x=>x.readyStockTracked).map(x=>{
     if(!x.code||!Number.isSafeInteger(x.qty)||x.qty<=0)throw Error('Linha de venda inválida');
-    return [x.code,x.qty];
+    // A mesma quantidade vendida pode consumir outra fragrância.
+    return [x.code,x.qty,x.fragranceSelectionV1??[]];
    });
    sale.delivery=order.deliveredAt??null;
    sale.void=order.voidedAt??null;
