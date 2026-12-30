@@ -7,33 +7,80 @@
  const positive=v=>amount(v)&&Number(v)>0;
  const clean=v=>Number(v.toPrecision(14));
 
- function materialRows(recipe,stock,flag){
-  const counts=new Map(),items=new Map();
+ // A apresentação não pode transformar uma margem curta numa meta cumprida.
+ function aePricingMarginTextV1(v){
+  if(!Number.isFinite(v?.margin))return '—';
+  const percent=(n,d=2)=>n.toLocaleString('pt-PT',{maximumFractionDigits:d})+'%';
+  if(v.margin<0&&v.margin>-.05)return '> −0,1%';
+  if(v.health==='warn'&&Number.isFinite(v.target)&&Math.round(v.margin*10)/10>=v.target)return '< '+percent(v.target);
+  if(v.margin<100&&v.margin>=99.95)return '< 100%';
+  if(v.health==='good'&&Math.round(v.margin*10)/10<v.target)return percent(v.margin);
+  return percent(v.margin,1);
+ }
+
+ // Só equiparar nomes da mesma escala. Converter kg em g exigiria também
+ // converter a quantidade e o custo guardados, o que não compete à consulta.
+ function unitKey(unit){
+  const u=unit.trim().toLowerCase();
+  if(['un.','uni','unidade','unidades'].includes(u))return 'un';
+  if(['lt','litro','litros'].includes(u))return 'l';
+  if(['metro','metros'].includes(u))return 'm';
+  return u;
+ }
+
+ function aeMaterialUnitCostV1(x){
+  if(!amount(x?.unitCost)||!String(x?.unit??'').trim())return null;
+  const meta=db.costMeta?.[x.name];
+  const free=positive(meta?.packQty)&&amount(meta.packPrice)&&Number(meta.packPrice)===0;
+  return positive(x.unitCost)||free?Number(x.unitCost):null;
+ }
+
+ // Reutilizar os índices apenas durante o mesmo desenho, sem guardar valores entre edições.
+ function stockIndex(stock){
+  const items=new Map();
+  for(const x of stock){
+   const k=key(x?.name);
+   items.set(k,items.has(k)?null:x);
+  }
+  return items;
+ }
+ function aeCostReaderV1(){
+  const counts=new Map();
+  for(const p of Array.isArray(db.products)?db.products:[]){
+   const k=key(p?.code);counts.set(k,(counts.get(k)||0)+1);
+  }
+  const index={counts,items:stockIndex(Array.isArray(db.stock)?db.stock:[])},cache=new Map();
+  return p=>{
+   if(!cache.has(p))cache.set(p,inspectProduct(p,index));
+   return cache.get(p);
+  };
+ }
+ function materialRows(recipe,items,flag){
+  const counts=new Map();
   for(const row of recipe){
    const k=key(row?.item);
    counts.set(k,(counts.get(k)||0)+1);
   }
-  for(const x of stock){
-   const k=key(x?.name);
-   if(counts.has(k))items.set(k,items.has(k)?null:x);
-  }
   return recipe.map(row=>{
    const item=typeof row?.item==='string'?row.item:'',k=key(item);
    const x=items.get(k),qty=positive(row?.qty)?Number(row.qty):null;
-   const unit=typeof x?.unit==='string'?x.unit.trim():'';
+   const base=typeof x?.unit==='string'?x.unit.trim():'';
+   const stated=typeof row?.unit==='string'?row.unit.trim():'';
+   const conflict=row?.unit!=null&&typeof row.unit!=='string'||stated&&unitKey(stated)!==unitKey(base);
+   const unit=conflict?stated:base;
    let cost=null;
    if(!k)flag('Material sem nome');
    else if(counts.get(k)>1)flag('Material repetido na ficha · '+item);
    else if(x===null)flag('Material repetido no stock · '+item);
    else if(!x||x.name!==item)flag('Material em falta no stock · '+item);
    else if(!qty)flag('Quantidade por confirmar · '+item);
-   else if(!unit)flag('Unidade em falta · '+item);
+   else if(!base)flag('Unidade em falta · '+item);
+   else if(conflict)flag('Confirma a unidade na ficha e no stock · '+item);
    else{
     // O stock pode ter custo inicial zero antes da primeira compra.
-    const meta=db.costMeta?.[item];
-    const free=positive(meta?.packQty)&&amount(meta.packPrice)&&Number(meta.packPrice)===0;
-    const value=amount(x.unitCost)?qty*Number(x.unitCost):null;
-    if(!Number.isFinite(value)||(!value&&!free))flag('Custo por confirmar · '+item);
+    const rate=aeMaterialUnitCostV1(x);
+    const value=rate===null?null:qty*rate;
+    if(!Number.isFinite(value)||(!value&&rate!==0))flag('Custo por confirmar · '+item);
     else cost=clean(value);
    }
    return {item,qty,unit,cost};
@@ -59,7 +106,8 @@
      !amount(s.pricingSeasonalLaborPctV1802))flag('Acréscimo sazonal por confirmar');
  }
 
- function aeProductCostReviewV1(p){
+ function aeProductCostReviewV1(p){return inspectProduct(p,null)}
+ function inspectProduct(p,index){
   const issues=[];
   const result={price:null,cost:null,margin:null,target:null,suggested:null,breakdown:null,
    lines:[],issues,tech:'Sem produto',health:'incomplete'};
@@ -68,7 +116,7 @@
   let valid=true;
   const flag=message=>{valid=false;add(message)};
   const code=key(p.code),s=db.settings;
-  const duplicate=code&&Array.isArray(db.products)&&db.products.filter(x=>key(x?.code)===code).length>1;
+  const duplicate=code&&(index?index.counts.get(code)>1:Array.isArray(db.products)&&db.products.filter(x=>key(x?.code)===code).length>1);
   const draft=!editingProductCodeV147&&code===key(newProductRecipeDraftV1805.code);
   // recipeLinesForCodeV1805 pode devolver o rascunho do editor. Não misturar as duas fichas.
   const recipe=Array.isArray(db.productRecipes?.[p.code])?Array.from(db.productRecipes[p.code]):[];
@@ -87,7 +135,7 @@
   }else{
    if(!recipe.length){result.tech='Sem materiais';flag('Ficha técnica sem materiais')}
    else if(!readable)flag('Ficha técnica ou stock por rever');
-   result.lines=materialRows(recipe,stock,flag);
+   result.lines=materialRows(recipe,index?.items||stockIndex(stock),flag);
    if(state?.key==='draft'&&valid)flag('Ficha técnica por rever');
    if(!valid&&recipe.length)result.tech='Por rever';
    checkCosts(p,s,flag);
@@ -125,6 +173,9 @@
   if(p.publicReleasePendingV1803)add('Visibilidade no catálogo por rever');
   return result;
  }
+ root.aeCostReaderV1=aeCostReaderV1;
+ root.aeMaterialUnitCostV1=aeMaterialUnitCostV1;
  root.aeProductCostReviewV1=aeProductCostReviewV1;
- if(typeof module==='object'&&module.exports)module.exports={aeProductCostReviewV1};
+ root.aePricingMarginTextV1=aePricingMarginTextV1;
+ if(typeof module==='object'&&module.exports)module.exports={aeProductCostReviewV1,aePricingMarginTextV1};
 })(typeof window==='undefined'?globalThis:window);

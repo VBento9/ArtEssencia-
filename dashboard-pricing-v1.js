@@ -9,16 +9,10 @@
  const number=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('pt-PT',{maximumFractionDigits:d}):'—';
  const fixed=n=>Number.isFinite(n)?n.toFixed(2).replace('.',','):'';
  const percent=n=>Number.isFinite(n)?number(n)+'%':'—';
- function marginText(v){
-  if(!Number.isFinite(v.margin))return '—';
-  if(v.margin<0&&v.margin>-.05)return '> −0,1%';
-  if(v.health==='warn'&&Math.round(v.margin*10)/10>=v.target)return '< '+percent(v.target);
-  if(v.margin<100&&v.margin>=99.95)return '< 100%';
-  if(v.health==='good'&&Math.round(v.margin*10)/10<v.target)return percent(v.margin);
-  return number(v.margin,1)+'%';
- }
+ const marginText=typeof module==='object'&&module.exports
+  ?require('./product-cost-review-v1.js').aePricingMarginTextV1:root.aePricingMarginTextV1;
  const valid=r=>Number.isFinite(r?.cost)&&r.cost>0&&!!r.breakdown;
- const status=r=>!valid(r)?'incomplete':r.price==null||r.target==null?'missing':r.health;
+ const status=r=>!valid(r)?'incomplete':r.price==null?'missing':r.health==='loss'?'loss':r.target==null?'missing':r.health;
  const stateName=k=>({good:'Meta atingida',warn:'Abaixo da meta',loss:'Abaixo do custo',missing:'Sem comparação',incomplete:'Custo por apurar'})[k]||'Por rever';
  function choose(rows,search,group){
   const words=normalize(search).split(/\s+/);
@@ -41,7 +35,7 @@
  const btn=(k,v,cls='',attrs='')=>'<button type="button" class="'+cls+'" data-pr-'+k+' '+attrs+'>'+v+'</button>';
  const line=(name,value,note='',cls='')=>'<div class="pr-line '+cls+'"><span>'+esc(name)+(note?'<small>'+esc(note)+'</small>':'')+'</span><b>'+esc(value)+'</b></div>';
  const image=()=>'<span aria-hidden="true" class="pr-photo">'+icon('box')+'</span>';
- const detailRows=lines=>lines.map(l=>line(l.item||'Sem nome',money(l.cost),l.qty==null?'Por confirmar':number(l.qty,6)+' '+l.unit)).join('');
+ const detailRows=lines=>lines.map(l=>line(l.item||'Sem nome',money(l.cost),l.qty==null||!l.unit?'Por confirmar':number(l.qty,6)+' '+l.unit)).join('');
  function parts(review,minutes){
   if(!valid(review))return [];
   const b=review.breakdown;
@@ -192,8 +186,9 @@
     if(box.open)close();
     const round=db.settings?.priceRoundStep;
     step=(round==null||round===''||Number.isFinite(Number(round))&&Number(round)>0)&&db.settings?artessenciaPricingRoundStepV1251():null;
+    const readCost=root.aeCostReaderV1?.()||root.aeProductCostReviewV1;
     rows=db.products.filter(p=>productUsableV1803(p)).map(p=>{
-     const review=root.aeProductCostReviewV1(p),code=String(p.code||''),name=String(p.name||'Sem nome');
+     const review=readCost(p),code=String(p.code||''),name=String(p.name||'Sem nome');
      const index=normalize([code,name,p.category,...review.lines.map(l=>l.item)].join(' '));
      return {p,code,name,review,index,status:status(review)};
     });

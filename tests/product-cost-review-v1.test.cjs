@@ -137,3 +137,70 @@ test('Ficha · fotografia, descrição e revisão do catálogo não alteram a ma
  assert.deepEqual([r.cost,r.margin,r.health],[4.8,40,'good']);
  assert.deepEqual(r.issues,['Falta a fotografia','Falta a descrição','Produto marcado para revisão']);
 });
+
+function costView(stock=[wax],changes={}){
+ const p={...product,...changes},db={products:[p],stock,productRecipes:{V:recipe},settings,
+  packaging:[{name:'Caixa',capacity:0,cost:1}],costMeta:{}};
+ const nodes={costProduct:{value:'V'},costSearchmaterials:{value:''}};
+ for(const id of ['costKpis','costMaterialsBody','costProductsBody','costPackagingBody','costLaborRate',
+    'costLaborMinutes','costWasteRate','productRecipeEditor'])nodes[id]={children:[{}]};
+ const c=vm.createContext({...nodes,db,document:{getElementById:id=>nodes[id]},editingProductCodeV147:null,
+  newProductRecipeDraftV1805:{code:'__NEW_PRODUCT_DRAFT__'},renderMaterialMarginImpactV20261202(){},
+  ensureCostModel(){},populateCostSelectors(){},setRecipeSaveStateV143(){},showRecipeMix(){},
+  renderRecipeQuickConsumablesV180:()=>'',recipeArgV146:encodeURIComponent,escapeAttr:String});
+ c.window=c;
+ vm.runInContext([helpers,review,line('function escapeHtml('),line('function euro('),
+  block('materialQueryV1'),line('function normalizeRecipeMaterialSearchV1758('),block('recipeSearchRowsV1'),
+  line('const costPagesV1927='),block('costPageRowsV1927'),
+  part('function renderProductRecipeEditor(){','function saveCostSettings(')].join('\n'),c);
+ return c;
+}
+test('Custos · valores por apurar mantêm o PVP, sem fabricar margens ou contaminar a média',()=>{
+ const c=costView([{...wax,unitCost:null,qty:75}]);
+ const db=c.db,before=structuredClone(db);
+ c.renderCosts();
+ assert.match(c.costProductsBody.innerHTML,/Custo por confirmar · Cera/);
+ assert.match(c.costProductsBody.innerHTML,/8,00\s*€/);
+ assert.doesNotMatch(c.costProductsBody.innerHTML,/Dentro da margem|100%/);
+ assert.match(c.productRecipeEditor.innerHTML,/Custo total real<\/span><strong>Por apurar/);
+ assert.match(c.productRecipeEditor.innerHTML,/updateRecipeLineQtyV181/);
+ assert.match(c.costMaterialsBody.innerHTML,/Por confirmar/);
+ assert.match(c.costPackagingBody.innerHTML,/Por apurar/);
+ assert.match(c.costKpis.innerHTML,/0 de 1 com custo apurado/);
+ assert.deepEqual(db,before);
+ db.stock[0].unitCost=.02;
+ db.products.push({...product,code:'E',active:false});
+ c.renderCosts();
+ assert.match(c.costKpis.innerHTML,/4,80\s*€.*1 de 2 com custo apurado/);
+ assert.match(c.costProductsBody.innerHTML,/40%.*Dentro da margem/);
+ assert.match(c.productRecipeEditor.innerHTML,/Desperdício.*Eletricidade.*4,80\s*€/);
+ db.stock[0].unitCost=0;db.costMeta.Cera={packPrice:0,packQty:12};
+ c.renderCosts();
+ assert.match(c.costMaterialsBody.innerHTML,/0,000000/);
+ assert.match(c.costKpis.innerHTML,/1 de 2 com custo apurado/);
+});
+test('Fichas · unidades divergentes, custo reduzido e estado de revisão coincidem com Produtos',()=>{
+ const c=costView([{...wax,unitCost:.0200008}]);
+ const db=c.db;
+ c.renderCosts();
+ assert.match(c.costProductsBody.innerHTML,/&lt; 40%.*Abaixo da margem/);
+ db.productRecipes.V=[{...recipe[0],unit:'ml'}];
+ c.renderCosts();
+ assert.match(c.productRecipeEditor.innerHTML,/Confirma a unidade.*>ml<.*Por apurar/s);
+ assert.match(c.costProductsBody.innerHTML,/Custo por apurar/);
+ db.products.push({...product,code:'v'});
+ const read=c.aeCostReaderV1();
+ for(const p of db.products)assert.deepEqual(read(p),c.aeProductCostReviewV1(p));
+});
+test('Fichas · pesquisa com fornecedor, dimensões, termos fora de ordem e referência depois do limite de 40',()=>{
+ const stock=[{name:'Caixa 10 × 10 × 6,4',preferredSupplier:'João',reference:'ABC',unit:'un',qty:5,unitCost:.5},wax];
+ const c=costView(stock),q='joao 10x10x6.4 abc';
+ c.costSearchmaterials.value=q;
+ c.renderCosts();
+ assert.match(c.costMaterialsBody.innerHTML,/Caixa/);assert.doesNotMatch(c.costMaterialsBody.innerHTML,/Cera/);
+ assert.deepEqual(Array.from(c.recipeSearchRowsV1(stock,q,true)),[stock[0]]);
+ const many=Array.from({length:50},(_,i)=>({name:'Coração',code:'V-'+i})).concat(product);
+ assert.equal(c.recipeSearchRowsV1(many,'v',false)[0],product);
+ assert.equal(c.recipeSearchRowsV1(many,'v-1 coracao',false).length,11);
+ assert.equal(many.at(-1),product);
+});

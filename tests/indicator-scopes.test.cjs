@@ -46,6 +46,13 @@ function fixture(t,products=[],stock=[]){
   'renderProductBaseSummaryV12811','setProductEditorModeV145','updateProductTechnicalStatusV1287','updateProductAvailabilityUI','updateProductCollectionFilterV1752','updateCatalogEditorV191',
   'updateCatalogSubFilterV191','updateProductTagFilterV1753','updateProductSeasonFilterV1761','renderBulkPersonalizationV1821','catalogBrowseCardLabelV1','normalizeProductAvailabilityV1244',
   'productionProfileSummaryV130','aeCardThumbHtml'])c[fn]=()=>'';
+ c.aePricingMarginTextV1=require('../product-cost-review-v1.js').aePricingMarginTextV1;
+ c.aeProductCostReviewV1=p=>{
+  const h=c.artessenciaPriceHealthV1251(p,p.cost);
+  return {price:h.margin===null?null:Number(p.price),margin:h.margin===null?null:h.margin*100,
+   health:h.key,target:40,cost:p.cost,suggested:10,issues:[],breakdown:{total:p.cost,materials:p.cost,labor:0,fixed:0,other:0}};
+ };
+ c.aeCostReaderV1=()=>c.aeProductCostReviewV1;
  vm.createContext(c);vm.runInContext(source,c);
  const count=label=>[...get('productsSummary').children].find(k=>k.firstElementChild.textContent===label)?.querySelector('strong').textContent;
  const cards=()=>[...d.querySelectorAll('#productsCards h3')].map(e=>e.textContent);
@@ -185,8 +192,8 @@ test('Produtos, filtros, Custos e alertas distinguem PVP ausente, perda, objetiv
  c.smartAlertProductsFilterV1811('price');assert.deepEqual(cards(),missing.map(p=>p.name));
  c.smartAlertProductsFilterV1811('margin');assert.deepEqual(cards(),['Perda']);
  for(const id of ['costMaterialsBody','costProductsBody','costPackagingBody'])c[id]=c.document.createElement('tbody');
- Object.assign(c,{costPageRowsV1927:(_,rows)=>rows,productCostBreakdownV110:p=>({total:p.cost,materials:p.cost,labor:0,fixed:0,other:0}),artessenciaRecommendedPriceV1251:()=>10});
- vm.runInContext(extract('function renderCostTablesV1927(){','function saveCostSettings('),c);
+ c.costPageRowsV1927=(_,rows)=>rows;
+ vm.runInContext(extract('function renderCostTablesV1927(','function saveCostSettings('),c);
  c.renderCostTablesV1927();
  const rows=[...c.costProductsBody.rows];
  assert.equal(rows.length,products.length);

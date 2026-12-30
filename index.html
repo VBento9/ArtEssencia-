@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.332">
+<meta name="artessencia-version" content="1.9.333">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -44,6 +44,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <script src="order-pickup-notice-v1.js"></script>
 <script src="./client-links-v1.js"></script>
 <script src="./client-history-v1.js"></script>
+<script src="./product-cost-review-v1.js"></script>
 <script src="order-pickup-notice-ui-v1.js"></script>
 <script src="catalog-navigation-v1.js"></script>
 <script src="catalog-navigation-seed-v1.js"></script>
@@ -4230,7 +4231,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="costs-card-head"><div><div class="section-title" style="margin:0">Ficha técnica por produto</div><small>Cada quantidade corresponde ao consumo de uma unidade do produto selecionado.</small></div></div>
         <div class="costs-recipe-form costs-recipe-grid-v1720">
           <div class="field recipe-product-picker-v1763"><label for="costProduct">Produto</label><select id="costProduct" onchange="syncRecipeProductChoiceV1763();renderProductRecipeEditor()" hidden aria-hidden="true" tabindex="-1"></select><div class="recipe-touch-choice-v1763"><button id="recipeProductChoiceV1763" type="button" class="recipe-choice-display-v1763" onclick="toggleRecipeProductSearchV1763()"><span>Selecionar produto…</span><small>Toque para pesquisar</small></button><button type="button" class="btn ghost recipe-search-button-v1763" onclick="toggleRecipeProductSearchV1763()">Pesquisar</button></div><div id="recipeProductSearchPanelV1763" class="recipe-search-panel-v1763" hidden><div class="recipe-search-row-v1763"><input id="recipeProductSearchInputV1763" type="search" inputmode="search" autocomplete="off" placeholder="Pesquisar nome, código, tipo…" oninput="renderRecipeProductResultsV1763()"><button type="button" class="btn ghost" onclick="clearRecipeProductSearchV1763()">Limpar</button></div><small id="recipeProductSearchCountV1763">0 produtos</small><div id="recipeProductSearchResultsV1763" class="recipe-search-results-v1763"></div></div></div>
-          <div class="field recipe-material-picker-v1758"><label for="costIngredient">Material / componente</label><select id="costIngredient" hidden aria-hidden="true" tabindex="-1"></select><div class="recipe-touch-choice-v1763"><button id="recipeMaterialChoiceV1763" type="button" class="recipe-choice-display-v1763" onclick="toggleRecipeMaterialSearchV1758()"><span>Selecionar material…</span><small>Toque para pesquisar</small></button><button type="button" class="btn ghost recipe-search-button-v1763" onclick="toggleRecipeMaterialSearchV1758()">Pesquisar</button></div><div id="recipeMaterialSearchPanelV1758" class="recipe-search-panel-v1763" hidden><div class="recipe-search-row-v1763"><input id="recipeMaterialSearchInputV1758" type="search" inputmode="search" autocomplete="off" placeholder="Pesquisar cera, lavanda, caixa…" oninput="filterRecipeMaterialsV1758()"><button type="button" class="btn ghost" onclick="clearRecipeMaterialSearchV1758()">Limpar</button></div><small id="recipeMaterialSearchCountV1758">0 resultados</small><div id="recipeMaterialSearchResultsV1763" class="recipe-search-results-v1763"></div></div></div>
+          <div class="field recipe-material-picker-v1758"><label for="costIngredient">Material / componente</label><select id="costIngredient" hidden aria-hidden="true" tabindex="-1"></select><div class="recipe-touch-choice-v1763"><button id="recipeMaterialChoiceV1763" type="button" class="recipe-choice-display-v1763" onclick="toggleRecipeMaterialSearchV1758()"><span>Selecionar material…</span><small>Toque para pesquisar</small></button><button type="button" class="btn ghost recipe-search-button-v1763" onclick="toggleRecipeMaterialSearchV1758()">Pesquisar</button></div><div id="recipeMaterialSearchPanelV1758" class="recipe-search-panel-v1763" hidden><div class="recipe-search-row-v1763"><input id="recipeMaterialSearchInputV1758" type="search" inputmode="search" autocomplete="off" placeholder="Material, fornecedor ou referência…" oninput="filterRecipeMaterialsV1758()"><button type="button" class="btn ghost" onclick="clearRecipeMaterialSearchV1758()">Limpar</button></div><small id="recipeMaterialSearchCountV1758">0 resultados</small><div id="recipeMaterialSearchResultsV1763" class="recipe-search-results-v1763"></div></div></div>
           <div class="field"><label for="costIngredientQty">Quantidade por unidade</label><input id="costIngredientQty" type="number" min="0" step="any" placeholder="g/ml/cm/un"></div>
           <div class="field costs-recipe-action-v1720"><label>&nbsp;</label><button id="recipeSaveBtnV143" class="btn primary" onclick="addRecipeLine()">Guardar material</button></div>
         </div>
@@ -4240,7 +4241,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </section></div><div id="costPanelproducts" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabproducts" data-details="false" hidden><div class="card costs-table-card"><div class="costs-card-head"><div><div class="section-title" style="margin:0">Custo real e preços recomendados por produto</div><small>O PVP permanece manual; as recomendações acompanham o custo atual.</small></div></div>
       <div class="cost-list-tools-v1927"><label>Pesquisar produtos<input id="costSearchproducts" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('products')"></label><label>Por página<select id="costSizeproducts" onchange="costListChangedV1927('products')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><label class="cost-details-toggle-v1927"><input type="checkbox" onchange="document.getElementById('costPanelproducts').dataset.details=String(this.checked)"> Ver composição do custo</label><div class="tablewrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Materiais</th><th>Mão de obra</th><th>Custos gerais</th><th>Outros</th><th>Custo total</th><th>Margem alvo</th><th>PVP definido</th><th>PVP recomendado</th><th>Margem real</th></tr></thead><tbody id="costProductsBody"></tbody></table></div>
     <div class="cost-list-pages-v1927"><button id="costPrevproducts" type="button" class="btn" onclick="costPageMoveV1927('products',-1)">Anterior</button><span id="costCountproducts" role="status" aria-live="polite"></span><button id="costNextproducts" type="button" class="btn" onclick="costPageMoveV1927('products',1)">Seguinte</button></div></div></div><div id="costPanelmaterials" class="cost-panel-v1927" role="tabpanel" aria-labelledby="costTabmaterials" data-details="false" hidden><div class="card costs-table-card"><div class="costs-card-head"><div><div class="section-title" style="margin:0">Custos das matérias-primas</div><small>Valor atual utilizado nas fichas técnicas e no valor de Stock.</small></div></div>
-      <div class="cost-list-tools-v1927"><label>Pesquisar matérias-primas<input id="costSearchmaterials" type="search" placeholder="Nome ou código…" oninput="costListChangedV1927('materials')"></label><label>Por página<select id="costSizematerials" onchange="costListChangedV1927('materials')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Unidade</th><th>Custo/base</th><th>Stock</th><th>Valor stock</th><th>Origem</th></tr></thead><tbody id="costMaterialsBody"></tbody></table></div>
+      <div class="cost-list-tools-v1927"><label>Pesquisar matérias-primas<input id="costSearchmaterials" type="search" placeholder="Material, fornecedor ou referência…" oninput="costListChangedV1927('materials')"></label><label>Por página<select id="costSizematerials" onchange="costListChangedV1927('materials')"><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label></div><div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Unidade</th><th>Custo/base</th><th>Stock</th><th>Valor stock</th><th>Origem</th></tr></thead><tbody id="costMaterialsBody"></tbody></table></div>
     <div class="cost-list-pages-v1927"><button id="costPrevmaterials" type="button" class="btn" onclick="costPageMoveV1927('materials',-1)">Anterior</button><span id="costCountmaterials" role="status" aria-live="polite"></span><button id="costNextmaterials" type="button" class="btn" onclick="costPageMoveV1927('materials',1)">Seguinte</button></div></div><details class="cost-manual-details-v1927"><summary>Correção manual de custo</summary><section class="card costs-card costs-manual-section-v1720">
         <div class="costs-card-head"><div><div class="section-title" style="margin:0">Custo manual de matéria-prima</div><small>Correção excecional do custo atual, sem alterar a quantidade em Stock.</small></div></div>
         <div class="form-grid costs-manual-grid-v1720">
@@ -6679,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.332';
+const APP_VERSION='1.9.333';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9587,7 +9588,10 @@ function parseMixBoxCaps(v){return [...new Set(String(v||'').split(/[;,\s]+/).ma
 function formatMixBoxCaps(v){return (Array.isArray(v)?v:parseMixBoxCaps(v)).join(', ')}
 function productBelowMarginV1(p){
  if(!productHasPvpV1(p))return false;
- try{return ['warn','loss'].includes(artessenciaPriceHealthV1251(p).key)}catch{return false}
+ return belowCostTargetV1(aeProductCostReviewV1(p));
+}
+function belowCostTargetV1(review){
+ return review.health==='warn'||review.health==='loss';
 }
 function productHasPvpV1(p){
  const raw=p?.price;
@@ -9605,7 +9609,8 @@ function smartAlertsDataV1810(){
  const publicNoPhoto=activeProducts.filter(p=>publicationExpectedPublicV1812(p)&&!String(p.shopImageUrl||'').trim());
  const techIncomplete=activeProducts.filter(p=>{try{return !productTechSheetStateV146(p).ok}catch(e){return false}});
  const noPvp=activeProducts.filter(p=>!productHasPvpV1(p));
- const marginLow=activeProducts.filter(productBelowMarginV1);
+ const readCost=activeProducts.length?aeCostReaderV1():null;
+ const marginLow=activeProducts.filter(p=>productHasPvpV1(p)&&belowCostTargetV1(readCost(p)));
  const archivedPublic=products.filter(p=>productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
  const today=productionLisbonTodayV1(),tomorrow=dashboardTomorrowV1(today),done=orderAlreadyProducedIds();
  const productionDue=orders.filter(o=>o&&(o.delivery===today||o.delivery===tomorrow)&&dashboardProductionPendingV1(o,done));
@@ -15113,7 +15118,8 @@ function toggleProductFragranceV1791(encoded){const id=decodeURIComponent(encode
 function renderProductMasterFragrancesV1791(){
  const box=document.getElementById('productMasterFragrancesV1791');if(!box)return;
  const q=String(document.getElementById('productFragranceSearchV1791')?.value||'').trim().toLocaleLowerCase('pt-PT'),sel=new Set(productFragranceReferenceIdsV20261203);
- const rows=fragranceReferenceRowsV20261203().filter(r=>!r.archived&&(!q||r.name.toLocaleLowerCase('pt-PT').includes(q)||String(r.originalName||'').toLocaleLowerCase('pt-PT').includes(q)));
+ const match=materialQueryV1(q);
+ const rows=fragranceReferenceRowsV20261203().filter(r=>!r.archived&&match(r.name,r.originalName,r.reference,r.supplier,r.family));
  box.replaceChildren();
  for(const r of rows){const btn=document.createElement('button');btn.type='button';btn.className='personalization-option-v1791'+(sel.has(r.id)?' selected':'');btn.textContent=r.name+(r.originalName&&r.originalName!==r.name?' · '+r.originalName:'');btn.setAttribute('aria-pressed',String(sel.has(r.id)));btn.onclick=()=>toggleProductFragranceV1791(encodeURIComponent(r.id));box.append(btn)}
  if(!rows.length)box.textContent='Nenhuma referência ativa da Biblioteca de Fragrâncias encontrada.';
@@ -15781,8 +15787,9 @@ function renderProducts(){
  const published=activeProducts.filter(publicationExpectedPublicV1812).length;
  const mixEnabled=activeProducts.filter(p=>p.mixVisible).length;
  const priced=activeProducts.filter(productHasPvpV1);
- const lowMargin=priced.filter(productBelowMarginV1).length;
- const avgMargin=priced.length?priced.reduce((sum,p)=>sum+productMarginV1(p),0)/priced.length:null;
+ const readCost=aeCostReaderV1(),comparable=priced.map(readCost).filter(r=>Number.isFinite(r.margin));
+ const lowMargin=comparable.filter(belowCostTargetV1).length;
+ const avgMargin=comparable.length?comparable.reduce((sum,r)=>sum+r.margin,0)/comparable.length/100:null;
  const technicalPending=activeProducts.filter(p=>!productTechnicalInfoCompleteV1287(p)).length;
  const missingPhoto=activeProducts.filter(p=>!productCompletenessV1762(p).photo).length,readyCount=activeProducts.filter(p=>productCompletenessV1762(p).ready).length;
 
@@ -15794,7 +15801,7 @@ function renderProducts(){
    ['Em conjuntos',mixEnabled,'Disponíveis para conjuntos'],
    ['Margem baixa',lowMargin,'Ativos com margem abaixo do objetivo'],
    ['Sem PVP',activeProducts.length-priced.length,'Fora do cálculo da margem'],
-   ['Margem média',avgMargin===null?'—':pct(avgMargin),'Ativos com PVP · média por produto'],
+   ['Margem média',avgMargin===null?'—':pct(avgMargin),comparable.length+' ativos com PVP e custo apurado'],
    ['Ficha incompleta',technicalPending,'Ativos · materiais e quantidades'],
    ['Sem fotografia',missingPhoto,'Entre os ativos'],
    ['Ficha base completa',readyCount,'Ativos sem revisão pendente, com foto, descrição, PVP e ficha técnica']
@@ -15803,7 +15810,7 @@ function renderProducts(){
  </div>`).join('');
  renderBulkPersonalizationV1821();
 
- const q=(document.getElementById('productSearch')?.value||'').trim().toLowerCase();
+ const q=document.getElementById('productSearch')?.value, matchesProduct=materialQueryV1(q);
  const cat=document.getElementById('productCategoryFilter')?.value||'all';
  const browseGroup=document.getElementById('productCatalogGroupFilterV191')?.value||'all';
  const browseSub=document.getElementById('productCatalogSubFilterV191')?.value||'all';
@@ -15818,7 +15825,7 @@ function renderProducts(){
 
  const rows=all.filter(p=>{
    const ma=archive==='all'||(archive==='active'&&productUsableV1803(p))||(archive==='inactive'&&!productArchivedV1803(p)&&p.active===false)||(archive==='archived'&&productArchivedV1803(p))||(archive==='archived-public'&&productArchivedV1803(p)&&(!!p.shopVisible||!!p.mixVisible||productEditionIdsV138(p).length>0));
-   const mq=!q||productSearchTextV1752(p).includes(q);
+   const mq=!q||matchesProduct(productSearchTextV1752(p));
    const mc=cat==='all'||p.category===cat;
    const assignment=catalogBrowseAssignmentV1(p);
    const mbrowse=browseGroup==='all'||(browseGroup==='none'&&!assignment)||assignment?.category_id===browseGroup;
@@ -15830,7 +15837,7 @@ function renderProducts(){
    const ms=shop==='all'||(shop==='published'&&publicationExpectedPublicV1812(p))||(shop==='hidden'&&!publicationExpectedPublicV1812(p));
    const mm=mix==='all'||(mix==='enabled'&&p.mixVisible)||(mix==='disabled'&&!p.mixVisible);
    const mf=technical==='all'||(technical==='reviewed'&&productTechnicalInfoCompleteV1287(p))||(technical==='pending'&&!productTechnicalInfoCompleteV1287(p));
-   const pc=productCompletenessV1762(p);const mcomp=completeness==='all'||(completeness==='ready'&&pc.ready)||(completeness==='photo'&&!pc.photo)||(completeness==='tech'&&!pc.tech)||(completeness==='description'&&!pc.description)||(completeness==='price'&&!pc.price)||(completeness==='margin'&&productBelowMarginV1(p))||(completeness==='review'&&pc.review);
+   const pc=productCompletenessV1762(p);const mcomp=completeness==='all'||(completeness==='ready'&&pc.ready)||(completeness==='photo'&&!pc.photo)||(completeness==='tech'&&!pc.tech)||(completeness==='description'&&!pc.description)||(completeness==='price'&&!pc.price)||(completeness==='margin'&&belowCostTargetV1(readCost(p)))||(completeness==='review'&&pc.review);
    return ma&&mq&&mc&&mbrowse&&mbrowseSub&&mt&&mse&&mcollection&&ms&&mm&&mf&&mcomp;
  });
 
@@ -15841,8 +15848,7 @@ function renderProducts(){
  if(!box)return;
  const checkedAt=catalogCheckedAtV1(),{states:catalogStates}=publicationStatesV1(all,checkedAt);
  box.innerHTML=rows.length?rows.map(p=>{
-   const c=calculatedProductCost(p),health=artessenciaPriceHealthV1251(p,c);
-   const m=health.margin,marginOk=health.key==='good';
+   const review=readCost(p),marginOk=review.health==='good';
    const pc=productCompletenessV1762(p),prepared=publicationExpectedPublicV1812(p),exposure=catalogStates.get(p).exposure,seasonal=normalizeProductAvailabilityV1244(p)==='edition';
    const img=aeCardThumbHtml(p);
    return `<div class="product-card">
@@ -15882,12 +15888,12 @@ function renderProducts(){
          <span>${Array.isArray(p.mixBoxCapacities)&&p.mixBoxCapacities.length?'Capacidades: '+p.mixBoxCapacities.join(', '):'Todas as embalagens'}</span>
        </div>`:''}
        <div class="product-card-metrics">
-         <div><small>Custo</small><strong>${euro(c)}</strong></div>
+         <div><small>Custo</small><strong>${review.cost===null?'Por apurar':euro(review.cost)}</strong></div>
          <div><small>PVP</small><strong>${pc.price?euro(p.price):'Por definir'}</strong></div>
-         <div><small>Margem</small><strong class="${marginOk?'product-margin-ok':'product-margin-warn'}">${pc.price?pct(m):'—'}</strong></div>
+         <div><small>Margem</small><strong class="${marginOk?'product-margin-ok':'product-margin-warn'}">${escapeHtml(aePricingMarginTextV1(review))}</strong></div>
        </div>
        <div class="product-card-foot">
-         <span>${!pc.price?'Margem por calcular':marginOk?'Margem dentro do objetivo':'Margem abaixo do objetivo'}</span>
+         <span>${review.margin===null?'Margem por calcular':review.health==='loss'?'Abaixo do custo':review.target===null?'Margem alvo por definir':marginOk?'Margem dentro do objetivo':'Margem abaixo do objetivo'}</span>
          <div class="product-card-actions"><button class="btn primary" type="button" onclick="openProductTechnicalSheetV1936(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Ver ficha</button><button class="btn" onclick="editProduct(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">${productArchivedV1803(p)?'Ver/Editar':'Editar'}</button><details class="product-secondary-actions"><summary>Mais ações</summary><div class="product-secondary-menu">${productArchivedV1803(p)?`<button class="btn primary" onclick="reactivateProductV1803(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Reativar</button>`:`<button class="btn" onclick="archiveProductV1803(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Arquivar</button><button class="btn danger" title="Elimina definitivamente apenas se não existir em encomendas ou orçamentos" onclick="deleteProduct(decodeURIComponent('${productArgV147(p.code).replace(/'/g,"%27")}'))">Apagar definitivamente</button>`}</div></details></div>
        </div>
      </div>
@@ -15898,16 +15904,32 @@ function renderProducts(){
 
 function normalizeRecipeMaterialSearchV1758(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT').trim().replace(/\s+/g,' ')}
 function recipeMaterialSearchQueryV1758(){return String(document.getElementById('recipeMaterialSearchInputV1758')?.value||'')}
-function syncRecipeMaterialChoiceV1763(){const sel=document.getElementById('costIngredient'),btn=document.getElementById('recipeMaterialChoiceV1763');if(!btn)return;const value=String(sel?.value||''),st=value?stockByName(value):null;btn.querySelector('span').textContent=value||'Selecionar material…';btn.querySelector('small').textContent=value?(st?`${Number(st.qty||0).toLocaleString('pt-PT')} ${st.unit||''} em stock · ${formatUnitCostV145(Number(st.unitCost)||0,st.unit||'un')}`:'Material selecionado'):'Toque para pesquisar'}
+function recipeMaterialCostTextV1(x){
+ const rate=aeMaterialUnitCostV1(x);
+ return rate===null?'Por confirmar':formatUnitCostV145(rate,x.unit);
+}
+function recipeSearchRowsV1(all,q,materials){
+ if(!q)return all.slice();
+ const match=materialQueryV1(q),exact=[],other=[];
+ for(const x of all){
+  const found=materials?match(x.name,x.preferredSupplier,x.unit,x.reference,x.code):
+    match(x.name,x.code,x.category,(x.seasonalTagsV1761||[]).join(' '),(x.tagsV1753||[]).join(' '));
+  if(!found)continue;
+  const direct=[x.name,x.code,materials?x.reference:null].some(v=>normalizeRecipeMaterialSearchV1758(v)===q);
+  (direct?exact:other).push(x);
+ }
+ return exact.concat(other);
+}
+function syncRecipeMaterialChoiceV1763(){const sel=document.getElementById('costIngredient'),btn=document.getElementById('recipeMaterialChoiceV1763');if(!btn)return;const value=String(sel?.value||''),st=value?stockByName(value):null;btn.querySelector('span').textContent=value||'Selecionar material…';btn.querySelector('small').textContent=value?(st?`${Number(st.qty||0).toLocaleString('pt-PT')} ${st.unit||''} em stock · ${recipeMaterialCostTextV1(st)}`:'Material selecionado'):'Toque para pesquisar'}
 function chooseRecipeMaterialV1763(name){const sel=document.getElementById('costIngredient');if(!sel)return;const value=String(name||'');if(![...sel.options].some(o=>o.value===value)){const o=document.createElement('option');o.value=value;o.textContent=value;sel.appendChild(o)}sel.value=value;syncRecipeMaterialChoiceV1763();const panel=document.getElementById('recipeMaterialSearchPanelV1758');if(panel)panel.hidden=true;setTimeout(()=>document.getElementById('costIngredientQty')?.focus(),30)}
 function renderCostIngredientOptionsV1758(query='',preserve=''){
  const sel=document.getElementById('costIngredient');if(!sel)return;
  const q=normalizeRecipeMaterialSearchV1758(query),selected=String(preserve||sel.value||''),all=Array.isArray(db.stock)?db.stock:[];
- const matches=q?all.filter(x=>normalizeRecipeMaterialSearchV1758(x?.name).includes(q)):all.slice();
+ const matches=recipeSearchRowsV1(all,q,true);
  sel.innerHTML='<option value="">Selecionar…</option>'+all.map(x=>`<option value="${escapeAttr(x.name)}">${escapeHtml(x.name)}</option>`).join('');
  if(selected&&[...sel.options].some(o=>o.value===selected))sel.value=selected;
  const count=document.getElementById('recipeMaterialSearchCountV1758');if(count)count.textContent=`${matches.length} resultado${matches.length===1?'':'s'} de ${all.length} matérias-primas`;
- const results=document.getElementById('recipeMaterialSearchResultsV1763');if(results){const show=matches.slice(0,40);results.innerHTML=show.length?show.map(x=>`<button type="button" class="recipe-result-v1763${String(x.name)===selected?' selected':''}" onclick="chooseRecipeMaterialV1763(decodeURIComponent('${encodeURIComponent(String(x.name||'')).replace(/'/g,'%27')}'))"><span><b>${escapeHtml(x.name||'Material')}</b><small>${Number(x.qty||0).toLocaleString('pt-PT')} ${escapeHtml(x.unit||'')} em stock</small></span><em>${formatUnitCostV145(Number(x.unitCost)||0,x.unit||'un')}</em></button>`).join(''):'<div class="empty recipe-search-empty-v1763">Nenhuma matéria-prima encontrada.</div>';if(matches.length>40)results.insertAdjacentHTML('beforeend',`<small class="recipe-search-more-v1763">Mostrados 40 de ${matches.length}. Escreva mais letras para reduzir os resultados.</small>`)}
+ const results=document.getElementById('recipeMaterialSearchResultsV1763');if(results){const show=matches.slice(0,40);results.innerHTML=show.length?show.map(x=>`<button type="button" class="recipe-result-v1763${String(x.name)===selected?' selected':''}" onclick="chooseRecipeMaterialV1763(decodeURIComponent('${encodeURIComponent(String(x.name||'')).replace(/'/g,'%27')}'))"><span><b>${escapeHtml(x.name||'Material')}</b><small>${Number(x.qty||0).toLocaleString('pt-PT')} ${escapeHtml(x.unit||'')} em stock${x.preferredSupplier?' · '+escapeHtml(x.preferredSupplier):''}</small></span><em>${escapeHtml(recipeMaterialCostTextV1(x))}</em></button>`).join(''):'<div class="empty recipe-search-empty-v1763">Nenhuma matéria-prima encontrada.</div>';if(matches.length>40)results.insertAdjacentHTML('beforeend',`<small class="recipe-search-more-v1763">Mostrados 40 de ${matches.length}. Escreva mais letras para reduzir os resultados.</small>`)}
  syncRecipeMaterialChoiceV1763();
 }
 function filterRecipeMaterialsV1758(){const sel=document.getElementById('costIngredient'),selected=sel?.value||'';renderCostIngredientOptionsV1758(recipeMaterialSearchQueryV1758(),selected)}
@@ -15919,7 +15941,7 @@ function toggleRecipeMaterialSearchV1758(){
 function clearRecipeMaterialSearchV1758(){const input=document.getElementById('recipeMaterialSearchInputV1758');if(input)input.value='';filterRecipeMaterialsV1758()}
 function recipeProductSearchQueryV1763(){return String(document.getElementById('recipeProductSearchInputV1763')?.value||'')}
 function syncRecipeProductChoiceV1763(){const sel=document.getElementById('costProduct'),btn=document.getElementById('recipeProductChoiceV1763');if(!btn)return;const p=(db.products||[]).find(x=>String(x.code||'')===String(sel?.value||''));btn.querySelector('span').textContent=p?.name||'Selecionar produto…';btn.querySelector('small').textContent=p?`${p.code||'Sem código'} · ${p.category||'Sem tipo'}`:'Toque para pesquisar'}
-function renderRecipeProductResultsV1763(){const q=normalizeRecipeMaterialSearchV1758(recipeProductSearchQueryV1763()),sel=document.getElementById('costProduct'),selected=String(sel?.value||''),all=(Array.isArray(db.products)?db.products:[]).filter(productUsableV1803);const matches=q?all.filter(p=>normalizeRecipeMaterialSearchV1758([p?.name,p?.code,p?.category,(p?.seasonalTagsV1761||[]).join(' '),(p?.tagsV1753||[]).join(' ')].filter(Boolean).join(' ')).includes(q)):all.slice();const count=document.getElementById('recipeProductSearchCountV1763');if(count)count.textContent=`${matches.length} produto${matches.length===1?'':'s'} de ${all.length}`;const box=document.getElementById('recipeProductSearchResultsV1763');if(box){const show=matches.slice(0,40);box.innerHTML=show.length?show.map(p=>`<button type="button" class="recipe-result-v1763${String(p.code||'')===selected?' selected':''}" onclick="chooseRecipeProductV1763(decodeURIComponent('${encodeURIComponent(String(p.code||'')).replace(/'/g,'%27')}'))"><span><b>${escapeHtml(p.name||p.code||'Produto')}</b><small>${escapeHtml(p.code||'Sem código')} · ${escapeHtml(p.category||'Sem tipo')}</small></span><em>${productTechSheetStateV146(p).ok?'Ficha ✓':'Por completar'}</em></button>`).join(''):'<div class="empty recipe-search-empty-v1763">Nenhum produto encontrado.</div>';if(matches.length>40)box.insertAdjacentHTML('beforeend',`<small class="recipe-search-more-v1763">Mostrados 40 de ${matches.length}. Escreva mais letras para reduzir os resultados.</small>`)}}
+function renderRecipeProductResultsV1763(){const q=normalizeRecipeMaterialSearchV1758(recipeProductSearchQueryV1763()),sel=document.getElementById('costProduct'),selected=String(sel?.value||''),all=(Array.isArray(db.products)?db.products:[]).filter(productUsableV1803);const matches=recipeSearchRowsV1(all,q,false);const count=document.getElementById('recipeProductSearchCountV1763');if(count)count.textContent=`${matches.length} produto${matches.length===1?'':'s'} de ${all.length}`;const box=document.getElementById('recipeProductSearchResultsV1763');if(box){const show=matches.slice(0,40);box.innerHTML=show.length?show.map(p=>`<button type="button" class="recipe-result-v1763${String(p.code||'')===selected?' selected':''}" onclick="chooseRecipeProductV1763(decodeURIComponent('${encodeURIComponent(String(p.code||'')).replace(/'/g,'%27')}'))"><span><b>${escapeHtml(p.name||p.code||'Produto')}</b><small>${escapeHtml(p.code||'Sem código')} · ${escapeHtml(p.category||'Sem tipo')}</small></span><em>${productTechSheetStateV146(p).ok?'Ficha ✓':'Por completar'}</em></button>`).join(''):'<div class="empty recipe-search-empty-v1763">Nenhum produto encontrado.</div>';if(matches.length>40)box.insertAdjacentHTML('beforeend',`<small class="recipe-search-more-v1763">Mostrados 40 de ${matches.length}. Escreva mais letras para reduzir os resultados.</small>`)}}
 function chooseRecipeProductV1763(code){const sel=document.getElementById('costProduct');if(!sel)return;sel.value=String(code||'');syncRecipeProductChoiceV1763();const panel=document.getElementById('recipeProductSearchPanelV1763');if(panel)panel.hidden=true;renderProductRecipeEditor()}
 function toggleRecipeProductSearchV1763(){const panel=document.getElementById('recipeProductSearchPanelV1763');if(!panel)return;panel.hidden=!panel.hidden;if(!panel.hidden){const mp=document.getElementById('recipeMaterialSearchPanelV1758');if(mp)mp.hidden=true;renderRecipeProductResultsV1763();setTimeout(()=>document.getElementById('recipeProductSearchInputV1763')?.focus(),30)}}
 function clearRecipeProductSearchV1763(){const input=document.getElementById('recipeProductSearchInputV1763');if(input)input.value='';renderRecipeProductResultsV1763()}
@@ -16112,43 +16134,65 @@ function renderProductRecipeEditor(){
  const code=costProduct.value,p=db.products.find(x=>x.code===code);
  showRecipeMix(p,db.productRecipes[code]||[]);
  if(!p){productRecipeEditor.innerHTML='<div class="empty">Selecione um produto</div>';setRecipeSaveStateV143('neutral','Selecione um produto','Cada material é guardado imediatamente no botão “Guardar material na ficha”.');return}
- const lines=db.productRecipes[code]||[],x=productCostBreakdownV110(p),top=x.materials,lab=x.labor,fixed=x.fixed,other=x.other,total=x.total,state=productTechSheetStateV146(p);
+ const lines=db.productRecipes[code]||[],review=aeProductCostReviewV1(p),x=review.breakdown,state=productTechSheetStateV146(p);
  setRecipeSaveStateV143(state.ok?'saved':'dirty',state.key==='draft'?'Ficha técnica por rever':lines.length?'Ficha técnica guardada':'Ficha técnica ainda vazia',state.key==='draft'?state.detail:lines.length?`${p.name} · ${lines.length} material(is) atualmente guardado(s).`:'Adicione o primeiro material e carregue em “Guardar material”.');
- const editionConfigured=state.ok,editionRec=editionRecommendedPriceV1249(p);
- productRecipeEditor.innerHTML=`<div class="totalbox cost-totalbox-v1248"><div class="mini"><span>Materiais</span><strong>${euro(top)}</strong></div><div class="mini"><span>Mão de obra</span><strong>${euro(lab)}</strong></div><div class="mini"><span>Custos gerais</span><strong>${euro(fixed)}</strong></div><div class="mini"><span>Outros custos</span><strong>${euro(other)}</strong></div><div class="mini"><span>Custo total real</span><strong>${euro(total)}</strong></div><div class="mini"><span>PVP recomendado</span><strong>${euro(editionRec)}</strong></div></div>
+ const parts=x?[
+  ['Materiais',x.materials],['Desperdício',x.waste],['Mão de obra',x.labor],['Trabalho sazonal',x.editionLabor],
+  ['Eletricidade',x.energy],['Custos gerais',x.fixed],['Outros custos',x.other]
+ ].filter(([,n])=>n>0):[];
+ parts.push(['Custo total real',review.cost],['PVP recomendado',review.suggested]);
+ const warning=review.suggested===null?review.issues.find(v=>review.cost===null||/Margem pretendida|Arredondamento|Preço sugerido/.test(v)):null;
+ productRecipeEditor.innerHTML=`<div class="totalbox cost-totalbox-v1248">${parts.map(([label,value])=>`<div class="mini"><span>${label}</span><strong>${Number.isFinite(value)?euro(value):'Por apurar'}</strong></div>`).join('')}</div>
+ ${warning?`<p class="recipe-warning-v146">${escapeHtml(warning)}</p>`:''}
  ${renderRecipeQuickConsumablesV180(p,lines)}
- <div style="margin-top:10px">${lines.length?lines.map(l=>{const st=stockByName(l.item),invalid=!st||!(Number(l.qty)>0),codeArg=recipeArgV146(code),itemArg=recipeArgV146(l.item),qty=Number(l.qty)||0;return `<div class="cart-row recipe-line-v146 ${invalid?'invalid':''}"><span>${escapeHtml(l.item)}${!st?'<small class="recipe-warning-v146">Componente inexistente no Stock</small>':''}</span><span class="recipe-qty-edit-v181"><input class="recipe-qty-input-v181" type="number" inputmode="decimal" min="0.000001" step="any" value="${escapeAttr(String(qty))}" aria-label="Quantidade de ${escapeAttr(l.item)}" onchange="updateRecipeLineQtyV181(decodeURIComponent('${codeArg}'),decodeURIComponent('${itemArg}'),this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"><span class="recipe-qty-unit-v181">${escapeHtml(st?.unit||'—')}</span></span><strong>${st?euro(qty*materialUnitCost(l.item)):'—'}</strong><button class="btn danger" onclick="removeRecipeLine(decodeURIComponent('${codeArg}'),decodeURIComponent('${itemArg}'))">Remover</button></div>`}).join(''):'<div class="empty">Sem materiais configurados</div>'}</div>`
+ <div style="margin-top:10px">${lines.length?lines.map((l,i)=>{const line=review.lines[i],st=stockByName(l.item),invalid=!st||!(Number(l.qty)>0)||line?.cost===null,codeArg=recipeArgV146(code),itemArg=recipeArgV146(l.item),qty=Number(l.qty)||0;return `<div class="cart-row recipe-line-v146 ${invalid?'invalid':''}"><span>${escapeHtml(l.item)}${!st?'<small class="recipe-warning-v146">Componente inexistente no Stock</small>':''}</span><span class="recipe-qty-edit-v181"><input class="recipe-qty-input-v181" type="number" inputmode="decimal" min="0.000001" step="any" value="${escapeAttr(String(qty))}" aria-label="Quantidade de ${escapeAttr(l.item)}" onchange="updateRecipeLineQtyV181(decodeURIComponent('${codeArg}'),decodeURIComponent('${itemArg}'),this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"><span class="recipe-qty-unit-v181">${escapeHtml(line?.unit||l.unit||st?.unit||'—')}</span></span><strong>${Number.isFinite(line?.cost)?euro(line.cost):'Por apurar'}</strong><button class="btn danger" onclick="removeRecipeLine(decodeURIComponent('${codeArg}'),decodeURIComponent('${itemArg}'))">Remover</button></div>`}).join(''):'<div class="empty">Sem materiais configurados</div>'}</div>`
 }
 function renderCosts(){
  ensureCostModel();if(!document.getElementById('costKpis'))return;
  renderMaterialMarginImpactV20261202();
  populateCostSelectors();
- const avg=db.products.length?db.products.reduce((a,p)=>a+calculatedProductCost(p),0)/db.products.length:0;
+ const readCost=aeCostReaderV1();
+ const confirmed=db.products.map(readCost).filter(r=>Number.isFinite(r.cost));
+ const avg=confirmed.length?confirmed.reduce((sum,r)=>sum+r.cost,0)/confirmed.length:null;
  const configured=db.products.filter(p=>productManufacturedV130(p)&&productTechSheetStateV146(p).ok).length;
  const pending=db.products.filter(p=>productManufacturedV130(p)&&!productTechSheetStateV146(p).ok).length;
  const fixedRate=pricingFixedHourlyRateV1745();
- costKpis.innerHTML=[['Produtos',db.products.length,'Inclui inativos e arquivados'],['Fichas válidas',configured,'Composição operacional'],['Fichas por rever',pending,'Produção própria'],['Custos gerais',euro(fixedRate)+'/h','Rateio por hora produtiva'],['Custo médio',euro(avg),'Todas as fichas registadas']].map(([l,v,n])=>`<div class="card costs-kpi ${l==='Fichas por rever'&&pending?'costs-kpi-warn':''}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`).join('');
- renderCostTablesV1927();
+ costKpis.innerHTML=[['Produtos',db.products.length,'Inclui inativos e arquivados'],['Fichas válidas',configured,'Composição operacional'],['Fichas por rever',pending,'Produção própria'],['Custos gerais',euro(fixedRate)+'/h','Rateio por hora produtiva'],['Custo médio',avg===null?'—':euro(avg),confirmed.length+' de '+db.products.length+' com custo apurado']].map(([l,v,n])=>`<div class="card costs-kpi ${l==='Fichas por rever'&&pending?'costs-kpi-warn':''}"><span>${l}</span><strong>${v}</strong><small>${n}</small></div>`).join('');
+ renderCostTablesV1927(readCost);
  costLaborRate.value=pricingLaborHourlyRateV1745();costLaborMinutes.value=db.settings.laborMinutes||0;costWasteRate.value=pricingGlobalWastePctV1802();const cl=document.getElementById('costPricingLaborV1745'),cf=document.getElementById('costPricingFixedV1745'),cm=document.getElementById('costPricingMarginV1745');if(cl)cl.textContent=euro(pricingLaborHourlyRateV1745())+'/h';if(cf)cf.textContent=euro(pricingFixedHourlyRateV1745())+'/h';if(cm)cm.textContent=(Number(db.settings.pricingDefaultMarginPct)||0).toLocaleString('pt-PT',{maximumFractionDigits:1})+'%';
 
  renderProductRecipeEditor()
 }
-function renderCostTablesV1927(){
- costMaterialsBody.innerHTML=costPageRowsV1927('materials',db.stock,x=>x.name+' '+x.unit).map(x=>{
-   const meta=db.costMeta[x.name],origin=meta?.source||((Number(x.unitCost)||0)>0?'Inicial':'Por preencher');
-   return `<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.unit)}</td><td>${Number(x.unitCost||0).toFixed(6)} €/${escapeHtml(x.unit)}</td><td>${Number(x.qty||0).toLocaleString('pt-PT')} ${escapeHtml(x.unit)}</td><td>${euro((Number(x.qty)||0)*(Number(x.unitCost)||0))}</td><td>${escapeHtml(origin)}</td></tr>`
+function renderCostTablesV1927(readCost=aeCostReaderV1()){
+ const number=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v));
+ const value=n=>Number.isFinite(n)?euro(n):'—';
+ const extra=(name,n)=>n>0?`<br><small>+ ${name} · ${euro(n)}</small>`:'';
+ costMaterialsBody.innerHTML=costPageRowsV1927('materials',db.stock,x=>[x.name,x.unit,x.preferredSupplier,x.reference,x.code].join(' ')).map(x=>{
+   const rate=aeMaterialUnitCostV1(x),meta=db.costMeta?.[x.name],origin=meta?.source||(rate===null?'Por preencher':'Inicial');
+   const qty=number(x.qty)?Number(x.qty):null;
+   return `<tr><td>${escapeHtml(x.name)}</td><td>${escapeHtml(x.unit)}</td><td>${rate===null?'Por confirmar':rate.toLocaleString('pt-PT',{minimumFractionDigits:6,maximumFractionDigits:6})+' €/'+escapeHtml(x.unit)}</td><td>${qty===null?'—':qty.toLocaleString('pt-PT')+' '+escapeHtml(x.unit)}</td><td>${rate===null||qty===null?'—':value(qty*rate)}</td><td>${escapeHtml(origin)}</td></tr>`
  }).join('');
  if(!costMaterialsBody.children.length)costMaterialsBody.innerHTML='<tr><td colspan="6" class="empty">Sem resultados para esta pesquisa.</td></tr>';
  costProductsBody.innerHTML=costPageRowsV1927('products',db.products,p=>p.name+' '+p.code+' '+p.category).map(p=>{
-   const x=productCostBreakdownV110(p),c=x.total,health=artessenciaPriceHealthV1251(p,c);
+   const r=readCost(p),x=r.breakdown;
    const state=productArchivedV1803(p)?'Arquivado':p.active===false?'Inativo':'';
-   const badge=health.key==='good'?'ok':health.key==='loss'?'bad':'warn';
+   const badge=r.health==='good'?'ok':r.health==='loss'?'bad':'warn';
+   const label={missing:'Sem PVP',loss:'Abaixo do custo',good:'Dentro da margem',warn:'Abaixo da margem alvo'}[r.health]||(r.cost===null?'Custo por apurar':'Margem alvo por definir');
    const designation=normalizeProductAvailabilityV1244(p)==='edition'?'Edição Especial':p.category;
-   return `<tr><td>${escapeHtml(p.name)}${state?'<br><small>'+state+'</small>':''}</td><td>${escapeHtml(designation)}</td><td>${euro(x.materials)}</td><td>${euro(x.labor)}</td><td>${euro(x.fixed)}</td><td>${euro(x.other)}</td><td><strong>${euro(c)}</strong></td><td>${pricingProductMarginPctV1745(p).toLocaleString('pt-PT',{maximumFractionDigits:1})}%</td><td>${health.margin===null?'Por definir':euro(p.price)}</td><td><strong>${euro(artessenciaRecommendedPriceV1251(p))}</strong></td><td><span class="price-health-v132"><span class="badge ${badge}">${health.margin===null?'—':pct(health.margin)}</span><small class="price-health-v1251 ${health.key}">${health.label}</small></span></td></tr>`
+   const detail=!state&&r.cost===null&&r.issues[0]?'<br><small>'+escapeHtml(r.issues[0])+'</small>':'';
+   return `<tr><td>${escapeHtml(p.name)}${state?'<br><small>'+state+'</small>':''}${detail}</td><td>${escapeHtml(designation)}</td>
+    <td>${value(x?.materials)}${extra('Desperdício',x?.waste)}</td><td>${value(x?.labor)}${extra('Sazonal',x?.editionLabor)}</td>
+    <td>${value(x?.fixed)}${extra('Eletricidade',x?.energy)}</td><td>${value(x?.other)}</td><td><strong>${r.cost===null?'Por apurar':value(r.cost)}</strong></td>
+    <td>${r.target===null?'—':r.target.toLocaleString('pt-PT',{maximumFractionDigits:2})+'%'}</td><td>${r.price===null?'Por definir':value(r.price)}</td><td><strong>${r.suggested===null?'Por apurar':value(r.suggested)}</strong></td>
+    <td><span class="price-health-v132"><span class="badge ${badge}">${escapeHtml(aePricingMarginTextV1(r))}</span><small class="price-health-v1251 ${r.health}">${label}</small></span></td></tr>`
  }).join('');
  if(!costProductsBody.children.length)costProductsBody.innerHTML='<tr><td colspan="11" class="empty">Sem resultados para esta pesquisa.</td></tr>';
 
- costPackagingBody.innerHTML=costPageRowsV1927('packaging',db.packaging||[],x=>x.name).map(x=>`<tr><td>${escapeHtml(x.name)}</td><td>${x.capacity} un.</td><td>${euro(x.cost)}</td><td>${euro(x.capacity?x.cost/x.capacity:0)}</td></tr>`).join('');
+ costPackagingBody.innerHTML=costPageRowsV1927('packaging',db.packaging||[],x=>[x.name,x.code,x.reference].join(' ')).map(x=>{
+   const capacity=number(x.capacity)&&Number(x.capacity)>0?Number(x.capacity):null;
+   const cost=number(x.cost)&&Number(x.cost)>=0?Number(x.cost):null;
+   return `<tr><td>${escapeHtml(x.name)}</td><td>${capacity?capacity+' un.':'—'}</td><td>${value(cost)}</td><td>${capacity&&cost!==null?value(cost/capacity):'Por apurar'}</td></tr>`
+ }).join('');
  if(!costPackagingBody.children.length)costPackagingBody.innerHTML='<tr><td colspan="4" class="empty">Sem resultados para esta pesquisa.</td></tr>';
 }
 function saveCostSettings(){
@@ -18008,9 +18052,8 @@ function costTabKeyV1927(event,key){
 function costListChangedV1927(kind){costPagesV1927[kind]=1;renderCostTablesV1927()}
 function costPageMoveV1927(kind,delta){costPagesV1927[kind]+=delta;renderCostTablesV1927()}
 function costPageRowsV1927(kind,rows,describe){
- const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const query=normalize(document.getElementById('costSearch'+kind)?.value),requested=Number(document.getElementById('costSize'+kind)?.value),size=[10,20,50].includes(requested)?requested:10;
- const filtered=rows.filter(row=>normalize(describe(row)).includes(query)),pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.max(1,Math.min(costPagesV1927[kind],pages));costPagesV1927[kind]=page;
+ const match=materialQueryV1(document.getElementById('costSearch'+kind)?.value),requested=Number(document.getElementById('costSize'+kind)?.value),size=[10,20,50].includes(requested)?requested:10;
+ const filtered=rows.filter(row=>match(describe(row))),pages=Math.max(1,Math.ceil(filtered.length/size)),page=Math.max(1,Math.min(costPagesV1927[kind],pages));costPagesV1927[kind]=page;
  const start=(page-1)*size,count=document.getElementById('costCount'+kind),prev=document.getElementById('costPrev'+kind),next=document.getElementById('costNext'+kind);
  if(count)count.textContent=filtered.length?`${start+1}–${Math.min(start+size,filtered.length)} de ${filtered.length} · Página ${page}/${pages}`:'0 resultados';if(prev)prev.disabled=page===1;if(next)next.disabled=page===pages;
  return filtered.slice(start,start+size);
@@ -23042,7 +23085,6 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./dashboard-supplies-v1.js"></script>
 <script defer src="./dashboard-finance-v1.js"></script>
 <script defer src="./product-inventory-v1.js"></script>
-<script defer src="./product-cost-review-v1.js"></script>
 <script defer src="./dashboard-products-v1.js"></script>
 <script defer src="./dashboard-clients-v1.js"></script>
 <script defer src="./quote-tracking-v1.js"></script>

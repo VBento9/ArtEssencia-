@@ -17,7 +17,7 @@
    });
   });
  }
- const quantity=(n,unit)=>Number.isFinite(n)?n.toLocaleString('pt-PT',{maximumFractionDigits:6})+' '+unit:'Por confirmar';
+ const quantity=(n,unit)=>Number.isFinite(n)&&unit?n.toLocaleString('pt-PT',{maximumFractionDigits:6})+' '+unit:'Por confirmar';
  const safeImage=src=>{
   if(typeof src!=='string')return '';
   if(/^data:image\/(?:jpeg|jpg|webp|png|avif);base64,[A-Za-z0-9+/]+=*$/.test(src))return src;
@@ -31,11 +31,12 @@
   let inventory;
   if(confirmed)try{inventory=root.readyStockInventory?.()}catch{confirmed=false}
   const balances=root.aeProductInventoryV1(db,inventory,confirmed),rows=[];
+  const readCost=root.aeCostReaderV1?.()||root.aeProductCostReviewV1;
   for(const p of (db.products||[])){
    if(!productUsableV1803(p))continue;
    const code=String(p.code||''),name=String(p.name||'Produto sem nome');
    const stock=balances.get(code)||{available:null,variants:[],reason:'Referência por confirmar.'};
-   const review=root.aeProductCostReviewV1(p);
+   const review=readCost(p);
    const category=String(p.category||'Sem categoria').trim()||'Sem categoria';
    const seasonal=normalizeProductAvailabilityV1244(p)==='edition';
    let catalog='',editions=[];
@@ -51,8 +52,8 @@
  if(typeof module==='object'&&module.exports){module.exports={select,snapshot,term,safeImage,quantity};return}
  root.aeProductPhotoV1=(host,product)=>fillPhoto(host,{p:product});
  const esc=s=>escapeHtml(String(s??''));
- const money=n=>Number.isFinite(n)?euro(n):'Por apurar';
- const percent=n=>Number.isFinite(n)?n.toLocaleString('pt-PT',{maximumFractionDigits:1})+'%':'—';
+ const money=n=>!Number.isFinite(n)?'Por apurar':n&&Math.abs(n)<.005?(n<0?'> −':'< ')+'0,01 €':euro(n);
+ const percent=n=>Number.isFinite(n)?n.toLocaleString('pt-PT',{maximumFractionDigits:2})+'%':'—';
  const price=r=>r.review.price==null?(r.p.publicPriceMode==='quote'?'Sob consulta':'Sem PVP'):money(r.review.price);
  const paths={grid:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   search:'M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0 M16 16l6 6',close:'M5 5l14 14 M5 19 19 5',
@@ -78,8 +79,8 @@
   return '<article class="pg-card" data-pg-code="'+esc(code)+'"><button type="button" data-pg-open="'+i+'" aria-haspopup="dialog">'+
    '<span class="pg-cover">'+photo()+(badge?'<span class="pg-badge">'+badge+'</span>':'')+'</span>'+
    '<span class="pg-copy"><small>'+esc(code||'Sem referência')+'</small><strong>'+esc(name)+'</strong>'+
-   '<span class="pg-amount"><b>'+price(row)+'</b><span class="pg-rate pg-'+esc(r.health)+'">'+percent(r.margin)+'</span></span>'+
-   '<span class="pg-caption">Custo · '+money(r.cost)+'</span>'+
+   '<span class="pg-amount"><b>'+esc(price(row))+'</b><span class="pg-rate pg-'+esc(r.health)+'">'+esc(root.aePricingMarginTextV1(r))+'</span></span>'+
+   '<span class="pg-caption">Custo · '+esc(money(r.cost))+'</span>'+
    '<span class="pg-foot">'+icon('box')+(s.available==null?'Por confirmar':s.available===0?'Sem stock livre':s.available===1?'1 livre':s.available+' livres')+icon('forward')+'</span></span></button></article>';
  }
  const metric=(label,value)=>'<div><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>';
@@ -96,7 +97,7 @@
   }
   if(section==='cost'){
    const b=r.breakdown;
-   return '<div class="pg-numbers">'+metric('PVP direto',price(row))+metric('Custo',money(r.cost))+metric('Margem',percent(r.margin))+'</div>'+
+   return '<div class="pg-numbers">'+metric('PVP direto',price(row))+metric('Custo',money(r.cost))+metric('Margem',root.aePricingMarginTextV1(r))+'</div>'+
     (b?'<h5>Custo por unidade</h5>'+[['Materiais',b.materials],['Desperdício',b.waste],['Mão de obra',b.labor],['Acréscimo sazonal',b.editionLabor],['Eletricidade',b.energy],['Custos fixos',b.fixed],['Outros custos',b.other]]
       .filter(([,n])=>n>0).map(([label,n])=>item(label,money(n))).join('')+item('Custo total',money(r.cost))+
       (r.price!=null?item('Margem em euros',money(r.price-r.cost)):'')+
