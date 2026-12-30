@@ -121,10 +121,16 @@
   const products=root.aeMountProductsV1?.(finance?.panel||supplies?.panel||workshop?.panel||board?.panel||panel,switcher);
   const clients=root.aeMountClientsV1?.(products?.panel||finance?.panel||supplies?.panel||workshop?.panel||board?.panel||panel,switcher);
   const quotes=root.aeMountQuotesV1?.(clients?.panel||products?.panel||finance?.panel||supplies?.panel||workshop?.panel||board?.panel||panel,switcher);
-  // O bloqueio limpa estas duas listas e as fichas abertas. Repor apenas
+  const sales=root.aeMountSalesV1?.(quotes?.panel||panel,switcher);
+  const cash=root.aeMountCashDayV1?.(sales?.panel||panel,switcher,dateISO);
+  const funds=root.aeMountFundsMonthV1?.(cash?.panel||panel,switcher,dateISO);
+  const pricing=root.aeMountPricingV1?.(funds?.panel||panel,switcher);
+  // O bloqueio fecha as fichas abertas. Repor apenas
   // a lista visível a partir dos dados atuais, sem reabrir a ficha anterior.
   root.aeResumeDashboardListsV1=()=>{
    if(!document.getElementById('dashboard')?.classList.contains('active'))return;
+   navigation?.refresh();
+   for(const ui of [sales,cash,funds,pricing])if(ui&&!ui.panel.hidden)ui.refresh();
    if(clients&&!clients.panel.hidden)clients.refresh();
    if(quotes&&!quotes.panel.hidden)quotes.refresh();
   };
@@ -192,7 +198,10 @@
    const onProducts=!!products&&btn.hasAttribute('data-view-products');
    const onClients=!!clients&&btn.hasAttribute('data-view-clients');
    const onQuotes=!!quotes&&btn.hasAttribute('data-view-quotes');
-   card.hidden=on||onBoard||onWork||onStock||onFinance||onProducts||onClients||onQuotes;panel.hidden=!on;
+   const extra=[['sales',sales],['cash',cash],['funds',funds],['pricing',pricing]];
+   const chosen=extra.find(([key,ui])=>ui&&btn.hasAttribute('data-view-'+key))?.[1];
+   card.hidden=on||onBoard||onWork||onStock||onFinance||onProducts||onClients||onQuotes||!!chosen;panel.hidden=!on;
+   for(const [,ui] of extra)if(ui)ui.panel.hidden=ui!==chosen;
    if(quotes)quotes.panel.hidden=!onQuotes;
    if(onQuotes)quotes.refresh();
    if(clients)clients.panel.hidden=!onClients;
@@ -208,6 +217,7 @@
    if(board)board.panel.hidden=!onBoard;
    if(onBoard)board.refresh();
    if(on)render();
+   chosen?.refresh();
   });
   panel.addEventListener('click',event=>{
    const btn=event.target.closest('button');
@@ -225,6 +235,7 @@
    else return;
    render();
   });
-  return {refresh(){render();board?.refresh();workshop?.refresh();supplies?.refresh();finance?.refresh();products?.refresh();clients?.refresh();quotes?.refresh()}};
+  const navigation=root.aeMountNavigationV1?.(switcher);
+  return {refresh(){navigation?.refresh();sales?.refresh();cash?.refresh();funds?.refresh();pricing?.refresh();render();board?.refresh();workshop?.refresh();supplies?.refresh();finance?.refresh();products?.refresh();clients?.refresh();quotes?.refresh()}};
  };
 })(typeof window==='undefined'?globalThis:window);

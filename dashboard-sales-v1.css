@@ -1,0 +1,40 @@
+/* Vendas · consulta das peças prontas no painel. */
+.app #sale #aeOpenSales[hidden],.app #dashboard #aeSales[hidden],.app #dashboard #aeSales [hidden]{display:none!important}
+.app #dashboard #aeSales{--vs-ink:#3b2a20;--vs-dim:#745f50;--vs-paper:#fffdf9;--vs-rule:#e5d9cd;--vs-wood:#713d2a;--vs-green:#215b49;
+ color:var(--vs-ink);font:14px/1.45 system-ui,sans-serif;overflow-wrap:anywhere;min-width:0;margin:0 0 18px}
+.app #dashboard #aeSales *{box-sizing:border-box;min-width:0}
+.app #dashboard #aeSales :is(h3,h4,p,small,button,input,select){margin:0;text-transform:none;letter-spacing:normal}
+.app #dashboard #aeSales h3{color:inherit;font:normal 30px/1.15 var(--hoje-serif,Georgia,serif)}
+.app #dashboard #aeSales h4{color:inherit;font:650 16px/1.3 system-ui,sans-serif}
+.app #dashboard #aeSales :is(small,[role=status]){display:block;color:var(--vs-dim);font:normal 13px/1.45 system-ui,sans-serif}
+.app #dashboard #aeSales svg{stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.app #dashboard #aeSales button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;background:var(--vs-paper);color:var(--vs-wood);box-shadow:none;padding:9px 14px;border:1px solid var(--vs-rule);border-radius:11px;font:600 14px/1.25 system-ui,sans-serif;touch-action:manipulation;white-space:normal;width:auto}
+.app #dashboard #aeSales button:disabled{opacity:.6;cursor:default}
+.app #dashboard #aeSales button:hover:not(:disabled){border-color:#965e42;background-color:#f6eee2}
+.app #dashboard #aeSales :focus-visible{outline:3px solid #19705b;outline-offset:-3px}
+.app #dashboard #aeSales :is(.vs-banner,.vs-row,.vs-head){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app #dashboard #aeSales .vs-banner{background:linear-gradient(112deg,#583321,#7c422c 70%,#894b34);border-radius:17px;color:#fffbf6;padding:17px 19px;flex-wrap:wrap}
+.app #dashboard #aeSales .vs-banner p{color:#fff3e7;margin-top:5px;font-size:14px}
+.app #dashboard #aeSales .vs-tools{display:grid;grid-template-columns:1fr minmax(170px,25%) auto;gap:10px;margin:16px 0 10px}
+.app #dashboard #aeSales :is(input,select){display:block;width:100%;min-height:46px;background:#fffefb;border:1px solid #d5c6b7;color:var(--vs-ink);border-radius:11px;font:normal 16px/1.25 system-ui,sans-serif;box-shadow:none;padding:9px 10px}
+.app #dashboard #aeSales .vs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:12px;margin:12px 0}
+.app #dashboard #aeSales .vs-item{padding:14px;background:var(--vs-paper);border:1px solid var(--vs-rule);border-radius:16px}
+.app #dashboard #aeSales .vs-head>div{flex:1}
+.app #dashboard #aeSales .vs-head b{font-size:16px;white-space:nowrap}
+.app #dashboard #aeSales .vs-photo{display:grid;place-items:center;position:relative;width:52px;height:52px;border-radius:12px;background:#f4ebdf;color:var(--vs-wood);overflow:hidden}
+.app #dashboard #aeSales .vs-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.app #dashboard #aeSales .vs-balance{margin:12px 0 5px;padding-top:10px;border-top:1px solid var(--vs-rule)}
+.app #dashboard #aeSales .vs-row{padding-bottom:4px}
+.app #dashboard #aeSales .vs-row b{white-space:nowrap}
+.app #dashboard #aeSales .vs-free{color:var(--vs-green)}
+.app #dashboard #aeSales summary{min-height:44px;padding:12px 0 6px;cursor:pointer;font-weight:600;color:var(--vs-wood)}
+@media(max-width:720px){
+ .app #dashboard #aeSales .vs-tools{grid-template-columns:1fr auto;gap:8px}
+ .app #dashboard #aeSales input{grid-column:1/-1}
+ .app #dashboard #aeSales .vs-banner button{width:100%}
+}
+@media(max-width:390px){
+ .app #dashboard #aeSales .vs-tools{grid-template-columns:1fr}
+ .app #dashboard #aeSales .vs-photo{width:40px;height:40px}
+ .app #dashboard #aeSales .vs-head{gap:7px}
+}

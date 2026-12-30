@@ -1,0 +1,168 @@
+/* Mapa de fundos. Os componentes ficam contidos na vista mensal. */
+#aeOpenFundsMonth[hidden],.app #dashboard #aeFundsDay[hidden],.app #dashboard #aeFundsDay [hidden],.app #dashboard #aeFundsDay dialog:not([open]){display:none!important}
+.app #dashboard #aeFundsDay{--ink:#39291f;--muted:#715e50;--wood:#743f2a;--green:#215f4a;--red:#983d25;--paper:#fffdf9;--rule:#e5dace;
+ color:var(--ink);font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0 0 18px;min-width:0;overflow-wrap:anywhere}
+.app #dashboard #aeFundsDay *{box-sizing:border-box;min-width:0}
+.app #dashboard #aeFundsDay :is(h3,h4,h5,p,small,label,button,input,section,header,summary,details){margin:0;text-transform:none;letter-spacing:normal}
+.app #dashboard #aeFundsDay :is(h3,h4,h5){font:normal 23px/1.15 var(--hoje-serif,Georgia,serif);color:inherit}
+.app #dashboard #aeFundsDay h3{font-size:30px;margin-right:auto}
+.app #dashboard #aeFundsDay h5{font-size:19px}
+.app #dashboard #aeFundsDay b,.app #dashboard #aeFundsDay strong{font-weight:655}
+.app #dashboard #aeFundsDay p{margin:8px 0}
+.app #dashboard #aeFundsDay small{display:block;color:var(--muted);font:normal 12.5px/1.4 system-ui,sans-serif}
+.app #dashboard #aeFundsDay svg:not(.mf-art){stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aeFundsDay button{min-height:44px;width:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:var(--paper);color:var(--wood);border:1px solid #d6c6b7;box-shadow:none;padding:8px 13px;border-radius:11px;font:620 14px/1.25 system-ui,sans-serif;white-space:normal;touch-action:manipulation;transition:background .15s}
+.app #dashboard #aeFundsDay button:hover:not(:disabled){background:#f4ebdf;border-color:#a4816c}
+.app #dashboard #aeFundsDay button:disabled{opacity:.55;cursor:default}
+.app #dashboard #aeFundsDay :focus-visible{outline:3px solid #14715d;outline-offset:-3px}
+.app #dashboard #aeFundsDay :is(.mf-header,.mf-month,.mf-top,.mf-line,.mf-title,.mf-split,.mf-search){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.app #dashboard #aeFundsDay .mf-header{margin-bottom:14px;position:static;background:none;padding:0;box-shadow:none;border:0;flex-wrap:wrap}
+.app #dashboard #aeFundsDay .mf-month{background:var(--paper);box-shadow:inset 0 0 0 1px var(--rule);border-radius:11px;gap:0}
+.app #dashboard #aeFundsDay .mf-month b{width:128px;text-align:center;font-size:13px}
+.app #dashboard #aeFundsDay .mf-month b:first-letter,.app #dashboard #aeFundsDay [data-mf-period]:first-letter{text-transform:uppercase}
+.app #dashboard #aeFundsDay .mf-month button,.app #dashboard #aeFundsDay .mf-link{background:none;border-color:transparent;padding:0 8px;min-width:44px}
+.app #dashboard #aeFundsDay .mf-link{font-size:13px;gap:5px;margin-right:-7px}
+.app #dashboard #aeFundsDay .mf-grid{display:grid;grid-template-columns:1.13fr 1fr;gap:16px}
+.app #dashboard #aeFundsDay .mf-stack{display:grid;gap:14px;grid-template-rows:auto 1fr}
+.app #dashboard #aeFundsDay .mf-card{border:1px solid var(--rule);border-radius:17px;background:var(--paper);padding:16px 19px}
+.app #dashboard #aeFundsDay .mf-hero{position:relative;overflow:hidden;padding:18px 20px 14px;border-radius:17px;
+ background:linear-gradient(112deg,#583321,#7c422c 67%,#914e35);color:#fffaf0;isolation:isolate}
+.app #dashboard #aeFundsDay .mf-art{position:absolute;width:135px;height:auto;right:5%;top:0;opacity:.38;color:#ffe4b9;z-index:-1}
+.app #dashboard #aeFundsDay .mf-hero>span{display:block;font-weight:550;color:#fce5cc}
+.app #dashboard #aeFundsDay .mf-hero>strong{display:block;font:normal 42px/1.16 var(--hoje-serif,Georgia,serif);margin:3px 0 10px}
+.app #dashboard #aeFundsDay .mf-split{border-top:1px solid #fff3dc47;padding:10px 0}
+.app #dashboard #aeFundsDay .mf-pending{background:#ffefd51a;border-color:#ffefd53b;width:100%;padding:8px 11px;color:#fff4e1}
+.app #dashboard #aeFundsDay .mf-pending b{margin-left:auto}
+.app #dashboard #aeFundsDay button.mf-pending:hover:not(:disabled){color:white;background:#ffffff30;border-color:#fff8}
+.app #dashboard #aeFundsDay .mf-pending:focus-visible{outline-color:#fff}
+.app #dashboard #aeFundsDay .mf-aim{padding-top:10px}
+.app #dashboard #aeFundsDay .mf-goal{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px;padding:12px 0 16px}
+.app #dashboard #aeFundsDay .mf-goal+.mf-goal{border-top:1px solid var(--rule)}
+.app #dashboard #aeFundsDay .mf-goal .mf-line,.app #dashboard #aeFundsDay progress{grid-column:1/-1}
+.app #dashboard #aeFundsDay .mf-goal .mf-line b{font-size:15px}
+.app #dashboard #aeFundsDay .mf-goal .mf-line span{font-size:13px;font-weight:700;color:var(--wood)}
+.app #dashboard #aeFundsDay progress{display:block;appearance:none;width:100%;height:8px;border:0;border-radius:9px;overflow:hidden;background:#eee6dc;--fill:#ad603f;accent-color:var(--fill)}
+.app #dashboard #aeFundsDay progress::-webkit-progress-bar{background:#eee6dc}
+.app #dashboard #aeFundsDay progress::-webkit-progress-value{background:var(--fill);border-radius:9px}
+.app #dashboard #aeFundsDay progress::-moz-progress-bar{background:var(--fill);border-radius:9px}
+.app #dashboard #aeFundsDay .mf-goal strong{display:flex;align-items:center;gap:3px;font-size:13px;color:var(--red)}
+.app #dashboard #aeFundsDay .mf-met progress{--fill:#38735c}
+.app #dashboard #aeFundsDay .mf-met strong,.app #dashboard #aeFundsDay .mf-met .mf-line span,.app #dashboard #aeFundsDay .mf-up b{color:var(--green)}
+.app #dashboard #aeFundsDay .mf-main{background:var(--wood);border-color:var(--wood);color:white;width:100%}
+.app #dashboard #aeFundsDay button.mf-main:hover:not(:disabled){background:#573221}
+.app #dashboard #aeFundsDay .mf-list{display:grid;grid-template-rows:auto repeat(5,1fr);padding-bottom:6px}
+.app #dashboard #aeFundsDay .mf-list .mf-top{padding:1px 0 7px}
+.app #dashboard #aeFundsDay .mf-fund{width:100%;min-height:62px;padding:9px 0;border:0;border-radius:0;text-align:left;gap:11px;color:var(--ink);font-weight:500}
+.app #dashboard #aeFundsDay .mf-fund+.mf-fund{border-top:1px solid var(--rule)}
+.app #dashboard #aeFundsDay .mf-name{flex:1}
+.app #dashboard #aeFundsDay .mf-name small{margin-top:3px}
+.app #dashboard #aeFundsDay .mf-fund strong{font-size:16px;text-align:right}
+.app #dashboard #aeFundsDay .mf-fund>svg{color:#8e7463;width:16px}
+.app #dashboard #aeFundsDay .mf-glyph{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:12px;color:#8f4e2f;background:#f7e8d9}
+.app #dashboard #aeFundsDay .mf-glyph svg{width:20px;height:20px}
+.app #dashboard #aeFundsDay [data-mf-fund=expenses] .mf-glyph{color:#83522a;background:#f7edd1}
+.app #dashboard #aeFundsDay [data-mf-fund=fixed] .mf-glyph{color:#8b433a;background:#f7e4dc}
+.app #dashboard #aeFundsDay [data-mf-fund=labor] .mf-glyph{color:#485d63;background:#e6eeed}
+.app #dashboard #aeFundsDay [data-mf-fund=profit] .mf-glyph{color:var(--green);background:#e2eee3}
+.app #dashboard #aeFundsDay .mf-flow{display:flex;flex-direction:column;justify-content:space-between;gap:9px}
+.app #dashboard #aeFundsDay .mf-flow h4{margin-bottom:3px}
+.app #dashboard #aeFundsDay .mf-down b,.app #dashboard #aeFundsDay .mf-down:is(b,strong){color:var(--red)}
+.app #dashboard #aeFundsDay .mf-rule{padding-top:9px;border-top:1px solid #d9c9b9;font-weight:600}
+.app #dashboard #aeFundsDay .mf-original{display:flex;margin:14px 0 0 auto}
+.app #dashboard #aeFundsDay [data-mf-warning]{padding:14px;background:#fcf1e4;color:#793c23;border-radius:11px}
+.app #dashboard #aeFundsDay dialog{position:fixed;inset:0;margin:auto;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+ width:min(475px,96vw);max-width:96vw;padding:0 18px 18px;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:18px;box-shadow:0 18px 46px #2c160e40;text-align:left}
+.app #dashboard #aeFundsDay dialog::backdrop{background:#25171080}
+.app #dashboard #aeFundsDay .mf-title{position:sticky;top:0;padding:14px 0;z-index:2;background:var(--paper)}
+.app #dashboard #aeFundsDay #aeMfHeading{outline:none;margin-top:3px}
+.app #dashboard #aeFundsDay .mf-round{width:44px;min-width:44px;padding:0}
+.app #dashboard #aeFundsDay .mf-body{display:grid;grid-template-columns:1fr;gap:12px}
+.app #dashboard #aeFundsDay .mf-body p{margin:0;line-height:1.55}
+.app #dashboard #aeFundsDay .mf-body h5+p{margin-top:-6px}
+.app #dashboard #aeFundsDay .mf-brief{display:grid;gap:6px;border-radius:12px;background:#f6efe5;padding:13px 15px}
+.app #dashboard #aeFundsDay .mf-em{font-size:16px;font-weight:600;color:var(--wood)}
+.app #dashboard #aeFundsDay .mf-line b:last-child{text-align:right}
+.app #dashboard #aeFundsDay input{width:100%;margin:0;padding:8px 11px;font:normal 16px system-ui;background:white;border:1px solid #d5c4b5;border-radius:11px;min-height:44px;color:var(--ink)}
+.app #dashboard #aeFundsDay .mf-search label{position:relative;flex:1}
+.app #dashboard #aeFundsDay .mf-search label svg{position:absolute;left:10px;top:13px;color:var(--muted)}
+.app #dashboard #aeFundsDay .mf-search input{padding-left:34px}
+.app #dashboard #aeFundsDay .mf-search input::-webkit-search-cancel-button{display:none}
+.app #dashboard #aeFundsDay input::placeholder{font-size:13px;color:var(--muted)}
+.app #dashboard #aeFundsDay .mf-lines details{background:none;border:0;border-top:1px solid var(--rule);border-radius:0;padding:0;box-shadow:none}
+.app #dashboard #aeFundsDay .mf-lines summary{display:flex;align-items:center;gap:7px;min-height:58px;cursor:pointer;list-style:none;padding:9px 0;background:none;color:var(--ink);font:500 14px/1.35 system-ui}
+.app #dashboard #aeFundsDay .mf-lines summary span{flex:1}
+.app #dashboard #aeFundsDay .mf-lines summary>b{max-width:40%;text-align:right}
+.app #dashboard #aeFundsDay .mf-lines summary small{margin-top:3px}
+.app #dashboard #aeFundsDay summary::-webkit-details-marker,.app #dashboard #aeFundsDay summary:after{display:none}
+.app #dashboard #aeFundsDay details[open] summary svg{transform:rotate(90deg)}
+.app #dashboard #aeFundsDay .mf-more{display:grid;gap:6px;background:#f8f3ec;padding:12px;border-radius:10px;margin-bottom:12px;font-size:13px}
+.app #dashboard #aeFundsDay .mf-empty{background:#f7f1e9;padding:12px;border-radius:12px}
+.app #dashboard #aeFinanceDialog [data-fn-funds]{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;width:100%;min-height:44px;background:#74412c;color:white;border:0;border-radius:11px;font:620 14px system-ui}
+.app #dashboard #aeCash [data-k-funds]{margin-top:4px}
+@media(max-width:980px){
+ .app #dashboard #aeFundsDay .mf-grid{gap:12px}
+ .app #dashboard #aeFundsDay .mf-card{padding:12px 14px}
+ .app #dashboard #aeFundsDay .mf-fund{gap:7px}
+ .app #dashboard #aeFundsDay .mf-aim{padding-top:6px}
+ .app #dashboard #aeFundsDay .mf-goal small{font-size:12px}
+}
+@media(max-width:820px){
+ .app #dashboard #aeFundsDay .mf-grid{display:flex;flex-direction:column;gap:12px}
+ .app #dashboard #aeFundsDay .mf-stack{display:contents}
+ .app #dashboard #aeFundsDay .mf-hero{order:1}
+ .app #dashboard #aeFundsDay .mf-aim{order:2}
+ .app #dashboard #aeFundsDay .mf-list{order:3;padding-bottom:4px}
+ .app #dashboard #aeFundsDay .mf-flow{order:4}
+ .app #dashboard #aeFundsDay .mf-original{order:5}
+ .app #dashboard #aeFundsDay .mf-goal{padding:8px 0 11px}
+ .app #dashboard #aeFundsDay .mf-flow{gap:10px}
+}
+@media(max-width:610px){
+ .app #dashboard #aeFundsDay h3{font-size:24px}
+ .app #dashboard #aeFundsDay h4{font-size:21px}
+ .app #dashboard #aeFundsDay h5{font-size:18px}
+ .app #dashboard #aeFundsDay .mf-header{gap:5px 8px;margin-bottom:9px}
+ .app #dashboard #aeFundsDay .mf-month b{width:104px;font-size:12px}
+ .app #dashboard #aeFundsDay .mf-current{min-height:44px;font-size:12px;padding:5px 10px}
+ .app #dashboard #aeFundsDay .mf-current:disabled{display:none}
+ .app #dashboard #aeFundsDay .mf-month{margin-left:auto}
+ .app #dashboard #aeFundsDay .mf-header:has(.mf-current:enabled) h3{flex-basis:100%}
+ .app #dashboard #aeFundsDay .mf-header:has(.mf-current:enabled) .mf-month{margin:0}
+ .app #dashboard #aeFundsDay .mf-hero{padding:12px 14px}
+ .app #dashboard #aeFundsDay .mf-hero>strong{font-size:34px;margin:1px 0 6px}
+ .app #dashboard #aeFundsDay .mf-split{padding:7px 0;font-size:13px}
+ .app #dashboard #aeFundsDay .mf-art{width:108px;right:4%;top:0}
+ .app #dashboard #aeFundsDay .mf-grid{gap:10px}
+ .app #dashboard #aeFundsDay .mf-goal{gap:6px;padding:6px 0 10px}
+ .app #dashboard #aeFundsDay .mf-goal+.mf-goal{padding-top:10px}
+ .app #dashboard #aeFundsDay .mf-goal strong{font-size:12px}
+ .app #dashboard #aeFundsDay .mf-goal strong svg{width:15px;height:15px}
+ .app #dashboard #aeFundsDay .mf-goal .mf-line b{font-size:14px}
+ .app #dashboard #aeFundsDay .mf-fund{min-height:58px;font-size:13px}
+ .app #dashboard #aeFundsDay .mf-fund strong{font-size:14px}
+ .app #dashboard #aeFundsDay .mf-glyph{width:32px;height:32px}
+ .app #dashboard #aeFundsDay dialog{width:calc(100vw - 22px);padding:0 14px 14px}
+ .app #dashboard #aeFundsDay .mf-brief{padding:12px}
+}
+@media(max-width:400px){
+ .app #dashboard #aeFundsDay .mf-month b{width:94px}
+ .app #dashboard #aeFundsDay h3{font-size:22px}
+ .app #dashboard #aeFundsDay .mf-goal{grid-template-columns:1fr}
+ .app #dashboard #aeFundsDay .mf-goal strong{font-size:13px}
+ .app #dashboard #aeFundsDay .mf-goal{gap:4px}
+ .app #dashboard #aeFundsDay .mf-goal small{margin-top:2px}
+ .app #dashboard #aeFundsDay .mf-card{padding-inline:12px}
+ .app #dashboard #aeFundsDay .mf-lines summary{font-size:13px}
+}
+@media(max-width:374px){
+ .app #dashboard #aeFundsDay .mf-month{flex:1;min-width:182px;margin:0}
+ .app #dashboard #aeFundsDay .mf-month b{width:auto}
+ .app #dashboard #aeFundsDay .mf-goal{padding:6px 0 9px}
+ .app #dashboard #aeFundsDay .mf-fund{gap:5px}
+ .app #dashboard #aeFundsDay .mf-fund .mf-glyph{width:25px;height:29px;border-radius:9px}
+ .app #dashboard #aeFundsDay h4{font-size:19px}
+ .app #dashboard #aeFundsDay .mf-link{font-size:12px}
+ .app #dashboard #aeFundsDay .mf-search input::placeholder{font-size:11px}
+ .app #dashboard #aeFundsDay .mf-brief .mf-line{font-size:13px}
+ .app #dashboard #aeFundsDay .mf-title{gap:4px}
+}

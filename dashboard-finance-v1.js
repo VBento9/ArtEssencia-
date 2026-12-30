@@ -161,6 +161,10 @@
   const el=s=>panel.querySelector(s),box=el('dialog'),read=document.getElementById('dashboardReadV1');
   const current=()=>dateISO().slice(0,7);
   let chosen=null,model;
+  root.aeOpenFinanceMonthV1=month=>{
+   chosen=/^(20\d\d|21\d\d|2200)-(0[1-9]|1[012])$/.test(month)?month:null;
+   tab.click();root.scrollTo(0,0);
+  };
   function warn(){
    const status=el('[role=status]');
    status.hidden=read?.dataset.confirmed==='true';
@@ -189,6 +193,9 @@
   panel.addEventListener('click',event=>{
    const b=event.target.closest('button');
    if(!b)return;
+   if(b.hasAttribute('data-fn-funds')){
+    box.close();root.aeOpenFundsMonthV1?.(chosen||current());return;
+   }
    if(b.hasAttribute('data-fn-close')){box.close();return}
    if(b.hasAttribute('data-fn-order')){
     const id=b.dataset.fnOrder;
@@ -199,7 +206,8 @@
    if(key&&model&&Object.hasOwn(titles,key)){
     el('#aeFnTitle').textContent=titles[key];
     el('.fn-when').textContent=key==='due'?'Todos os meses':key==='pending'?'Até '+model.r.period.label:model.r.period.label;
-    el('.fn-content').innerHTML=details(key,model);
+    el('.fn-content').innerHTML=details(key,model)+
+     (['goals','materials','pending'].includes(key)&&root.aeOpenFundsMonthV1?'<button type="button" data-fn-funds>Abrir Mapa de Fundos '+icon('next')+'</button>':'');
     box.showModal();box.scrollTop=0;return;
    }
    if(b.hasAttribute('data-fn-today'))chosen=null;

@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.330">
+<meta name="artessencia-version" content="1.9.331">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3668,6 +3668,11 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 <link rel="stylesheet" href="./dashboard-products-v1.css">
 <link rel="stylesheet" href="./dashboard-clients-v1.css">
 <link rel="stylesheet" href="./dashboard-quotes-v1.css">
+<link rel="stylesheet" href="./dashboard-sales-v1.css">
+<link rel="stylesheet" href="./dashboard-cash-v1.css">
+<link rel="stylesheet" href="./dashboard-funds-v1.css">
+<link rel="stylesheet" href="./dashboard-pricing-v1.css">
+<link rel="stylesheet" href="./dashboard-navigation-v1.css">
 <link rel="stylesheet" href="./products-compact-ui.css" id="ae-products-compact-styles">
 <link rel="stylesheet" href="./orders-compact-ui.css" id="ae-orders-compact-styles">
 <link rel="stylesheet" href="./product-editor-guide.css">
@@ -3871,6 +3876,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="section-title" style="margin:0">Nova encomenda</div>
         <small>Regista cliente, entrega, produtos e pagamento numa única sequência.</small>
         <button type="button" class="btn primary" onclick="openDirectSalePOS()">Venda direta</button>
+        <button type="button" class="btn" id="aeOpenSales" hidden>Peças para venda</button>
         <button type="button" class="btn" onclick="openReadyStock()">Produtos acabados</button>
       </div>
     </div>
@@ -4303,7 +4309,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <button class="btn" type="button" onclick="openReadyStock(true)" style="font-size:14px;min-height:44px">Produtos acabados</button>
       </div>
       <div class="stock-tools">
-        <input id="stockSearch" aria-label="Pesquisar material ou embalagem" placeholder="Material ou embalagem…" oninput="renderStock()">
+        <input id="stockSearch" aria-label="Pesquisar material, embalagem, fornecedor ou unidade" placeholder="Material ou fornecedor…" oninput="renderStock()">
         <select id="stockStateFilter" aria-label="Estado do stock" onchange="renderStock()">
           <option value="all">Todos</option>
           <option value="replenish">A repor (sem stock + stock baixo)</option>
@@ -4478,7 +4484,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
       </div>
       <div class="purchase-tools">
-        <input id="purchaseSearch" aria-label="Pesquisar compras por fornecedor ou artigo" placeholder="Pesquisar fornecedor ou artigo…" oninput="renderPurchases()">
+        <input id="purchaseSearch" aria-label="Pesquisar compras por fornecedor, artigo, referência ou nota" placeholder="Fornecedor, artigo ou referência…" oninput="renderPurchases()">
         <select id="purchaseMethodFilter" aria-label="Meio de pagamento da compra" onchange="renderPurchases()">
           <option value="all">Todos os pagamentos</option>
           <option>Dinheiro</option>
@@ -5539,6 +5545,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <div class="section-title" style="margin:0">Precificação</div>
             <small>Método simples: materiais + mão de obra + custos gerais rateados + outros custos = custo real; a margem pretendida determina o PVP recomendado.</small>
           </div>
+          <button type="button" class="btn" id="aeOpenPricing" hidden>Simular preço de venda</button>
           <span class="pricing-method-pill-v1748">método artesanal</span>
         </div>
 
@@ -5685,6 +5692,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div>
         <div class="section-title" style="margin:0">Caixa</div>
         <small>Entradas, saídas e pagamentos num único controlo financeiro.</small>
+        <button type="button" class="btn" id="aeOpenCashDay" hidden>Caixa diária</button>
         <button class="btn" type="button" id="aeOpenFinance" hidden>Resumo financeiro</button>
         <a class="btn business-account-launch" href="/conta/">Abrir Conta ArtEssencia</a>
 
@@ -5759,6 +5767,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 <section id="funds" class="screen">
  <div class="funds-hero-v1929 card">
   <div><div class="dashboard-kicker">CONTROLO FINANCEIRO</div><h2>Mapa de Fundos</h2><p>Cada recebimento é repartido pelo custo histórico do produto: materiais, despesas, trabalho e lucro. Saldo por categoria e período.</p></div>
+  <button type="button" class="btn" id="aeOpenFundsMonth" hidden>Consultar saldos do mês</button>
   <button class="btn" type="button" onclick="go('cash')">Abrir Caixa</button>
  </div>
  <section class="card funds-controls-v1929" aria-label="Período do mapa financeiro">
@@ -6667,7 +6676,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.330';
+const APP_VERSION='1.9.331';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7722,9 +7731,14 @@ function configureLock(){
  clearTimeout(idleTimer);unlocked=false;
  if(typeof window.closeDirectSalePOSOnLock==='function')window.closeDirectSalePOSOnLock();
  if(typeof window.closeReadyStockOnLock==='function')window.closeReadyStockOnLock();
+ window.aeClearNavigationV1?.();
+ window.aeClearSalesV1?.();
+ window.aeClearCashV1?.();
+ window.aeClearFundsV1?.();
+ window.aeClearPricingV1?.();
  window.aeClearQuotesV1?.();
  window.aeClearClientsV1?.();
- for(const id of ['aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
+ for(const id of ['aeNavDialog','aeSaleDialog','aeCashDialog','aeFundsDialog','aePricingDialog','aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
   const modal=document.getElementById(id);if(modal?.open)modal.close();
  }
  const app=document.querySelector('.app');if(app)app.inert=true;
@@ -9201,6 +9215,17 @@ function openStockLevelV1(mode){
  if(field)field.value=mode;
  go('stock');
  if(field)field.dispatchEvent(new Event('change'));
+}
+// A mesma pesquisa na lista de materiais, nas compras e na previsão.
+function materialQueryV1(query){
+ const norm=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+   .replace(/(\d)\s*[x×]\s*(?=\d)/g,'$1x').replace(/(\d),(?=\d)/g,'$1.').trim();
+ const words=norm(query).split(/\s+/).filter(Boolean);
+ if(!words.length)return ()=>true;
+ return (...fields)=>{
+  const text=norm(fields.map(value=>value??'').join(' '));
+  return words.every(word=>text.includes(word));
+ };
 }
 function dash(){
  const v=filteredOrders(),p=dashboardProfitabilityV1769(),pending=v.filter(o=>o.status!=='Entregue').length,stockLow=db.stock.filter(x=>stockMatchesLevelV1(x,'replenish')).length;
@@ -11616,10 +11641,10 @@ function renderStock(){
    <span>${label}</span><strong>${value}</strong><small>${note}</small>
  </div>`).join('');
 
- const q=(document.getElementById('stockSearch')?.value||'').trim().toLowerCase();
+ const matchMaterial=materialQueryV1(document.getElementById('stockSearch')?.value);
  const state=document.getElementById('stockStateFilter')?.value||'all';
  const rows=all.map((x,i)=>({x,i})).filter(({x})=>{
-   return (!q||String(x.name||'').toLowerCase().includes(q)||String(x.unit||'').toLowerCase().includes(q))&&stockMatchesLevelV1(x,state);
+   return matchMaterial(x.name,x.preferredSupplier,x.unit)&&stockMatchesLevelV1(x,state);
  });
 
  const count=document.getElementById('stockResultCount');
@@ -13469,12 +13494,12 @@ function renderPurchases(){
    <span>${label}</span><strong>${value}</strong><small>${note}</small>
  </div>`).join('');
 
- const q=(document.getElementById('purchaseSearch')?.value||'').trim().toLowerCase();
+ const matchMaterial=materialQueryV1(document.getElementById('purchaseSearch')?.value);
  const method=document.getElementById('purchaseMethodFilter')?.value||'all';
 
  const state=document.getElementById('purchaseStateFilterV1932')?.value||'all';
  const rows=all.slice().reverse().filter(x=>{
-   const matchQ=!q||String(x.supplier||'').toLowerCase().includes(q)||String(x.item||'').toLowerCase().includes(q)||String(x.note||'').toLowerCase().includes(q);
+   const matchQ=matchMaterial(x.supplier,x.item,x.note,x.id,x.baseUnit,x.purchaseUnit);
    const matchM=method==='all'||String(x.method||'')===method;
    const matchState=state==='all'||(state==='voided'?purchaseIsTestVoidedV1770(x):!purchaseIsTestVoidedV1770(x)&&purchaseStatusV135(x)===state);
    return matchQ&&matchM&&matchState;
@@ -13494,7 +13519,7 @@ function renderPurchases(){
    <td>${purchaseIsTestVoidedV1770(x)?'<span class="badge warn">ANULADA · TESTE</span>':`<span class="badge ${purchaseStatusV135(x)==='ordered'?'warn':'ok'}">${purchaseStatusV135(x)==='ordered'?'ENCOMENDADA':'RECEBIDA'}</span>`}</td>
    <td><span class="badge">${escapeHtml(x.method||'—')}</span>${x.receiptGroupV1?'<small>Receção por parcelas</small>':''}${x.receiptProofV1?'<small>Pagamento já registado</small>':''}</td>
    <td><div class="purchase-actions">${purchaseIsTestVoidedV1770(x)?'<span class="cash-locked">Fora das contas · stock preservado</span>':`${purchaseStatusV135(x)==='ordered'?`<button class="btn primary" onclick="receivePurchaseV135('${x.id}')">Receber</button>`:''}<button class="btn" onclick="editPurchase('${x.id}')">Editar</button><button class="btn danger" onclick="voidPurchase('${x.id}')">${purchaseCanReverse(x)?(purchaseStatusV135(x)==='ordered'?'Eliminar':'Anular'):'Retirar das contas'}</button>`}</div></td>
- </tr>`).join(''):`<tr><td colspan="9" class="empty">Sem compras registadas</td></tr>`;
+ </tr>`).join(''):`<tr><td colspan="9" class="empty">${all.length?'Nenhuma compra corresponde aos filtros.':'Sem compras registadas.'}</td></tr>`;
 }
 async function syncShopPackagingCloud(){
  try{
@@ -19207,9 +19232,14 @@ function authGateShowV1880(message=''){
  authGateMessageV1880(message);gate.classList.remove('hidden');
  if(typeof window.closeDirectSalePOSOnLock==='function')window.closeDirectSalePOSOnLock();
  if(typeof window.closeReadyStockOnLock==='function')window.closeReadyStockOnLock();
+ window.aeClearNavigationV1?.();
+ window.aeClearSalesV1?.();
+ window.aeClearCashV1?.();
+ window.aeClearFundsV1?.();
+ window.aeClearPricingV1?.();
  window.aeClearQuotesV1?.();
  window.aeClearClientsV1?.();
- for(const id of ['aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
+ for(const id of ['aeNavDialog','aeSaleDialog','aeCashDialog','aeFundsDialog','aePricingDialog','aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
   const modal=document.getElementById(id);if(modal?.open)modal.close();
  }
  document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!PASSKEY_PREVIEW_V20261008);
@@ -22961,6 +22991,16 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./dashboard-clients-v1.js"></script>
 <script defer src="./quote-tracking-v1.js"></script>
 <script defer src="./dashboard-quotes-v1.js"></script>
+<script defer src="./quick-sale-v1.js"></script>
+<script defer src="./dashboard-sales-v1.js"></script>
+<script defer src="./daily-cash-v1.js"></script>
+<script defer src="./dashboard-cash-v1.js"></script>
+<script defer src="./monthly-funds-v1.js"></script>
+<script defer src="./dashboard-funds-v1.js"></script>
+<script defer src="./pricing-simulation-v1.js"></script>
+<script defer src="./dashboard-pricing-v1.js"></script>
+<script defer src="./dashboard-navigation-prefs-v1.js"></script>
+<script defer src="./dashboard-navigation-v1.js"></script>
 <script defer src="./dashboard-week-v1.js"></script>
 <script defer src="./dashboard-compact-ui.js" id="ae-dashboard-compact-script"></script>
 <script defer src="./products-compact-ui.js" id="ae-products-compact-script"></script>

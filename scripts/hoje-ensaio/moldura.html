@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="artessencia-demo" content="hoje-fase1">
 <meta name="robots" content="noindex,nofollow">
-<title>ArtEssencia · Orçamentos · Fase 9</title>
+<title>ArtEssencia · Painel de ensaio</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.35 system-ui,sans-serif;background:#e8e1d7;color:#38291f}
@@ -30,7 +30,7 @@ body[data-view="phone"] #stage{margin-top:10px;border-radius:18px}
 <body data-view="auto">
 <noscript>Ativa o JavaScript para veres os orçamentos.</noscript>
 <header>
- <div><h1>ArtEssencia · Fase 9</h1><small>Dados fictícios · Sem gravação</small></div>
+ <div><h1>ArtEssencia · Painel de ensaio</h1><small>Dados fictícios · Sem gravação</small></div>
  <nav aria-label="Dimensão do ecrã">
    <button type="button" data-size="auto" aria-pressed="true">Automático</button>
    <button type="button" data-size="phone" aria-pressed="false">Telemóvel</button>
@@ -38,7 +38,7 @@ body[data-view="phone"] #stage{margin-top:10px;border-radius:18px}
  </nav>
  <label><span>Cenário</span><select id="cases" aria-label="Cenário"><option value="quotes">Orçamentos</option><option value="clients">Clientes</option><option value="products">Produtos</option><option value="finance">Finanças</option><option value="supplies">Stock</option><option value="workshop">Produção</option><option value="board">Quadro</option><option value="week">Semana</option><option value="day">Dia normal</option><option value="late">Com atraso</option><option value="empty">Sem pedidos</option><option value="offline">Por confirmar</option><option value="volume">Mais pedidos</option><option value="mix">Peças mistas</option></select></label>
 </header>
-<main><div id="stage"><iframe id="preview" title="Orçamentos, Clientes, Produtos, Finanças, Stock, Produção, Quadro, Agenda e Hoje · Backoffice ArtEssencia com dados fictícios" sandbox="allow-scripts" srcdoc="<!--frame-->"></iframe></div></main>
+<main><div id="stage"><iframe id="preview" title="Painel do Backoffice ArtEssencia com dados fictícios" sandbox="allow-scripts" srcdoc="<!--frame-->"></iframe></div></main>
 <script>
 (()=>{
  const stage=document.getElementById('stage'),frame=document.getElementById('preview'),cases=document.getElementById('cases');

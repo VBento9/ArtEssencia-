@@ -67,7 +67,7 @@
    const review=!known||(incoming>0&&(gap>0||topUp>0));
    const buy=review?0:rounded(gap+topUp,unit);
    const state=!known?'invalid':gap?'gap':incoming?'pending':low?'low':'ok';
-   rows.push({name,unit,stock,need,balance,gap,low,minimum,target,saved,topUp,incoming,buy,review,
+   rows.push({name,supplier:entries.length===1?String(x.preferredSupplier||'').trim():'',unit,stock,need,balance,gap,low,minimum,target,saved,topUp,incoming,buy,review,
     warnings,lines,sources,state,invalid,known,firstGap});
   }
   const rank={gap:0,invalid:1,low:2,pending:3,ok:4};
@@ -117,7 +117,7 @@
   const bar=r.known&&r.stock>0?Math.max(0,Math.min(100,Math.round(100*r.balance/r.stock))):0;
   const name=esc(r.name);
   return '<article data-sp-row="'+name+'" data-supply="'+r.state+'"><button type="button" class="sp-line" data-sp-detail="'+name+'" aria-expanded="'+isOpen+'">'+
-   '<strong class="sp-name">'+name+(r.gap&&r.incoming?'<small>'+amount(r,r.incoming)+' a caminho</small>':'')+'</strong>'+
+   '<strong class="sp-name">'+name+(r.supplier?'<small>'+esc(r.supplier)+'</small>':'')+(r.gap&&r.incoming?'<small>'+amount(r,r.incoming)+' a caminho</small>':'')+'</strong>'+
    '<span class="sp-val"><small>Em stock</small>'+actual+'</span><span class="sp-val"><small>Necessário</small>'+value+'</span>'+
    '<span class="sp-val sp-left"><small>Saldo livre</small>'+left+'<i><i style="width:'+bar+'%"></i></i></span>'+
    '<span class="sp-state">'+state+'</span>'+icon('arrow')+'</button>'+(isOpen?detail(r):'')+'</article>';
@@ -142,7 +142,7 @@
    <div class="sp-warnings" role="status"></div>
    <div class="sp-actions">
     <div><h4>Materiais e embalagens</h4><small class="sp-caption" aria-live="polite"></small></div>
-    <label>${icon('find')}<input id="aeSupplySearch" type="search" autocomplete="off" placeholder="Pesquisar material…" aria-label="Pesquisar material ou embalagem"><button type="button" data-sp-reset aria-label="Limpar pesquisa e filtros">${icon('close')}</button></label>
+    <label>${icon('find')}<input id="aeSupplySearch" type="search" autocomplete="off" placeholder="Material ou fornecedor…" aria-label="Pesquisar material, embalagem, fornecedor ou unidade"><button type="button" data-sp-reset aria-label="Limpar pesquisa e filtros">${icon('close')}</button></label>
    </div>
    <div class="sp-grid">
     <div class="sp-labels" aria-hidden="true"><span>Material</span><span>Em stock</span><span>Necessário</span><span>Saldo livre</span><span>Estado</span><span></span></div>
@@ -198,7 +198,8 @@
   function paint(){
    select('range',range);select('filter',filter);
    const terms=normalized(field.value).split(/\s+/).filter(Boolean);
-   const result=model.rows.filter(r=>matches(r,filter)&&terms.every(t=>normalized(r.name).includes(t)));
+   const matchMaterial=materialQueryV1(field.value);
+   const result=model.rows.filter(r=>matches(r,filter)&&matchMaterial(r.name,r.supplier,r.unit));
    el('.sp-dates').textContent=period(range,today)+' · '+quantity(model.orders,'encomenda','encomendas');
    for(const b of panel.querySelectorAll('[data-sp-filter]'))b.querySelector('b').textContent=model.rows.filter(r=>matches(r,b.dataset.spFilter)).length;
    el('[data-sp-list]').disabled=locked();
