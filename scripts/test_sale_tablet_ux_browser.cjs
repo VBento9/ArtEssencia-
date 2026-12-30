@@ -91,7 +91,12 @@ const assert=require('node:assert/strict');
       const [qty,price]=Array.from(el.querySelectorAll('.sale-cart-mini-field-v1754 input'),input=>input.getBoundingClientRect());
       const remove=box('.sale-cart-remove-v1754');
       const field=box('fieldset');
-      return {nameWidth:name.width,nameHeight:name.height,nameRight:name.right,totalLeft:total.left,
+      const cart=getComputedStyle(el.closest('#cart'));
+      const cartContentWidth=parseFloat(cart.width)-(cart.boxSizing==='border-box'?
+       ['paddingLeft','paddingRight','borderLeftWidth','borderRightWidth'].reduce((sum,k)=>sum+parseFloat(cart[k]),0):0);
+      return {cartContentWidth,nameTop:name.top,totalTop:total.top,totalBottom:total.bottom,totalWidth:total.width,
+       controlsBottom:Math.max(qty.bottom,price.bottom,remove.bottom),fieldTop:field.top,
+       nameWidth:name.width,nameHeight:name.height,nameRight:name.right,totalLeft:total.left,
        nameBottom:name.bottom,qtyTop:qty.top,priceTop:price.top,qtyRight:qty.right,priceLeft:price.left,
        removeWidth:remove.width,removeHeight:remove.height,fieldWidth:field.width,
        gridWidth:el.clientWidth-parseFloat(getComputedStyle(el).paddingLeft)-parseFloat(getComputedStyle(el).paddingRight),
@@ -99,7 +104,16 @@ const assert=require('node:assert/strict');
      },size);
      const evidence=JSON.stringify({width,height,size,...layout});
      assert.ok(layout.cardWidth<=size+1&&layout.nameWidth>=120&&layout.nameHeight<95,evidence);
-     assert.ok(layout.totalLeft>=layout.nameRight&&layout.qtyTop>=layout.nameBottom,evidence);
+     assert.ok(layout.qtyTop>=layout.nameBottom&&layout.totalWidth>0&&layout.totalBottom>layout.totalTop,evidence);
+     // A posição do total depende da largura útil do carrinho, mesmo com linhas de teste mais estreitas.
+     if(layout.cartContentWidth<=360){
+      assert.ok(Math.abs(layout.nameWidth-layout.gridWidth)<=2,evidence);
+      assert.ok(Math.abs(layout.totalWidth-layout.gridWidth)<=2,evidence);
+      assert.ok(layout.totalTop>=layout.controlsBottom&&layout.fieldTop>=layout.totalBottom,evidence);
+     }else{
+      assert.ok(layout.totalLeft>=layout.nameRight&&Math.abs(layout.totalTop-layout.nameTop)<=1,evidence);
+      assert.ok(layout.qtyTop>=layout.totalBottom&&layout.fieldTop>=layout.controlsBottom,evidence);
+     }
      assert.ok(Math.abs(layout.qtyTop-layout.priceTop)<=1&&layout.priceLeft>=layout.qtyRight,evidence);
      assert.ok(layout.removeWidth>=44&&layout.removeHeight>=44,evidence);
      assert.ok(Math.abs(layout.fieldWidth-layout.gridWidth)<=2&&layout.overflow<=2,evidence);
