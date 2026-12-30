@@ -13,7 +13,7 @@
     if(createCard)screen.insertBefore(section,createCard);
     const toolbar=document.createElement('div');
     toolbar.className='qh-toolbar-1965';
-    toolbar.innerHTML='<label class="qh-search-1965">Pesquisar<input type="search" placeholder="Nome, referência, contacto ou data" aria-label="Pesquisar orçamentos"></label>'+
+    toolbar.innerHTML='<label class="qh-search-1965">Pesquisar<input type="search" placeholder="Nome ou referência…" aria-label="Pesquisar orçamentos" title="Nome, referência, contacto ou data" aria-description="Pesquisa por nome, referência, contacto ou data."></label>'+
       '<label>Estado<select aria-label="Filtrar estado"><option value="">Todos</option><option value="Rascunho">Rascunhos</option><option value="Enviado">Enviados</option><option value="Aceite">Aceites</option><option value="Recusado">Recusados</option><option value="Expirado">Expirados</option><option value="Convertido">Convertidos</option></select></label>'+
       '<label>Por página<select aria-label="Orçamentos por página"><option value="8">8</option><option value="16">16</option><option value="32">32</option></select></label>';
     const counter=document.createElement('p');counter.className='qh-counter-1965';counter.setAttribute('role','status');

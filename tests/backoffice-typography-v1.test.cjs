@@ -121,3 +121,50 @@ test('O carrinho dá espaço ao total e as sugestões de cliente mantêm o foco 
   assert.match(css, /#cart \.sale-cart-row-v1754 > \.sale-cart-line-total-v1754\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
   assert.match(css, /\.sale-cart-mini-field-v1754 input\s*\{[^}]*min-height:\s*44px/);
 });
+
+test('Os filtros da lista de produtos mantêm a opção universal depois de atualizar os valores', () => {
+  const page = read('index.html');
+  for (const [id, label, builder] of [
+    ['productCatalogGroupFilterV191', 'Todas as categorias', 'updateCatalogFiltersV191'],
+    ['productTagFilterV1753', 'Todos os grupos', 'updateProductTagFilterV1753'],
+    ['productCollectionFilterV1752', 'Todas as coleções', 'updateProductCollectionFilterV1752']
+  ]) {
+    const option = '<option value="all">' + label + '</option>';
+    assert(page.split('id="' + id + '"')[1].split('</select>')[0].includes(option), id);
+    const start = page.indexOf('function ' + builder + '(');
+    assert(start >= 0);
+    assert(page.slice(start, page.indexOf('\nfunction ', start + 1)).includes(option), id);
+  }
+  const select = {
+    value: 'Grupo B',
+    set innerHTML(html) {
+      this.options = Array.from(html.matchAll(/<option value="([^"]+)">/g), m => ({value: m[1]}));
+      this.value = this.options[0].value;
+    }
+  };
+  const code = page.match(/function updateProductTagFilterV1753\(products\)\{.*\}/)[0];
+  const update = require('node:vm').runInNewContext(code + '\nupdateProductTagFilterV1753', {
+    document: { getElementById: id => id === 'productTagFilterV1753' ? select : null },
+    escapeAttr: String, escapeHtml: String
+  });
+  update([{ tagsV1753: ['Grupo B', 'Grupo A'] }]);
+  assert.equal(select.value, 'Grupo B');
+  update([{ tagsV1753: ['Grupo A'] }]);
+  assert.equal(select.value, 'all');
+});
+
+test('As pesquisas das listas mantêm as instruções completas e os eventos existentes', () => {
+  const page = read('index.html');
+  for (const [id, detail, action] of [
+    ['purchaseSearch', 'referência ou nota', 'renderPurchases()'],
+    ['cashSearch', 'meio de pagamento', 'renderCash()'],
+    ['receivablesSearchV19223', 'artigo ou fragrância', 'renderReceivablesOverviewV19223()'],
+    ['productSearch', 'grupo ou coleção', 'renderProducts()']
+  ]) {
+    const input = page.match(new RegExp('<input[^>]* id="' + id + '"[^>]*>', 'g'));
+    assert.equal(input?.length, 1, id);
+    assert(input[0].includes('oninput="' + action + '"'));
+    assert.match(input[0], new RegExp('aria-(label|description)="[^"]*' + detail));
+  }
+  assert.match(read('quote-history-compact-v1965.js'), /aria-description="[^"]*nome, referência, contacto ou data/);
+});
