@@ -95,10 +95,10 @@
   dialog.oncancel=e=>{e.preventDefault();close()};
   function clearAvailability(){
    eligible=false;$('roComparison').hidden=true;$('roEligibility').textContent='';
+   $('roSummary').textContent='';
    for(const line of lines()){
-    const {balance,price,ready}=lineFields(line);
-    balance.textContent='';
-    if(ready&&price.classList.contains('ro-error'))price.textContent='';
+    const {balance,price}=lineFields(line);
+    balance.textContent='';price.textContent='';price.className='';
    }
   }
   function invalidateStock(message){
@@ -123,16 +123,24 @@
   $('roDate').min=todayISO();
   const ledger=window.FragranceLedger;
   const library=()=>db.settings?.manualFragranceLibraryV1||[];
-  const products=()=>db.products.filter(p=>productUsableV1803(p)&&p.name&&p.code);
+  // O seletor guarda o código, por isso duas fichas com o mesmo código são ambíguas.
+  function productIndex(){
+   const index=new Map();
+   for(const p of db.products)if(p?.code)index.set(p.code,index.has(p.code)?null:p);
+   return index;
+  }
+  const usable=p=>!!p&&productUsableV1803(p)&&!!p.name;
+  const duplicate='Existem fichas com o mesmo código. Revê os produtos.';
   // Comparação informativa. Só a consulta de opções determina as unidades elegíveis.
   function showAvailability(){
-   const usable=new Set(products().map(p=>p.code)),options=new Map();
+   const byCode=productIndex(),options=new Map();
    for(const r of rows){
     if(!options.has(r.code))options.set(r.code,[]);
     options.get(r.code).push(r);
    }
-   eligible=rows.some(r=>r.free>0&&usable.has(r.code));
+   eligible=rows.some(r=>r.free>0&&usable(byCode.get(r.code)));
    $('roEligibility').textContent=eligible?'Escolhe uma peça para ver a quantidade elegível para reserva.':
+    rows.some(r=>r.free>0&&byCode.get(r.code)===null)?duplicate:
     rows.some(r=>r.free>0)?'Há opções na Cloud, mas as fichas correspondentes estão indisponíveis neste dispositivo. Revê os produtos.':
     'Sem peças elegíveis para reserva neste momento. Verifica os lotes e a distribuição em Produtos acabados.';
    const comparison=$('roComparison'),list=comparison.querySelector('ul');
@@ -140,7 +148,6 @@
    let inventory;
    try{inventory=window.readyStockInventory?.()}catch{return}
    if(!inventory)return;
-   const byCode=new Map(db.products.map(p=>[p.code,p]));
    let notes;
    try{notes=window.readyStockNotesV1?.()}catch{} // Informação local complementar.
    for(const code of new Set([...inventory.keys(),...options.keys()])){
@@ -150,7 +157,7 @@
     line.append(el('strong',[p?.name,code].filter(Boolean).join(' · ')),
      el('div',x?'Físico '+(x.physical??x.available)+' · Reservado '+(x.reserved||0)+' · Livre '+x.available+' no inventário local':
       'Sem registo no inventário local.'));
-    const detail=!usable.has(code)?'Ficha indisponível neste dispositivo.':
+    const detail=p===null?duplicate:!usable(p)?'Ficha indisponível neste dispositivo.':
      !choices?'Sem opção confirmada para reserva. Confere a ficha e os lotes.':
      'Elegível na Cloud · '+choices.map(r=>(r.name||'Sem fragrância')+' · '+r.free).join(' / ');
     line.append(el('div',detail));
@@ -172,16 +179,28 @@
    const get=k=>line.querySelector('[data-ro="'+k+'"]');
    return {ready:line.dataset.mode==='ready',select:get('code'),aroma:get('aroma'),quantity:get('qty'),balance:get('balance'),price:get('price')};
   }
-  function fillAromas(line,keep=false){
-   const {ready,select,aroma}=lineFields(line),p=products().find(x=>x.code===select.value);
+  function fillProducts(line,index){
+   const {ready,select}=lineFields(line),previous=select.value,label=select.selectedOptions[0]?.text;
+   const codes=ready?new Set(rows.filter(r=>r.free>0).map(r=>r.code)):null;
+   const products=[...index.values()].filter(p=>usable(p)&&(!ready||codes.has(p.code))).sort(byName);
+   select.replaceChildren(new Option('Selecionar produto',''));
+   for(const p of products)select.add(new Option(p.name+' · '+p.code,p.code));
+   if(previous&&!products.some(p=>p.code===previous)){
+    const old=new Option(label,previous);old.disabled=true;select.add(old);
+   }
+   select.value=previous;
+  }
+  function fillAromas(line,keep=false,index=productIndex()){
+   const {ready,select,aroma}=lineFields(line),p=index.get(select.value);
    const previous=aroma.selectedOptions[0]?.row;
-   if(p&&!keep)line.dataset.quote=JSON.stringify([p.name,p.price]);
    aroma.replaceChildren(new Option('Escolher fragrância',''));
    aroma.disabled=true;
+   if(!usable(p))return;
+   if(!keep)line.dataset.quote=JSON.stringify([p.name,p.price]);
    let options=[];
-   if(p)try{options=optionsFor(p,ready,ready?null:ledger.fragranceCommitments(db,db.orders))}
+   try{options=optionsFor(p,ready,ready?null:ledger.fragranceCommitments(db,db.orders))}
    catch(error){aroma.options[0].textContent=error.message;return}
-   if(!options.length){if(p)aroma.options[0].textContent='Sem opções disponíveis';return}
+   if(!options.length){aroma.options[0].textContent='Sem opções disponíveis';return}
    for(const row of options){
     const option=new Option(row.name||'Sem fragrância',String(aroma.length));
     option.row=row;aroma.add(option);
@@ -202,9 +221,7 @@
     <div data-ro="balance" role="status"></div><div data-ro="price"></div>`;
    card.querySelector('strong').textContent=ready?'Peça pronta':'Por fabricar';
    const {select}=lineFields(card);
-   const codes=new Set(rows.filter(r=>r.free>0).map(r=>r.code));
-   for(const p of products().filter(x=>!ready||codes.has(x.code)).sort(byName))
-    select.add(new Option(p.name+' · '+p.code,p.code));
+   fillProducts(card,productIndex());
    select.onchange=()=>fillAromas(card);
    card.querySelector('button').onclick=()=>{card.remove();dirty=true;preview();$('roMore').focus()};
    $('roLines').append(card);fillAromas(card);preview();
@@ -212,17 +229,17 @@
   }
   function calculate(){
    const items=[],needed=new Map(),makes=new Map(),errors=[];
-   const held=ledger.fragranceCommitments(db,db.orders);
+   const held=ledger.fragranceCommitments(db,db.orders),index=productIndex();
    const list=lines(),count=list.filter(n=>n.dataset.mode==='ready').length;
    let total=0;
    for(const card of list){
     const {ready,select,aroma,quantity,balance,price}=lineFields(card);
     card.querySelector('button').hidden=ready&&count===1;
     const qty=quantity.valueAsNumber,option=aroma.selectedOptions[0]?.row;
-    const p=products().find(x=>x.code===select.value);
+    const p=index.get(select.value);
     balance.textContent='';price.textContent='';price.className='';
     try{
-     if(!p)throw Error('Seleciona o produto.');
+     if(!usable(p))throw Error(p===null?duplicate:'Seleciona o produto.');
      if(card.dataset.quote!==JSON.stringify([p.name,p.price]))throw Error('O produto mudou. Volta a selecioná-lo para rever o preço.');
      if(!option)throw Error(aroma.disabled?aroma.options[0].text:'Seleciona a fragrância.');
      if(!Number.isSafeInteger(qty)||qty<1||qty>9999)throw Error('Indica uma quantidade inteira de 1 a 9999.');
@@ -319,19 +336,12 @@
      throw Error('INVALID_OPTIONS');
     guard();rows=data;loaded=true;
     if(!lines().length)add('ready');
-    else for(const card of lines()){
-     if(card.dataset.mode==='ready'){
-      const {select}=lineFields(card),previous=select.value,label=select.selectedOptions[0]?.text;
-      const codes=new Set(rows.filter(r=>r.free>0).map(r=>r.code));
-      select.replaceChildren(new Option('Selecionar produto',''));
-      for(const p of products().filter(p=>codes.has(p.code)).sort(byName))
-       select.add(new Option(p.name+' · '+p.code,p.code));
-      if(previous&&![...select.options].some(o=>o.value===previous)){
-       const old=new Option(label,previous);old.disabled=true;select.add(old);
-      }
-      select.value=previous;
+    else{
+     const index=productIndex();
+     for(const card of lines()){
+      fillProducts(card,index);
+      fillAromas(card,true,index);
      }
-     fillAromas(card,true);
     }
     preview();showAvailability();
     if(!customers.length)msg('Cria e sincroniza primeiro um cliente em Clientes.');

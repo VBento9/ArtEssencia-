@@ -18,11 +18,11 @@
   return '<article class="vs-item"><div class="vs-head"><span class="vs-photo" aria-hidden="true">'+
    '<svg viewBox="0 0 24 24" width="23" height="23"><path d="M4 8h16l1 13H3zM8 9V6a4 4 0 1 1 8 0v3"/></svg></span>'+
    '<div><small>'+esc(r.code||'Sem referência')+'</small><h4>'+esc(r.name)+'</h4></div><b>'+format.format(r.price)+'</b></div>'+
-   '<div class="vs-row vs-balance"><strong'+(r.available>0?' class="vs-free"':'')+'>'+balance+'</strong>'+
+   '<div class="vs-row vs-balance"><strong'+(r.available>0?' class="vs-free"':'')+'>'+balance+(r.available>0&&r.variants.length>1?' no total':'')+'</strong>'+
    '<small>'+(r.reserved?count(r.reserved,'reservada','reservadas'):'')+'</small></div>'+
    (r.notice?'<small>'+esc(r.notice)+'</small>':'')+
    r.variants.map(v=>line(v.name,count(v.available,'livre','livres'),v.reserved)).join('')+
-   (r.locations.length?'<details><summary>Stock por local</summary>'+r.locations.map(l=>line(l.name,count(l.available,'peça','peças'))).join('')+'</details>':'')+'</article>';
+   (r.locations.length?'<details><summary>Stock livre por local</summary>'+(r.variants.length?'<small>A contagem por fragrância inclui todos os locais.</small>':'')+r.locations.map(l=>line(l.name,count(l.available,'peça','peças'))).join('')+'</details>':'')+'</article>';
  }
  if(typeof module==='object'&&module.exports){module.exports={card,thumbnail};return}
  root.aeMountSalesV1=function(anchor,switcher){

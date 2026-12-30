@@ -2,19 +2,15 @@
 (function(root){
  'use strict';
  const term=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+ const stockOf=root.aeProductInventoryV1||
+  (typeof module==='object'&&module.exports&&typeof require==='function'&&require('./product-inventory-v1.js').aeProductInventoryV1);
  const byFilter=(row,key)=>key==='review'?!!row.review.issues.length:key==='ready'?row.stock.available>0:
   key==='missing'?row.review.cost==null:true;
  function select(rows,key,search='',category=''){
   const tokens=term(search).split(/\s+/).filter(Boolean);
   return rows.filter(r=>{
    if((category&&r.category!==category)||!byFilter(r,key))return false;
-   const scent=tokens.filter(token=>!r.index.includes(token));
-   if(!scent.length)return true;
-   return r.stock.variants?.some(v=>{
-    if(key==='ready'&&!(v.available>0))return false;
-    const name=term(v.name);
-    return scent.every(t=>name.includes(t));
-   });
+   return stockOf.matches(tokens,r.index,r.stock,key,term(r.code));
   });
  }
  const quantity=(n,unit)=>Number.isFinite(n)&&unit?n.toLocaleString('pt-PT',{maximumFractionDigits:6})+' '+unit:'Por confirmar';
@@ -81,7 +77,8 @@
    '<span class="pg-copy"><small>'+esc(code||'Sem referência')+'</small><strong>'+esc(name)+'</strong>'+
    '<span class="pg-amount"><b>'+esc(price(row))+'</b><span class="pg-rate pg-'+esc(r.health)+'">'+esc(root.aePricingMarginTextV1(r))+'</span></span>'+
    '<span class="pg-caption">Custo · '+esc(money(r.cost))+'</span>'+
-   '<span class="pg-foot">'+icon('box')+(s.available==null?'Por confirmar':s.available===0?'Sem stock livre':s.available===1?'1 livre':s.available+' livres')+icon('forward')+'</span></span></button></article>';
+   '<span class="pg-foot">'+icon('box')+(s.available==null?'Por confirmar':s.available===0?'Sem stock livre':s.available===1?'1 livre':s.available+' livres')+
+   (s.available>0&&s.variants.length>1?' no total':'')+icon('forward')+'</span></span></button></article>';
  }
  const metric=(label,value)=>'<div><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>';
  const item=(label,value,extra='')=>'<div class="pg-line"><span>'+esc(label)+(extra?'<small>'+esc(extra)+'</small>':'')+'</span><b>'+esc(value)+'</b></div>';
@@ -188,9 +185,11 @@
    el('[data-pg-warn]').hidden=confirmed;
    const previous=category.value;
    try{rows=snapshot(confirmed)}catch{
-    rows=[];grid.replaceChildren();el('[data-pg-more]').hidden=true;
+    rows=[];category.replaceChildren(new Option('Todas as categorias',''));category.value='';
+    el('[data-pg-warn]').hidden=false;paint();
     el('[role=status]').textContent='Não foi possível consultar os produtos. Verifica a leitura dos dados.';return;
    }
+   if(rows.some(r=>r.stock.reason==='Stock por confirmar.'))el('[data-pg-warn]').hidden=false;
    const categories=[...new Set(rows.map(r=>r.category))].sort((a,b)=>a.localeCompare(b,'pt-PT'));
    category.replaceChildren(new Option('Todas as categorias',''),...categories.map(c=>new Option(c,c)));
    category.value=categories.includes(previous)?previous:'';

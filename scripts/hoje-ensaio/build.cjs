@@ -104,7 +104,7 @@ function scripts(source) {
 module.exports = function build() {
   const env = process.env;
   assert(env.VERCEL_ENV === 'preview' && env.VERCEL_TARGET_ENV !== 'production' &&
-    ['ensaio/hoje-fase1-20261229','ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334'].includes(env.VERCEL_GIT_COMMIT_REF), 'Demonstração reservada ao ensaio do painel');
+    ['ensaio/hoje-fase1-20261229','ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335'].includes(env.VERCEL_GIT_COMMIT_REF), 'Demonstração reservada ao ensaio do painel');
   // Ler a origem antes dos ajustes de autenticação. Nunca incluir a página de entrada.
   const source = read('index.html');
   const logo = 'data:image/svg+xml;base64,' + fs.readFileSync('brand-artessencia-transparente.svg').toString('base64');
