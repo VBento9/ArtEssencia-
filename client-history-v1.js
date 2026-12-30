@@ -3,8 +3,9 @@
  'use strict';
  const lisbon=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});
  function day(value){
+  if(typeof root.aeDailyCashV1?.dayOf==='function')return root.aeDailyCashV1.dayOf(value);
   const raw=String(value||'').trim();
-  if(!/^\d{4}-\d{2}-\d{2}(?:$|[T ])/.test(raw))return '';
+  if(!/^\d{4}-\d{2}-\d{2}(?:[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?)?$/.test(raw)||raw.startsWith('0000-'))return '';
   const local=raw.slice(0,10),check=new Date(local+'T12:00:00Z');
   if(!Number.isFinite(check.getTime())||check.toISOString().slice(0,10)!==local)return '';
   if(raw.length===10)return local;
@@ -12,6 +13,10 @@
   const instant=new Date(raw);
   if(!Number.isFinite(instant.getTime()))return '';
   return /(?:Z|[+-]\d\d:?\d\d)$/i.test(raw)?lisbon.format(instant):local;
+ }
+ function deliveryDay(order){
+  const pickup=root.ArtEssenciaOrderPickupNotice?.appointment?.(order);
+  return (order.status==='Entregue'&&day(order.deliveredAt))||day(pickup?.date)||day(order.delivery);
  }
  const numeric=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v));
  function cents(v){
@@ -21,8 +26,12 @@
  function totalCents(o){
   // Não transformar uma linha sem preço num artigo gratuito. Um total do servidor já inclui os extras.
   const server=o.source==='online_store'&&cents(o.total)!=null;
-  if(!server&&(!Array.isArray(o.items)||!o.items.length||
-   o.items.some(l=>!numeric(l?.qty)||!numeric(l?.price))))return null;
+  if(!server){
+   if(o.source==='online_store'&&(o.total!==undefined||o.subtotal!==undefined&&cents(o.subtotal)==null))return null;
+   if(!Array.isArray(o.items)||!o.items.length||Array.from(o.items).some(l=>
+    !numeric(l?.qty)||Number(l.qty)<=0||!numeric(l?.price)||
+    (Number(l.price)<0&&!['quote_discount','quote_adjustment'].includes(l.type))))return null;
+  }
   try{return cents(calcOrder(o).total)}catch{return null}
  }
 
@@ -70,17 +79,36 @@
   }
  }
 
+ function repeated(orders,field){
+  const seen=new Set(),duplicates=new Set();
+  for(const order of orders){
+   const ref=String(order?.[field]??'').trim();
+   if(!ref)continue;
+   if(seen.has(ref))duplicates.add(ref);
+   seen.add(ref);
+  }
+  return duplicates;
+ }
  function aeClientHistoryV1(orders){
   const items=[],scents=new Map(),issues=new Set();
   let active=0,delivered=0,spent=0,paid=0,due=0,last='';
-  for(const order of Array.isArray(orders)?orders:[]){
+  const source=Array.isArray(orders)?orders:[];
+  const refs=repeated(source,'id'),records=repeated(source,'_rid');
+  for(const order of source){
    if(!order||typeof order!=='object')continue;
    const done=order.status==='Entregue';
-   const effective=done?day(order.deliveredAt):'';
-   const delivery=effective||day(order.delivery);
+   const delivery=deliveryDay(order);
    const item={order,date:delivery||day(order.created),total:null,paid:null,due:null};
    items.push(item);
    if(order.voidedAt||['Cancelado','Cancelada','Pedido'].includes(order.status))continue;
+   if(order.promoReconciliationPending?.newOrder){
+    issues.add('Há encomendas a aguardar confirmação da promoção, excluídas dos totais.');
+    continue;
+   }
+   if(refs.has(String(order.id??'').trim())||records.has(String(order._rid??'').trim())){
+    issues.add('Há encomendas com referência repetida, excluídas dos totais.');
+    continue;
+   }
    if(!done&&!['Confirmada','Em produção','Pronta'].includes(order.status)){
     issues.add('Há encomendas com estado por confirmar, excluídas dos totais.');
     continue;
@@ -114,6 +142,9 @@
    scents:[...scents.values()].sort((a,b)=>b.qty-a.qty||b.orders-a.orders||a.name.localeCompare(b.name,'pt-PT')),
    issues:[...issues]};
  }
+ // O extrato usa a mesma leitura do histórico e mantém a repartição dos pagamentos.
+ aeClientHistoryV1.orderDay=order=>deliveryDay(order)||day(order.created);
+ aeClientHistoryV1.totalCents=totalCents;
  root.aeClientHistoryV1=aeClientHistoryV1;
  if(typeof module==='object'&&module.exports)module.exports={aeClientHistoryV1};
 })(typeof window==='undefined'?globalThis:window);

@@ -17,7 +17,7 @@ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 const functions=`euro completed escapeAttr escapeHtml calcOrder knownLineCostV20261202
  orderAlreadyProducedIds catalogReplacesBoxV1 catalogBagNeedsV1 orderPackagingStockNeedV1757
  productionLineIgnoredV148 productionReadyOnlyV1 dashboardProductionPendingV1 productionLisbonTodayV1
- dashboardTomorrowV1 dashboardPaymentV1 receivablesPositionV19223 renderReceivables
+ orderDeliverySortKeyV1940 dashboardTomorrowV1 dashboardPaymentV1 receivablesPositionV19223 renderReceivables
  renderDashboardDaily smartAlertsDataV1810 dashboardUniqueOrderV1 dashboardGoProduction viewOrderProductionV1915
  productionOriginDeliveryDay showOrderDeliveryDay productionSelectionV2`.split(/\s+/).map(name=>{
  const start=html.indexOf('function '+name+'(');
@@ -49,8 +49,8 @@ function screen(orders){
  const nodes={dashboard,dashboardTodayList:list,dashboardTodayLabel:label,aeNextDeadline:box,
   dashboardDaily:{},receivablesBody:{closest:()=>null},orderProductionContextV1915:{hidden:true}};
  const document={head:element(),getElementById:id=>nodes[id]||null,createElement:element,querySelector:()=>null};
- const db={orders},window={};
- const context=vm.createContext({document,window,db,Date:FixedDate,productionListOriginV1915:null,
+ const db={orders},window={ArtEssenciaOrderPickupNotice:require('../order-pickup-notice-v1.js')};
+ const context=vm.createContext({document,window,...window,db,Date:FixedDate,productionListOriginV1915:null,
   prodDate:{},go(){},renderProduction(){},renderPickupAgendaV1(){},filteredOrders:()=>db.orders,
   productUsableV1803:()=>true,productBelowMarginV1:()=>false,dashboardDailyOpen:id=>opened.push(id)});
  vm.runInContext(functions,context,{filename:'index.html'});

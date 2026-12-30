@@ -135,7 +135,10 @@
  }
  function renderAgenda(container,orders,today,openOrder,options={}){
   if(!container||!root.ArtEssenciaOrderPickupNotice)return;
-  const groups=root.ArtEssenciaOrderPickupNotice.agenda(orders,today);
+  const api=root.ArtEssenciaOrderPickupNotice;
+  const list=Array.isArray(orders)?orders:[];
+  const groups=api.agenda(list,today);
+  const originals=new Map(list.map(o=>[String(o?.id??''),o]));
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   const definitions=[['overdue','Levantamentos atrasados'],['today','Levantamentos de hoje'],['upcoming','Próximos levantamentos'],['awaiting','A aguardar resposta'],['unplanned','Por combinar']];
   const visible=definitions.filter(([key])=>groups[key].length);
@@ -149,9 +152,19 @@
    const rows=groups[key],details=el('details');details.open=key==='overdue'||key==='today'||(!options.compact&&key==='upcoming');
    details.append(el('summary',label+' · '+rows.length));
    for(const row of rows){
-    const button=el('button',[row.id,row.client,row.date&&row.date.split('-').reverse().join('/') ,row.time,row.place].filter(Boolean).join(' · '),'btn');
+    const button=el('button',[row.id,row.client,row.date&&row.date.split('-').reverse().join('/'),row.time,
+     row.place||(row.date?'Local por combinar':''),row.refIssue].filter(Boolean).join(' · '),'btn');
     button.type='button';button.style.display='block';button.style.margin='6px 0';button.style.whiteSpace='normal';
-    button.addEventListener('click',()=>openOrder(row.id));details.append(button);
+    const original=originals.get(row.id);
+    if(row.refIssue)button.disabled=true;
+    else button.addEventListener('click',()=>{
+     const matches=list.filter(o=>String(o?.id??'')===row.id);
+     if(matches.length!==1||matches[0]!==original||!api.eligible(original)||original.deliveredAt||original.promoReconciliationPending?.newOrder){
+      button.disabled=true;button.textContent=row.id+' · Confirma a referência e o estado na lista de encomendas.';return;
+     }
+     openOrder(original.id,original);
+    });
+    details.append(button);
    }
    container.append(details);
   }

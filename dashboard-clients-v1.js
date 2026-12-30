@@ -28,6 +28,8 @@
     search:term([title(client),code(client),...orders.map(o=>clean(o.id)),...h.scents.map(s=>s.name)].join(' '))};
   })};
  }
+ const purchasesText=r=>r.items.some(i=>i.order.status==='Entregue'&&!i.order.voidedAt&&i.total==null)?
+  (r.spent?money(r.spent)+' *':'A confirmar'):money(r.spent);
  const matches=(r,k)=>k==='recurring'?r.recurring:k==='due'?r.due>0:k==='active'?r.active>0:true;
  function select(rows,key,query,sort){
   const terms=term(query).split(' ');
@@ -51,7 +53,7 @@
    '<span class="cl-activity"><span class="cl-chip '+(r.recurring?'again':'')+'">'+(r.recurring?icon('repeat'):'')+purchases+'</span>'+
    (r.active?'<small>'+state+'</small>':'')+'</span>'+
    '<span class="cl-date">'+(r.last?date(r.last):'Sem entrega')+'</span>'+
-   '<span class="cl-total"><small>Compras</small>'+money(r.spent)+(r.partial?' *':'')+'</span>'+
+   '<span class="cl-total"><small>Compras</small>'+purchasesText(r)+'</span>'+
    '<span class="cl-balance '+(r.due?'pending':'')+'"><small>Por receber</small>'+(r.partial&&!r.due?'A confirmar':money(r.due)+(r.partial?' *':''))+'</span>'+
    icon('next')+'</button></div>';
  }
@@ -73,7 +75,7 @@
   const paid=r.partial&&!r.paid?'A confirmar':money(r.paid)+(r.partial?' *':'');
   return '<p class="cl-foot">Recebido nas encomendas entregues e em curso, incluindo sinais</p><strong class="cl-paid">'+paid+'</strong>'+
    rows.map(i=>'<div class="cl-line"><div><strong>'+escapeHtml(i.order.id)+'</strong><small>'+escapeHtml(i.order.status||'Estado por confirmar')+'</small></div><div class="cl-price"><strong class="'+(i.due==null?'':i.due?'pending':'done')+'">'+
-   (i.due==null?'Por confirmar':i.due?money(i.due)+' em falta':'Pago')+'</strong>'+
+   (i.due==null?'Por confirmar':i.due?money(i.due)+' em falta':i.total===0?'Sem valor a pagar':'Pago')+'</strong>'+
    (i.paid==null&&i.total==null?'':'<small>'+money(i.paid)+' de '+money(i.total)+'</small>')+'</div></div>').join('');
  }
  function scents(r){
@@ -144,7 +146,7 @@
    const flags=[...r.flags,...r.issues];
    if(el('[data-cl-offline]').hidden===false)flags.unshift('Dados por confirmar');
    el('.cl-stats').innerHTML=(flags.length?'<p class="cl-warning">'+icon('review')+escapeHtml(flags.join(' · '))+'</p>':'')+
-    '<div class="cl-metrics"><div><small>Entregas</small><strong>'+r.delivered+'</strong></div><div><small>Compras</small><strong>'+money(r.spent)+(r.partial?' *':'')+
+    '<div class="cl-metrics"><div><small>Entregas</small><strong>'+r.delivered+'</strong></div><div><small>Compras</small><strong>'+purchasesText(r)+
     '</strong></div><div><small>Por receber</small><strong class="'+(r.due?'pending':'')+'">'+(r.partial&&!r.due?'A confirmar':money(r.due)+(r.partial?' *':''))+
     '</strong></div></div><p class="cl-foot">As compras incluem apenas encomendas entregues. O saldo inclui também as encomendas em curso.</p>';
    el('.cl-tabs').hidden=false;

@@ -8,12 +8,20 @@
  const stagesActive=['request','confirmed','making','ready'];
  const filters={all:'Ativas',today:'Hoje',late:'Em atraso',missing:'Sem data',due:'Por receber',delivered:'Entregues'};
  const pageSize=12;
- const stamp=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00Z'))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
+ const stamp=s=>typeof s==='string'&&s>='0001-01-01'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00Z'))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
  const clock=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t)?t:'';
  const datePT=d=>d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4);
  const esc=v=>escapeHtml(String(v??''));
  function eligible(o){
   return o&&!o.voidedAt&&o.source!=='direct_sale'&&!['Cancelado','Cancelada'].includes(o.status);
+ }
+ function appointment(o){
+  const read=root.ArtEssenciaOrderPickupNotice?.appointment;
+  if(typeof read==='function')return read(o);
+  // A consulta isolada também aceita marcações anteriores ao registo do local.
+  const t=o.pickupNoticeV1;
+  return o.status==='Pronta'&&!o.deliveredAt&&!o.promoReconciliationPending?.newOrder&&o.deliveryMethod!=='local_delivery'&&
+   t?.state==='agendado'&&stamp(t.date)&&clock(t.time)?t:null;
  }
  function project(orders,today,done){
   const seen=new Map();
@@ -23,23 +31,28 @@
   }
   return orders.filter(eligible).map(o=>{
    const id=String(o.id??''),unique=!!id.trim()&&seen.get(id)===1;
-   const lane=unique?(stages.get(o.status)||'review'):'review';
    const delivered=o.status==='Entregue',voucher=!!o.promoReconciliationPending?.newOrder;
-   const date=stamp(o.delivery)?o.delivery:'';
-   const bucket=delivered?'delivered':!date?'missing':date<today?'late':date===today?'today':'next';
+   const checkDelivery=!delivered&&!!o.deliveredAt;
+   const lane=unique&&!checkDelivery?(stages.get(o.status)||'review'):'review';
+   const pickup=appointment(o);
+   const date=pickup?.date||(stamp(o.delivery)?o.delivery:'');
+   const time=pickup?.time||clock(o.deliveryTime);
+   const bucket=delivered?'delivered':checkDelivery?'review':!date?'missing':date<today?'late':date===today?'today':'next';
    const raw=delivered?String(o.deliveredAt||''):'';
    const completedDate=stamp(raw)?raw:stamp(raw.slice(0,10))&&raw[10]==='T'&&Number.isFinite(Date.parse(raw))?
     productionLisbonTodayV1(new Date(raw)):'';
+   const completedAt=completedDate&&raw[10]==='T'?Date.parse(raw):Number.MIN_SAFE_INTEGER;
    const total=calcOrder(o).total;
    const payment=!unique?{label:'Saldo por confirmar',due:0}:voucher?{label:'Voucher por confirmar',due:0}:dashboardPaymentV1(o,total);
-   const canProduce=unique&&!!date&&!voucher&&dashboardProductionPendingV1(o,done);
-   const items=(Array.isArray(o.items)?o.items:[]).filter(l=>l&&Number(l.qty)>0&&!['quote_discount','quote_adjustment','quote_extra'].includes(l.type));
-   return {o,id,lane,unique,delivered,date,bucket,completedDate,canProduce,items,payment,total,voucher};
+   const canProduce=unique&&!!date&&!voucher&&!checkDelivery&&Array.isArray(o.items)&&o.items.length>0&&dashboardProductionPendingV1(o,done);
+   const items=(Array.isArray(o.items)?o.items:[]).filter(l=>l&&['number','string'].includes(typeof l.qty)&&Number.isFinite(Number(l.qty))&&
+    Number(l.qty)>0&&!['quote_discount','quote_adjustment','quote_extra'].includes(l.type));
+   return {o,id,lane,unique,delivered,date,time,scheduled:!!pickup,bucket,completedDate,completedAt,canProduce,items,payment,total,voucher};
   }).sort((a,b)=>{
    if(a.delivered!==b.delivered)return a.delivered?1:-1;
-   const cmp=a.delivered?b.completedDate.localeCompare(a.completedDate):
+   const cmp=a.delivered?b.completedDate.localeCompare(a.completedDate)||b.completedAt-a.completedAt:
     (a.date||'9999-12-31').localeCompare(b.date||'9999-12-31')||
-    (clock(a.o.deliveryTime)||'99:99').localeCompare(clock(b.o.deliveryTime)||'99:99');
+    (a.time||'99:99').localeCompare(b.time||'99:99');
    return cmp||a.id.localeCompare(b.id,'pt-PT',{numeric:true});
   });
  }
@@ -67,19 +80,20 @@
  const icon=key=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+glyphs[key]+'"/></svg>';
  function deadline(r){
   if(r.delivered)return r.completedDate?'Entregue · '+datePT(r.completedDate):'Entrega registada';
+  if(r.bucket==='review')return 'Verificar entrega';
   if(!r.date)return 'Sem data';
-  const time=clock(r.o.deliveryTime);
   const day=r.bucket==='today'?'Hoje':(r.bucket==='late'?'Em atraso · ':'')+datePT(r.date);
-  return day+(time?' · '+time:'');
+  const label=r.scheduled?'Levantamento · ':
+   r.o.status==='Pronta'&&r.o.pickupNoticeV1?.state==='agendado'?'Entrega prevista · ':'';
+  return label+day+(r.time?' · '+r.time:'');
  }
  function card(r){
   const {o,id,lane,unique,items,payment,voucher}=r,ref=esc(id);
-  const first=items[0],pickup=o.pickupNoticeV1;
+  const first=items[0];
   const item=first?esc(first.qty)+' × '+esc(first.name||first.code||'Artigo')+
    (items.length>1?' · +'+(items.length-1):''):'Sem artigos identificados';
   const info=!unique?'Verificar referência':voucher?'Verificar voucher':
-   lane==='review'?'Verificar estado':r.delivered?'':lane==='ready'&&pickup?.state==='agendado'&&stamp(pickup.date)?
-    'Levantamento · '+datePT(pickup.date)+(clock(pickup.time)?' · '+pickup.time:''):'';
+   lane==='review'&&r.bucket!=='review'?'Verificar estado':'';
   const actions=unique?'<div class="ob-actions">'+
    (r.canProduce?'<button type="button" class="ob-make" data-dashboard-production="'+ref+'" aria-label="Abrir produção da encomenda '+ref+'">Produção</button>':'')+
    '<button type="button" class="ob-open" data-dashboard-order="'+ref+'" aria-label="Abrir encomenda '+ref+'">Abrir ficha</button></div>':'';
@@ -192,7 +206,7 @@
     if(!record||matches.length!==1||!eligible(current)||record.o!==current){
      refresh();return toast('A encomenda mudou. Confirma a ficha no quadro atualizado.');
     }
-    if(d.dashboardProduction!=null&&record.canProduce&&stamp(current.delivery)&&
+    if(d.dashboardProduction!=null&&record.canProduce&&!current.deliveredAt&&Array.isArray(current.items)&&current.items.length&&stamp(current.delivery)&&
        !current.promoReconciliationPending?.newOrder&&dashboardProductionPendingV1(current,orderAlreadyProducedIds())){
      return dashboardGoProduction(current.id);
     }

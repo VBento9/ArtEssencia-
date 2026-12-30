@@ -362,7 +362,7 @@
  if(window.__aeOrderColorsV19163)return;
  window.__aeOrderColorsV19163=true;
  function visualState(order){
-  const status=String(order?.status||'Pedido').trim();
+  const status=order?.voidedAt?'Cancelado':String(order?.status||'Pedido').trim();
   let position={kind:'unknown',due:0};
   try{position=orderPaymentPositionV19164(order)}catch(_){}
   const balance=position.due,knownTotal=position.kind!=='unknown';
@@ -399,7 +399,11 @@
   }
   function paint(){
    const orders=typeof db!=='undefined'&&Array.isArray(db['orders'])?db['orders']:[];
-   const lookup=new Map(orders.map(o=>[String(o.id),o]));
+   const lookup=new Map();
+   for(const order of orders){
+    const ref=String(order?.id??'');
+    if(ref.trim())lookup.set(ref,lookup.has(ref)?null:order);
+   }
    cards.querySelectorAll('article.order-card').forEach(card=>{
     const id=card.querySelector('[data-order-open]')?.dataset.orderOpen;
     const order=lookup.get(String(id||''));if(!order)return;
