@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
 const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
-const extrasPreview = todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+const modulesPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/backoffice-modulos-19331';
+const extrasPreview = modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('Este ensaio exige um ambiente de pré-visualização.');
 // Impedir que uma pasta de saída reutilizada retenha a demonstração de outro build.
@@ -11,11 +12,20 @@ if (!todayPreview && fs.existsSync('public/hoje.html') &&
     fs.readFileSync('public/hoje.html','utf8').includes('name="artessencia-demo" content="hoje-fase1"'))
   fs.unlinkSync('public/hoje.html');
 // Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
-if (todayPreview && process.env.VERCEL==='1') {
+if ((todayPreview || modulesPreview) && process.env.VERCEL==='1') {
   const run = (args)=>require('node:child_process').execFileSync(process.execPath,args,
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
   const tests=[
+    'daily-cash-v1',
+    'dashboard-cash-v1',
+    'dashboard-funds-v1',
+    'dashboard-navigation-v1',
+    'dashboard-pricing-v1',
+    'material-search-v1',
+    'monthly-funds-v1',
+    'pricing-simulation-v1',
+    'quick-sale-v1',
     'backoffice-phase7-responsive-contract','caixa-manual-258','client-history-v1',
     'client-integration-v1','client-links-v1','client-statement',
     'daily-layout','dashboard-board-v1','dashboard-clients-v1',

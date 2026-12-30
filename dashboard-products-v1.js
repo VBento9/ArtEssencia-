@@ -39,6 +39,7 @@
   return rows;
  }
  if(typeof module==='object'&&module.exports){module.exports={select,snapshot,term,safeImage,quantity};return}
+ root.aeProductPhotoV1=(host,product)=>fillPhoto(host,{p:product});
  const esc=s=>escapeHtml(String(s??''));
  const money=n=>Number.isFinite(n)?euro(n):'Por apurar';
  const percent=n=>Number.isFinite(n)?n.toLocaleString('pt-PT',{maximumFractionDigits:1})+'%':'—';
@@ -155,7 +156,10 @@
   }
   function showSection(id){
    for(const b of box.querySelectorAll('[data-pg-tab]'))b.setAttribute('aria-pressed',String(b.dataset.pgTab===id));
-   const contents=el('.pg-details');contents.innerHTML=detail(selected,id);contents.scrollTop=0;
+   const contents=el('.pg-details');
+   contents.innerHTML=detail(selected,id)+(id==='cost'&&root.aeOpenPricingV1&&selected.code?
+    '<button type="button" data-pg-pricing>Simular preço de venda '+icon('forward')+'</button>':'');
+   contents.scrollTop=0;
   }
   function open(row){
    if(!row)return;
@@ -187,6 +191,9 @@
   panel.addEventListener('click',event=>{
    const b=event.target.closest('button');
    if(!b)return;
+   if(b.hasAttribute('data-pg-pricing')&&selected){
+    const code=selected.code;box.close();root.aeOpenPricingV1(code);return;
+   }
    if(b.hasAttribute('data-pg-close'))box.close();
    else if(b.dataset.pgFilter){key=b.dataset.pgFilter;limit=12;paint()}
    else if(b.hasAttribute('data-pg-reset')){reset();field.focus({preventScroll:true})}

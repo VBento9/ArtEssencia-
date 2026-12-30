@@ -26,7 +26,7 @@ function styles(source) {
       if (allowed.has(name)) chunks.push(read(name));
     }
   }
-  chunks.push(read('task-manager-v2.css'), read('dashboard-delivery-focus-v19165.css'), read('dashboard-week-v1.css'), read('dashboard-board-v1.css'), read('dashboard-workshop-v1.css'), read('dashboard-supplies-v1.css'), read('dashboard-finance-v1.css'), read('dashboard-products-v1.css'), read('dashboard-clients-v1.css'), read('dashboard-quotes-v1.css'));
+  chunks.push(read('task-manager-v2.css'), read('dashboard-delivery-focus-v19165.css'), read('dashboard-week-v1.css'), read('dashboard-board-v1.css'), read('dashboard-workshop-v1.css'), read('dashboard-supplies-v1.css'), read('dashboard-finance-v1.css'), read('dashboard-products-v1.css'), read('dashboard-clients-v1.css'), read('dashboard-quotes-v1.css'), read('dashboard-sales-v1.css'), read('dashboard-cash-v1.css'), read('dashboard-funds-v1.css'), read('dashboard-pricing-v1.css'), read('dashboard-navigation-v1.css'));
   assert(chunks.some(css => css.includes('--hoje-ink')));
   return chunks.map(css => '<style>' + css.replace(/url\((?!data:)[^)]*\)/gi,'none') + '</style>').join('');
 }
@@ -82,13 +82,14 @@ function scripts(source) {
   ].join('\n').replace('const lb=localStorage.getItem(LAST);','const lb=null;');
   const runtime = [
     ...agenda(), dashboard,
-    read('funds-ledger-v1.js').split('function renderCoverage(')[0]+'})();',
+    read('funds-ledger-v1.js').split('function renderCoverage(')[0]+
+      between(read('funds-ledger-v1.js'),'window.aeFundsSnapshotV1=', 'window.aeFundsCalculateV1929=')+'})();',
     '(function(){'+between(read('ready-stock.js'),' function inventory(runs,orders){',' // FIFO is a valuation view only.')+
       'window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);})();',
     read('product-inventory-v1.js'),read('product-cost-review-v1.js'),read('dashboard-products-v1.js'),
     read('client-links-v1.js'), read('client-history-v1.js'), read('dashboard-clients-v1.js'),
     read('quote-tracking-v1.js'), here('simular-orcamentos.js'), read('dashboard-quotes-v1.js'),
-    read('dashboard-board-v1.js'), read('dashboard-workshop-v1.js'), read('dashboard-supplies-v1.js'), read('dashboard-finance-v1.js'), read('dashboard-week-v1.js'), read('dashboard-compact-ui.js').split('/* Planeamento Cloud:')[0],
+    read('dashboard-board-v1.js'), read('dashboard-workshop-v1.js'), read('dashboard-supplies-v1.js'), read('dashboard-finance-v1.js'), read('quick-sale-v1.js'), read('dashboard-sales-v1.js'), read('daily-cash-v1.js'), read('dashboard-cash-v1.js'), read('monthly-funds-v1.js'), read('dashboard-funds-v1.js'), read('pricing-simulation-v1.js'), read('dashboard-pricing-v1.js'), read('dashboard-navigation-v1.js'), read('dashboard-week-v1.js'), read('dashboard-compact-ui.js').split('/* Planeamento Cloud:')[0],
     read('dashboard-delivery-focus-v19165.js'), read('tablet-navigation.js'),
     '(function(){' + between(read('module-search-shortcut.js'),' function init(){').replace('initCommercialHub();',''),
     "document.addEventListener('DOMContentLoaded',installSample,{once:true});"

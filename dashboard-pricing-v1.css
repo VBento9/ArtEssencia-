@@ -1,0 +1,214 @@
+/* Precificação por peça e por lote */
+#aeOpenPricing[hidden],.app #dashboard #aePricing[hidden],.app #dashboard #aePricing [hidden],.app #dashboard #aePricing dialog:not([open]){display:none!important}
+.app #dashboard #aePricing{--ink:#39291f;--muted:#715e50;--wood:#743f2a;--green:#215f4a;--red:#983d25;--paper:#fffdf9;--rule:#e5dace;
+ color:var(--ink);font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0 0 18px;min-width:0;overflow-wrap:anywhere}
+.app #dashboard #aePricing *{box-sizing:border-box;min-width:0}
+.app #dashboard #aePricing :is(h3,h4,h5,p,small,label,button,input,section,header,summary,details){margin:0;text-transform:none;letter-spacing:normal}
+.app #dashboard #aePricing :is(h3,h4,h5){font:normal 23px/1.15 var(--hoje-serif,Georgia,serif);color:inherit}
+.app #dashboard #aePricing h3{font-size:30px;margin-right:auto}
+.app #dashboard #aePricing h5{font-size:19px}
+.app #dashboard #aePricing b,.app #dashboard #aePricing strong{font-weight:655}
+.app #dashboard #aePricing p{margin:8px 0}
+.app #dashboard #aePricing small{display:block;color:var(--muted);font:normal 12.5px/1.4 system-ui,sans-serif}
+.app #dashboard #aePricing svg{stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aePricing button{min-height:44px;width:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:var(--paper);color:var(--wood);border:1px solid #d6c6b7;box-shadow:none;padding:8px 13px;border-radius:11px;font:620 14px/1.25 system-ui,sans-serif;white-space:normal;touch-action:manipulation;transition:background .15s}
+.app #dashboard #aePricing button:hover:not(:disabled){background:#f4ebdf;border-color:#a4816c}
+.app #dashboard #aePricing button:disabled{opacity:.55;cursor:default}
+.app #dashboard #aePricing :focus-visible{outline:3px solid #14715d;outline-offset:-3px}
+.app #dashboard #aePricing :is(.pr-header,.pr-outcome,.pr-footer,.pr-delta,.pr-top,.pr-line,.pr-title,.pr-search){display:flex;align-items:center;justify-content:space-between;gap:10px}
+.app #dashboard #aePricing .pr-header{margin-bottom:14px;position:static;background:none;padding:0;box-shadow:none;border:0;flex-wrap:wrap}
+.app #dashboard #aePricing [data-pr-warning],.app #dashboard #aePricing [data-pr-error]{padding:14px;background:#fcf1e4;color:#793c23;border-radius:11px}
+.app #dashboard #aePricing dialog{position:fixed;inset:0;margin:auto;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;
+ width:min(480px,96vw);max-width:96vw;padding:0 18px 18px;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:18px;box-shadow:0 18px 46px #2c160e40;text-align:left}
+.app #dashboard #aePricing dialog::backdrop{background:#25171080}
+.app #dashboard #aePricing .pr-title{position:sticky;top:0;padding:14px 0;z-index:2;background:var(--paper)}
+.app #dashboard #aePricing #aePrHeading{outline:none;margin-top:3px}
+.app #dashboard #aePricing .pr-round{width:44px;min-width:44px;padding:0}
+.app #dashboard #aePricing .pr-body{display:grid;grid-template-columns:1fr;gap:12px}
+.app #dashboard #aePricing .pr-body p{margin:0;line-height:1.55}
+.app #dashboard #aePricing .pr-body h5+p{margin-top:-6px}
+.app #dashboard #aePricing .pr-line b:last-child{text-align:right}
+.app #dashboard #aePricing input{width:100%;margin:0;padding:8px 11px;font:normal 16px system-ui;background:white;border:1px solid #d5c4b5;border-radius:11px;min-height:44px;color:var(--ink)}
+.app #dashboard #aePricing .pr-search label{position:relative;flex:1}
+.app #dashboard #aePricing .pr-search label svg{position:absolute;left:10px;top:13px;color:var(--muted)}
+.app #dashboard #aePricing .pr-search input{padding-left:34px}
+.app #dashboard #aePricing .pr-search input::-webkit-search-cancel-button{display:none}
+.app #dashboard #aePricing input::placeholder{font-size:13px;color:var(--muted)}
+.app #dashboard #aeProductDialog [data-pg-pricing]{display:flex;align-items:center;justify-content:center;gap:8px;margin:12px 0 0;width:100%;min-height:44px;background:#74412c;color:white;border:0;border-radius:11px;font:620 14px system-ui}
+.app #dashboard #aePricing .pr-grid{display:grid;grid-template-columns:1.04fr 1fr;grid-template-areas:'product sim' 'costs sim' 'costs result' 'costs foot';grid-template-rows:auto auto 1fr auto;gap:14px 18px}
+.app #dashboard #aePricing .pr-grid>[data-pr-warning]{grid-column:1/-1}
+.app #dashboard #aePricing .pr-product{grid-area:product}
+.app #dashboard #aePricing .pr-costs{grid-area:costs}
+.app #dashboard #aePricing .pr-sim{grid-area:sim}
+.app #dashboard #aePricing .pr-hero{grid-area:result}
+.app #dashboard #aePricing .pr-footer{grid-area:foot}
+.app #dashboard #aePricing .pr-missing{grid-column:2;grid-row:1/3;display:grid;gap:12px}
+.app #dashboard #aePricing .pr-card{border:1px solid var(--rule);border-radius:17px;background:var(--paper);padding:16px 19px}
+.app #dashboard #aePricing .pr-link{background:none;border-color:transparent;padding:0 7px;font-size:13px;gap:5px;margin-right:-7px}
+.app #dashboard #aePricing .pr-header .pr-link{margin-right:0;border-color:#d6c6b7;padding:8px 13px;background:var(--paper)}
+.app #dashboard #aePricing .pr-pick,.app #dashboard #aePricing .pr-row{width:100%;padding:0;gap:14px;border:0;text-align:left;justify-content:flex-start;color:var(--ink);font-weight:500;line-height:1.35}
+.app #dashboard #aePricing .pr-pick .pr-label b{display:block;font:normal 24px/1.16 var(--hoje-serif,Georgia,serif);margin-top:5px}
+.app #dashboard #aePricing .pr-photo{position:relative;display:grid;place-items:center;flex:none;width:76px;height:76px;color:#94664c;background:#f2e8de;border-radius:13px;overflow:hidden}
+.app #dashboard #aePricing .pr-photo img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover}
+.app #dashboard #aePricing .pr-change{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--wood);font:600 13px/1.3 system-ui}
+.app #dashboard #aePricing .pr-trio{display:grid;grid-template-columns:repeat(3,1fr);padding-top:14px;margin-top:16px;border-top:1px solid var(--rule)}
+.app #dashboard #aePricing .pr-trio>span+span{border-left:1px solid var(--rule);padding-left:17px}
+.app #dashboard #aePricing .pr-trio b{display:block;margin-top:3px;font-size:18px}
+.app #dashboard #aePricing .pr-costs,.app #dashboard #aePricing .pr-sim{padding-top:9px}
+.app #dashboard #aePricing .pr-costs{display:flex;flex-direction:column}
+.app #dashboard #aePricing .pr-strip{height:11px;display:flex;gap:2px;overflow:hidden;border-radius:8px;margin:9px 0 15px}
+.app #dashboard #aePricing .pr-hue0{background:#a9603e}
+.app #dashboard #aePricing .pr-hue1{background:#547765}
+.app #dashboard #aePricing .pr-hue2{background:#d7ad69}
+.app #dashboard #aePricing .pr-hue3{background:#bc8376}
+.app #dashboard #aePricing .pr-hue4{background:#798b99}
+.app #dashboard #aePricing .pr-hue5{background:#806388}
+.app #dashboard #aePricing .pr-hue6{background:#83553e}
+.app #dashboard #aePricing .pr-sum{flex:1;display:grid;gap:3px;margin-bottom:12px}
+.app #dashboard #aePricing .pr-sum>div{display:grid;grid-template-columns:10px 1fr auto minmax(64px,auto);align-items:center;gap:10px;min-height:31px}
+.app #dashboard #aePricing .pr-sum i{height:10px;width:10px;border-radius:50%}
+.app #dashboard #aePricing .pr-sum b,.app #dashboard #aePricing .pr-line b{text-align:right}
+.app #dashboard #aePricing .pr-rule{padding-top:12px;border-top:1px solid var(--rule);font-size:16px;font-weight:650}
+.app #dashboard #aePricing .pr-inputs{display:grid;grid-template-columns:1.14fr 1.15fr .9fr;gap:10px;margin:10px 0 16px}
+.app #dashboard #aePricing .pr-inputs label{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;font:600 13px/1.3 system-ui;color:var(--ink)}
+.app #dashboard #aePricing .pr-inputs span{display:flex;align-items:center;position:relative}
+.app #dashboard #aePricing .pr-inputs i{position:absolute;right:11px;font:normal 14px system-ui;color:var(--muted);pointer-events:none}
+.app #dashboard #aePricing .pr-inputs input{padding:10px 28px 10px 12px;color:var(--ink);font-size:17px;font-weight:600;min-height:47px}
+.app #dashboard #aePricing .pr-inputs input[aria-invalid=true]{border-color:#b14e23}
+.app #dashboard #aePricing .pr-inputs [data-pr-quantity]{padding-right:33px}
+.app #dashboard #aePricing .pr-proposal{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;background:#f5eee4;border-radius:13px}
+.app #dashboard #aePricing .pr-proposal b{display:block;font-size:20px;margin-top:2px}
+.app #dashboard #aePricing .pr-main{background:var(--wood);border-color:var(--wood);color:white;min-width:42%}
+.app #dashboard #aePricing button.pr-main:hover:not(:disabled){background:#573221}
+.app #dashboard #aePricing .pr-main:disabled{background:transparent;color:var(--green);font-size:13px;opacity:1;border:0;padding:2px}
+.app #dashboard #aePricing #aePrIssue,.app #dashboard #aePricing .pr-alert{margin-top:8px;color:#8b3521}
+.app #dashboard #aePricing .pr-hero{padding:19px 22px 14px;border-radius:17px;background:linear-gradient(112deg,#583321,#7c422c 68%,#914e35);color:#fffaf0;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.app #dashboard #aePricing .pr-hero .pr-top{font-weight:600}
+.app #dashboard #aePricing .pr-hero .pr-badge{display:flex;align-items:center;gap:5px;border-radius:18px;font:650 12px/1.2 system-ui;background:#fcdfb3;color:#70411b;padding:6px 11px}
+.app #dashboard #aePricing .pr-hero[data-state=good] .pr-badge{background:#e2edde;color:#19533e}
+.app #dashboard #aePricing .pr-hero[data-state=loss] .pr-badge{background:#f9d1c5;color:#801f14}
+.app #dashboard #aePricing .pr-badge svg{width:15px;height:15px}
+.app #dashboard #aePricing .pr-outcome{align-items:baseline}
+.app #dashboard #aePricing .pr-outcome strong{display:block;font:normal 44px/1.15 var(--hoje-serif,Georgia,serif)}
+.app #dashboard #aePricing .pr-outcome span{font-size:13px;text-align:right}
+.app #dashboard #aePricing .pr-outcome b{font-size:18px;margin-left:4px}
+.app #dashboard #aePricing .pr-pair{display:flex;border-block:1px solid #fff3dc4a;padding:13px 0}
+.app #dashboard #aePricing .pr-pair span{flex:1;display:grid;gap:3px;font-size:13px;color:#fae3cf}
+.app #dashboard #aePricing .pr-pair span+span{border-left:1px solid #fff3dc4a;padding-left:17px}
+.app #dashboard #aePricing .pr-pair b{font-size:17px;color:#fffaf0}
+.app #dashboard #aePricing .pr-delta{font-size:13px}
+.app #dashboard #aePricing .pr-delta b{text-align:right}
+.app #dashboard #aePricing .pr-footer{padding:0 8px}
+.app #dashboard #aePricing .pr-footer .pr-link{margin-right:0}
+.app #dashboard #aePricing .pr-pick:focus-visible,.app #dashboard #aePricing .pr-row:focus-visible{outline-offset:3px!important}
+.app #dashboard #aePricing .pr-details{display:grid;gap:9px}
+.app #dashboard #aePricing .pr-details h5{margin:8px 0 1px}
+.app #dashboard #aePricing .pr-details h5:first-child{margin-top:0}
+.app #dashboard #aePricing .pr-details .pr-rule{padding-block:10px;background:#f4ede3;border:0;border-radius:11px;padding-inline:12px}
+.app #dashboard #aePricing .pr-details .pr-line:not(.pr-rule){padding:0 3px}
+.app #dashboard #aePricing .pr-details small{margin-top:2px}
+.app #dashboard #aePricing .pr-note{display:grid;gap:8px;background:#f7f0e5;border-radius:12px;padding:14px}
+.app #dashboard #aePricing .pr-filters{display:flex;gap:5px;flex-wrap:wrap}
+.app #dashboard #aePricing .pr-filters button{font-size:13px;padding:6px 10px;gap:5px}
+.app #dashboard #aePricing .pr-filters button[aria-pressed=true]{background:var(--wood);color:#fffaf0}
+.app #dashboard #aePricing .pr-row{padding:9px 3px;gap:11px;border-radius:0;border-top:1px solid var(--rule)}
+.app #dashboard #aePricing .pr-row[aria-pressed=true]{background:#f7f0e5}
+.app #dashboard #aePricing .pr-row .pr-photo{width:52px;height:52px;border-radius:9px}
+.app #dashboard #aePricing .pr-sale{margin-left:auto;text-align:right}
+.app #dashboard #aePricing .pr-list small{margin-top:3px;font-size:12px}
+.app #dashboard #aePricing .pr-good{color:var(--green)}
+.app #dashboard #aePricing .pr-warn,.app #dashboard #aePricing .pr-loss{color:var(--red)}
+.app #dashboard #aePricing .pr-list .pr-incomplete{color:var(--wood)}
+@media(max-width:1050px){
+ .app #dashboard #aePricing .pr-grid{gap:11px}
+ .app #dashboard #aePricing .pr-card{padding-inline:14px}
+ .app #dashboard #aePricing .pr-pick{gap:10px}
+ .app #dashboard #aePricing .pr-pick .pr-label b{font-size:21px}
+ .app #dashboard #aePricing .pr-trio>span+span{padding-left:9px}
+ .app #dashboard #aePricing .pr-photo{width:63px;height:63px}
+ .app #dashboard #aePricing .pr-inputs label{font-size:12px}
+ .app #dashboard #aePricing .pr-inputs{gap:7px}
+ .app #dashboard #aePricing .pr-sum>div{gap:7px}
+ .app #dashboard #aePricing .pr-hero{padding:16px}
+}
+@media(max-width:870px){
+ .app #dashboard #aePricing .pr-grid{display:flex;flex-direction:column;gap:11px}
+ .app #dashboard #aePricing .pr-product{order:1}
+ .app #dashboard #aePricing .pr-sim{order:2}
+ .app #dashboard #aePricing .pr-hero{order:3}
+ .app #dashboard #aePricing .pr-costs{order:4}
+ .app #dashboard #aePricing .pr-footer{order:5}
+ .app #dashboard #aePricing .pr-missing{order:2}
+ .app #dashboard #aePricing .pr-card{padding:13px 15px}
+ .app #dashboard #aePricing .pr-sim,.app #dashboard #aePricing .pr-costs{padding-top:6px}
+ .app #dashboard #aePricing .pr-inputs{margin:4px 0 11px}
+ .app #dashboard #aePricing .pr-inputs input{font-size:16px;min-height:44px}
+ .app #dashboard #aePricing .pr-hero{gap:10px}
+}
+@media(max-width:610px){
+ .app #dashboard #aePricing .pr-grid{gap:8px}
+ .app #dashboard #aePricing h3{font-size:24px}
+ .app #dashboard #aePricing h4{font-size:21px}
+ .app #dashboard #aePricing h5{font-size:18px}
+ .app #dashboard #aePricing small{font-size:12px}
+ .app #dashboard #aePricing .pr-header{margin-bottom:5px}
+ .app #dashboard #aePricing .pr-card{padding:9px 12px}
+ .app #dashboard #aePricing .pr-photo{width:55px;height:55px;border-radius:10px}
+ .app #dashboard #aePricing .pr-pick .pr-label b{font-size:20px;margin-top:3px}
+ .app #dashboard #aePricing .pr-pick .pr-label small{font-size:11px}
+ .app #dashboard #aePricing .pr-change{flex-direction:column;gap:2px;font-size:12px}
+ .app #dashboard #aePricing .pr-trio{padding-top:7px;margin-top:8px}
+ .app #dashboard #aePricing .pr-trio b{font-size:15px;margin-top:1px}
+ .app #dashboard #aePricing .pr-trio small{font-size:11.5px}
+ .app #dashboard #aePricing .pr-sim,.app #dashboard #aePricing .pr-costs{padding-top:0}
+ .app #dashboard #aePricing .pr-inputs{gap:6px;grid-template-columns:1.12fr 1.18fr .94fr;margin:1px 0 10px}
+ .app #dashboard #aePricing .pr-inputs label{font-size:11.6px;gap:5px}
+ .app #dashboard #aePricing .pr-inputs input{padding:7px 21px 7px 8px;border-radius:9px}
+ .app #dashboard #aePricing .pr-inputs i{right:7px;font-size:12px}
+ .app #dashboard #aePricing .pr-inputs [data-pr-quantity]{padding-right:25px}
+ .app #dashboard #aePricing .pr-proposal{padding:6px 10px;gap:6px}
+ .app #dashboard #aePricing .pr-proposal b{font-size:17px;margin:0}
+ .app #dashboard #aePricing .pr-main{padding:5px 10px;font-size:13px}
+ .app #dashboard #aePricing .pr-hero{gap:6px;padding:12px 14px}
+ .app #dashboard #aePricing .pr-hero .pr-top{font-size:13px}
+ .app #dashboard #aePricing .pr-hero .pr-badge{font-size:11.5px;padding:5px 8px}
+ .app #dashboard #aePricing .pr-outcome strong{font-size:34px}
+ .app #dashboard #aePricing .pr-outcome b{font-size:16px}
+ .app #dashboard #aePricing .pr-pair{padding:8px 0}
+ .app #dashboard #aePricing .pr-pair span{font-size:12px;gap:1px}
+ .app #dashboard #aePricing .pr-pair span+span{padding-left:10px}
+ .app #dashboard #aePricing .pr-pair b{font-size:15px}
+ .app #dashboard #aePricing .pr-delta{font-size:12px}
+ .app #dashboard #aePricing .pr-sum>div{font-size:13px;gap:6px}
+ .app #dashboard #aePricing .pr-sum small{font-size:11px}
+ .app #dashboard #aePricing .pr-footer{padding:0 6px}
+ .app #dashboard #aePricing dialog{width:calc(100vw - 22px);padding:0 13px 14px}
+ .app #dashboard #aePricing .pr-filters{display:grid;grid-template-columns:auto auto auto}
+ .app #dashboard #aePricing .pr-filters button{font-size:12px;padding:5px;gap:4px}
+ .app #dashboard #aePricing .pr-row{padding:8px 0;gap:7px;font-size:13px}
+ .app #dashboard #aePricing .pr-row .pr-photo{width:46px;height:46px}
+ .app #dashboard #aePricing .pr-list small{font-size:11px}
+ .app #dashboard #aePricing .pr-sale{min-width:95px}
+}
+@media(max-width:375px){
+ .app #dashboard #aePricing .pr-card{padding-inline:10px}
+ .app #dashboard #aePricing .pr-inputs label{font-size:11px}
+ .app #dashboard #aePricing .pr-inputs i{font-size:11px;right:4px}
+ .app #dashboard #aePricing .pr-inputs input{padding-inline:5px 16px}
+ .app #dashboard #aePricing .pr-inputs [data-pr-quantity]{padding-right:20px}
+ .app #dashboard #aePricing .pr-trio small{font-size:10.8px}
+ .app #dashboard #aePricing .pr-trio>span+span{padding-left:5px}
+ .app #dashboard #aePricing .pr-hero .pr-top{gap:5px;font-size:12px}
+ .app #dashboard #aePricing .pr-hero .pr-badge{padding:5px 7px}
+ .app #dashboard #aePricing .pr-delta{font-size:11px}
+ .app #dashboard #aePricing .pr-sum>div{grid-template-columns:10px 1fr minmax(50px,auto)}
+ .app #dashboard #aePricing .pr-sum small{display:none}
+ .app #dashboard #aePricing .pr-filters button{flex-wrap:wrap;font-size:11px}
+ .app #dashboard #aePricing .pr-row>svg{display:none}
+ .app #dashboard #aePricing .pr-row .pr-photo{width:40px;height:40px}
+ .app #dashboard #aePricing .pr-search input::placeholder{font-size:11px}
+ .app #dashboard #aePricing .pr-pick .pr-label small{font-size:10.5px}
+ .app #dashboard #aePricing .pr-pick .pr-label b{font-size:18px}
+ .app #dashboard #aePricing .pr-main{padding:5px 6px;font-size:12px}
+ .app #dashboard #aePricing .pr-link{font-size:12px}
+}

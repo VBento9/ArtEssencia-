@@ -1,0 +1,134 @@
+/* Caixa diária · componentes locais, sem alterar o formulário de movimentos existente. */
+.app #cash #aeOpenCashDay[hidden],.app #dashboard #aeCashDay[hidden],.app #dashboard #aeCashDay [hidden],.app #dashboard #aeCashDay dialog:not([open]){display:none!important}
+.app #dashboard #aeCashDay{--ink:#39291f;--muted:#715e50;--wood:#703d29;--green:#195946;--red:#98452d;--paper:#fffdf9;--rule:#e5dace;
+ color:var(--ink);font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;margin:0 0 18px;min-width:0;overflow-wrap:anywhere}
+.app #dashboard #aeCashDay *{box-sizing:border-box;min-width:0}
+.app #dashboard #aeCashDay :is(h3,h4,h5,p,small,label,button,input,select){margin:0;text-transform:none;letter-spacing:normal}
+.app #dashboard #aeCashDay :is(h3,h4,h5){font:normal 23px/1.15 var(--hoje-serif,Georgia,serif);color:inherit}
+.app #dashboard #aeCashDay h3{font-size:30px}
+.app #dashboard #aeCashDay b,.app #dashboard #aeCashDay strong{font-weight:655}
+.app #dashboard #aeCashDay p{margin:8px 0}
+.app #dashboard #aeCashDay small{display:block;color:var(--muted);font:normal 12.5px/1.4 system-ui,sans-serif}
+.app #dashboard #aeCashDay svg{stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aeCashDay button{min-height:44px;width:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:var(--paper);color:var(--wood);border:1px solid #d6c6b7;box-shadow:none;padding:8px 13px;border-radius:11px;font:620 14px/1.25 system-ui,sans-serif;white-space:normal;touch-action:manipulation;transition:background .15s}
+.app #dashboard #aeCashDay button:hover:not(:disabled){background:#f4ebdf;border-color:#a4816c}
+.app #dashboard #aeCashDay :focus-visible{outline:3px solid #14715d;outline-offset:-3px}
+.app #dashboard #aeCashDay :is(.kd-head,.kd-line,.kd-title,.kd-sub){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app #dashboard #aeCashDay .kd-head{flex-wrap:wrap;justify-content:flex-start;margin-bottom:12px}
+.app #dashboard #aeCashDay [data-k-state]{display:inline-flex;align-items:center;gap:6px;border-radius:22px;padding:5px 10px;background:#eee3d7;color:var(--wood);font:650 12px system-ui}
+.app #dashboard #aeCashDay [data-k-state]:before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+.app #dashboard #aeCashDay [data-k-state].kd-ok{background:#deede3;color:var(--green)}
+.app #dashboard #aeCashDay .kd-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,32%,390px);grid-template-areas:'totals hero' 'actions hero' 'book more';gap:14px 18px;align-items:start}
+.app #dashboard #aeCashDay .kd-hero{grid-area:hero;align-self:stretch;border-radius:17px;background:linear-gradient(112deg,#583321,#7c422c 70%,#894b34);color:#fffaf0;display:grid;grid-template-columns:1fr;gap:0;padding:14px 18px;align-content:center}
+.app #dashboard #aeCashDay .kd-hero>.kd-line{font-size:14px;font-weight:550;color:#fff4e8}
+.app #dashboard #aeCashDay .kd-hero strong{display:block;margin:4px 0 0;font:normal 36px/1.1 var(--hoje-serif,Georgia,serif);color:#fffdf6}
+.app #dashboard #aeCashDay .kd-totals{grid-area:totals;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-self:stretch}
+.app #dashboard #aeCashDay :is(.kd-stat,.kd-book,.kd-side section){background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 3px 9px #42271506}
+.app #dashboard #aeCashDay .kd-stat{padding:16px;display:grid;align-content:center;gap:9px}
+.app #dashboard #aeCashDay .kd-stat span{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:550}
+.app #dashboard #aeCashDay .kd-stat strong{font:normal clamp(23px,2.1vw,33px)/1.12 var(--hoje-serif,Georgia,serif)}
+.app #dashboard #aeCashDay .kd-in,.app #dashboard #aeCashDay .kd-pos .kd-sum{color:var(--green)}
+.app #dashboard #aeCashDay .kd-out,.app #dashboard #aeCashDay .kd-neg .kd-sum{color:var(--red)}
+.app #dashboard #aeCashDay .kd-actions{grid-area:actions;align-self:end}
+.app #dashboard #aeCashDay .kd-actions button{min-height:49px}
+.app #dashboard #aeCashDay .kd-book{grid-area:book;padding:17px 18px 5px}
+.app #dashboard #aeCashDay .kd-side{grid-area:more;display:grid;gap:14px}
+.app #dashboard #aeCashDay .kd-side section{padding:16px 18px}
+.app #dashboard #aeCashDay .kd-side h4{font-size:21px;margin-bottom:10px}
+.app #dashboard #aeCashDay .kd-line{padding:4px 0;font-size:14px}
+.app #dashboard #aeCashDay .kd-line b{text-align:right}
+.app #dashboard #aeCashDay .kd-line.kd-detail{font-size:18px}
+.app #dashboard #aeCashDay button.kd-method{width:100%;display:flex;justify-content:flex-start;gap:11px;padding:9px 5px;border:1px solid transparent;text-align:left;background:none;color:var(--ink);font-size:14px;font-weight:580}
+.app #dashboard #aeCashDay .kd-method svg{color:#8b5a40}
+.app #dashboard #aeCashDay .kd-method b{margin-left:auto}
+.app #dashboard #aeCashDay .kd-method[aria-pressed=true]{background:#e8f1e9;color:var(--green);border-color:#b3cabf}
+.app #dashboard #aeCashDay .kd-method small{font-size:12px;margin-top:3px}
+.app #dashboard #aeCashDay .kd-filters{display:grid;grid-template-columns:minmax(0,1fr) 160px 148px;gap:8px;margin:12px 0}
+.app #dashboard #aeCashDay label{display:block;font:600 14px/1.35 system-ui,sans-serif}
+.app #dashboard #aeCashDay :is(input,select){display:block;width:100%;min-height:46px;background:#fffefa;border:1px solid #d8caba;color:var(--ink);border-radius:11px;font:normal 16px system-ui,sans-serif;box-shadow:none;padding:8px 10px;margin-top:6px;appearance:auto}
+.app #dashboard #aeCashDay .kd-filters :is(input,select){min-height:44px;margin:0;font-size:14px}
+.app #dashboard #aeCashDay label.kd-search{display:flex;position:relative;align-items:center}
+.app #dashboard #aeCashDay .kd-search svg{position:absolute;left:11px;color:var(--muted);pointer-events:none}
+.app #dashboard #aeCashDay .kd-search input{padding-left:36px}
+.app #dashboard #aeCashDay .kd-row{display:flex;align-items:center;justify-content:flex-start;width:100%;text-align:left;border:0;border-top:1px solid #ede5db;border-radius:0;padding:12px 2px;gap:12px;color:var(--ink);background:none;line-height:1.35}
+.app #dashboard #aeCashDay .kd-row:hover:not(:disabled){border-color:#ede5db}
+.app #dashboard #aeCashDay .kd-item small{margin-top:2px}
+.app #dashboard #aeCashDay .kd-row>svg{color:#92755f;width:15px}
+.app #dashboard #aeCashDay .kd-sum{text-align:right;margin-left:auto;max-width:48%;font-size:15px}
+.app #dashboard #aeCashDay .kd-arrow{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;flex:none}
+.app #dashboard #aeCashDay .kd-pos .kd-arrow{color:var(--green);background:#e5f1e9}
+.app #dashboard #aeCashDay .kd-neg .kd-arrow{color:var(--red);background:#f7e7de}
+.app #dashboard #aeCashDay .kd-empty{text-align:center;padding:18px 0;color:var(--muted)}
+.app #dashboard #aeCashDay .kd-sub{flex-wrap:wrap}
+.app #dashboard #aeCashDay .kd-sub:not(:empty){border-top:1px solid var(--rule);padding:10px 0}
+.app #dashboard #aeCashDay dialog{position:fixed;inset:0;margin:auto;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:21px;width:min(460px,96vw);max-width:96vw;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;padding:0 20px;box-shadow:0 16px 44px #291b153d}
+.app #dashboard #aeCashDay dialog::backdrop{background:#291b15a0}
+.app #dashboard #aeCashDay .kd-title{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--rule);padding:12px 0 10px}
+.app #dashboard #aeCashDay h4:focus{outline:none}
+.app #dashboard #aeCashDay .kd-title h4{font-size:25px}
+.app #dashboard #aeCashDay .kd-close{width:44px;min-height:44px;border-radius:50%;padding:5px;flex-shrink:0}
+.app #dashboard #aeCashDay .kd-body{padding:15px 0;display:grid;gap:14px}
+.app #dashboard #aeCashDay .kd-brief{background:#f7f1e9;border-radius:13px;padding:10px 14px}
+.app #dashboard #aeCashDay button.kd-primary{color:white;background:var(--wood);border-color:transparent}
+.app #dashboard #aeCashDay button.kd-primary:hover:not(:disabled){background:#583021}
+@media(min-width:881px) and (max-width:1160px){
+ .app #dashboard #aeCashDay .kd-filters{grid-template-columns:1fr 1fr}
+ .app #dashboard #aeCashDay .kd-search{grid-column:1/-1}
+ .app #dashboard #aeCashDay .kd-stat{padding:12px 9px}
+ .app #dashboard #aeCashDay .kd-stat span svg{display:none}
+ .app #dashboard #aeCashDay .kd-stat span{font-size:13px}
+}
+@media(max-width:880px){
+ .app #dashboard #aeCashDay .kd-grid{grid-template-columns:1fr;grid-template-areas:'hero' 'totals' 'actions' 'book' 'more';gap:11px}
+ .app #dashboard #aeCashDay .kd-hero{grid-template-columns:1fr auto;grid-template-rows:auto auto auto;gap:1px 5px;padding:13px 15px 8px}
+ .app #dashboard #aeCashDay .kd-hero>.kd-line{grid-column:1;grid-row:1;padding:0}
+ .app #dashboard #aeCashDay .kd-hero>.kd-line svg{display:none}
+ .app #dashboard #aeCashDay .kd-hero strong{grid-column:1;grid-row:2;font-size:32px}
+ .app #dashboard #aeCashDay .kd-hero p{grid-column:1/-1}
+ .app #dashboard #aeCashDay .kd-stat{padding:12px 10px;gap:6px}
+ .app #dashboard #aeCashDay .kd-actions button{min-height:45px}
+}
+@media(max-width:620px){
+ .app #dashboard #aeCashDay .kd-head{margin-bottom:9px;gap:8px}
+ .app #dashboard #aeCashDay h3{font-size:24px}
+ .app #dashboard #aeCashDay [data-k-state]{padding:4px 7px;font-size:11px;gap:4px}
+ .app #dashboard #aeCashDay [data-k-state]:before{width:5px;height:5px}
+ .app #dashboard #aeCashDay .kd-grid{gap:9px}
+ .app #dashboard #aeCashDay .kd-hero{border-radius:15px}
+ .app #dashboard #aeCashDay .kd-totals{gap:6px}
+ .app #dashboard #aeCashDay .kd-stat{padding:11px 9px;border-radius:12px;gap:4px}
+ .app #dashboard #aeCashDay .kd-stat span{font-size:12px;gap:4px}
+ .app #dashboard #aeCashDay .kd-stat span svg{width:14px;height:14px}
+ .app #dashboard #aeCashDay .kd-stat strong{font-size:clamp(18px,5.1vw,23px)}
+ .app #dashboard #aeCashDay .kd-book{padding:10px 12px 1px}
+ .app #dashboard #aeCashDay h4{font-size:21px}
+ .app #dashboard #aeCashDay .kd-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:7px 0 10px}
+ .app #dashboard #aeCashDay .kd-search{grid-column:1/-1}
+ .app #dashboard #aeCashDay .kd-filters :is(input,select){font-size:13px}
+ .app #dashboard #aeCashDay .kd-side{grid-template-columns:1fr}
+ .app #dashboard #aeCashDay .kd-row{gap:9px;font-size:13px}
+ .app #dashboard #aeCashDay .kd-row>svg{display:none}
+ .app #dashboard #aeCashDay .kd-sum{font-size:14px}
+ .app #dashboard #aeCashDay .kd-arrow{width:30px;height:30px}
+ .app #dashboard #aeCashDay dialog{padding:0 15px}
+ .app #dashboard #aeCashDay .kd-title h4{font-size:23px}
+ .app #dashboard #aeCashDay .kd-body{gap:12px}
+}
+@media(max-width:370px){
+ .app #dashboard #aeCashDay h3{font-size:21px}
+ .app #dashboard #aeCashDay .kd-hero{padding:10px 11px 4px}
+ .app #dashboard #aeCashDay .kd-stat{padding:9px 6px}
+ .app #dashboard #aeCashDay .kd-stat span{font-size:11px}
+ .app #dashboard #aeCashDay .kd-book{padding:9px 9px 0}
+ .app #dashboard #aeCashDay .kd-filters select{padding-inline:6px}
+ .app #dashboard #aeCashDay .kd-brief{padding:7px 10px}
+}
+.app #dashboard #aeCashDay .kd-alert{background:#fff0d9;color:#75421e;padding:12px;border-radius:11px;margin:10px 0;font-weight:600}
+.app #dashboard #aeCashDay .kd-actions button{width:100%}
+.app #dashboard #aeCashDay .kd-filters input{box-sizing:border-box}
+.app #dashboard #aeCashDay .kd-line b{overflow-wrap:anywhere}
+.app #dashboard #aeCashDay .kd-side{align-content:start}
+.app #dashboard #aeCashDay .kd-head time{font-weight:550;color:var(--muted)}
+@media(max-width:370px){
+ .app #dashboard #aeCashDay .kd-stat span svg{display:none}
+}

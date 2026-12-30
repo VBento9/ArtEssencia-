@@ -1,0 +1,172 @@
+/* Barra compacta e personalização. Os seletores só atuam após a montagem. */
+@media screen{
+ .app #dashboard.nv-ready{
+  --nv-ink:#38271e;--nv-brown:#693b28;--nv-warm:#f2e9dd;--nv-paper:#fffdf9;
+  --nv-muted:#705e50;--nv-line:#e1d3c3;--nv-green:#225f4b;
+ }
+ .app #dashboard.nv-ready .ae-dash-intro{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+  gap:10px 12px;margin:0 0 3px!important;
+ }
+ .app #dashboard.nv-ready .ae-dash-intro>div:first-child{display:contents}
+ .app #dashboard.nv-ready .ae-dash-intro #aeTodayDate{grid-area:2/1/3/-1;font-size:14px;font-weight:550;color:var(--nv-ink)}
+ .app #dashboard.nv-ready .ae-dash-intro :is(h3[hidden],.ae-ux-daily-guide),
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button[hidden],
+ .app #dashboard.nv-ready :is(#aeNavDialog:not([open]),#aeNavDialog [hidden],#aeNavNote[hidden]){display:none!important}
+ .app #dashboard.nv-ready #aeNavBar {
+  grid-area:1/1;display:grid;grid-template-columns:.84fr 1.18fr 1.18fr .8fr;min-width:0;
+  gap:3px;padding:4px;border-radius:17px;background:#eae0d4;width:min(100%,660px);
+ }
+ .app #dashboard.nv-ready .ae-dash-intro #aeNavBar #aeWeekSwitch{display:contents;width:auto}
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button,
+ .app #dashboard.nv-ready #aeNavBar #aeNavMore,
+ .app #dashboard.nv-ready #aeNavEdit,
+ .app #dashboard.nv-ready #aeNavDialog button{
+  display:flex;align-items:center;justify-content:center;min-width:0;gap:8px;
+  min-height:46px;height:auto;width:auto;margin:0;cursor:pointer;box-shadow:none;
+  font:600 14px/1.28 system-ui,sans-serif;letter-spacing:normal;color:var(--nv-ink);text-transform:none;
+  border:1px solid transparent;border-radius:12px;padding:8px 10px;background:transparent;
+  white-space:normal;overflow-wrap:anywhere;transform:none;
+ }
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button:nth-child(n),
+ .app #dashboard.nv-ready #aeNavBar #aeNavMore{grid-area:auto;padding:6px 3px}
+ .app #dashboard.nv-ready #aeNavBar button>span{
+  color:inherit!important;font:inherit!important;letter-spacing:normal!important;text-transform:none!important;
+  display:block;margin:0;padding:0;min-width:0;
+ }
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button:hover,
+ .app #dashboard.nv-ready #aeNavMore:hover{background:#fffcf6a8}
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button[aria-pressed=true],
+ .app #dashboard.nv-ready #aeNavBar #aeNavMore[data-active=true]{
+  background:var(--nv-brown);color:var(--nv-paper);border-color:#5d3525;box-shadow:0 2px 6px #603c2321;
+ }
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button svg,
+ .app #dashboard.nv-ready :is(#aeNavMore,#aeNavEdit,#aeNavDialog,#aeTaskDashboardShortcutV19165) svg{
+  display:block;flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;
+ }
+ .app #dashboard.nv-ready #aeNavEdit{grid-area:1/2;font-size:13px;color:var(--nv-brown);gap:6px;padding:7px 8px}
+ .app #dashboard.nv-ready #aeNavEdit:hover{background:var(--nv-warm)}
+ .app #dashboard.nv-ready .ae-dash-intro #aeTaskDashboardShortcutV19165{
+  grid-area:1/3;min-height:44px;max-width:none;display:inline-flex;align-items:center;justify-content:center;
+  gap:7px;padding:8px 14px;font:600 13px/1.2 system-ui,sans-serif;border:1px solid var(--nv-line);
+  border-radius:12px;background:var(--nv-paper);color:var(--nv-brown);margin:0;box-shadow:none;
+ }
+ .app #dashboard.nv-ready #aeNavNote{
+  margin:6px 0;padding:7px 10px;border-radius:10px;font:550 13px/1.35 system-ui;color:var(--nv-green);background:#e8f1e9;
+ }
+ .app #dashboard.nv-ready :is(#aeNavBar,#aeNavDialog) :focus-visible,
+ .app #dashboard.nv-ready #aeNavEdit:focus-visible{outline:3px solid #297764!important;outline-offset:-3px!important}
+ .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button[aria-pressed=true]:focus-visible,
+ .app #dashboard.nv-ready #aeNavDialog .nv-primary:focus-visible{outline-color:#f8cc8e!important}
+ .app #dashboard.nv-ready #aeNavDialog {
+  position:fixed;inset:0;z-index:auto;width:min(550px,95vw);max-width:95vw;max-height:92vh;max-height:92dvh;
+  display:flex;flex-direction:column;gap:14px;overflow:auto;overscroll-behavior:contain;
+  margin:auto;padding:21px;border:1px solid #d5c6b5;border-radius:23px;background:var(--nv-paper);
+  color:var(--nv-ink);text-align:left;box-shadow:0 20px 70px #21120647;
+  box-sizing:border-box;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere;
+ }
+ .app #dashboard.nv-ready #aeNavDialog::backdrop{background:#2c1c12a1}
+ .app #dashboard.nv-ready #aeNavDialog *{box-sizing:border-box;min-width:0}
+ .app #dashboard.nv-ready #aeNavDialog :is(h2,h3,p,section,small,input,header,footer){
+  padding:0;margin:0;text-transform:none;letter-spacing:normal;color:inherit;background:transparent;border:0;box-shadow:none;
+ }
+ .app #dashboard.nv-ready #aeNavDialog :is(header,footer,.nv-feedback,.nv-find){
+  display:flex;align-items:center;justify-content:space-between;position:static;gap:10px;width:100%;flex:none;
+ }
+ .app #dashboard.nv-ready #aeNavDialog h2{font:normal 30px/1.12 var(--hoje-serif);letter-spacing:-.4px}
+ .app #dashboard.nv-ready #aeNavDialog h3{
+  font:650 13px/1.3 system-ui,sans-serif!important;color:var(--nv-muted);margin:16px 0 8px!important;
+ }
+ .app #dashboard.nv-ready #aeNavDialog button{border-color:var(--nv-line);background:#fffdfa;min-height:46px}
+ .app #dashboard.nv-ready #aeNavDialog button:hover{border-color:#996f51;background:#faf4ed}
+ .app #dashboard.nv-ready #aeNavDialog :is([data-nv-close],[data-nv-clear]){width:44px;min-height:44px;border-radius:50%;padding:5px;flex:none}
+ .app #dashboard.nv-ready #aeNavDialog :is(.nv-custom,.nv-browse){overflow:auto;overscroll-behavior:contain;min-height:74px;padding:1px}
+ .app #dashboard.nv-ready #aeNavDialog .nv-find{
+  border-radius:13px;background:#f4ede4;color:#79553e;gap:9px;padding:0 5px 0 13px;
+  border:1px solid #e6d9cb;min-height:47px;
+ }
+ .app #dashboard.nv-ready #aeNavDialog .nv-find:focus-within{box-shadow:inset 0 0 0 2px #966c4c}
+ .app #dashboard.nv-ready #aeNavDialog .nv-find input{flex:1;font:16px/1.4 system-ui;min-height:44px;width:0;color:var(--nv-ink);outline:none!important}
+ .app #dashboard.nv-ready #aeNavDialog .nv-find input::placeholder{color:var(--nv-muted);font-size:14px}
+ .app #dashboard.nv-ready #aeNavDialog [data-nv-clear]{border:none;background:none}
+ .app #dashboard.nv-ready #aeNavDialog [data-nv-empty]{padding:22px 4px;color:var(--nv-muted)}
+ .app #dashboard.nv-ready #aeNavDialog :is(.nv-grid,.nv-options,.nv-selection){display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app #dashboard.nv-ready #aeNavDialog .nv-grid button,.app #dashboard.nv-ready #aeNavDialog .nv-options button{
+  width:100%;justify-content:flex-start;padding:9px 12px;gap:10px;text-align:left;
+ }
+ .app #dashboard.nv-ready #aeNavDialog b{display:block;font:650 14px/1.25 system-ui,sans-serif}
+ .app #dashboard.nv-ready #aeNavDialog small{display:block;color:var(--nv-muted);font:400 12px/1.38 system-ui,sans-serif;margin:2px 0 0}
+ .app #dashboard.nv-ready #aeNavDialog :is(.nv-grid,.nv-options) button>svg{color:#8e5034;width:21px;height:21px}
+ .app #dashboard.nv-ready #aeNavDialog .nv-grid [aria-current=page]{border-color:#b59778;background:#f3e7d8;color:#643520}
+ .app #dashboard.nv-ready #aeNavDialog .nv-grid [aria-current=page]::after{
+  content:"";width:7px;height:7px;background:#804227;flex:none;border-radius:50%;margin-left:auto;
+ }
+ .app #dashboard.nv-ready #aeNavDialog footer{border-top:1px solid #ebdfd0;padding-top:14px}
+ .app #dashboard.nv-ready #aeNavDialog footer button{flex:1;min-height:46px;color:var(--nv-brown);gap:6px}
+ .app #dashboard.nv-ready #aeNavDialog footer .nv-primary{color:#fffefa;background:var(--nv-brown);border-color:transparent}
+ .app #dashboard.nv-ready #aeNavDialog .nv-primary:hover{background:#522e21}
+ .app #dashboard.nv-ready #aeNavDialog .nv-primary:disabled{background:#ece5dc;color:#726556;opacity:1;cursor:default}
+ .app #dashboard.nv-ready #aeNavDialog .nv-selection{
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--nv-warm);border-radius:13px;padding:5px;margin:13px 0;
+ }
+ .app #dashboard.nv-ready #aeNavDialog .nv-selection span{
+  background:var(--nv-paper);border-radius:9px;text-align:center;padding:11px 1px;color:var(--nv-brown);font-weight:650;font-size:13px;
+ }
+ .app #dashboard.nv-ready #aeNavDialog .nv-selection .nv-slot{background:none;color:var(--nv-muted);border:1px dashed #b49e88}
+ .app #dashboard.nv-ready #aeNavDialog .nv-options button{min-height:50px}
+ .app #dashboard.nv-ready #aeNavDialog .nv-options button span{
+  margin-left:auto;border-radius:50%;display:grid;place-items:center;flex:none;min-width:21px;min-height:21px;color:#846549;
+ }
+ .app #dashboard.nv-ready #aeNavDialog .nv-options button[aria-pressed=true]{background:#e7f0e9;border-color:#62937e;color:var(--nv-green)}
+ .app #dashboard.nv-ready #aeNavDialog .nv-options button[aria-pressed=true]>svg{color:inherit}
+ .app #dashboard.nv-ready #aeNavDialog .nv-options button[aria-pressed=true] span{background:var(--nv-green);color:#fff;font-size:12px}
+ .app #dashboard.nv-ready #aeNavDialog .nv-feedback{margin:8px 0 4px;font-size:13px;font-weight:550}
+ .app #dashboard.nv-ready #aeNavDialog [data-nv-defaults]{background:transparent;border:0;color:var(--nv-brown);flex:none;font-size:13px}
+ @container (max-width:820px){
+  .app #dashboard.nv-ready .ae-dash-intro{grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;margin-bottom:0!important}
+  .app #dashboard.nv-ready .ae-dash-intro #aeNavBar{grid-column:1/-1;width:100%}
+  .app #dashboard.nv-ready .ae-dash-intro #aeTodayDate{grid-area:2/1;font-size:13px}
+  .app #dashboard.nv-ready .ae-dash-intro #aeTaskDashboardShortcutV19165{grid-area:2/2;padding:6px 8px;background:transparent;border:0;font-size:13px}
+  .app #dashboard.nv-ready #aeNavEdit{display:none}
+ }
+ @container (max-width:520px){
+  .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button:nth-child(n),.app #dashboard.nv-ready #aeNavBar #aeNavMore{
+   font-size:12px;flex-direction:column;gap:4px;line-height:1.1;min-height:54px;padding:6px 1px;
+  }
+  .app #dashboard.nv-ready #aeNavBar{padding:3px;gap:2px}
+  .app #dashboard.nv-ready #dashboardReadV1[data-confirmed=true]{font-size:11.5px;margin-bottom:8px}
+ }
+ @container (max-width:320px){
+  .app #dashboard.nv-ready .ae-dash-intro #aeTodayDate,.app #dashboard.nv-ready .ae-dash-intro #aeTaskDashboardShortcutV19165{font-size:12px}
+  .app #dashboard.nv-ready #aeNavBar #aeWeekSwitch button:nth-child(n),.app #dashboard.nv-ready #aeNavBar #aeNavMore{font-size:11px}
+ }
+ @media (max-width:650px){
+  .app .main:has(> #dashboard.active.nv-ready) .topbar #aeJumpModule,
+  .app .main:has(> #dashboard.active.nv-ready) .topbar .ae-heading-actions:has(#aeModuleSearch[hidden]):has(#aeTabletMenu[hidden]){display:none!important}
+ }
+ @media (max-width:530px){
+  .app #dashboard.nv-ready #aeNavDialog{padding:15px;gap:10px;border-radius:19px}
+  .app #dashboard.nv-ready #aeNavDialog h2{font-size:26px}
+  .app #dashboard.nv-ready #aeNavDialog :is(.nv-grid,.nv-options) button{padding:9px 8px;gap:7px}
+  .app #dashboard.nv-ready #aeNavDialog :is(.nv-grid,.nv-options) button>svg{width:18px;height:18px}
+  .app #dashboard.nv-ready #aeNavDialog b,.app #dashboard.nv-ready #aeNavDialog footer button{font-size:13px}
+  .app #dashboard.nv-ready #aeNavDialog h3{margin:13px 0 7px!important}
+  .app #dashboard.nv-ready #aeNavDialog footer{gap:6px;padding-top:10px}
+  .app #dashboard.nv-ready #aeNavDialog footer button{padding:7px 4px;gap:4px}
+  .app #dashboard.nv-ready #aeNavDialog .nv-grid [aria-current=page]::after{display:none}
+  .app #dashboard.nv-ready #aeNavDialog .nv-options button span svg{width:15px;height:15px}
+ }
+ @media (max-width:375px){
+  .app #dashboard.nv-ready #aeNavDialog{padding:11px;gap:7px}
+  .app #dashboard.nv-ready #aeNavDialog .nv-options button>svg,.app #dashboard.nv-ready #aeNavDialog .nv-main button>svg{display:none}
+  .app #dashboard.nv-ready #aeNavDialog :is(.nv-grid,.nv-options){gap:5px}
+  .app #dashboard.nv-ready #aeNavDialog :is(.nv-grid,.nv-options) button{padding:7px 5px;gap:4px}
+  .app #dashboard.nv-ready #aeNavDialog .nv-selection span{font-size:11px}
+  .app #dashboard.nv-ready #aeNavDialog b,.app #dashboard.nv-ready #aeNavDialog footer button{font-size:12px}
+  .app #dashboard.nv-ready #aeNavDialog small{font-size:11px}
+ }
+ @media(max-height:500px){
+  .app #dashboard.nv-ready #aeNavDialog :is(.nv-browse,.nv-custom){overflow:visible;flex:none;min-height:auto}
+ }
+}
+@media print{#aeNavBar,#aeNavDialog,#aeNavEdit,#aeNavNote{display:none!important}}
