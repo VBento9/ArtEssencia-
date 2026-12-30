@@ -104,7 +104,7 @@ function scripts(source) {
 module.exports = function build() {
   const env = process.env;
   assert(env.VERCEL_ENV === 'preview' && env.VERCEL_TARGET_ENV !== 'production' &&
-    env.VERCEL_GIT_COMMIT_REF === 'ensaio/hoje-fase1-20261229', 'Demonstração reservada ao ensaio de Hoje');
+    ['ensaio/hoje-fase1-20261229','ensaio/backoffice-modulos-19331'].includes(env.VERCEL_GIT_COMMIT_REF), 'Demonstração reservada ao ensaio do painel');
   // Ler a origem antes dos ajustes de autenticação. Nunca incluir a página de entrada.
   const source = read('index.html');
   const logo = 'data:image/svg+xml;base64,' + fs.readFileSync('brand-artessencia-transparente.svg').toString('base64');
@@ -113,7 +113,7 @@ module.exports = function build() {
   const frame = `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>ArtEssencia · Orçamentos · Pré-visualização</title>${styles(source)}
+<title>ArtEssencia · Painel · Pré-visualização</title>${styles(source)}
 <style>
 #readOnly{border:1px solid #d5c9b9;border-radius:20px;max-width:min(420px,92vw);width:100%;padding:22px;color:#433528;background:#fffcf6;overflow-wrap:anywhere}
 #readOnly::backdrop{background:#33231773}#readOnly h2{font:normal 25px Georgia}#readOnly small{color:#88442f;font-size:11px;letter-spacing:1px}

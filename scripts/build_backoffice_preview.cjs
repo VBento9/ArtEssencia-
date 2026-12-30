@@ -62,6 +62,14 @@ async function checkQuoteAccess({url,key}) {
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+// Ensaio do painel sem autenticação, pedidos de rede ou dados do projeto.
+if (modulesPreview) {
+  fs.mkdirSync('public',{recursive:true});
+  require('./hoje-ensaio/build.cjs')();
+  fs.renameSync('public/hoje.html','public/index.html');
+  fs.copyFileSync('version.json','public/version.json');
+  return;
+}
 const offersBranch = process.env.VERCEL_GIT_COMMIT_REF === 'feature/ofertas-e-ocasioes-20261221';
 if (offersBranch) {
   if (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production')
