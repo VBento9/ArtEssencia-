@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.338">
+<meta name="artessencia-version" content="1.9.339">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.338';
+const APP_VERSION='1.9.339';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -8001,14 +8001,23 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
  aeUXOpenNavGroup('dashboard');
 })();
 
-// Mobile shortcuts are additive and do not change existing page handlers.
+// O Planeamento de Tarefas pode entrar no menu depois da inicialização da barra.
+function mobileModulesV1(nav){
+ return [...nav.querySelectorAll('button[data-page]')]
+  .filter(button=>!button.disabled&&!button.closest('[hidden]'))
+  .map(button=>({
+   id:button.dataset.page,
+   group:button.closest('details')?.querySelector('summary')?.textContent,
+   name:button.querySelector('.nav-label')?.textContent?.trim()||button.dataset.page
+  }));
+}
 (function initUXQuickNav20261019(){
  const sidebar=document.querySelector('.sidebar');if(!sidebar)return;
  const bar=document.createElement('div');bar.className='ae-ux-quickbar';bar.setAttribute('aria-label','Navegação rápida');
  const panel=document.createElement('dialog');panel.className='ae-ux-module-panel';panel.setAttribute('aria-label','Escolher módulo');
  panel.innerHTML='<div class="ae-ux-module-panel-inner"><div class="ae-ux-module-panel-head"><h2>Escolher módulo</h2><button type="button" data-close>Fechar</button></div><input type="search" aria-label="Pesquisar módulo" placeholder="Módulo ou tarefa…"><div class="ae-ux-module-list"></div></div>';
  const list=panel.querySelector('.ae-ux-module-list'),search=panel.querySelector('input');
- const labels=[...document.querySelectorAll('#nav button[data-page]')].map(b=>({id:b.dataset.page,group:b.closest('details')?.querySelector('summary')?.textContent,name:b.querySelector('.nav-label')?.textContent?.trim()||b.dataset.page}));
+ const nav=document.getElementById('nav');
  let previous=null,current='dashboard',opener=null;
  let previousOverflow='';
  function close(){
@@ -8022,7 +8031,7 @@ document.getElementById('nav').innerHTML=pages.map(([id,l])=>{const group=navGro
   const q=moduleTermV1(search.value);
   list.replaceChildren();list.scrollTop=0;
   let group='';
-  labels.filter(p=>taskMatchV1(p.id,p.name,q)).forEach(p=>{
+  mobileModulesV1(nav).filter(p=>taskMatchV1(p.id,p.name,q)).forEach(p=>{
    if(!q&&p.group&&group!==p.group){
     group=p.group;const title=document.createElement('h3');title.textContent=group;list.append(title);
    }
