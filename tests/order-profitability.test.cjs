@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict'),test=require('node:test');
-const {calculate,periodOrders}=require('../order-profitability-v1.js');
+const {calculate,periodOrders,aeOrderReportCostV1}=require('../order-profitability-v1.js');
 const read=name=>fs.readFileSync(path.resolve(__dirname,'..',name),'utf8');
 const html=read('index.html'),funds=read('funds-ledger-v1.js');
 function part(start,end,source=html){
@@ -13,6 +13,7 @@ const source=[
  part('function productionNeedsSnapshotV148(','function adjustProductionMoveForRunV148('),
  part('function orderGatewaySummaryV12621(','function orderGatewayFinanceHtmlV12623('),
  part('function reportOrderFinanceV20261202(','function reportDiscountLines('),
+ part('function dashboardOrderPeriodDateV1831(','function filteredOrders('),
  part('function buildReportPeriodV1927(','function readReportPeriodFieldsV1927('),
  part('const DEPTS=','function matchedOrder(',funds),
  part('window.aeFundsVerifiedLineCostV20261206=','window.renderFundsV1929=',funds),
@@ -27,7 +28,7 @@ function init(){
   paid:4,box:'Caixa',boxes:1,boxCostSnapshot:.75,
   catalogExtrasV1:{items:[{name:'Saco',qty:2,price_cents:100,cost_cents:50,stock_ref:'Kraft'}],total_cents:200,cost_cents:100}};
  const db={orders:[order],products:[],costMeta:{},productionRuns:[],stockMoves:[]};
- const api=vm.runInNewContext(source,{db,window:{},normText:x=>String(x).toLowerCase(),euro:n=>n});
+ const api=vm.runInNewContext(source,{db,aeOrderReportCostV1,window:{},normText:x=>String(x).toLowerCase(),euro:n=>n});
  const run={id:'L-1',orders:['ENS-1','ENS-2'],orderMaterials:{'ENS-1':{Cera:4,Caixa:1,Kraft:2},'ENS-2':{Cera:80,Kraft:99}},
   materialUnitCosts:{Cera:1,Caixa:.75,Kraft:2},orderExtraMaterialsV1:{'ENS-1':{Kraft:2},'ENS-2':{Kraft:99}}};
  const calc=()=>{
@@ -101,7 +102,7 @@ test('Uma simulação por quantidade separa desperdício previsto e embalagem pr
 });
 test('A diferença entre custo gravado e parcelas não é atribuída automaticamente ao desperdício',()=>{
  const {line,calc,api,order}=init();line.cost=5.5;line.costBreakdownSnapshotV1769.total=5.5;
- const r=calc();assert.equal(r.cost,1275);assert.equal(api.report(order).cost,11.75);
+ const r=calc();assert.equal(r.cost,1275);assert.equal(api.report(order).cost,12.75);assert.equal(api.report(order).cost*100,r.cost);
  assert.equal(new Map(r.costs).get('Custo guardado sem discriminação'),100);
  assert.equal(r.costs.some(([k])=>/desperdício/i.test(k)),false);
  api.waste=()=>[{item:'Cera',qty:3,unit:'g'}];

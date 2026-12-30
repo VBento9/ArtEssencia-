@@ -1,0 +1,93 @@
+'use strict';
+const fs=require('node:fs'),vm=require('node:vm');
+const assert=require('node:assert/strict'),test=require('node:test');
+const {aeOrderReportCostV1,periodOrders}=require('../order-profitability-v1.js');
+const aeDailyCashV1=require('../daily-cash-v1.js');
+const html=fs.readFileSync(require.resolve('../index.html'),'utf8');
+function part(a,b){
+ const i=html.indexOf(a),j=html.indexOf(b,i+1);
+ assert.ok(i>=0&&j>i,a);
+ return html.slice(i,j);
+}
+const line=name=>part('function '+name+'(','\n');
+const code=[line('escapeHtml'),line('escapeAttr'),line('euro'),line('exportOrdersCSV'),line('normalizeOrderSearchV1928'),
+ part('function completed(o){','function renderDashboardProfitabilityV1769('),
+ part('function materialQueryV1(','function dash(){'),
+ part('function calcOrder(o){','function saleProductFilterOptionsV1754('),
+ part('function catalogReplacesBoxV1(','\n}')+'\n}',
+ part('function reportOrderFinanceV20261202(','function reportDiscountLines('),
+ part('function buildReportPeriodV1927(','function readReportPeriodFieldsV1927('),
+ part('async function exportReportCSVV1927(','const costPagesV1927='),
+ part('function reportPeriodData(){','\n}')+'\n}',
+ part('function renderCash(){','function mergeDuplicateClients('),
+ part('function orderDeliverySortKeyV1940(','function showReadyDueOrdersV19164(')
+].join('\n');
+
+const sample=()=>({id:'ENS-01',status:'Entregue',delivery:'2027-06-30',deliveredAt:'2027-06-30T23:15:00Z',
+ client:'Cliente de ensaio',paid:15,box:'Caixa',boxes:1,boxCostSnapshot:.75,
+ items:[{name:'Peça',qty:2,price:8,cost:5.5,costBreakdownSnapshotV1769:{materials:2,labor:1,fixed:1,other:1,total:5.5}}]});
+function setup(orders=[sample()]){
+ const db={orders,products:[],cash:[],purchases:[],productionRuns:[],stockMoves:[]};
+ const elements={dashYear:{value:'2027'},dashMonth:{value:'7'},accountCashMonth:{value:'2027-07'},cashMethodFilter:{},cashSearch:{},cashResultCount:{}};
+ const c=vm.createContext({db,aeDailyCashV1,aeOrderReportCostV1,businessAccountMode:true,ensureOrderPaymentCashLedger(){},
+  ensureRecordIds(){},cashBody:{},cashKpis:{},reportPaymentGroups:()=>[],normText:String,
+  document:{getElementById:id=>elements[id],documentElement:{classList:{contains:()=>true}}},
+  reportPeriodV1927:()=>c.period,downloadCSV:(name,headers,rows)=>{c.csv=rows}});
+ vm.runInContext(code,c);
+ c.period=c.buildReportPeriodV1927('month','2027-07');
+ return {c,db,elements};
+}
+test('Entrega efetiva na hora de Lisboa determina o mês no painel, relatório, rentabilidade e CSV',async()=>{
+ const order=sample(),{c,db}=setup([order,{...order,id:'ENC-2',deliveredAt:'2027-06-29T21:15:00Z',delivery:'2027-07-04'}]);
+ const before=structuredClone(db);
+ assert.equal(c.period.orderDay(order),'2027-07-01');
+ assert.equal(c.period.orderDay({...order,deliveredAt:'2027-02-31'}),'2027-06-30');
+ assert.equal(c.period.orderDay({...order,status:'Confirmada'}),'2027-06-30');
+ for(const list of [c.filteredOrders(),c.reportPeriodData().orders,periodOrders(db.orders,c.period,false)])
+  assert.deepEqual(Array.from(list,o=>o.id),['ENS-01']);
+ await c.exportReportCSVV1927('orders');
+ assert.equal(c.csv.length,1);assert.equal(c.csv[0][2],'2027-07-01');
+ assert.deepEqual(db,before);
+});
+test('Desagregação incompleta não subtrai custos ao relatório, painel e exportações',async()=>{
+ const {c}=setup();
+ assert.equal(c.reportPeriodData().d.cost,11.75);
+ assert.equal(c.dashboardProfitabilityV1769().costTotal,11.75);
+ assert.equal(c.dashboardProfitabilityV1769().partialBreakdown,true);
+ c.exportOrdersCSV();assert.deepEqual(Array.from(c.csv[0].slice(10,12)),[11.75,4.25]);
+ await c.exportReportCSVV1927('orders');
+ assert.deepEqual(Array.from(c.csv[0].slice(10,12)),[11.75,4.25]);
+});
+test('Embalagem sem custo, anulação e promoção pendente não aparecem com lucro apurado',async()=>{
+ const o=sample(),{c}=setup([{...o,boxCostSnapshot:null},{...o,id:'A',voidedAt:'2027-07-01'},
+  {...o,id:'P',promoReconciliationPending:{newOrder:true}},{...o,id:'C',status:'Cancelada',delivery:'2027-07-01'}]);
+ assert.equal(c.reportPeriodData().d.profit,null);
+ assert.equal(c.reportPeriodData().validOrders.length,1);
+ assert.ok(c.dashboardProfitabilityV1769().missingOrders>0);
+ c.exportOrdersCSV();assert.equal(c.csv.length,4);
+ for(const row of c.csv)assert.deepEqual(Array.from(row.slice(10,13)),['','','']);
+ await c.exportReportCSVV1927('orders');
+ assert.equal(c.csv[0][13],'Custo em falta');
+ for(const row of c.csv.slice(1))assert.equal(row[13],'Excluída');
+});
+test('Caixa · procura por origem e referência, sinónimos de pagamento, comissão e data local',()=>{
+ const {c,db,elements:e}=setup();
+ const row={type:'Entrada',method:'mbway',value:8,date:'2027-06-30T23:15:00Z',id:'M-1',source:'quote_payment',quoteId:'ORC-1',paymentId:'PG-1'};
+ db.cash=[row,{...row,source:'gateway_fee',type:'Despesa',id:'M-2',method:'Gateway'},
+  {...row,source:'purchase',type:'Saída',method:'Transferência bancária',id:'M-3',purchaseId:'CMP-12'},
+  {...row,id:'M-4',date:'2027-06-30T22:59:59Z'}];
+ const before=structuredClone(db);
+ for(const [method,query] of [['MB Way','MBWAY PG-1 sinal M-1'],['Outro','comissao gateway'],['Transferência','cmp-12 compra']]){
+  e.cashSearch.value=query;e.cashMethodFilter.value=method;c.renderCash();
+  assert.equal(e.cashResultCount.textContent,'1 movimento');assert.match(c.cashBody.innerHTML,/2027-07-01/);
+ }
+ assert.deepEqual(db,before);
+});
+test('Encomendas · levantamento marcado, pesquisa por orçamento e pagamento por verificar',()=>{
+ const {c}=setup(),o={...sample(),status:'Pronta',sourceQuoteId:'ORC-02',paid:null,
+  pickupNoticeV1:{state:'agendado',date:'2027-07-05',time:'09:45'}};
+ assert.equal(c.orderDeliverySortKeyV1940(o),'2027-07-05T09:45');
+ assert.equal(c.orderQueryV1('orc-02 peca')(o),true);
+ assert.match(c.orderAttentionLabelV1915(o),/verificar pagamento/);
+ o.paid=16;assert.match(c.orderAttentionLabelV1915(o),/Pronta para entrega/);
+});

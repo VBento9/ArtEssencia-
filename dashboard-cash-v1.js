@@ -18,8 +18,7 @@
  const btn=(k,label,cls='',extra='')=>'<button type="button" class="'+cls+'" data-k-'+k+' '+extra+'>'+label+'</button>';
  const opt=(name,value=name,selected=false)=>'<option value="'+esc(value)+'"'+(selected?' selected':'')+'>'+esc(name)+'</option>';
  const line=(label,amount,cls='')=>'<div class="kd-line '+cls+'"><span>'+esc(label)+'</span><b>'+esc(amount)+'</b></div>';
- const source=c=>({manual:'Manual',order_payment:'Venda ou encomenda',quote_payment:'Sinal',purchase:'Compra',
-  order_payment_correction:'Correção',gateway_fee:'Comissão'}[c.source]||'Movimento');
+ const source=(typeof module==='object'&&module.exports?require('./daily-cash-v1.js'):root.aeDailyCashV1)?.sourceOf;
  function rowHTML(c,i){
   const positive=c.signed>0;
   return btn('row="'+i+'"','<span class="kd-arrow">'+icon(positive?'in':'out')+'</span><span class="kd-item">'+
@@ -29,7 +28,7 @@
 
  function detailHTML(r){
   return '<div class="kd-brief">'+line(r.desc,signed(r.signed),'kd-detail')+
-   line('Meio',r.method)+line('Origem',source(r))+line('Referência',r.id)+
+   line('Meio',r.method)+line('Origem',source?.(r)||'Movimento')+line('Referência',r.id)+
    (r.orderId?line('Encomenda',r.orderId):'')+(r.quoteId?line('Orçamento',r.quoteId):'')+
    (r.purchaseId?line('Compra',r.purchaseId):'')+(r.paymentId?line('Pagamento',r.paymentId):'')+'</div>';
  }
@@ -43,7 +42,8 @@
      !root.localAccountMismatchV1?.()&&(!root.fullReadConfirmedV1||root.fullReadConfirmedV1());
    }catch{return false}
   }
-  const day=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  const clock=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',day:'2-digit'});
+  const day=()=>clock.format(new Date());
   const tab=doc.createElement('button'),panel=doc.createElement('section');
   tab.type='button';tab.dataset.viewCash='';tab.setAttribute('aria-controls','aeCashDay');
   tab.setAttribute('aria-pressed','false');tab.textContent='Caixa';switcher.append(tab);
@@ -70,7 +70,24 @@
   const q=s=>panel.querySelector(s),field=q('[data-k-search]'),method=q('[data-k-filter]'),type=q('[data-k-type]'),
 
    box=q('dialog'),body=q('.kd-body'),msg=q('.kd-alert');
-  let ledger=null,selection=[];
+  let ledger=null,selection=[],rollover=null;
+  function cancelRollover(){
+   if(rollover!==null)root.clearTimeout(rollover);
+   rollover=null;
+  }
+  function scheduleRollover(date){
+   cancelRollover();
+   if(doc.hidden||!root.setTimeout)return;
+   // A meia-noite de Lisboa ocorre às 23h UTC no verão ou às 00h UTC no inverno.
+   // Consultar o fuso no fim do dia também cobre os domingos de mudança da hora.
+   const midnightUTC=Date.parse(date+'T00:00:00Z')+86400000;
+   const summer=midnightUTC-3600000;
+   const next=clock.format(summer)===date?midnightUTC:summer;
+   rollover=root.setTimeout(()=>{
+    rollover=null;
+    if(!doc.hidden&&!panel.hidden)refresh();
+   },Math.max(0,next-new Date().getTime()));
+  }
   const open=doc.getElementById('aeOpenCashDay');
   if(open){
    open.hidden=false;open.addEventListener('click',()=>{
@@ -85,6 +102,7 @@
   box.addEventListener('close',()=>{if(!box.open)close()});
   function resetFilters(){field.value='';type.value=method.value='all'}
   function reset(){
+   cancelRollover();
    close();resetFilters();ledger=null;selection=[];msg.hidden=true;msg.textContent='';
    for(const name of ['hero','totals','rows','sub','groups'])q('.kd-'+name).replaceChildren();
    q('[data-k-state]').textContent=q('[data-k-num]').textContent='';
@@ -129,6 +147,7 @@
    q('.kd-hero').innerHTML='<div class="kd-line"><span>Variação em dinheiro</span>'+icon('bank')+'</div>'+
     '<strong>'+(ledger.ok?signed(ledger.physical):'—')+'</strong><p>Entradas menos saídas em numerário.</p>';
    if(!ledger.ok)return;
+   scheduleRollover(now);
    q('.kd-filters').hidden=false;
    renderMethods();filter();
    if(box.open)close();
@@ -169,7 +188,7 @@
   if(read)new MutationObserver(ms=>{
    if(ms.some(m=>m.oldValue!==read.dataset.confirmed))refresh();
   }).observe(read,{attributes:true,attributeFilter:['data-confirmed'],attributeOldValue:true});
-  doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&!panel.hidden)refresh()});
+  doc.addEventListener('visibilitychange',()=>{if(doc.hidden)cancelRollover();else if(!panel.hidden)refresh()});
   return {panel,refresh,reset};
  };
 })(typeof window==='undefined'?globalThis:window);
