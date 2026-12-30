@@ -145,7 +145,7 @@
   }
 
   /* Com a barra lateral aberta, a largura útil é inferior à do dispositivo. */
-  .app #dashboard :is(#aeClients,#aeQuotes) :is(.cl-header,.qt-header) select {
+  .app #dashboard :is(#aeClients,#aeQuotes) :is(.cl-header,.qt-header) :is(.cl-tools,.qt-tools) select {
     min-width: min(100%,10.5rem);
     font-size: var(--ae-value-size) !important;
   }
@@ -193,7 +193,7 @@
     letter-spacing: normal;
     overflow-wrap: anywhere;
   }
-  .app .screen .field :is(input,textarea,select):not([type]),
+  .app .screen .field :is(input:not([type]),textarea,select),
   .app .screen .field input:is([type=text],[type=search],[type=email],[type=tel],[type=date],[type=time],[type=number]),
   .app #products .pricing-inline-input-v1747 input,
   .app #products .pricing-quick-inputs-v1762 input,
