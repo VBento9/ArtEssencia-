@@ -1600,4 +1600,263 @@
     .app #cash.ae-cash-compact .cash-list-card .cash-table tr { grid-template-columns: minmax(0,1fr); }
     .app #cash #receivablesRowsV19223 td:nth-child(n+5) { flex-wrap: wrap; }
   }
+
+  /* Estatísticas Digitais. A grelha adapta-se à largura disponível dentro de cada painel. */
+  .app #digitalStats { container-type: inline-size; min-width: 0; }
+  .app #digitalStats .reports-hero,
+  .app #digitalStats .reports-section-head-v1725 { flex-wrap: wrap; }
+  .app #digitalStats :is(.reports-hero small,.reports-section-head-v1725 small,.report-kpi small,
+    .report-product small,.reports-note span,#digitalStatsInternalSummaryV1947 small,#launchCampaignCardV1813 small,
+    #digitalStatsStatusV1795,.ds-ranked-main-v1966 small) {
+    font-size: var(--ae-note-size);
+    line-height: 1.5;
+    color: var(--ae-modern-muted);
+    overflow-wrap: anywhere;
+  }
+  .app #digitalStats :is(.report-rank,.ds-rank-v1966,.reports-note strong,.report-kpi span) {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #digitalStats .form-grid.grid3 {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
+  }
+  .app #digitalStats .grid3 input[type=date] { margin-top: 5px; }
+  .app #digitalStats .form-grid .field { min-width: 0; align-content: end; }
+  .app #digitalStats :is(.field label,.report-product > div > strong,.report-line span,.report-line strong,
+    .ds-trend-head-v1966,.ae-compare-metric-v1967 span) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #digitalStats .field :is(input,textarea,select) {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: var(--ae-value-size);
+    font-weight: 500;
+    line-height: 1.4;
+    box-sizing: border-box;
+  }
+  .app #digitalStats :is(.ds-details-v1966 > summary,.ds-tab-v1966,.reports-actions .btn,.ae-compare-head-v1967 .btn),
+  .app #digitalStats #launchCampaignCardV1813 .btn {
+    font-size: var(--ae-label-size);
+    min-height: 46px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #digitalStats .ae-compare-head-v1967 strong,
+  .app #digitalStats .report-product > strong {
+    font-size: var(--ae-value-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #digitalStats .reports-kpis {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,11.5rem),1fr));
+    gap: 9px;
+  }
+  .app #digitalStats .report-kpi span {
+    color: #675044;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+  .app #digitalStats .report-kpi strong {
+    font-size: clamp(1.25rem,3cqi,1.5rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  .app #digitalStats :is(.report-kpi,.report-line,.report-product,.ae-compare-metric-v1967,.ds-ranked-item-v1966) {
+    font-variant-numeric: tabular-nums;
+  }
+  .app #digitalStats .report-rank { width: 28px; height: 28px; }
+  .app #digitalStats .report-product { grid-template-columns: 28px minmax(0,1fr) auto; }
+  .app #digitalStats .report-line { grid-template-columns: auto minmax(0,1fr); align-items: baseline; }
+  .app #digitalStats .report-line strong { text-align: right; }
+  .app #digitalStats #launchCampaignCardV1813 > .form-grid {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  }
+  .app #digitalStats #launchCampaignCardV1813 .card .form-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  @container (max-width: 600px) {
+    .app #digitalStats :is(.ds-ranked-item-v1966,.report-product) {
+      grid-template-columns: 28px minmax(0,1fr);
+      align-items: start;
+      row-gap: 3px;
+    }
+    .app #digitalStats :is(.ds-sample-v1966,.report-product > strong) {
+      grid-column: 2;
+      text-align: left;
+    }
+    .app #digitalStats .report-line { grid-template-columns: minmax(0,1fr); gap: 3px; }
+    .app #digitalStats .report-line strong { text-align: left; }
+    .app #digitalStats .reports-note { flex-direction: column; gap: 4px; }
+  }
+
+  /* Calendário Comercial. Conservar as datas e o prazo completos em cada edição. */
+  .app #commercialCalendar .commercial-tools-v1850 {
+    grid-template-columns: minmax(15rem,1.5fr) minmax(10rem,1fr);
+  }
+  .app #commercialCalendar .commercial-tools-v1850 :is(input,select) {
+    font-size: var(--ae-value-size);
+    font-weight: 500;
+  }
+  .app #commercialCalendar .commercial-tools-v1850 label,
+  .app #commercialCalendar .commercial-hero-v1850 .btn {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+  }
+  .app #commercialCalendar .commercial-card-head-v1850 small { color: var(--ae-modern-muted); }
+  .app #commercialCalendar .commercial-card-head-v1850 h3 { font-size: 1.0625rem; }
+  .app #commercialCalendar :is(.commercial-dates-v1850,.commercial-metrics-v1850) {
+    font-variant-numeric: tabular-nums;
+  }
+  .app #commercialCalendar .commercial-card-v1850 { container-type: inline-size; }
+  .app #commercialCalendar .commercial-actions-v1850 .btn { flex: 1 1 9rem; }
+  @container (max-width: 520px) {
+    .app #commercialCalendar .commercial-tools-v1850 { grid-template-columns: minmax(0,1fr); }
+    .app #commercialCalendar .commercial-metrics-v1850 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .app #commercialCalendar .commercial-metrics-v1850 > div:last-child { grid-column: 1 / -1; }
+  }
+  @container (max-width: 305px) {
+    .app #commercialCalendar .commercial-dates-v1850 { grid-template-columns: minmax(0,1fr); gap: 2px; }
+    .app #commercialCalendar .commercial-dates-v1850 i { justify-self: center; transform: rotate(90deg); }
+  }
+
+  /* Mapa de Fundos. Cobertura, resumo mensal e conciliação de custos históricos. */
+  .app #funds .funds-tablewrap-v1929 thead th,
+  .app #funds :is(.funds-annual-v1930 p,.funds-history-editor-v1 p,.funds-history-line-v1 > small) {
+    font-size: var(--ae-note-size);
+    line-height: 1.5;
+  }
+  .app #funds .funds-card-v1929 .funds-tablewrap-v1929 tbody :is(th,td),
+  .app #funds #fundsCoverage tbody td,
+  .app #funds :is(.funds-history-row-v1 strong,.funds-history-line-v1 legend,
+    .funds-history-reason-v1,.funds-history-confirm-v1,.funds-history-verified-v1 summary,.btn) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+  }
+  .app #funds .funds-history-list-v1 { grid-template-columns: minmax(0,1fr); }
+  .app #funds .funds-history-line-v1 legend,
+  .app #funds .funds-history-row-v1 > strong,
+  .app #funds .funds-history-row-v1 > .btn {
+    max-width: 100%;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .app #funds .funds-history-confirm-v1 { min-height: 44px; align-items: center; }
+  .app #funds .funds-history-row-actions-v1 b,
+  .app #funds #fundsAnnualBreakdownV1930 tbody td:last-child {
+    font-size: var(--ae-value-size);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .app #funds .funds-movement-table-v1929 td:nth-child(2) small { color: #695448; }
+  .app #funds .funds-movement-table-v1929 td:nth-child(2) strong { overflow-wrap: anywhere; }
+  @container (max-width: 410px) {
+    .app #funds #fundsCoverage tbody tr { grid-template-columns: minmax(0,1fr); }
+    .app #funds #fundsCoverage tbody tr td {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .app #funds #fundsCoverage tbody td span {
+      float: inline-start;
+      margin-inline-end: 8px;
+    }
+  }
+  @container (max-width: 320px) {
+    .app #funds .funds-card-v1929 .funds-tablewrap-v1929 > table > tbody > tr {
+      grid-template-columns: minmax(0,1fr);
+    }
+    .app #funds .funds-history-verified-v1 .btn { width: 100%; }
+  }
+
+  /* Relatórios. Reservar espaço para «Período personalizado» e as datas. */
+  .app #reports .report-period-fields-v1927 {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  }
+  .app #reports .report-period-fields-v1927 :is(input,select) {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .app #reports #reportPeriodAppliedV1927 {
+    font-size: var(--ae-value-size);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .app #reports :is(.reports-actions,.report-period-fields-v1927,.reports-export-card) .btn {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    min-height: 46px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #reports .reports-section-v1725 .report-activity {
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .app #reports .report-activity span,
+  .app #reports .reports-section-v1725 .report-product > div > strong {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #reports .report-rank,
+  .app #reports .reports-export-card > small,
+  .app #reports .reports-note :is(strong,span) {
+    font-size: var(--ae-note-size);
+    line-height: 1.5;
+  }
+  @container (max-width: 520px) {
+    .app #reports .reports-section-v1725 .report-product {
+      grid-template-columns: 28px minmax(0,1fr);
+      align-items: start;
+      row-gap: 3px;
+    }
+    .app #reports .reports-note { flex-direction: column; gap: 4px; }
+  }
+  @container (max-width: 340px) {
+    .app #reports .report-period-fields-v1927 select { padding-inline: 5px; }
+    .app #reports .reports-section-v1725 .report-activity { grid-template-columns: minmax(0,1fr); gap: 3px; }
+  }
+
+  /* Publicação. Ao abrir, os filtros ocupam toda a largura útil da pesquisa. */
+  .app #publication .publication-search-card-v1925 .publication-tools-v1812:has(.publication-filter-drawer-v1925[open]) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .app #publication .publication-filter-drawer-v1925 { align-self: end; }
+  .app #publication .publication-filter-fields-v1925 {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,21rem),1fr));
+  }
+  .app #publication :is(.publication-hero-v1812 p,.publication-note-v1812 p,.publication-note-v1812 small,
+    .publication-sync-v1812 .badge,.publication-results-heading-v1925 small,.publication-pagination-v1925 span) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #publication :is(.publication-hero-v1812 p,.publication-results-heading-v1925 small,
+    .publication-sync-v1812 small,.publication-identity-meta-v1926 small,.publication-item-quick-v1925 small) {
+    color: var(--ae-modern-muted);
+  }
+  .app #publication :is(.publication-note-v1812 > summary,.publication-sync-v1812 b,
+    .publication-item-detail-v1925 > div,.publication-pagination-v1925 .btn) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #publication :is(.publication-pagination-v1925,.publication-results-heading-v1925,
+    .publication-item-quick-v1925 strong,.publication-item-detail-v1925) {
+    font-variant-numeric: tabular-nums;
+  }
+  @container (max-width: 380px) {
+    .app #publication .publication-sync-v1812 > div { flex-basis: 100%; }
+    .app #publication .publication-pagination-v1925 { gap: 6px; }
+    .app #publication .publication-pagination-v1925 .btn { flex: 1 1 40%; }
+    .app #publication .publication-pagination-v1925 span { flex-basis: 100%; order: -1; text-align: center; }
+  }
+  @container (max-width: 310px) {
+    .app #publication .publication-filter-fields-v1925 select { padding-inline: 5px; font-weight: 500; }
+  }
 }

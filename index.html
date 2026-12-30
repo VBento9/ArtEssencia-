@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.341">
+<meta name="artessencia-version" content="1.9.342">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4823,7 +4823,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     <div class="commercial-hero-v1850"><div><div class="dashboard-kicker">PLANEAMENTO SAZONAL</div><h2>Calendário Comercial</h2><p class="muted" style="margin:0">Uma leitura única das ocasiões, datas, produtos e canais. As edições continuam a ser geridas no módulo Edições Especiais.</p></div><div class="btnrow" style="margin:0"><button class="btn" type="button" onclick="refreshCommercialCalendarV1850()">Atualizar</button><button class="btn primary" type="button" onclick="go('specialEditions')">Gerir Edições Especiais</button></div></div>
     <div class="commercial-note-v1850"><strong>Sem nova fonte de verdade.</strong> Este módulo lê as Edições Especiais já existentes e serve para planeamento e navegação. Não grava datas, produtos ou regras de publicação.</div>
     <div id="commercialKpisV1850" class="commercial-kpis-v1850"></div>
-    <section class="card"><div class="commercial-tools-v1850"><div class="field"><label for="commercialSearchV1850">Pesquisar ocasião</label><input id="commercialSearchV1850" type="search" placeholder="Natal, Halloween, coleção…" oninput="renderCommercialCalendarV1850()"></div><div class="field"><label for="commercialFilterV1850">Estado</label><select id="commercialFilterV1850" onchange="renderCommercialCalendarV1850()"><option value="all">Todas</option><option value="live">A decorrer</option><option value="planned">Agendadas</option><option value="ended">Terminadas</option><option value="off">Inativas</option></select></div></div></section>
+    <section class="card"><div class="commercial-tools-v1850"><div class="field"><label for="commercialSearchV1850">Pesquisar ocasião</label><input id="commercialSearchV1850" type="search" placeholder="Ocasião ou tema…" title="Nome da edição, ocasião ou tema" oninput="renderCommercialCalendarV1850()"></div><div class="field"><label for="commercialFilterV1850">Estado</label><select id="commercialFilterV1850" onchange="renderCommercialCalendarV1850()"><option value="all">Todas</option><option value="live">A decorrer</option><option value="planned">Agendadas</option><option value="ended">Terminadas</option><option value="off">Inativas</option></select></div></div></section>
     <div id="commercialListV1850" class="commercial-list-v1850"></div>
   </div>
 </section>
@@ -4840,10 +4840,10 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   <details class="publication-note-v1812" id="publicationUnmatchedV1" hidden><summary>Referências públicas sem par neste dispositivo</summary><small style="overflow-wrap:anywhere"></small></details>
   <section class="card publication-search-card-v1925">
    <div class="publication-tools-v1812">
-    <div class="field search"><label for="publicationSearchV1812">Pesquisar produto</label><input id="publicationSearchV1812" placeholder="Nome, código, categoria ou coleção…" oninput="publicationFilterChangedV1925()"></div>
+    <div class="field search"><label for="publicationSearchV1812">Pesquisar produto</label><input id="publicationSearchV1812" placeholder="Nome ou código…" title="Nome, código, categoria ou coleção" aria-description="Pesquisa por nome, código, categoria ou coleção." oninput="publicationFilterChangedV1925()"></div>
     <details class="publication-filter-drawer-v1925"><summary>Filtros avançados</summary>
      <div class="publication-filter-fields-v1925">
-      <div class="field"><label for="publicationFilterV1812">Estado</label><select id="publicationFilterV1812" onchange="publicationFilterChangedV1925()"><option value="all">Ativos</option><option value="inactive">Inativos sem arquivo</option><option value="published">Associados</option><option value="hidden">Não associados</option><option value="issues">Com problemas</option><option value="divergent">Divergências locais (inclui arquivo)</option><option value="visible">Visíveis na consulta (inclui edições)</option><option value="outside">Fora de edição</option><option value="concealed">Ocultos na consulta</option><option value="absent">Fora da lista pública</option><option value="photo">Associados sem fotografia</option><option value="price">Sem PVP</option><option value="tech">Ficha incompleta</option><option value="pending">Publicação pendente</option><option value="archived">Arquivados</option><option value="archived-public">Arquivados inconsistentes</option></select></div>
+      <div class="field"><label for="publicationFilterV1812">Estado</label><select id="publicationFilterV1812" onchange="publicationFilterChangedV1925()"><option value="all">Ativos</option><option value="inactive">Inativos sem arquivo</option><option value="published">Associados</option><option value="hidden">Não associados</option><option value="issues">Com problemas</option><option value="divergent" title="Divergências locais (inclui arquivo)" aria-label="Divergências locais (inclui arquivo)">Divergências (incl. arquivo)</option><option value="visible" title="Visíveis na consulta (inclui edições)" aria-label="Visíveis na consulta (inclui edições)">Visíveis (incl. edições)</option><option value="outside">Fora de edição</option><option value="concealed">Ocultos na consulta</option><option value="absent">Fora da lista pública</option><option value="photo">Associados sem fotografia</option><option value="price">Sem PVP</option><option value="tech">Ficha incompleta</option><option value="pending">Publicação pendente</option><option value="archived">Arquivados</option><option value="archived-public">Arquivados inconsistentes</option></select></div>
       <div class="field"><label for="publicationCollectionV1812">Coleção</label><select id="publicationCollectionV1812" onchange="publicationFilterChangedV1925()"><option value="all">Todas</option><option value="none">Sem coleção</option></select></div>
      </div>
     </details>
@@ -5857,7 +5857,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     </div>
 
     <div class="card" style="margin-top:10px">
-      <div class="grid3">
+      <div class="grid3 form-grid">
         <div class="field">
           <label for="digitalStatsPeriodV1795">Período</label>
           <select id="digitalStatsPeriodV1795" onchange="digitalStatsPeriodChangedV1795()">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.341';
+const APP_VERSION='1.9.342';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
