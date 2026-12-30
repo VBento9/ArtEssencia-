@@ -15,7 +15,7 @@ const active=o=>!!o?.id&&!o.voidedAt&&!o.deliveredAt&&!o.promoReconciliationPend
 // O registo por dose preserva a divisão da linha. Nunca replicar cada aroma pela quantidade total.
 function fragrances(line,qty){
  const saved=line.fragranceSelectionV1,chosen=clean(line.directSaleOptionsV19158?.fragrance)||clean(line.fragrance);
- const valid=s=>s&&!/^(?:por definir|a confirmar|por confirmar|sem fragrância|não indicad[ao]|—|-)$/iu.test(s);
+ const valid=s=>s&&!/^(?:por definir|a definir|a confirmar|por confirmar|sem (?:aroma|fragrância|perfume)|não indicad[ao]|não aplicável|não se aplica|—|-)$/iu.test(s.normalize('NFC'));
  if(saved!=null&&!Array.isArray(saved))return [];
  if(list(saved).length){
   const groups=saved.map(x=>({name:clean(x?.name),qty:units(x?.qty)}));
@@ -75,7 +75,7 @@ function prepareOrder(o,api){
  const extras=o.catalogExtrasV1,boxes=list(o.thematicBoxes);
  for(const box of boxes){
   const text=api.themes(box).join(' · ');
-  add(clean(box?.box)||clean(box?.name)||'Conjunto temático',1,'Conjunto',text);
+  add(clean(box?.box)||clean(box?.name)||'Conjunto temático',box?.qty??1,'Conjunto',text);
  }
  if(!boxes.length&&o.box&&!api.replaces(o))add(o.box,api.boxes(o),'Embalagem da encomenda');
  if(extras?.bag_choice?.mode==='review')warning('Saco conjunto por avaliar. Confirma a embalagem acordada. Sem saco cobrado ou reservado.');
@@ -140,7 +140,7 @@ function labelPage(ctx,items,kind,format,page){
  };
  write(wick?'Etiquetas de pavio':'Etiquetas de preparação',80,67,31,'bold');
  write('ArtEssencia  ·  A4  ·  '+w+' × '+h+' mm  ·  '+items.length+' / 24  ·  '+page,1160,66,19,'normal','right');
- function fit(value,x,y,width,base,min,lines){
+ function fit(orderId,value,x,y,width,base,min,lines){
   for(let size=base;size>=min;size--){
    ctx.font='bold '+size+'px Arial';
    const measure=s=>ctx.measureText(s).width;
@@ -154,7 +154,7 @@ function labelPage(ctx,items,kind,format,page){
     if(best){write(best.a,x,y-size*.56,size,'bold','center');write(best.b,x,y+size*.56,size,'bold','center');return}
    }
   }
-  throw Error('Um texto é demasiado comprido para a etiqueta. Revê a referência ou a fragrância da encomenda '+items[0].id+'.');
+  throw Error('Um texto é demasiado comprido para a etiqueta. Revê a referência ou a fragrância da encomenda '+orderId+'.');
  }
  items.forEach((g,i)=>{
   const left=(105+(i%3-1)*62-w/2)*mmX,top=(24+Math.floor(i/3)*30)*mmY;
@@ -164,14 +164,14 @@ function labelPage(ctx,items,kind,format,page){
    const cx=left+5.4*mmX,cy=top+height*.43;
    ctx.beginPath();ctx.arc(cx,cy,1.5*mmX,0,2*Math.PI);ctx.stroke();
    ctx.beginPath();ctx.moveTo(left,cy);ctx.lineTo(cx-1.5*mmX,cy);ctx.stroke();
-   fit(g.name,left+width*.57,top+height*.32,width*.8,20,13,2);
+   fit(g.id,g.name,left+width*.57,top+height*.32,width*.8,20,13,2);
    write('FRAGRÂNCIA',left+width*.57,top+height*.59,12,'normal','center');
    write('RETIRAR ANTES DE ACENDER',left+width/2,top+height*.86,14,'bold','center');
   }else{
    const center=left+width/2;
-   fit(g.id+' · '+g.number+'/'+g.total,center,top+height*.2,width-20,17,12,1);
-   fit(g.name.length>43&&g.code?g.code:g.name,center,top+height*.49,width-20,18,12,2);
-   fit(g.aroma||dateText(g.date),center,top+height*.84,width-18,15,12,2);
+   fit(g.id,g.id+' · '+g.number+'/'+g.total,center,top+height*.2,width-20,17,12,1);
+   fit(g.id,g.name.length>43&&g.code?g.code:g.name,center,top+height*.49,width-20,18,12,2);
+   fit(g.id,g.aroma||dateText(g.date),center,top+height*.84,width-18,15,12,2);
   }
  });
  write('A4 a 100%  ·  Imprimir em tamanho real, sem ajustar à página.',80,1583,20,'bold');

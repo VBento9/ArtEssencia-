@@ -41,14 +41,16 @@
   for(const order of orders){
    // O calendário de Produção usa a data de entrega. A data real só existe depois do consumo.
    const due=day(order.delivery);
+   const bags=order.catalogExtrasV1?(api.bagNeeds?api.bagNeeds(order):api.orderNeeds({catalogExtrasV1:order.catalogExtrasV1})):null;
    for(const [name,n] of Object.entries(api.orderNeeds(order))){
     if(!valid(n))throw Error('Quantidades por confirmar.');
     if(n<=0)continue;
     needs.set(name,(needs.get(name)||0)+n);
     if(!timeline.has(name))timeline.set(name,new Map());
     const days=timeline.get(name);
-    if(!days.has(due))days.set(due,{due,qty:0,ids:[]});
+    if(!days.has(due))days.set(due,{due,qty:0,bags:0,ids:[]});
     const batch=days.get(due);
+    if(bags&&Object.hasOwn(bags,name))batch.bags+=bags[name];
     batch.qty+=n;batch.ids.push(String(order.id));
    }
   }
@@ -68,14 +70,22 @@
   }).sort((a,b)=>cmp(a.date||'9999-12-31',b.date||'9999-12-31'));
   const dated=entries.filter(e=>e.date&&!e.late);
   const risks=[];
-  let stock=physical,i=0;
+  const days=[...batches].sort((a,b)=>cmp(a.due,b.due));
+  // Os sacos das entregas posteriores já estão reservados. Antecipar o aviso
+  // para o primeiro prazo afetado, sem voltar a atribuir a mesma falta.
+  let stock=physical-days.reduce((sum,b)=>sum+b.bags,0),i=0,warned=0;
   // Sem data, reservar primeiro. No mesmo dia não inventar prioridade entre encomendas.
-  for(const batch of [...batches].sort((a,b)=>cmp(a.due,b.due))){
-   while(i<dated.length&&dated[i].date<batch.due)stock+=dated[i++].qty;
-   stock-=batch.qty;
-   if(stock>=-EPS)continue;
+  for(const batch of days){
+   while(i<dated.length&&dated[i].date<batch.due){
+    const qty=dated[i++].qty;
+    stock+=qty;warned=Math.max(0,warned-qty);
+   }
+   stock-=batch.qty-batch.bags;
+   const missing=Math.min(batch.qty,-stock-warned);
+   if(missing<=EPS)continue;
+   warned+=missing;
    const next=dated[i]?.date;
-   risks.push({...batch,missing:Math.min(batch.qty,-stock),
+   risks.push({due:batch.due,qty:batch.qty,ids:batch.ids,missing,
     sameDay:!!batch.due&&next===batch.due,after:!!batch.due&&!!next&&next>batch.due});
   }
   return {entries,risks,review:risks.length>0||entries.some(e=>!e.date||e.late)};
@@ -111,6 +121,13 @@
   const timeline=new Map(),alerts=[],needs=obligations(state,api,alerts,timeline);
   const today=day(api.today?.())||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon'}).format(new Date());
   const purchases=history(state,api),rows=[],counts=new Map(),names=new Set();
+  const purchaseIds=new Set(),duplicates=new Set();
+  for(const p of state.purchases){
+   const id=clean(p?.id);
+   if(!id)continue;
+   if(purchaseIds.has(id))duplicates.add(id);
+   purchaseIds.add(id);
+  }
   for(const s of state.stock){
    const name=clean(s?.name),key=name.toLocaleLowerCase('pt-PT');
    counts.set(key,(counts.get(key)||0)+1);
@@ -126,11 +143,18 @@
    }
    const unit=s.unit,physical=numeric(s.qty),min=numeric(s.min??0);
    const target=api.target(s),held=needs.get(name)??0;
-   if(!['un','ml','g','cm'].includes(unit)||!valid(physical)||!valid(min)||!valid(target)||target<min||
+   const batches=timeline.get(name)||new Map();
+   const bags=[...batches.values()].some(batch=>batch.bags>0);
+   if(bags&&(unit!=='un'||!Number.isFinite(s.qty))||
+     !['un','ml','g','cm'].includes(unit)||!valid(physical)||!valid(min)||!valid(target)||target<min||
      (s.target!=null&&s.target!==''&&!valid(numeric(s.target)))||!valid(held)){
     alerts.push('Confirma a quantidade, a unidade e o objetivo de '+name+'. Artigo excluído da estimativa.');continue;
    }
-   const meta=supplierData(purchases.get(name)||[],s,api,timeline.get(name)||new Map(),today);
+   const records=purchases.get(name)||[];
+   if(records.some(p=>api.status(p)==='ordered'&&duplicates.has(clean(p.id)))){
+    alerts.push(name+' · Referência de compra repetida. Confirma a quantidade a receber.');continue;
+   }
+   const meta=supplierData(records,s,api,batches,today);
    if(meta.incoming==null){
     alerts.push('Revê a quantidade ou a unidade a receber de '+name+'. Artigo excluído para evitar uma compra repetida.');continue;
    }
@@ -225,7 +249,7 @@
  function current(){
   const data=snapshot(db,{
    done:orderAlreadyProducedIds,today:typeof productionLisbonTodayV1==='function'?productionLisbonTodayV1:null,
-   committed:productionCommittedNeedsV136,orderNeeds:productionOrderNeedsV12632,
+   committed:productionCommittedNeedsV136,orderNeeds:productionOrderNeedsV12632,bagNeeds:o=>catalogBagNeedsV1(o),
    missing:productionMissingRecipesV1757,unresolved:productionUnresolvedLinesV148,
    voided:purchaseIsTestVoidedV1770,status:purchaseStatusV135,target:stockTargetValueV135
   });

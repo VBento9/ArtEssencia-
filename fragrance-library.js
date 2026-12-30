@@ -168,14 +168,22 @@ function makeQuickConsumption(row){
  });
  return form;
 }
+const libraryFamily=row=>String(row.family??'').trim().normalize('NFC')||FAMILIES[0];
 function render(){
  const root=document.getElementById('technicalLibrary');if(!root)return;
  const q=document.getElementById('aeFlSearchV1'),f=document.getElementById('aeFlFamilyV1'),s=document.getElementById('aeFlStatusV1');
- const family=f.value,list=rows(),availabilitySnapshot=commitments(),used=[...new Set(list.map(x=>x.family||FAMILIES[0]))].sort((a,b)=>a.localeCompare(b,'pt-PT'));
+ const list=rows(),availabilitySnapshot=commitments();
+ const used=[...new Set(list.map(libraryFamily))].sort((a,b)=>a.localeCompare(b,'pt-PT'));
+ const family=used.includes(f.value)?f.value:'';
  f.replaceChildren(new Option('Todas as famílias',''),...used.map(x=>new Option(x,x)));f.value=family;
- const search=norm(q.value),status=s.value;
- const shown=list.filter(x=>(!family||x.family===family)&&matchesFragranceStatus(x,status,availabilitySnapshot)&&
-  (!search||norm([x.name,x.originalName,x.supplier,x.description,x.family].join(' ')).includes(search)))
+ const terms=norm(q.value).split(' ').filter(Boolean),status=s.value;
+ const shown=list.filter(x=>{
+  const label=libraryFamily(x);
+  if((family&&label!==family)||!matchesFragranceStatus(x,status,availabilitySnapshot))return false;
+  if(!terms.length)return true;
+  const fields=norm([x.name,x.originalName,label,x.description,x.supplier,x.reference].join(' '));
+  return terms.every(term=>fields.includes(term));
+ })
   .sort((a,b)=>document.getElementById('aeFlSort').value==='quantity'?ledger.balance(a)-ledger.balance(b):String(a.name).localeCompare(String(b.name),'pt-PT'));
  // Ambos os PDFs usam a biblioteca inteira, mesmo durante uma pesquisa.
  const pdfAll=document.getElementById('aeFlPdfAll'),pdfAvailable=document.getElementById('aeFlPdfAvailable');
@@ -208,7 +216,7 @@ function render(){
   photo.setAttribute('aria-label','Fotografia de '+x.name);photo.onclick=()=>openEditor(x.id,true);
   renderPhoto(photo,x.photoData||x.photoUrl);
   const identity=document.createElement('div');identity.className='fl-card-identity';
-  const familyLabel=document.createElement('span');familyLabel.className='fl-family-label';familyLabel.textContent=x.family||'Por classificar';
+  const familyLabel=document.createElement('span');familyLabel.className='fl-family-label';familyLabel.textContent=libraryFamily(x);
   const title=document.createElement('h3');title.textContent=x.name;identity.append(familyLabel,title);
   if(x.originalName&&norm(x.originalName)!==norm(x.name)){
    const original=document.createElement('small');original.textContent=x.originalName;identity.append(original);

@@ -21,6 +21,7 @@ function catalogue(db){
 function products(db){
  return {db,aeProductInventoryV1,readyStockInventory:()=>ready.inventory(db.productionRuns,db.orders),
   productUsableV1803:()=>true,normalizeProductAvailabilityV1244:()=>'',
+  aePricingMarginTextV1:require('../product-cost-review-v1.js').aePricingMarginTextV1,
   aeProductCostReviewV1:()=>({issues:[],lines:[{item:'Cera'}]})};
 }
 
