@@ -6,7 +6,22 @@
  const esc=v=>escapeHtml(clean(v));
  const money=c=>Number.isSafeInteger(c)?euro(c/100):'Por confirmar';
  const date=d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.split('-').reverse().join('/'):'Por definir';
- const day=v=>date(clean(v).slice(0,10));
+ const lisbon=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon',year:'numeric',month:'2-digit',
+  day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+ // Os registos antigos podem trazer só a data civil. As horas com fuso
+ // horário explícito têm de ser convertidas antes de se mostrar o dia.
+ function stamp(value){
+  const raw=clean(value),civil=raw.slice(0,10);
+  if(!/^\d{4}-\d\d-\d\d$/.test(civil))return '';
+  const d=new Date(civil+'T12:00:00Z');
+  if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==civil)return '';
+  if(raw===civil)return civil;
+  if(!/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/i.test(raw))return '';
+  const time=new Date(raw.replace(' ','T'));
+  if(!Number.isFinite(time.getTime()))return '';
+  return /(Z|[+-]\d\d:?\d\d)$/i.test(raw)?lisbon.format(time):raw.replace('T',' ');
+ }
+ const day=v=>date(stamp(v).slice(0,10));
  const list=arr=>Array.isArray(arr)?arr.filter(o=>o&&typeof o==='object'):[];
  const label={sent:'Enviado',deposit:'Falta sinal',ready:'Pronto a converter',converted:'Convertido',draft:'Rascunho',review:'A rever',closed:'Fechado'};
  const filters=[['all','Todos'],['sent','Enviados'],['deposit','Falta sinal'],['ready','Prontos'],['converted','Convertidos'],['review','A rever']];
@@ -61,7 +76,10 @@
  const pair=(a,b)=>'<div class="qt-pair"><span>'+a+'</span><strong>'+b+'</strong></div>';
  function summary(r){
   const q=r.q,lines=list(q.items);
-  return '<div class="qt-dates"><div><small>Validade</small>'+date(r.validUntil)+'</div><div><small>Entrega ou evento</small>'+date(r.eventDate)+'</div></div>'+
+  const changed=r.stage==='converted'&&r.delivery&&r.delivery!==r.eventDate;
+  return '<div class="qt-dates"><div><small>Validade</small>'+date(r.validUntil)+'</div><div><small>'+
+   (changed?'Entrega da encomenda':'Entrega ou evento')+'</small>'+date(changed?r.delivery:r.eventDate)+'</div></div>'+
+   (changed?pair('Entrega ou evento na proposta',date(r.eventDate)):'')+
    '<h5>Proposta</h5>'+lines.map(l=>{
     const qty=Number(l.qty),price=Number(l.price);
     const total=qty>0&&clean(l.price)!==''&&price>=0?Math.round(qty*price*100):null;
@@ -86,11 +104,14 @@
    (r.balance>0&&r.dueDate&&!['review','closed'].includes(r.stage)?pair('Data prevista para o saldo',date(r.dueDate)):'');
  }
  function history(r){
-  const log=list(r.q.statusHistory).map((s,i)=>({stamp:clean(s.date),label:esc(s.to||s.status)||'Estado por confirmar',i}));
-  if(!log.length&&r.q.created)log.push({stamp:clean(r.q.created),label:'Orçamento criado',i:-1});
-  list(r.q.paymentHistory).forEach(p=>log.push({stamp:clean(p.date),label:'Recebido · '+money(clean(p.amount)?Math.round(Number(p.amount)*100):null),i:0}));
+  const states=list(r.q.statusHistory);
+  const log=states.map((s,i)=>({stamp:stamp(s.date),label:esc(s.to||s.status)||'Estado por confirmar',i}));
+  if(!log.length&&r.q.created)log.push({stamp:stamp(r.q.created),label:'Orçamento criado',i:-1});
+  if(r.stage==='converted'&&r.q.convertedAt&&!states.some(s=>s.to==='Convertido'||s.status==='Convertido'))
+   log.push({stamp:stamp(r.q.convertedAt),label:'Convertido',i:log.length});
+  list(r.q.paymentHistory).forEach(p=>log.push({stamp:stamp(p.date),label:'Recebido · '+money(clean(p.amount)?Math.round(Number(p.amount)*100):null),i:0}));
   log.sort((a,b)=>a.stamp.localeCompare(b.stamp)||a.i-b.i);
-  return (log.length?log.map(e=>'<div class="qt-event"><span></span><div><small>'+day(e.stamp)+'</small><strong>'+e.label+'</strong></div></div>').join(''):
+  return (log.length?log.map(e=>'<div class="qt-event"><span></span><div><small>'+date(e.stamp.slice(0,10))+'</small><strong>'+e.label+'</strong></div></div>').join(''):
    '<p class="qt-note">Sem alterações registadas.</p>')+(r.stage==='converted'?pair('Encomenda',esc(r.order.id)):'');
  }
  if(typeof module==='object'&&module.exports){module.exports={select,parseAmount,card,summary,payments,history,canAct};return}

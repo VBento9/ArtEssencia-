@@ -34,7 +34,7 @@
    const id=text(q.id),oid=text(q.orderId),status=text(q.status)||'Rascunho';
    const closed=['Expirado','Recusado','Cancelado','Cancelada'].includes(status);
    const claims=bySource(id),direct=byOrder(oid);
-   const convertedBefore=list(q.statusHistory).some(h=>h.status==='Convertido'||h.to==='Convertido');
+   const convertedBefore=!!q.convertedAt||list(q.statusHistory).some(h=>h.status==='Convertido'||h.to==='Convertido');
    const linked=!!(oid||claims.length||status==='Convertido'||convertedBefore||q.orderId!=null&&q.orderId!=='');
    let order=null;
    if(!id||byQuote(id).length!==1)warn('Referência de orçamento em falta ou repetida.');
@@ -102,14 +102,23 @@
    const base=Math.floor(threshold*100);
    const required=Number.isSafeInteger(base)?base+(base/100+.001<threshold?1:0):null;
    if(quoteTotal!=null&&required!=null&&required>quoteTotal)warn('Rever o arredondamento do sinal.');
-   const dueDate=eventDate&&daysOK&&pct<100?validDate(quoteBalanceDueDate(model)):'';
-   if(eventDate&&pct<100&&!dueDate)warn('Prazo de pagamento por confirmar.');
+   // Comparar também o valor efetivo usado na conversão. Arredondar o recebido
+   // a cêntimos pode esconder uma insuficiência num pagamento antigo.
+   const uncertainDeposit=!linked&&status==='Aceite'&&quotePaid!=null&&required!=null&&
+    (quotePaid>=required)!==(Number(q.depositPaid)+.001>=threshold);
+   if(uncertainDeposit)warn('Confirma o valor recebido antes de converter. O arredondamento altera o sinal em falta.');
+   // A conversão guarda o prazo acordado. Só as fichas antigas precisam do cálculo original.
+   const savedDue=order?.quoteBalanceDue,delivery=validDate(order?.delivery);
+   const dueDate=pct===100?'':savedDue?validDate(savedDue):eventDate&&daysOK?validDate(quoteBalanceDueDate(model)):'';
+   if((eventDate||savedDue)&&pct<100&&!dueDate)warn('Prazo de pagamento por confirmar.');
+   if(order?.delivery&&!delivery)warn('Data de entrega da encomenda por confirmar.');
    let total=quoteTotal,paid=quotePaid;
    if(linked){
     // A encomenda já traz o sinal. Não adicionar pagamentos, histórico ou movimentos da caixa.
     total=null;paid=null;
     if(order){
-     if(closed||order.voidedAt||!['Confirmada','Em produção','Pronta','Entregue'].includes(order.status))warn('Estado da encomenda por confirmar.');
+     if(closed||order.voidedAt||order.promoReconciliationPending?.newOrder||
+        !['Confirmada','Em produção','Pronta','Entregue'].includes(order.status))warn('Estado da encomenda por confirmar.');
      else{
       if(Array.isArray(order.items)&&order.items.length&&order.items.every(l=>number(l?.qty)&&Number(l.qty)>0&&number(l.price))){
        try{total=cents(calcOrder(order).total)}catch{total=null}
@@ -119,7 +128,7 @@
      }
     }
    }
-   const missing=required==null||paid==null?null:Math.max(0,required-paid);
+   const missing=uncertainDeposit||required==null||paid==null?null:Math.max(0,required-paid);
    const balance=total==null||paid==null||paid>total||closed?null:total-paid;
    const stage=issues.size?'review':linked?'converted':closed?'closed':
     status==='Rascunho'?'draft':status==='Enviado'?'sent':missing?'deposit':'ready';
@@ -133,11 +142,12 @@
     nextDate=validUntil;nextLabel='Validade';
     if(eventDate<validUntil){nextDate=eventDate;nextLabel='Entrega'}
    }else if(!closed){
-    if(balance&&dueDate){nextDate=dueDate;nextLabel='Saldo até'}
-    else if(order?.status!=='Entregue'){nextDate=validDate(order?.delivery)||eventDate;nextLabel='Entrega'}
+    const remainingDelivery=order?.status==='Entregue'?'':delivery||eventDate;
+    if(balance&&dueDate&&(!remainingDelivery||dueDate<=remainingDelivery)){nextDate=dueDate;nextLabel='Saldo até'}
+    else if(remainingDelivery){nextDate=remainingDelivery;nextLabel='Entrega'}
    }
    const overdue=!!(nextDate&&nextDate<now);
-   return {q,total,sub,discount,paid,required,missing,balance,dueDate,validUntil,eventDate,stage,ready,order,
+   return {q,total,sub,discount,paid,required,missing,balance,dueDate,validUntil,eventDate,delivery,stage,ready,order,
     issues:[...issues],nextDate,nextLabel,overdue,quoteTotal,quotePaid,pct,linked,expired,status};
   });
  }

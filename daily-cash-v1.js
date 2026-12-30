@@ -9,6 +9,14 @@
  const methodNames=new Map(methods.map(m=>[clean(m),m]));
  methodNames.set('mbway','MB Way');
  methodNames.set('transferencia bancaria','Transferência');
+ const origins=Object.freeze({manual:'Manual',order_payment:'Venda ou encomenda',quote_payment:'Sinal',
+  purchase:'Compra',order_payment_correction:'Correção',gateway_fee:'Comissão'});
+ function methodOf(item){
+  const raw=clean(item?.method).replace(/\s+/g,' ');
+  if(text(item?.source)==='gateway_fee')return raw==='gateway'?'Outro':'';
+  return methodNames.get(raw)||'';
+ }
+ const sourceOf=item=>origins[item.source]||'Movimento';
 
  function money(raw){
   if(typeof raw!=='string'&&typeof raw!=='number')return null;
@@ -81,8 +89,7 @@
       source==='order_payment_correction'&&type==='Despesa'||
       source==='purchase'&&type==='Entrada'||
       source==='gateway_fee'&&type!=='Despesa'){issue('tipo incompatível com a origem.');continue}
-   const rawMethod=clean(item.method).replace(/\s+/g,' ');
-   const method=source==='gateway_fee'?(rawMethod==='gateway'?'Outro':null):methodNames.get(rawMethod);
+   const method=methodOf(item);
    if(!method){issue('meio de pagamento por confirmar.');continue}
    const group=totals.get(method)||{method,count:0,inflow:0,outflow:0,net:0};
    const direction=type==='Entrada'?'inflow':'outflow',signed=type==='Entrada'?amount:-amount;
@@ -106,11 +113,12 @@
    if(method!=='all'&&r.method!==method)return false;
    if(type==='out'?!['Saída','Despesa'].includes(r.type):type!=='all'&&r.type!==type)return false;
    if(!terms.length)return true;
-   const index=clean([r.desc,r.type,r.method,r.id,r.orderId,r.quoteId,r.purchaseId,r.paymentId,r.source].join(' '));
+   const index=clean([r.desc,r.type,r.method,r.method==='MB Way'?'MBWAY':'',r.id,r.orderId,
+    r.quoteId,r.purchaseId,r.paymentId,r.source,sourceOf(r)].join(' '));
    return terms.every(t=>index.includes(t));
   });
  }
- const api=Object.freeze({summary,filter,money,methods});
+ const api=Object.freeze({summary,filter,money,methods,dayOf,methodOf,sourceOf});
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.aeDailyCashV1=api;
 })(typeof window==='undefined'?null:window);

@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.333">
+<meta name="artessencia-version" content="1.9.334">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -5727,7 +5727,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   <div class="section-title" id="receivablesHeadingV19223">Contas a receber</div>
   <small>Valores por receber de encomendas confirmadas de todos os períodos.</small>
   <div class="grid4 cash-kpis" id="receivablesTotalsV19223" style="margin:12px 0"></div>
-  <div class="receivables-filters-v19223"><div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Nome ou número da encomenda"></div>
+  <div class="receivables-filters-v19223"><div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Cliente, referência, artigo ou fragrância…"></div>
   <div class="field"><label for="receivablesGroupV19223">Situação</label><select id="receivablesGroupV19223" onchange="renderReceivablesOverviewV19223()"><option value="">Todas</option><option value="delivered">Entregues por liquidar</option><option value="ready">Prontas por liquidar</option><option value="future">Confirmadas / em produção</option></select></div></div>
   <p id="receivablesNoteV19223" role="status"></p>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Contas a receber por encomenda"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Estado</th><th>Entrega</th><th>Valor da encomenda</th><th>Recebido</th><th>Por receber</th><th>Ações</th></tr></thead><tbody id="receivablesRowsV19223"></tbody></table></div>
@@ -5969,7 +5969,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
  </div>
  <p id="reportPeriodErrorV1927" role="alert" hidden></p>
  <strong id="reportPeriodAppliedV1927" role="status" aria-live="polite"></strong>
- <small>Encomendas: data de entrega (ou criação, se não existir entrega). Compras recebidas: data de receção. Caixa: data do movimento. Inclui o primeiro e o último dia.</small>
+ <small>Nas encomendas conta a entrega efetiva ou, se faltar, a data prevista ou de criação. Nas compras conta a receção e na Caixa a data do movimento. Inclui o primeiro e o último dia, na hora de Lisboa.</small>
 </div>
     <div id="reportKpis" class="reports-kpis"></div>
 
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.333';
+const APP_VERSION='1.9.334';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9089,11 +9089,17 @@ function shareVisualCatalogPdfV194(id){const x=visualCatalogsDataV192().find(v=>
 function previewVisualCatalogV192(id){const x=visualCatalogsDataV192().find(v=>v.id===id);return x&&x.format&&x.format!=='A4'?previewVisualCatalogSocialV196(id):openPdfBlob(()=>buildVisualCatalogPdfV194(id))}
 function renderVisualCatalogsV192(){const h=document.getElementById('visualCatalogListV192');if(!h)return;try{visualCatalogsDataV192()}catch(e){h.textContent=e.message||'Não foi possível carregar os rascunhos';return;}renderVisualCatalogPickerV192(visualCatalogOrderV192);renderVisualCatalogOrderV192();const rows=visualCatalogsDataV192().sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));h.innerHTML=rows.length?rows.map(x=>'<article class="card visual-draft-card"><div style="display:flex;justify-content:space-between;gap:8px"><div><strong>'+escapeHtml(x.title||'Catálogo')+'</strong><small class="muted" style="display:block">'+escapeHtml((x.productIds||[]).length+' produto(s) · '+(x.format||'A4'))+'</small></div><span class="badge">Rascunho</span></div><div class="visual-draft-actions"><button class="btn" type="button" onclick="previewVisualCatalogV192(\''+escapeAttr(x.id)+'\')">Pré-visualizar</button>' + (x.format&&x.format!=='A4'?'<button class="btn primary" type="button" onclick="downloadVisualCatalogSocialV196(\''+escapeAttr(x.id)+'\')">Guardar imagens PNG</button>':'<button class="btn primary" type="button" onclick="shareVisualCatalogPdfV194(\''+escapeAttr(x.id)+'\')">Partilhar PDF</button><button class="btn" type="button" onclick="downloadVisualCatalogPdfV194(\''+escapeAttr(x.id)+'\')">Guardar PDF</button>')+'<button class="btn" type="button" onclick="editVisualCatalogV192(\''+escapeAttr(x.id)+'\')">Editar</button><button class="btn danger" type="button" onclick="deleteVisualCatalogV192(\''+escapeAttr(x.id)+'\')">Eliminar</button></div></article>').join(''):'<div class="card empty">Ainda não existem catálogos visuais. Cria o primeiro rascunho.</div>'}
 
-function completed(o){return o.status!=='Cancelado'&&!o.voidedAt}
+function completed(o){return !!o&&!['Cancelado','Cancelada'].includes(o.status)&&!o.voidedAt}
 function dashboardOrderPeriodDateV1831(o){
- const raw=(o?.status==='Entregue'&&o?.deliveredAt)?String(o.deliveredAt).slice(0,10):(o?.delivery||o?.created||'');
- const d=new Date(String(raw).slice(0,10)+'T12:00:00');
- return Number.isFinite(d.getTime())?d:null
+ const calendar=globalThis.aeDailyCashV1;
+ for(const raw of [o?.status==='Entregue'&&o.deliveredAt,o?.delivery,o?.created]){
+  if(!raw)continue;
+  const day=calendar?calendar.dayOf(raw):String(raw).slice(0,10);
+  if(!day)continue;
+  const check=new Date(day+'T12:00:00Z');
+  if(Number.isFinite(check.getTime())&&check.toISOString().slice(0,10)===day)return new Date(day+'T12:00:00');
+ }
+ return null;
 }
 function filteredOrders(){
  const y=+(document.getElementById('dashYear')?.value||new Date().getFullYear());
@@ -9169,14 +9175,27 @@ function dashboardOrderCostComponentsV1769(order){
 }
 function dashboardCashPeriodV1769(){
  const y=+(document.getElementById('dashYear')?.value||new Date().getFullYear()),m=+(document.getElementById('dashMonth')?.value||0);let incoming=0,outgoing=0;
- for(const x of (db.cash||[])){const d=new Date(String(x.date||'').slice(0,10)+'T12:00:00');if(!Number.isFinite(d.getTime())||d.getFullYear()!==y||(m&&d.getMonth()+1!==m))continue;const v=Math.max(0,Number(x.value)||0);if(x.type==='Entrada')incoming+=v;else outgoing+=v}
+ for(const x of (db.cash||[])){const d=new Date((globalThis.aeDailyCashV1?.dayOf(x.date)||String(x.date||'').slice(0,10))+'T12:00:00');if(!Number.isFinite(d.getTime())||d.getFullYear()!==y||(m&&d.getMonth()+1!==m))continue;const v=Math.max(0,Number(x.value)||0);if(x.type==='Entrada')incoming+=v;else outgoing+=v}
  return {incoming,outgoing,balance:incoming-outgoing};
 }
 function dashboardProfitabilityV1769(){
  const orders=filteredOrders();let sales=0,paid=0,materials=0,labor=0,fixed=0,other=0,legacyOrders=0,productionActual=0,missingOrders=0,varianceOrders=0,materialVariance=0,observedPlanned=0,observedRecorded=0;
- for(const o of orders){const c=calcOrder(o),b=dashboardOrderCostComponentsV1769(o);sales+=c.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),c.total);materials+=b.materials;labor+=b.labor;fixed+=b.fixed;other+=b.other;if(b.estimated)legacyOrders++;if(b.productionMaterials)productionActual++;if(b.missing)missingOrders++;if(b.materialVariance!==null){varianceOrders++;materialVariance+=b.materialVariance;observedPlanned+=b.plannedMaterials;observedRecorded+=b.recordedMaterials;}}
- const costTotal=materials+labor+fixed+other,profit=sales-costTotal,margin=sales?profit/sales:0,cash=dashboardCashPeriodV1769();
- return {orders:orders.length,sales,paid,due:Math.max(0,sales-paid),materials,labor,fixed,other,costTotal,profit,margin,legacyOrders,productionActual,missingOrders,varianceOrders,materialVariance,observedPlanned,observedRecorded,cash};
+ let costTotal=0,partialBreakdown=false;
+ const read=globalThis.aeOrderReportCostV1;
+ for(const o of orders){
+  const c=calcOrder(o),b=dashboardOrderCostComponentsV1769(o);
+  sales+=c.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),c.total);
+  const review=read?read(o,c,b):b.missing?null:{cost:b.total,estimated:b.estimated,materialVariance:b.materialVariance};
+  if(!review){missingOrders++;continue}
+  costTotal+=review.cost;
+  if(Math.abs(b.total-review.cost)>.005)partialBreakdown=true;
+  materials+=b.materials;labor+=b.labor;fixed+=b.fixed;other+=b.other;
+  if(review.estimated)legacyOrders++;
+  if(b.productionMaterials&&review.materialVariance!==null)productionActual++;
+  if(review.materialVariance!==null){varianceOrders++;materialVariance+=review.materialVariance;observedPlanned+=b.plannedMaterials;observedRecorded+=b.recordedMaterials;}
+ }
+ const profit=sales-costTotal,margin=sales?profit/sales:null,cash=dashboardCashPeriodV1769();
+ return {orders:orders.length,sales,paid,due:Math.max(0,sales-paid),materials,labor,fixed,other,costTotal,profit,margin,partialBreakdown,legacyOrders,productionActual,missingOrders,varianceOrders,materialVariance,observedPlanned,observedRecorded,cash};
 }
 function renderDashboardProfitabilityV1769(data=dashboardProfitabilityV1769()){
  const el=document.getElementById('dashboardProfitabilityV1769'),note=document.getElementById('dashboardProfitabilityNoteV1769');if(!el)return;
@@ -9190,9 +9209,9 @@ function renderDashboardProfitabilityV1769(data=dashboardProfitabilityV1769()){
   ['％','Margem estimada',data.margin,'Lucro ÷ vendas',true],
   ['↘','Saídas de caixa',data.cash.outgoing,'Compras/despesas pagas no período',false,true]
  ];
- el.innerHTML=rows.map(([icon,label,value,help,isPct,isCash])=>`<div class="dashboard-profit-card-v1769${label==='Lucro calculado'?(value>=0?' good':' bad'):''}${isCash?' cash':''}"><span class="dashboard-profit-icon-v1769">${icon}</span><div><small>${label}</small><strong>${data.missingOrders&&!isCash?'—':isPct?pct(value):euro(value)}</strong><em>${help}</em></div></div>`).join('');
- const hundred=data.sales>0&&!data.missingOrders?{m:data.materials/data.sales*100,l:data.labor/data.sales*100,f:data.fixed/data.sales*100,o:data.other/data.sales*100,p:data.profit/data.sales*100}:null;
- const hundredText=hundred?`De cada 100 € vendidos: ${hundred.m.toFixed(1).replace('.',',')} € materiais · ${hundred.l.toFixed(1).replace('.',',')} € trabalho · ${hundred.f.toFixed(1).replace('.',',')} € custos gerais · ${hundred.o.toFixed(1).replace('.',',')} € outros · ${hundred.p.toFixed(1).replace('.',',')} € lucro.`:data.missingOrders?'Rentabilidade indisponível: existem encomendas sem custo histórico registado.':'Sem vendas no período selecionado.';
+ el.innerHTML=rows.map(([icon,label,value,help,isPct,isCash],index)=>`<div class="dashboard-profit-card-v1769${label==='Lucro calculado'?(value>=0?' good':' bad'):''}${isCash?' cash':''}"><span class="dashboard-profit-icon-v1769">${icon}</span><div><small>${label}</small><strong>${(data.missingOrders&&!isCash)||(data.partialBreakdown&&index<4)||value===null?'—':isPct?pct(value):euro(value)}</strong><em>${help}</em></div></div>`).join('');
+ const hundred=data.sales>0&&!data.missingOrders&&!data.partialBreakdown?{m:data.materials/data.sales*100,l:data.labor/data.sales*100,f:data.fixed/data.sales*100,o:data.other/data.sales*100,p:data.profit/data.sales*100}:null;
+ const hundredText=hundred?`De cada 100 € vendidos: ${hundred.m.toFixed(1).replace('.',',')} € materiais · ${hundred.l.toFixed(1).replace('.',',')} € trabalho · ${hundred.f.toFixed(1).replace('.',',')} € custos gerais · ${hundred.o.toFixed(1).replace('.',',')} € outros · ${hundred.p.toFixed(1).replace('.',',')} € lucro.`:data.missingOrders?'Rentabilidade indisponível: existem encomendas sem custo histórico registado.':data.partialBreakdown?'O custo histórico inclui parcelas sem discriminação. A repartição fica por confirmar.':'Sem vendas no período selecionado.';
  const legacy=data.legacyOrders?` ${data.legacyOrders} encomenda(s) incluem custos estimados ou sem consumo validado; os valores não representam lucro efetivo certificado.`:'';
  const production=data.productionActual?` Materiais de ${data.productionActual} encomenda(s) usam o custo registado na Produção.`:'';
  const variance=data.varianceOrders?` Comparação de materiais em ${data.varianceOrders} encomenda(s): previsto ${euro(data.observedPlanned)}; registado na produção ${euro(data.observedRecorded)}; diferença ${euro(data.materialVariance)}. Divergências fora da tolerância exigem reconciliação, não são descartadas como se fossem custo real.`:'';
@@ -9236,7 +9255,7 @@ function orderQueryV1(query){
  if(!words.length)return ()=>true;
  const text=values=>normalizeOrderSearchV1928(values.filter(v=>typeof v==='string'||typeof v==='number').join(' '));
  return o=>{
-  const head=text([o.id,o.client,o.contact,o.phone,o.email,...[o.contact,o.phone].map(v=>String(v||'').replace(/\D/g,''))]);
+  const head=text([o.id,o.sourceQuoteId,o.sourceCatalogRequestId,o.client,o.contact,o.phone,o.email,...[o.contact,o.phone].map(v=>String(v||'').replace(/\D/g,''))]);
   const rest=words.filter(t=>!head.includes(t));
   if(!rest.length)return true;
   return (Array.isArray(o.items)?o.items:[]).some(l=>{
@@ -9373,7 +9392,7 @@ function sendReadyPaymentWhatsAppV20261013(id){
  openWhatsAppBusinessV1801(phone,msg);
 }
 function sendSMS(id){const o=db.orders.find(x=>x.id===id);if(!o)return;const phone=normalizePhone(o.contact);if(!phone)return toast('Cliente sem número de telemóvel');location.href='sms:'+phone+'?body='+encodeURIComponent(orderMessage(id))}
-function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const sales=os.reduce((a,o)=>a+calcOrder(o).total,0),profit=os.some(o=>calcOrder(o).missingCost)?null:os.reduce((a,o)=>a+calcOrder(o).profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div>${x.profit===null?'':`<div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div>`}</div><div class="trend-label">${x.label}</div></div>`).join('')}
+function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const report=os.map(reportOrderFinanceV20261202),sales=report.reduce((a,o)=>a+o.total,0),profit=report.some(o=>o.missing)?null:report.reduce((a,o)=>a+o.profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div>${x.profit===null?'':`<div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div>`}</div><div class="trend-label">${x.label}</div></div>`).join('')}
 function dashboardKpiGo(label){
  if(label==='A repor · sem stock e stock baixo'||label==='Stock baixo · a repor'||label==='Stock baixo')return openStockLevelV1('replenish');
  const map={'Encomendado':'reports','Recebido':'cash','Por receber':'orders','Encomendas':'orders','Lucro calculado':'reports','Margem estimada':'reports','Pendentes':'orders'};
@@ -9578,11 +9597,21 @@ function renderReceivables(){
   .sort((a,b)=>String(a.o.delivery||'').localeCompare(String(b.o.delivery||''))).slice(0,12);
  body.innerHTML=rows.length?rows.map(({o,total,paid,due})=>{return `<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.client||'—')}</td><td>${escapeHtml(o.delivery||'—')}</td><td>${euro(total/100)}</td><td>${euro(paid/100)}</td><td><strong>${euro(due/100)}</strong></td><td><button class="btn" data-dashboard-order="${escapeAttr(o.id||'')}">Abrir</button></td></tr>`}).join(''):'<tr><td colspan="7" class="empty">Sem valores pendentes a receber.</td></tr>';
 }
-function quoteFinancialState(q){const total=quoteCalc(q).total,paid=Math.max(0,Number(q?.depositPaid)||0),required=quoteDepositRequired(q);if(total<=0||paid>=total-.005)return 'Pago';if(paid>=required-.005&&required>0)return 'Sinal pago';if(paid>0)return 'Pagamento parcial';return 'Pendente'}
+function quoteFinancialState(q){
+ const total=quoteCalc(q).total,paid=quoteReceivedV1(q),required=quoteInitialAmountV1(total,quoteDepositPct(q));
+ if(total<=0||paid===null||required===null||paid>total+.001)return 'Por confirmar';
+ if(paid>=total-.005)return 'Pago';
+ if(paid>=required&&required>0)return 'Sinal pago';
+ return paid>0?'Pagamento parcial':'Pendente';
+}
 function renderQuotePipeline(){
  const body=document.getElementById('quotePipelineBody');if(!body)return;
- const rows=(db.quotes||[]).filter(q=>!q.orderId&&!['Recusado','Expirado','Cancelado'].includes(q.status)).sort((a,b)=>String(a.eventDate||a.validUntil||'').localeCompare(String(b.eventDate||b.validUntil||''))).slice(0,12);
- body.innerHTML=rows.length?rows.map(q=>{const c=quoteCalc(q),state=quoteFinancialState(q),paid=Math.max(0,Number(q.depositPaid)||0);return `<tr><td>${escapeHtml(q.id||'—')}</td><td>${escapeHtml(q.client||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${euro(c.total)}</td><td>${euro(paid)} / ${euro(quoteDepositRequired(q))}</td><td><span class="badge ${['Sinal pago','Pago'].includes(state)?'ok':'warn'}">${escapeHtml(state)}</span><br><small>${escapeHtml(q.status||'Rascunho')}</small></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Sem orçamentos a acompanhar.</td></tr>';
+ const linked=new Set((db.orders||[]).map(o=>o?.sourceQuoteId).filter(Boolean));
+ const deadline=q=>(q.status==='Aceite'?q.eventDate:q.validUntil||q.eventDate)||'9999-12-31';
+ const today=productionLisbonTodayV1();
+ const rows=(db.quotes||[]).filter(q=>q&&!q.orderId&&!linked.has(q.id)&&!['Convertido','Recusado','Expirado','Cancelado','Cancelada'].includes(q.status)&&
+   (q.status==='Aceite'||!q.validUntil||q.validUntil>=today)).sort((a,b)=>String(deadline(a)).localeCompare(String(deadline(b)))).slice(0,12);
+ body.innerHTML=rows.length?rows.map(q=>{const c=quoteCalc(q),state=quoteFinancialState(q),paid=quoteReceivedV1(q);return `<tr><td>${escapeHtml(q.id||'—')}</td><td>${escapeHtml(q.client||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${euro(c.total)}</td><td>${quoteAmountTextV1(paid)} / ${quoteInitialTextV1(q)}</td><td><span class="badge ${['Sinal pago','Pago'].includes(state)?'ok':'warn'}">${escapeHtml(state)}</span><br><small>${escapeHtml(q.status||'Rascunho')}</small></td></tr>`}).join(''):'<tr><td colspan="6" class="empty">Sem orçamentos a acompanhar.</td></tr>';
 }
 function parseMixBoxCaps(v){return [...new Set(String(v||'').split(/[;,\s]+/).map(x=>parseInt(x,10)).filter(x=>Number.isFinite(x)&&x>0))].sort((a,b)=>a-b)}
 function formatMixBoxCaps(v){return (Array.isArray(v)?v:parseMixBoxCaps(v)).join(', ')}
@@ -9672,7 +9701,7 @@ function renderDashboard(){
     : euro(d.due),d.dueInvalid||d.due>0?'warn':'good'],
   ['🧾','Encomendas',d.orders,'neutral'],
   ['📈','Lucro calculado',d.profitability.missingOrders?'—':euro(d.profit),d.profitability.missingOrders?'warn':d.profit>=0?'good':'bad'],
-  ['％','Margem estimada',d.profitability.missingOrders?'—':pct(d.margin),d.profitability.missingOrders?'warn':d.margin>=.5?'good':'neutral'],
+  ['％','Margem estimada',d.profitability.missingOrders||d.margin==null?'—':pct(d.margin),d.profitability.missingOrders?'warn':d.margin>=.5?'good':'neutral'],
   ['⚠️','Pendentes',d.pending,d.pending>0?'warn':'good'],
   ['📦','A repor · sem stock e stock baixo',d.stockLow,d.stockLow>0?'bad':'good']
  ];
@@ -10336,7 +10365,11 @@ function setOrdersView(view){
 function orderStatusClass(status){
  return status==='Entregue'?'done':status==='Cancelado'?'cancel':status==='Pronta'?'ready':status==='Em produção'?'production':status==='Confirmada'?'confirmed':'request';
 }
-function orderFilterDateV1882(o){return String(o?.created||o?.orderDate||o?.delivery||'').slice(0,10)}
+function orderFilterDateV1882(o){
+ const value=o?.created||o?.orderDate||o?.delivery||'';
+ const daily=globalThis.aeDailyCashV1;
+ return daily?daily.dayOf(value):String(value).slice(0,10);
+}
 let productionListOriginV1915=null;
 function focusOrderInListV1928(position){
  requestAnimationFrame(()=>{
@@ -10420,17 +10453,20 @@ function clearOrderFiltersV1915(){
 }
 // A consulta ordena uma cópia; nunca altera a ordem ou os dados guardados.
 function orderDeliverySortKeyV1940(o){
- const day=String(o.delivery||'').slice(0,10),date=new Date(day+'T00:00:00Z');
+ const pickup=o.pickupNoticeV1;
+ const scheduled=pickup?.state==='agendado'&&pickup.date;
+ const day=String(scheduled||o.delivery||'').slice(0,10),date=new Date(day+'T00:00:00Z');
  if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==day)return '9999-12-31T99:99';
- const time=String(o.deliveryTime||'');
+ const time=String((scheduled?pickup.time:o.deliveryTime)||'');
  return day+'T'+(/^([01]\d|2[0-3]):[0-5]\d$/.test(time)?time:'99:99');
 }
 function orderAttentionLabelV1915(o){
  if(o.status==='Pedido')return 'Por confirmar';
  if(o.status==='Em produção')return 'Em produção';
  if(o.status==='Pronta'){
-  const balance=Math.max(0,calcOrder(o).total-(Number(o.paid)||0));
-  return balance>0.005?'Pronta · pagamento pendente':'Pronta para entrega';
+  const payment=orderPaymentPositionV19164(o);
+  if(payment.kind==='unknown')return 'Pronta · verificar pagamento';
+  return payment.due>0?'Pronta · pagamento pendente':'Pronta para entrega';
  }
  return '';
 }
@@ -10531,20 +10567,26 @@ function orderSummaryHtmlV1(o,c,detail=false){
  </span>`;
 }
 function renderOrders(){
- const q=normalizeOrderSearchV1928(document.getElementById('orderSearch')?.value),f=document.getElementById('orderFilter')?.value||'';
+ const history=ordersModeV1882==='history';
+ const statuses=history?['Entregue','Cancelado']:['Pedido','Confirmada','Em produção','Pronta'];
+ const stateField=document.getElementById('orderFilter');
+ if(stateField?.value&&!statuses.includes(stateField.value))stateField.value='';
+ const q=normalizeOrderSearchV1928(document.getElementById('orderSearch')?.value),f=stateField?.value||'';
  const from=document.getElementById('orderDateFromV1882')?.value||'',to=document.getElementById('orderDateToV1882')?.value||'';
  const paymentSelect=document.getElementById('orderPaymentFilterV19164');
- const paymentFilter=paymentSelect?.value||'',deliverySelect=document.getElementById('orderDeliveryFilter'),deliveryFilter=deliverySelect?.value||'';
- const history=ordersModeV1882==='history';
+ const deliverySelect=document.getElementById('orderDeliveryFilter');
  for(const opt of deliverySelect?.options||[])opt.hidden=!!opt.value&&history!==['delivered','cancelled'].includes(opt.value);
+ if(deliverySelect?.value&&history!==['delivered','cancelled'].includes(deliverySelect.value))deliverySelect.value='';
  const readyOption=paymentSelect?.querySelector('option[value="ready-due"]');if(readyOption)readyOption.hidden=history;
+ if(history&&paymentSelect?.value==='ready-due')paymentSelect.value='';
+ const paymentFilter=paymentSelect?.value||'',deliveryFilter=deliverySelect?.value||'';
  const activeAll=(db.orders||[]).filter(o=>o.source!=='direct_sale'&&!isOrderHistoryV1882(o));
  const historyAll=(db.orders||[]).filter(o=>o.source!=='direct_sale'&&isOrderHistoryV1882(o));
  const base=ordersModeV1882==='history'?historyAll:activeAll;
  const matchesOrder=orderQueryV1(q);
  const rows=base.filter(o=>{
    const d=orderFilterDateV1882(o);
-   return matchesOrder(o)&&(!f||o.status===f||f==='Cancelado'&&o.status==='Cancelada')&&(!from||d>=from)&&(!to||d<=to)&&orderPaymentMatchesV19164(o,paymentFilter)&&(!deliveryFilter||orderDeliveryStateV2(o)===deliveryFilter)
+   return matchesOrder(o)&&(!f||o.status===f||f==='Cancelado'&&o.status==='Cancelada')&&(!from&&!to||!!d&&(!from||d>=from)&&(!to||d<=to))&&orderPaymentMatchesV19164(o,paymentFilter)&&(!deliveryFilter||orderDeliveryStateV2(o)===deliveryFilter)
  }).slice().reverse();
  const sortControl=document.getElementById('ordersSortV1916'),sortMode=sortControl?.value||'recent';
  if(sortControl)sortControl.disabled=ordersModeV1882==='history';
@@ -10568,7 +10610,7 @@ function renderOrders(){
 
  const filter=document.getElementById('orderFilter');
  if(filter){
-   const allowed=ordersModeV1882==='history'?['Entregue','Cancelado']:['Pedido','Confirmada','Em produção','Pronta'];
+   const allowed=statuses;
    [...filter.options].forEach(opt=>{if(!opt.value){opt.hidden=false;opt.disabled=false;return}
     opt.textContent=({Pedido:'Por confirmar',Confirmada:'Por iniciar',Entregue:'Concluída',Cancelado:'Cancelada'})[opt.value]||opt.value;
     const show=allowed.includes(opt.value);opt.hidden=!show;opt.disabled=!show});
@@ -10580,7 +10622,6 @@ function renderOrders(){
  if(lt)lt.textContent=ordersModeV1882==='history'?'Histórico de encomendas':'Encomendas ativas';
  if(ls)ls.textContent=ordersModeV1882==='history'?'Pesquisa por número, cliente, contacto, artigo ou fragrância.':'Consulta, edita e acompanha os pedidos ainda operacionais.';
 
- const statuses=ordersModeV1882==='history'?['Entregue','Cancelado']:['Pedido','Confirmada','Em produção','Pronta'];
  const flow=document.getElementById('ordersFlow');
  if(flow){
    const counts=Object.fromEntries(statuses.map(s=>[s,base.filter(o=>o.status===s||s==='Cancelado'&&o.status==='Cancelada').length]));
@@ -11836,18 +11877,16 @@ function renderReceivablesOverviewV19223(){
  const body=document.getElementById('receivablesRowsV19223'),cards=document.getElementById('receivablesTotalsV19223'),note=document.getElementById('receivablesNoteV19223');
  if(!body||!cards||!note)return;
  const data=receivablesPositionV19223(db.orders,calcOrder);
- const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
- const q=norm(document.getElementById('receivablesSearchV19223')?.value),g=document.getElementById('receivablesGroupV19223')?.value||'';
+ const match=orderQueryV1(document.getElementById('receivablesSearchV19223')?.value),g=document.getElementById('receivablesGroupV19223')?.value||'';
  cards.innerHTML=[['Entregues por liquidar',data.delivered],['Prontas por liquidar',data.ready],['Confirmadas / em produção',data.future],['Total por receber',data.total]].map(([label,cents])=>'<div class="card"><small>'+escapeHtml(label)+'</small><div style="font-size:1.35rem;font-weight:700">'+euro(cents/100)+'</div></div>').join('');
- const words=q.split(/\s+/).filter(Boolean);
- const rows=data.rows.filter(r=>{
-  if(g&&r.group!==g)return false;
-  const text=norm([r.o.id,r.o.client].join(' '));
-  return words.every(t=>text.includes(t));
- }).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
+ const rows=data.rows.filter(r=>(!g||r.group===g)&&match(r.o)).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
  note.textContent=rows.length+' de '+data.rows.length+(data.rows.length===1?' encomenda':' encomendas')+' com saldo pendente. Saldo da seleção · '+euro(rows.reduce((sum,r)=>sum+r.due,0)/100)+'.'+(data.unconfirmed?' Pedidos não confirmados excluídos: '+data.unconfirmed+'.':'')+(data.invalid?' Atenção: '+data.invalid+' registos com estado ou valores por validar; total potencialmente incompleto.':'');
  body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(String(r.o.delivery||'—').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1'))+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button> <button type="button" class="btn" data-statement-order="'+escapeAttr(r.o.id)+'">Enviar extrato de conta</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
- body.onclick=e=>{const btn=e.target.closest('button[data-receivable-order]');if(btn&&body.contains(btn))showOrder(btn.dataset.receivableOrder);};
+ body.onclick=e=>{const btn=e.target.closest('button[data-receivable-order]');if(btn&&body.contains(btn)){
+  const found=db.orders.filter(o=>String(o?.id??'')===btn.dataset.receivableOrder);
+  if(found.length!==1||!btn.dataset.receivableOrder.trim())return toast('Confirma a referência da encomenda.');
+  showOrder(found[0].id);
+ }};
 }
 
 function renderCash(){
@@ -11871,14 +11910,17 @@ function renderCash(){
 
  const month=document.documentElement.classList.contains('business-account') ? document.getElementById('accountCashMonth').value : '';
  const matchMovement=materialQueryV1(document.getElementById('cashSearch')?.value);
+ const daily=globalThis.aeDailyCashV1;
  const type=document.getElementById('cashTypeFilter')?.value||'all';
  const method=document.getElementById('cashMethodFilter')?.value||'all';
 
  const rows=(db.cash||[]).slice().reverse().filter(x=>{
-   const mq=matchMovement(x.desc,x.description,x.method,x.orderId,x.quoteId);
+   const payment=daily?.methodOf(x)||x.method,source=daily?.sourceOf(x);
+   const mq=matchMovement(x.desc,x.description,x.id,x.orderId,x.quoteId,x.paymentId,x.purchaseId,x.type,
+    source,x.orderId?'Encomenda':'',x.quoteId?'Orçamento':'',x.method,payment,payment==='MB Way'?'MBWAY':'');
    const mt=type==='all'||x.type===type;
-   const mm=method==='all'||x.method===method;
-   return mq&&mt&&mm&&(!month||String(x.date||'').slice(0,7)===month);
+   const mm=method==='all'||payment===method;
+   return mq&&mt&&mm&&(!month||(daily?daily.dayOf(x.date):String(x.date||'')).slice(0,7)===month);
  });
 
  const count=document.getElementById('cashResultCount');
@@ -11888,12 +11930,13 @@ function renderCash(){
    const viaPurchase=x.source==='purchase';
    const viaQuote=x.source==='quote_payment'&&!x.orderId;
    const viaOrder=['order_payment','order_payment_correction','gateway_fee'].includes(x.source)||(x.source==='quote_payment'&&!!x.orderId);
-   const origin=viaPurchase?'Compra':viaOrder?'Encomenda':viaQuote?'Orçamento':'Manual';
+   const origin=viaPurchase?'Compra':x.source==='gateway_fee'?'Comissão':viaOrder?'Encomenda':viaQuote?'Orçamento':'Manual';
    const originClass=viaPurchase?'warn':(viaOrder||viaQuote)?'ok':'';
    const sign=x.type==='Entrada'?'+':'−';
+   const movementDay=daily?.dayOf(x.date)||x.date||'—';
    const valueClass=x.type==='Entrada'?'cash-value-in':'cash-value-out';
    return `<tr>
-     <td>${escapeHtml(x.date||'—')}</td>
+     <td>${escapeHtml(movementDay)}</td>
      <td><span class="badge ${x.type==='Entrada'?'ok':'warn'}">${escapeHtml(x.type||'—')}</span></td>
      <td><strong>${escapeHtml(x.desc||x.description||'—')}</strong></td>
      <td>${escapeHtml(x.method||'—')}</td>
@@ -17969,7 +18012,7 @@ function saveSettings(){
 
 function csvEscape(v){v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function downloadCSV(name,headers,rows){const body='\ufeff'+[headers,...rows].map(r=>r.map(csvEscape).join(';')).join('\n'),blob=new Blob([body],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'_'+todayISO()+'.csv';a.click();URL.revokeObjectURL(a.href)}
-function exportOrdersCSV(){const rows=db.orders.map(o=>{const c=calcOrder(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.missingCost?'':c.cost,c.missingCost?'':c.profit,c.missingCost?'':c.margin]});downloadCSV('ArtEssencia_encomendas',['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
+function exportOrdersCSV(){const rows=db.orders.map(o=>{const c=reportOrderFinanceV20261202(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'']});downloadCSV('ArtEssencia_encomendas',['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
 function exportPurchasesCSV(){downloadCSV('ArtEssencia_compras',['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]))}
 function exportCashCSV(){downloadCSV('ArtEssencia_caixa',['Data','Tipo','Descrição','Meio','Valor','Origem'],db.cash.map(c=>[c.date,c.type,c.desc,c.method,c.value,c.source||'manual']))}
 // Report filters are independent from Dashboard and never modify business data.
@@ -17993,7 +18036,15 @@ function buildReportPeriodV1927(mode,month,year,start,end,quarter){
  }else if(mode==='custom'){y=Number(start.slice(0,4));pref=start+' a '+end}else throw new Error('Seleciona o tipo de período.');
  if(!validDate(start)||!validDate(end))throw new Error('Preenche as duas datas com valores válidos.');
  if(start>end)throw new Error('A data inicial não pode ser posterior à data final.');
- return {mode,y,m,pref,start,end,matchDate:value=>{const date=String(value||'').slice(0,10);return validDate(date)&&date>=start&&date<=end}};
+ const orderDay=o=>{
+  const d=dashboardOrderPeriodDateV1831(o);
+  return d?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):'';
+ };
+ return {mode,y,m,pref,start,end,orderDay,matchDate:value=>{
+  const calendar=globalThis.aeDailyCashV1;
+  const date=calendar?calendar.dayOf(value):String(value||'').slice(0,10);
+  return validDate(date)&&date>=start&&date<=end;
+ }};
 }
 function readReportPeriodFieldsV1927(){
  const value=id=>document.getElementById(id).value;
@@ -18034,11 +18085,11 @@ function applyReportPeriodV1927(){
 async function exportReportCSVV1927(kind){
  const r=reportPeriodV1927(),suffix=r.pref.replaceAll(' ','_');
  if(kind==='orders'){
-   const selected=db.orders.filter(o=>r.matchDate(o.delivery||o.created));
+   const selected=db.orders.filter(o=>o&&r.matchDate(r.orderDay(o)));
    if(selected.some(o=>o.discountTotal>0&&(o.campaignPromo?.code||o.promoCode)))await loadReportPromos(selected.filter(completed));
-   const rows=selected.map(o=>{const c=reportOrderFinanceV20261202(o),x=reportDiscounts(completed(o)?[o]:[]);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'',x.used,x.reserved,x.other,x.unknown,x.total]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais','Vouchers utilizados','Vouchers reservados','Outros descontos','Por classificar','Total de reduções'],rows)}
+   const rows=selected.map(o=>{const c=reportOrderFinanceV20261202(o),x=reportDiscounts(c.excluded?[]:[o]);return[o.id,o.created,r.orderDay(o),o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.excluded?'Excluída':c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'',x.used,x.reserved,x.other,x.unknown,x.total]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais','Vouchers utilizados','Vouchers reservados','Outros descontos','Por classificar','Total de reduções'],rows)}
  if(kind==='purchases')downloadCSV('ArtEssencia_compras_'+suffix,['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.filter(p=>r.matchDate(p.receivedDate||p.date)).map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]));
- if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor com sinal','Origem','Fundo da saída'],db.cash.filter(c=>r.matchDate(c.date)).map(c=>[c.date,c.type,c.desc,c.method,c.type==='Entrada'?c.value:-Number(c.value),c.source||'manual',c.type==='Entrada'||c.source==='order_payment_correction'?'':reportFundLabel(c)]));
+ if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor com sinal','Origem','Fundo da saída'],db.cash.filter(c=>r.matchDate(c.date)).map(c=>[globalThis.aeDailyCashV1?.dayOf(c.date)||c.date,c.type,c.desc||c.description,c.method,c.type==='Entrada'?c.value:-Number(c.value),c.source||'manual',c.type==='Entrada'||c.source==='order_payment_correction'?'':reportFundLabel(c)]));
 }
 const costPagesV1927={materials:1,products:1,packaging:1};
 function showCostTabV1927(key){
@@ -18061,9 +18112,13 @@ function costPageRowsV1927(kind,rows,describe){
 
 function reportOrderFinanceV20261202(order){
  const c=calcOrder(order),b=dashboardOrderCostComponentsV1769(order);
- const missing=b.missing,estimated=b.estimated||missing;
- const cost=missing?null:b.total,profit=missing?null:c.total-cost;
- return {...c,cost,profit,margin:missing||!c.total?null:profit/c.total,missing,estimated,materialVariance:b.materialVariance};
+ const excluded=!!order.voidedAt||!!order.promoReconciliationPending?.newOrder||['Cancelado','Cancelada'].includes(order.status);
+ const read=globalThis.aeOrderReportCostV1;
+ const review=excluded||c.missingCost||b.missing?null:read?read(order,c,b):{
+  cost:c.cost+(b.productionMaterials?b.materialVariance||0:0),estimated:b.estimated,materialVariance:b.materialVariance
+ };
+ const cost=review?.cost??null,missing=cost===null,profit=missing?null:c.total-cost;
+ return {...c,cost,profit,margin:missing||!c.total?null:profit/c.total,missing,excluded,estimated:review?.estimated??true,materialVariance:review?.materialVariance??null};
 }
 function summarizeReportFinanceV20261202(list){
  let total=0,paid=0,cost=0,missingOrders=0,estimatedOrders=0,variance=0,varianceOrders=0;
@@ -18160,8 +18215,8 @@ function reportFundLabel(c){
  return ({materials:'Materiais',labor:'Salário',profit:'Lucro',fixed:'Fixos',extras:'Extras',expenses:'Extras'})[c.fundsDepartmentV1929]||'Por classificar';
 }
 function reportPeriodData(){
-  const {y,m,pref,matchDate}=reportPeriodV1927();
-  const validOrders=db.orders.filter(o=>completed(o)&&matchDate(o.delivery||o.created));
+  const {y,m,pref,matchDate,orderDay}=reportPeriodV1927();
+  const validOrders=db.orders.filter(o=>completed(o)&&!o.promoReconciliationPending?.newOrder&&matchDate(orderDay(o)));
   const orders=validOrders.filter(o=>o.status==='Entregue');
   const openOrders=validOrders.filter(o=>o.status!=='Entregue');
   const purchases=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='received'&&matchDate(p.receivedDate||p.date));
@@ -18221,7 +18276,7 @@ function makeManagementPDF(){
  const purchaseTotal=(r.purchases||[]).reduce((a,p)=>a+(Number(p.total)||0),0);
  const period=reportPeriodV1927();
  const waiting=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='ordered'&&period.matchDate(p.date));
- const date=v=>String(v||'-').slice(0,10).replace(/^(....)-(..)-(..)$/,'$3/$2/$1');
+ const date=v=>String(globalThis.aeDailyCashV1?.dayOf(v)||v||'-').slice(0,10).replace(/^(....)-(..)-(..)$/,'$3/$2/$1');
  const sources={purchase:'Compra',gateway_fee:'Taxa online',order_payment:'Encomenda',quote_payment:'Orçamento',order_payment_correction:'Correção',manual:'Manual'};
  const cashRows=incoming=>r.cash.filter(c=>(c.type==='Entrada')===incoming)
    .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
@@ -18229,7 +18284,7 @@ function makeManagementPDF(){
  const purchaseRows=list=>list.map(p=>[date(p.date),date(p.receivedDate),p.supplier||'-',p.item||'-',displayQuantityV1(p.purchaseQtyEntered??p.qty,p.purchaseQtyEntered!=null?p.purchaseUnit:p.baseUnit),p.method||'-',euro(p.total)]);
  const orderRows=list=>list.map(o=>{
    const c=calcOrder(o);
-   return [o.id,o.client||'-',date(o.delivery||o.created),displayQuantityV1(c.qty,'un'),euro(c.total),euro(Math.max(0,Number(o.paid)||0)),euro(Math.max(0,c.total-(Number(o.paid)||0))),o.source==='direct_sale'?'Venda direta':o.status];
+   return [o.id,o.client||'-',date(period.orderDay(o)),displayQuantityV1(c.qty,'un'),euro(c.total),euro(Math.max(0,Number(o.paid)||0)),euro(Math.max(0,c.total-(Number(o.paid)||0))),o.source==='direct_sale'?'Venda direta':o.status];
  });
  const pages=[],W=595,H=842,M=42;
  let cmds=[],y=0,pageNo=0,lastNoteY=null;
@@ -18395,7 +18450,36 @@ function quoteCalc(q){const sub=(q.items||[]).reduce((a,i)=>a+(Number(i.qty)||0)
 function quoteDepositPct(q){if(q.paymentTerms==='100_upfront')return 100;if(q.paymentTerms==='50_50')return 50;const v=Number(q.depositPct);return Math.min(100,Math.max(0,Number.isFinite(v)?v:50))}
 function quoteDepositRequired(q){return quoteCalc(q).total*quoteDepositPct(q)/100}
 function quoteBalanceDueDate(q){if(!q.eventDate)return'';const d=new Date(q.eventDate+'T12:00:00');if(Number.isNaN(d.getTime()))return'';d.setDate(d.getDate()-Math.max(0,Number(q.balanceDays)||0));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-function quotePaymentLabel(q){if(q.paymentTerms==='100_upfront')return '100% antecipado';if(q.paymentTerms==='50_50')return `50% de sinal + 50% até ${Math.max(0,Number(q.balanceDays)||3)} dias antes do evento`;return `${quoteDepositPct(q)}% de sinal + saldo até ${Math.max(0,Number(q.balanceDays)||0)} dias antes do evento`}
+function quotePaymentLabel(q){
+ const percent=quoteDepositPct(q);
+ if(percent===100)return '100% antecipado';
+ const days=Number(q.balanceDays??3);
+ const when=days===0?'no dia do evento':days===1?'até 1 dia antes do evento':'até '+days+' dias antes do evento';
+ return percent.toLocaleString('pt-PT',{maximumFractionDigits:6})+'% de sinal + '+(q.paymentTerms==='50_50'?'50%':'saldo')+' '+when;
+}
+// Expressar em cêntimos o menor pagamento que a conversão já aceita.
+// Um arredondamento comum pode apresentar um cêntimo a menos.
+function quoteInitialAmountV1(total,pct){
+ if(!Number.isFinite(total)||total<0||!Number.isFinite(pct)||pct<=0||pct>100)return null;
+ const threshold=total*pct/100,base=Math.floor(threshold*100);
+ const amount=base+(base/100+.001<threshold?1:0);
+ return Number.isSafeInteger(amount)&&amount/100<=total+.001?amount/100:null;
+}
+function quoteAmountTextV1(amount){
+ return Number.isFinite(amount)?euro(amount):'Por confirmar';
+}
+function quoteInitialTextV1(q){
+ return quoteAmountTextV1(quoteInitialAmountV1(quoteCalc(q).total,quoteDepositPct(q)));
+}
+function quoteReceivedV1(q){
+ const raw=q.depositPaid===undefined?0:q.depositPaid;
+ if(typeof raw!=='number'&&!(typeof raw==='string'&&raw.trim()))return null;
+ const value=Number(raw),amount=Math.round(value*100);
+ return value>=0&&Number.isSafeInteger(amount)&&Math.abs(value*100-amount)<1e-6?amount/100:null;
+}
+function quoteOpenBalanceDateV1(q){
+ return quoteDepositPct(q)===100?'':quoteBalanceDueDate({...q,balanceDays:q.balanceDays??3});
+}
 function quoteStatusOptions(cur){return ['Rascunho','Enviado','Aceite','Recusado','Expirado'].map(x=>`<option ${x===cur?'selected':''}>${x}</option>`).join('')}
 
 /* ArtEssencia V12.7.6 — Pedidos ArtEssencia para Eventos (aditivo ao módulo Orçamentos) */
@@ -18481,9 +18565,9 @@ function renderQuotes(){
  refreshVisibleEventsV242();
  const sel=document.getElementById('quoteProduct');if(sel){sel.innerHTML='<option value="">Selecionar...</option>'+db.products.filter(productUsableV1803).map(p=>`<option value="${escapeHtml(p.code)}">${escapeHtml(p.name)} — ${euro(p.price)}</option>`).join('')}
  const body=document.getElementById('quotesBody');if(!body)return;let expiredChanged=false;(db.quotes||[]).forEach(q=>{if(q.validUntil&&q.validUntil<todayISO()&&!['Aceite','Recusado','Expirado'].includes(q.status)&&!q.orderId){const prev=q.status||'Rascunho';q.status='Expirado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Expirado',from:prev,to:'Expirado',source:'automatic'});expiredChanged=true}});if(expiredChanged)setTimeout(()=>save(),0);const st=quoteConversion(),k=document.getElementById('quoteKpis');if(k)k.innerHTML=[['Orçamentos',st.total],['Aceites',st.accepted],['Recusados',st.refused],['Conversão',pct(st.rate)]].map(([a,b])=>`<div class="card kpi"><div class="label">${a}</div><div class="value">${b}</div></div>`).join(''); const rows=(db.quotes||[]).slice().reverse();
- body.innerHTML=rows.length?rows.map(q=>{const c=quoteCalc(q),req=quoteDepositRequired(q),paid=Math.max(0,Number(q.depositPaid)||0),statusCell=q.orderId?`<span class="badge">Convertido</span>`:`<select onchange="setQuoteStatus('${q.id}',this.value)">${quoteStatusOptions(q.status)}</select>`,convertBtn=q.orderId?`<button type="button" class="btn primary" data-order-id="${escapeAttr(q.orderId)}" onclick="openQuoteOrder(this.dataset.orderId)">Ver encomenda</button>`:q.status==='Aceite'?`<button class="btn primary" onclick="convertQuoteToOrder('${q.id}')">Converter em encomenda</button>`:'';return `<tr data-contact="${escapeAttr(q.contact||'')}" data-email="${escapeAttr(q.email||'')}"><td>${escapeHtml(q.id)}</td><td>${escapeHtml(q.client||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${escapeHtml(q.validUntil||'—')}</td><td>${euro(c.total)}</td><td>${euro(paid)} / ${euro(req)}<br><small>${quotePaymentLabel(q)}</small><br><span class="badge ${['Sinal pago','Pago'].includes(quoteFinancialState(q))?'ok':'warn'}">${quoteFinancialState(q)}</span></td><td>${statusCell}</td><td><button class="btn" onclick="previewQuotePDF('${q.id}')">Ver PDF</button> <button class="btn" onclick="quotePDF('${q.id}')">Guardar PDF</button> <button class="btn primary" onclick="shareQuotePDF('${q.id}')">Partilhar PDF</button> <button class="btn" onclick="quoteEmailV1277('${q.id}')">Email</button> <button class="btn" onclick="quoteWhatsApp('${q.id}')">WhatsApp</button> <button class="btn" onclick="showQuoteHistory('${q.id}')">Histórico</button> ${!q.orderId?`<button class="btn" onclick="registerQuotePayment('${q.id}')">Registar pagamento</button>`:''} ${convertBtn} ${!q.orderId?`<button class="btn" onclick="editQuoteV1279('${q.id}')">Editar</button>`:''} <button class="btn danger" onclick="deleteQuote('${q.id}')">Eliminar</button></td></tr>`}).join(''):'<tr><td colspan="8" class="empty">Sem orçamentos</td></tr>';
+ body.innerHTML=rows.length?rows.map(q=>{const c=quoteCalc(q),req=quoteInitialTextV1(q),paid=quoteReceivedV1(q),statusCell=q.orderId?`<span class="badge">Convertido</span>`:`<select onchange="setQuoteStatus('${q.id}',this.value)">${quoteStatusOptions(q.status)}</select>`,convertBtn=q.orderId?`<button type="button" class="btn primary" data-order-id="${escapeAttr(q.orderId)}" onclick="openQuoteOrder(this.dataset.orderId)">Ver encomenda</button>`:q.status==='Aceite'?`<button class="btn primary" onclick="convertQuoteToOrder('${q.id}')">Converter em encomenda</button>`:'';return `<tr data-contact="${escapeAttr(q.contact||'')}" data-email="${escapeAttr(q.email||'')}"><td>${escapeHtml(q.id)}</td><td>${escapeHtml(q.client||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${escapeHtml(q.validUntil||'—')}</td><td>${euro(c.total)}</td><td>${quoteAmountTextV1(paid)} / ${req}<br><small>${quotePaymentLabel(q)}</small><br><span class="badge ${['Sinal pago','Pago'].includes(quoteFinancialState(q))?'ok':'warn'}">${quoteFinancialState(q)}</span></td><td>${statusCell}</td><td><button class="btn" onclick="previewQuotePDF('${q.id}')">Ver PDF</button> <button class="btn" onclick="quotePDF('${q.id}')">Guardar PDF</button> <button class="btn primary" onclick="shareQuotePDF('${q.id}')">Partilhar PDF</button> <button class="btn" onclick="quoteEmailV1277('${q.id}')">Email</button> <button class="btn" onclick="quoteWhatsApp('${q.id}')">WhatsApp</button> <button class="btn" onclick="showQuoteHistory('${q.id}')">Histórico</button> ${!q.orderId?`<button class="btn" onclick="registerQuotePayment('${q.id}')">Registar pagamento</button>`:''} ${convertBtn} ${!q.orderId?`<button class="btn" onclick="editQuoteV1279('${q.id}')">Editar</button>`:''} <button class="btn danger" onclick="deleteQuote('${q.id}')">Eliminar</button></td></tr>`}).join(''):'<tr><td colspan="8" class="empty">Sem orçamentos</td></tr>';
 }
-function syncQuotePaymentFields(){const t=document.getElementById('quotePaymentTerms')?.value||'50_50',pctEl=document.getElementById('quoteDepositPct'),daysEl=document.getElementById('quoteBalanceDays');if(!pctEl||!daysEl)return;if(t==='100_upfront'){pctEl.value=100;pctEl.disabled=true;daysEl.value=0;daysEl.disabled=true}else if(t==='50_50'){pctEl.value=50;pctEl.disabled=true;daysEl.value=3;daysEl.disabled=false}else{pctEl.disabled=false;daysEl.disabled=false}renderQuoteCart()}
+function syncQuotePaymentFields(preserveDays=false){const t=document.getElementById('quotePaymentTerms')?.value||'50_50',pctEl=document.getElementById('quoteDepositPct'),daysEl=document.getElementById('quoteBalanceDays');if(!pctEl||!daysEl)return;if(t==='100_upfront'){pctEl.value=100;pctEl.disabled=true;daysEl.value=0;daysEl.disabled=true}else if(t==='50_50'){pctEl.value=50;pctEl.disabled=true;if(!preserveDays)daysEl.value=3;daysEl.disabled=false}else{pctEl.disabled=false;daysEl.disabled=false}renderQuoteCart()}
 function addQuoteProduct(){const code=quoteProduct.value,p=db.products.find(x=>x.code===code),qty=Math.max(1,Number(quoteQty.value)||1);if(!p)return toast('Escolha um produto');if(productArchivedV1803(p))return toast('Este produto está arquivado. Reative-o antes de o adicionar a um novo orçamento.');const raw=quoteUnitPrice.value.trim(),price=raw===''?Number(p.price)||0:Number(raw);quoteCart.push({code:p.code,name:p.name,qty,price:Number.isFinite(price)&&price>=0?price:Number(p.price)||0,type:'product',...productCostSnapshotV134(p,'quote_catalog')});quoteUnitPrice.value='';renderQuoteCart()}
 function addQuoteFreeLine(){const name=quoteFreeDesc.value.trim(),qty=Math.max(1,Number(quoteFreeQty.value)||1),price=Number(quoteFreePrice.value),cost=Math.max(0,Number(document.getElementById('quoteFreeCost')?.value)||0);if(!name)return operationWarning('Indique a descrição');if(!Number.isFinite(price)||price<0)return operationWarning('Indique o preço');quoteCart.push({code:'FREE',name,qty,price,cost,type:'free'});quoteFreeDesc.value='';quoteFreePrice.value='';if(document.getElementById('quoteFreeCost'))quoteFreeCost.value='';renderQuoteCart()}
 function removeQuoteLine(i){quoteCart.splice(i,1);renderQuoteCart()}
@@ -18504,12 +18588,31 @@ function focusQuoteEditor(){
  title.focus({preventScroll:true});
  title.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
-function editQuoteV1279(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;if(q.orderId)return toast('Este orçamento já foi convertido em encomenda');clearQuoteForm();editingQuoteIdV1279=id;currentEventRequestV1277=q.eventRequestId||null;currentEventRequestedQtyV1279=Math.max(0,Number(q.eventRequestedQty)||0);currentEventLeadDecisionV1283=q.eventLeadDecision?{...q.eventLeadDecision}:null;const qtyGuardEditV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardEditV1280)qtyGuardEditV1280.dataset.requestedQty=String(currentEventRequestedQtyV1279);quoteClient.value=q.client||'';quoteContact.value=q.contact||'';if(document.getElementById('quoteEmail'))quoteEmail.value=q.email||'';quoteEventDate.value=q.eventDate||'';quoteValidUntil.value=q.validUntil||'';quoteCart=(q.items||[]).map(x=>({...x}));eventQtyDifferenceReasonV1282=String(q.eventQtyDifferenceReason||'');allowDifferentEventQtyV1279=!!q.allowDifferentEventQty&&!!eventQtyDifferenceReasonV1282;confirmedEventQtySignatureV1282=allowDifferentEventQtyV1279?String(q.eventQtyOverrideSignature||quoteEventQtySignatureV1282(currentEventRequestedQtyV1279,quoteCountedQtyV1279())):'';quoteNotes.value=q.notes||'';quotePaymentTerms.value=q.paymentTerms||'50_50';quoteDepositPct.value=quoteDepositPct(q);quoteBalanceDays.value=Math.max(0,Number(q.balanceDays)||0);quotePaymentMethod.value=q.paymentMethod||'MB Way';syncPackagingSelect();if(document.getElementById('quoteBox'))quoteBox.value=q.box||'';if(document.getElementById('quoteBoxes'))quoteBoxes.value=Math.max(1,Number(q.boxes)||1);if(document.getElementById('quoteDiscountType'))quoteDiscountType.value=quoteCalc(q).discountType;if(document.getElementById('quoteDiscount'))quoteDiscount.value=quoteCalc(q).discountValue;syncQuotePaymentFields();renderQuoteCart();focusQuoteEditor();toast('Orçamento carregado para edição. Ao guardar, o mesmo orçamento será atualizado.')}
-function renderQuoteCart(){const el=document.getElementById('quoteCart');if(!el)return;el.innerHTML=quoteCart.length?quoteCart.map((i,n)=>`<div class="cart-row" style="grid-template-columns:1fr 80px 100px 80px"><span>${escapeHtml(i.name||'')}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeQuoteLine(${n})">Remover</button></div>`).join(''):'<div class="empty">Adicione produtos ou linhas personalizadas.</div>';const sub=quoteCart.reduce((a,i)=>a+i.qty*i.price,0),type=document.getElementById('quoteDiscountType')?.value||'none',raw=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),disc=type==='percent'?Math.min(sub,sub*Math.min(100,raw)/100):type==='fixed'?Math.min(sub,raw):0,total=Math.max(0,sub-disc),terms=document.getElementById('quotePaymentTerms')?.value||'50_50',dp=terms==='100_upfront'?100:terms==='50_50'?50:Math.min(100,Math.max(0,Number(document.getElementById('quoteDepositPct')?.value)||0));if(document.getElementById('quoteSubtotal'))quoteSubtotal.textContent=euro(sub);if(document.getElementById('quoteDiscountView'))quoteDiscountView.textContent=type==='percent'?`${raw.toLocaleString('pt-PT')}% · ${euro(disc)}`:euro(disc);if(document.getElementById('quoteSavingView'))quoteSavingView.textContent=euro(disc);if(document.getElementById('quoteTotal'))quoteTotal.textContent=euro(total);if(document.getElementById('quoteDepositView'))quoteDepositView.textContent=euro(total*dp/100);const hint=document.getElementById('quoteDiscountHint'),sg=quoteDiscountSuggestionV1277();if(hint)hint.innerHTML=sg?`Sugestão para esta quantidade: <b>${sg}%</b>. É apenas uma referência — aplica somente se a margem permitir. <button class="btn" style="padding:5px 9px;margin-left:6px" onclick="quoteDiscountType.value='percent';quoteDiscount.value=${sg};renderQuoteCart()">Aplicar ${sg}%</button>`:'Sem sugestão automática para esta quantidade. Podes aplicar manualmente % ou €.'};renderQuoteEventQtyGuardV1279()
-function clearQuoteForm(){document.getElementById('quoteEditorTitle').textContent='Criar orçamento';quoteCart=[];currentEventRequestV1277=null;editingQuoteIdV1279=null;currentEventRequestedQtyV1279=0;currentEventLeadDecisionV1283=null;allowDifferentEventQtyV1279=false;eventQtyDifferenceReasonV1282='';confirmedEventQtySignatureV1282='';closeQuoteQtyDifferenceV1282();const qtyGuardV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardV1280)qtyGuardV1280.dataset.requestedQty='0';['quoteClient','quoteContact','quoteEmail','quoteEventDate','quoteValidUntil','quoteNotes','quoteUnitPrice','quoteFreeDesc','quoteFreePrice','quoteFreeCost'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});if(document.getElementById('quoteDiscountType'))quoteDiscountType.value='none';if(document.getElementById('quoteDiscount'))quoteDiscount.value=0;if(document.getElementById('quotePaymentTerms'))quotePaymentTerms.value='50_50';if(document.getElementById('quoteDepositPct'))quoteDepositPct.value=50;if(document.getElementById('quoteBalanceDays'))quoteBalanceDays.value=3;if(document.getElementById('quotePaymentMethod'))quotePaymentMethod.value='MB Way';if(document.getElementById('quoteBoxes'))quoteBoxes.value=1;syncPackagingSelect();syncQuotePaymentFields();renderQuoteCart()}
+function editQuoteV1279(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;if(q.orderId)return toast('Este orçamento já foi convertido em encomenda');clearQuoteForm();editingQuoteIdV1279=id;currentEventRequestV1277=q.eventRequestId||null;currentEventRequestedQtyV1279=Math.max(0,Number(q.eventRequestedQty)||0);currentEventLeadDecisionV1283=q.eventLeadDecision?{...q.eventLeadDecision}:null;const qtyGuardEditV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardEditV1280)qtyGuardEditV1280.dataset.requestedQty=String(currentEventRequestedQtyV1279);quoteClient.value=q.client||'';quoteContact.value=q.contact||'';if(document.getElementById('quoteEmail'))quoteEmail.value=q.email||'';quoteEventDate.value=q.eventDate||'';quoteValidUntil.value=q.validUntil||'';quoteCart=(q.items||[]).map(x=>({...x}));eventQtyDifferenceReasonV1282=String(q.eventQtyDifferenceReason||'');allowDifferentEventQtyV1279=!!q.allowDifferentEventQty&&!!eventQtyDifferenceReasonV1282;confirmedEventQtySignatureV1282=allowDifferentEventQtyV1279?String(q.eventQtyOverrideSignature||quoteEventQtySignatureV1282(currentEventRequestedQtyV1279,quoteCountedQtyV1279())):'';quoteNotes.value=q.notes||'';quotePaymentTerms.value=q.paymentTerms||'50_50';document.getElementById('quoteDepositPct').value=quoteDepositPct(q);quoteBalanceDays.value=q.balanceDays??3;quotePaymentMethod.value=q.paymentMethod||'MB Way';syncPackagingSelect();if(document.getElementById('quoteBox'))quoteBox.value=q.box||'';if(document.getElementById('quoteBoxes'))quoteBoxes.value=Math.max(1,Number(q.boxes)||1);if(document.getElementById('quoteDiscountType'))quoteDiscountType.value=quoteCalc(q).discountType;if(document.getElementById('quoteDiscount'))quoteDiscount.value=quoteCalc(q).discountValue;syncQuotePaymentFields(true);focusQuoteEditor();toast('Orçamento carregado para edição. Ao guardar, o mesmo orçamento será atualizado.')}
+function renderQuoteCart(){const el=document.getElementById('quoteCart');if(!el)return;el.innerHTML=quoteCart.length?quoteCart.map((i,n)=>`<div class="cart-row" style="grid-template-columns:1fr 80px 100px 80px"><span>${escapeHtml(i.name||'')}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeQuoteLine(${n})">Remover</button></div>`).join(''):'<div class="empty">Adicione produtos ou linhas personalizadas.</div>';const sub=quoteCart.reduce((a,i)=>a+i.qty*i.price,0),type=document.getElementById('quoteDiscountType')?.value||'none',raw=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),disc=type==='percent'?Math.min(sub,sub*Math.min(100,raw)/100):type==='fixed'?Math.min(sub,raw):0,total=Math.max(0,sub-disc),terms=document.getElementById('quotePaymentTerms')?.value||'50_50',dp=terms==='100_upfront'?100:terms==='50_50'?50:Math.min(100,Math.max(0,Number(document.getElementById('quoteDepositPct')?.value)||0));if(document.getElementById('quoteSubtotal'))quoteSubtotal.textContent=euro(sub);if(document.getElementById('quoteDiscountView'))quoteDiscountView.textContent=type==='percent'?`${raw.toLocaleString('pt-PT')}% · ${euro(disc)}`:euro(disc);if(document.getElementById('quoteSavingView'))quoteSavingView.textContent=euro(disc);if(document.getElementById('quoteTotal'))quoteTotal.textContent=euro(total);if(document.getElementById('quoteDepositView'))quoteDepositView.textContent=quoteAmountTextV1(quoteInitialAmountV1(total,dp));const hint=document.getElementById('quoteDiscountHint'),sg=quoteDiscountSuggestionV1277();if(hint)hint.innerHTML=sg?`Sugestão para esta quantidade: <b>${sg}%</b>. É apenas uma referência — aplica somente se a margem permitir. <button class="btn" style="padding:5px 9px;margin-left:6px" onclick="quoteDiscountType.value='percent';quoteDiscount.value=${sg};renderQuoteCart()">Aplicar ${sg}%</button>`:'Sem sugestão automática para esta quantidade. Podes aplicar manualmente % ou €.'};renderQuoteEventQtyGuardV1279()
+function clearQuoteForm(){document.getElementById('quoteEditorTitle').textContent='Criar orçamento';quoteCart=[];currentEventRequestV1277=null;editingQuoteIdV1279=null;currentEventRequestedQtyV1279=0;currentEventLeadDecisionV1283=null;allowDifferentEventQtyV1279=false;eventQtyDifferenceReasonV1282='';confirmedEventQtySignatureV1282='';closeQuoteQtyDifferenceV1282();const qtyGuardV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardV1280)qtyGuardV1280.dataset.requestedQty='0';['quoteClient','quoteContact','quoteEmail','quoteEventDate','quoteValidUntil','quoteNotes','quoteUnitPrice','quoteFreeDesc','quoteFreePrice','quoteFreeCost'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});if(document.getElementById('quoteDiscountType'))quoteDiscountType.value='none';if(document.getElementById('quoteDiscount'))quoteDiscount.value=0;if(document.getElementById('quotePaymentTerms'))quotePaymentTerms.value='50_50';if(document.getElementById('quoteDepositPct'))document.getElementById('quoteDepositPct').value=50;if(document.getElementById('quoteBalanceDays'))quoteBalanceDays.value=3;if(document.getElementById('quotePaymentMethod'))quotePaymentMethod.value='MB Way';if(document.getElementById('quoteBoxes'))quoteBoxes.value=1;syncPackagingSelect();syncQuotePaymentFields();renderQuoteCart()}
 function nextQuoteIdV148(){const y=new Date().getFullYear(),prefix='ORC-'+y+'-',used=new Set((db.quotes||[]).map(q=>String(q?.id||'').trim().toUpperCase()));let n=1;while(used.has((prefix+String(n).padStart(4,'0')).toUpperCase()))n++;return prefix+String(n).padStart(4,'0')}
 function validateQuoteLinesV148(){if(!quoteCart.length)return 'Adicione pelo menos uma linha';for(const line of quoteCart){const qty=Number(line?.qty),price=Number(line?.price);if(!Number.isFinite(qty)||qty<=0)return 'Existe uma linha com quantidade inválida';if(!Number.isFinite(price)||price<0)return 'Existe uma linha com preço inválido';if(line?.type==='free'){if(!String(line?.name||'').trim())return 'Existe uma linha personalizada sem descrição';continue}const code=String(line?.code||'').trim();if(!code||!(db.products||[]).some(p=>String(p?.code||'').trim().toLowerCase()===code.toLowerCase()))return 'Existe um produto inexistente ou inválido no orçamento'}return ''}
-function saveQuote(){if(!quoteClient.value.trim())return operationWarning('Indique o cliente');const qPhone=quoteContact.value.trim(),qEmail=(document.getElementById('quoteEmail')?.value||'').trim();if(!qPhone&&!qEmail)return operationWarning('Indique pelo menos um telefone ou email do cliente');if(qPhone&&!validCustomerPhone(qPhone))return operationWarning('Confirma o telefone do cliente');if(qEmail&&!validCustomerEmail(qEmail))return operationWarning('Confirma o email do cliente');if(!quoteEventDate.value)return operationWarning('Indique a data do evento/entrega');if(!quoteValidUntil.value)return operationWarning('Indique a validade do orçamento');const terms=String(quotePaymentTerms.value||'');if(!['50_50','100_upfront','custom'].includes(terms))return operationWarning('Indique uma condição de pagamento válida');const lineErrorV148=validateQuoteLinesV148();if(lineErrorV148)return toast(lineErrorV148);const requestedQtyV1280=quoteRequestedQtyV1280(),countedQtyV1280=quoteCountedQtyV1279();if(requestedQtyV1280>0){currentEventRequestedQtyV1279=requestedQtyV1280;if(countedQtyV1280!==requestedQtyV1280&&!quoteEventQtyOverrideConfirmedV1282(requestedQtyV1280,countedQtyV1280)){renderQuoteEventQtyGuardV1279();requestQuoteQtyDifferenceV1282();return}}const qtyDifferentV1282=requestedQtyV1280>0&&countedQtyV1280!==requestedQtyV1280;const dp=terms==='100_upfront'?100:terms==='50_50'?50:Math.min(100,Math.max(0,Number(quoteDepositPct.value)||0));if(terms==='custom'&&dp<=0)return toast('Defina o sinal inicial');const dtype=document.getElementById('quoteDiscountType')?.value||'none',dvalue=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),sub=quoteCart.reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0),damount=dtype==='percent'?Math.min(sub,sub*Math.min(100,dvalue)/100):dtype==='fixed'?Math.min(sub,dvalue):0;const clientId=upsertClientFromOrder(quoteClient.value.trim(),qPhone,qEmail);const eventRequestId=currentEventRequestV1277;db.quotes=db.quotes||[];const payload={clientId,client:quoteClient.value.trim(),contact:quoteContact.value.trim(),email:qEmail,eventDate:quoteEventDate.value,validUntil:quoteValidUntil.value,items:quoteCart.map(x=>x?.type==='free'?({...x}):({...ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134(x,'quote_save_v1783'),'quote_save_v1783')})),discount:damount,discountType:dtype,discountValue:dvalue,notes:quoteNotes.value.trim(),eventRequestId:eventRequestId||null,eventRequestedQty:Math.max(0,Number(currentEventRequestedQtyV1279)||0),allowDifferentEventQty:qtyDifferentV1282,eventQtyDifferenceReason:qtyDifferentV1282?eventQtyDifferenceReasonV1282.trim():'',eventQtyOverrideSignature:qtyDifferentV1282?quoteEventQtySignatureV1282(requestedQtyV1280,countedQtyV1280):'',eventLeadDecision:currentEventLeadDecisionV1283?{...currentEventLeadDecisionV1283}:null,paymentTerms:terms,depositPct:dp,balanceDays:Math.max(0,Number(quoteBalanceDays.value)||0),paymentMethod:quotePaymentMethod.value||'MB Way',box:document.getElementById('quoteBox')?.value||'',boxes:(document.getElementById('quoteBox')?.value||'')?Math.max(1,Number(document.getElementById('quoteBoxes')?.value)||1):0,boxCostSnapshot:(()=>{const pk=(db.packaging||[]).find(p=>p.name===(document.getElementById('quoteBox')?.value||''));return pk?Number(pk.cost)||0:0})()};const qtyHistoryNoteV1282=qtyDifferentV1282?`Diferença de quantidade confirmada: ${countedQtyV1280}/${requestedQtyV1280}. ${eventQtyDifferenceReasonV1282.trim()}`:'',leadHistoryNoteV1283=currentEventLeadDecisionV1283?.action==='exception_accepted'?`Exceção de antecedência: ${currentEventLeadDecisionV1283.available}/${currentEventLeadDecisionV1283.required} dias. ${currentEventLeadDecisionV1283.reason}`:'';if(editingQuoteIdV1279){const q=db.quotes.find(x=>x.id===editingQuoteIdV1279);if(!q)return toast('Orçamento a editar não encontrado');const newTotalV148=Math.max(0,sub-damount),alreadyPaidV148=Math.max(0,Number(q.depositPaid)||0);if(alreadyPaidV148>newTotalV148+0.001)return toast('O total do orçamento não pode ficar abaixo do valor já recebido');if(q.box===payload.box&&q.boxCostSnapshot!=null)payload.boxCostSnapshot=q.boxCostSnapshot;Object.assign(q,payload);q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:q.status||'Rascunho',from:q.status||'Rascunho',to:q.status||'Rascunho',source:'edit',note:['Orçamento editado',qtyHistoryNoteV1282,leadHistoryNoteV1283].filter(Boolean).join(' · ')});save();clearQuoteForm();go('quotes');toast('Orçamento atualizado com sucesso.');return}const id=nextQuoteIdV148();db.quotes.push({id,...payload,status:'Rascunho',created:todayISO(),orderId:null,depositPaid:0,paymentHistory:[],statusHistory:[{date:new Date().toISOString(),status:'Rascunho',source:'create',note:[qtyHistoryNoteV1282,leadHistoryNoteV1283].filter(Boolean).join(' · ')}]});save();if(eventRequestId)setEventRequestStatusV1276(eventRequestId,'converted');clearQuoteForm();go('quotes');toast('Orçamento guardado. Já podes gerar PDF e enviar ao cliente.')}
+function saveQuote(){if(!quoteClient.value.trim())return operationWarning('Indique o cliente');const qPhone=quoteContact.value.trim(),qEmail=(document.getElementById('quoteEmail')?.value||'').trim();if(!qPhone&&!qEmail)return operationWarning('Indique pelo menos um telefone ou email do cliente');if(qPhone&&!validCustomerPhone(qPhone))return operationWarning('Confirma o telefone do cliente');if(qEmail&&!validCustomerEmail(qEmail))return operationWarning('Confirma o email do cliente');if(!quoteEventDate.value)return operationWarning('Indique a data do evento/entrega');if(!quoteValidUntil.value)return operationWarning('Indique a validade do orçamento');const terms=String(quotePaymentTerms.value||'');if(!['50_50','100_upfront','custom'].includes(terms))return operationWarning('Indique uma condição de pagamento válida');const lineErrorV148=validateQuoteLinesV148();if(lineErrorV148)return toast(lineErrorV148);const requestedQtyV1280=quoteRequestedQtyV1280(),countedQtyV1280=quoteCountedQtyV1279();if(requestedQtyV1280>0){currentEventRequestedQtyV1279=requestedQtyV1280;if(countedQtyV1280!==requestedQtyV1280&&!quoteEventQtyOverrideConfirmedV1282(requestedQtyV1280,countedQtyV1280)){renderQuoteEventQtyGuardV1279();requestQuoteQtyDifferenceV1282();return}}const qtyDifferentV1282=requestedQtyV1280>0&&countedQtyV1280!==requestedQtyV1280;
+ const dp=terms==='100_upfront'?100:terms==='50_50'?50:Number(document.getElementById('quoteDepositPct')?.value);
+ if(!Number.isFinite(dp)||dp<=0||dp>100)return operationWarning('Indique um sinal superior a 0 e até 100%.');
+ const dayField=document.getElementById('quoteBalanceDays');
+ const balanceDays=terms==='100_upfront'?0:Number(dayField?.value);
+ if(terms!=='100_upfront'&&(!String(dayField?.value??'').trim()||!Number.isSafeInteger(balanceDays)||balanceDays<0))
+  return operationWarning('Indique os dias antes do evento. Use 0 para o próprio dia.');
+ const dtype=document.getElementById('quoteDiscountType')?.value||'none',dvalue=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),sub=quoteCart.reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0),damount=dtype==='percent'?Math.min(sub,sub*Math.min(100,dvalue)/100):dtype==='fixed'?Math.min(sub,dvalue):0;
+ let editing=null;
+ if(editingQuoteIdV1279){
+  const found=(db.quotes||[]).filter(q=>q.id===editingQuoteIdV1279);
+  if(found.length!==1)return operationWarning('Confirma a referência do orçamento antes de guardar.');
+  editing=found[0];
+  if(editing.orderId||editing.status==='Convertido'||(db.orders||[]).some(o=>o.sourceQuoteId===editing.id))
+   return operationWarning('Este orçamento já foi convertido em encomenda.');
+  const received=quoteReceivedV1(editing);
+  if(received===null)return operationWarning('Confirma o valor já recebido antes de editar este orçamento.');
+  if(received>Math.max(0,sub-damount)+0.001)return toast('O total do orçamento não pode ficar abaixo do valor já recebido');
+ }
+ const clientId=upsertClientFromOrder(quoteClient.value.trim(),qPhone,qEmail);const eventRequestId=currentEventRequestV1277;db.quotes=db.quotes||[];const payload={clientId,client:quoteClient.value.trim(),contact:quoteContact.value.trim(),email:qEmail,eventDate:quoteEventDate.value,validUntil:quoteValidUntil.value,items:quoteCart.map(x=>x?.type==='free'?({...x}):({...ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134(x,'quote_save_v1783'),'quote_save_v1783')})),discount:damount,discountType:dtype,discountValue:dvalue,notes:quoteNotes.value.trim(),eventRequestId:eventRequestId||null,eventRequestedQty:Math.max(0,Number(currentEventRequestedQtyV1279)||0),allowDifferentEventQty:qtyDifferentV1282,eventQtyDifferenceReason:qtyDifferentV1282?eventQtyDifferenceReasonV1282.trim():'',eventQtyOverrideSignature:qtyDifferentV1282?quoteEventQtySignatureV1282(requestedQtyV1280,countedQtyV1280):'',eventLeadDecision:currentEventLeadDecisionV1283?{...currentEventLeadDecisionV1283}:null,paymentTerms:terms,depositPct:dp,balanceDays,paymentMethod:quotePaymentMethod.value||'MB Way',box:document.getElementById('quoteBox')?.value||'',boxes:(document.getElementById('quoteBox')?.value||'')?Math.max(1,Number(document.getElementById('quoteBoxes')?.value)||1):0,boxCostSnapshot:(()=>{const pk=(db.packaging||[]).find(p=>p.name===(document.getElementById('quoteBox')?.value||''));return pk?Number(pk.cost)||0:0})()};const qtyHistoryNoteV1282=qtyDifferentV1282?`Diferença de quantidade confirmada: ${countedQtyV1280}/${requestedQtyV1280}. ${eventQtyDifferenceReasonV1282.trim()}`:'',leadHistoryNoteV1283=currentEventLeadDecisionV1283?.action==='exception_accepted'?`Exceção de antecedência: ${currentEventLeadDecisionV1283.available}/${currentEventLeadDecisionV1283.required} dias. ${currentEventLeadDecisionV1283.reason}`:'';if(editing){const q=editing;if(q.box===payload.box&&q.boxCostSnapshot!=null)payload.boxCostSnapshot=q.boxCostSnapshot;Object.assign(q,payload);q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:q.status||'Rascunho',from:q.status||'Rascunho',to:q.status||'Rascunho',source:'edit',note:['Orçamento editado',qtyHistoryNoteV1282,leadHistoryNoteV1283].filter(Boolean).join(' · ')});save();clearQuoteForm();go('quotes');toast('Orçamento atualizado com sucesso.');return}const id=nextQuoteIdV148();db.quotes.push({id,...payload,status:'Rascunho',created:todayISO(),orderId:null,depositPaid:0,paymentHistory:[],statusHistory:[{date:new Date().toISOString(),status:'Rascunho',source:'create',note:[qtyHistoryNoteV1282,leadHistoryNoteV1283].filter(Boolean).join(' · ')}]});save();if(eventRequestId)setEventRequestStatusV1276(eventRequestId,'converted');clearQuoteForm();go('quotes');toast('Orçamento guardado. Já podes gerar PDF e enviar ao cliente.')}
 
 function setQuoteStatus(id,status){const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId)return;const previous=q.status||'Rascunho';if(previous===status)return;if(status==='Recusado'){const reason=prompt('Motivo da recusa (opcional): preço, data, apenas consulta, desistência, outra opção...',q.refusalReason||'');if(reason===null){renderQuotes();return}q.refusalReason=reason.trim()}q.status=status;q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status,from:previous,to:status,source:'manual',reason:status==='Recusado'?(q.refusalReason||''):''});save();toast('Estado atualizado')}
 function registerQuotePayment(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId)return;const c=quoteCalc(q),current=Math.max(0,Number(q.depositPaid)||0),remaining=Math.max(0,c.total-current),raw=prompt(`Novo pagamento para ${q.id}
@@ -18519,7 +18622,7 @@ Em falta: ${euro(remaining)}
 
 Indique o valor recebido agora:`,String(remaining.toFixed(2)).replace('.',','));if(raw===null)return;const amount=Number(String(raw).replace(',','.'));if(!Number.isFinite(amount)||amount<=0||amount>remaining+0.001)return toast('Valor inválido');const payment={id:uid('PAY'),date:new Date().toISOString(),amount,method:q.paymentMethod||'MB Way',type:'payment'};q.depositPaid=current+amount;q.paymentHistory=q.paymentHistory||[];q.paymentHistory.push(payment);addQuotePaymentCash(q,payment);save();toast('Pagamento registado no orçamento e no Caixa: '+euro(amount))}
 
-function quoteMessage(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return'';const c=quoteCalc(q),lines=(q.items||[]).map(i=>`${i.qty}x ${i.name} — ${euro(i.qty*i.price)}`),req=quoteDepositRequired(q),due=quoteBalanceDueDate(q);return `Olá ${q.client||''}!\n\nSegue o orçamento ${q.id} da ${db.settings.businessName||'ArtEssencia'}${q.eventDate?' para o evento de '+q.eventDate:''}:\n${lines.join('\n')}\n${quoteCalc(q).disc?`Desconto${q.discountType==='percent'?' ('+Number(q.discountValue||0).toLocaleString('pt-PT')+'%)':''}: ${euro(quoteCalc(q).disc)}\n`:''}${q.box?`Embalagem: ${q.box} × ${Math.max(1,Number(q.boxes)||1)}\n`:''}Total: ${euro(c.total)}${q.validUntil?'\nVálido até: '+q.validUntil:''}\n\nPagamento: ${quotePaymentLabel(q)}.\nPara confirmar/reservar: ${euro(req)}${due?'\nSaldo restante até: '+due:''}.${q.paymentMethod?'\nMeio previsto: '+q.paymentMethod+'.':''}${db.settings.businessPhone?'\nMB WAY: '+db.settings.businessPhone:''}${db.settings.iban?'\nIBAN: '+db.settings.iban:''}${q.notes?'\n\nObservações: '+q.notes:''}\n\nA data/produção só fica confirmada após receção do pagamento inicial definido. Obrigado!`}
+function quoteMessage(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return'';const c=quoteCalc(q),lines=(q.items||[]).map(i=>`${i.qty}x ${i.name} — ${euro(i.qty*i.price)}`),req=quoteInitialTextV1(q),due=quoteOpenBalanceDateV1(q);return `Olá ${q.client||''}!\n\nSegue o orçamento ${q.id} da ${db.settings.businessName||'ArtEssencia'}${q.eventDate?' para o evento de '+q.eventDate:''}:\n${lines.join('\n')}\n${quoteCalc(q).disc?`Desconto${q.discountType==='percent'?' ('+Number(q.discountValue||0).toLocaleString('pt-PT')+'%)':''}: ${euro(quoteCalc(q).disc)}\n`:''}${q.box?`Embalagem: ${q.box} × ${Math.max(1,Number(q.boxes)||1)}\n`:''}Total: ${euro(c.total)}${q.validUntil?'\nVálido até: '+q.validUntil:''}\n\nPagamento: ${quotePaymentLabel(q)}.\nPara confirmar/reservar: ${req}${due?'\nSaldo restante até: '+due:''}.${q.paymentMethod?'\nMeio previsto: '+q.paymentMethod+'.':''}${db.settings.businessPhone?'\nMB WAY: '+db.settings.businessPhone:''}${db.settings.iban?'\nIBAN: '+db.settings.iban:''}${q.notes?'\n\nObservações: '+q.notes:''}\n\nA data/produção só fica confirmada após receção do pagamento inicial definido. Obrigado!`}
 function quoteEmailV1277(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;const email=(q.email||'').trim();if(!email)return toast('Este orçamento não tem email do cliente');const subject=`Orçamento ${q.id} · ${db.settings.businessName||'ArtEssencia'}`,body=quoteMessage(id)+'\n\nO PDF pode ser partilhado pelo botão “Partilhar PDF”.';window.location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;if(q.status==='Rascunho'){const prev=q.status;q.status='Enviado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Enviado',from:prev,to:'Enviado',source:'email'});save()}}
 function quoteWhatsApp(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;let phone=normalizePhone(q.contact);if(phone.startsWith('9')&&phone.length===9)phone='351'+phone;if(!phone)return toast('Cliente sem número de telemóvel');openWhatsAppBusinessV1801(phone,quoteMessage(id));if(q.status==='Rascunho'){const prev=q.status;q.status='Enviado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Enviado',from:prev,to:'Enviado',source:'whatsapp'});save()}}
 function wrapCanvasText(ctx,text,maxWidth){const words=String(text||'').split(/\s+/),lines=[];let line='';for(const w of words){const test=line?line+' '+w:w;if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=w}else line=test}if(line)lines.push(line);return lines}
@@ -18621,10 +18724,10 @@ async function buildQuotePdfBlob(q){
     ctx.textAlign='right';ctx.fillText('- '+euro(c.disc),1150,y,160);ctx.textAlign='left';y+=42;
   }
   ctx.fillStyle='#55210b';ctx.font='700 31px Arial';ctx.fillText('TOTAL',790,y);ctx.textAlign='right';ctx.fillText(euro(c.total),1150,y,220);ctx.textAlign='left';y+=70;
-  const req=quoteDepositRequired(q),due=quoteBalanceDueDate(q);
+  const req=quoteInitialTextV1(q),due=quoteOpenBalanceDateV1(q);
   await section('CONDIÇÕES DE PAGAMENTO',[
     q.box?`Embalagem: ${q.box} × ${Math.max(1,Number(q.boxes)||1)}`:'',quotePaymentLabel(q),
-    `Pagamento inicial para confirmação/reserva: ${euro(req)}`,
+    `Pagamento inicial para confirmação/reserva: ${req}`,
     due?`Saldo restante deve estar liquidado até ${due}.`:'',
     'A produção e a data só ficam confirmadas após receção do pagamento inicial.'
   ].filter(Boolean));
@@ -18648,14 +18751,14 @@ function quoteFileName(q){return `${q.id}_ArtEssencia.pdf`}
 async function previewQuotePDF(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;const w=window.open('about:blank','_blank');try{const blob=await buildQuotePdfBlob(q),u=URL.createObjectURL(blob);if(w)w.location.href=u;else window.location.href=u;setTimeout(()=>URL.revokeObjectURL(u),120000)}catch(e){if(w)w.close();operationWarning('Não foi possível gerar o PDF')}}
 async function quotePDF(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;try{const blob=await buildQuotePdfBlob(q),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=quoteFileName(q);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2500);toast('PDF guardado')}catch(e){operationWarning('Não foi possível gerar o PDF')}}
 async function shareQuotePDF(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;try{const blob=await buildQuotePdfBlob(q),file=new File([blob],quoteFileName(q),{type:'application/pdf'}),text=`Olá ${q.client||''}! Segue em anexo o orçamento ${q.id} da ${db.settings.businessName||'ArtEssencia'}.`;if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:'Orçamento '+q.id,text,files:[file]});if(q.status==='Rascunho'){const prev=q.status;q.status='Enviado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Enviado',from:prev,to:'Enviado',source:'share'});save()}toast('Orçamento partilhado')}else{await quotePDF(id);toast('O dispositivo não permite anexar diretamente. O PDF foi guardado para anexares no WhatsApp ou email.')}}catch(e){if(e.name!=='AbortError')operationWarning('Não foi possível partilhar o PDF')}}
-function quotePdfLines(q){const c=quoteCalc(q),lines=['ArtEssencia ATELIÊ ARTESANAL - ORCAMENTO',q.id,'Emitido em: '+q.created,'Cliente: '+(q.client||'-'),'Contacto cliente: '+(q.contact||'-'),q.eventDate?'Data do evento: '+q.eventDate:'',q.validUntil?'Valido ate: '+q.validUntil:'','','ITENS'];(q.items||[]).forEach(i=>lines.push(`${i.qty} x ${i.name} | ${euro(i.price)}/un | ${euro(i.qty*i.price)}`));lines.push('','Subtotal: '+euro(c.sub));if(c.disc)lines.push('Desconto'+(q.discountType==='percent'?' ('+Number(q.discountValue||0).toLocaleString('pt-PT')+'%)':'')+': '+euro(c.disc));if(q.box)lines.push('Embalagem: '+q.box+' x '+Math.max(1,Number(q.boxes)||1));lines.push('TOTAL: '+euro(c.total),'','Pagamento: '+quotePaymentLabel(q),'Para confirmar: '+euro(quoteDepositRequired(q)));const due=quoteBalanceDueDate(q);if(due)lines.push('Saldo ate: '+due);if(db.settings.businessPhone)lines.push('Contacto / MB Way: '+db.settings.businessPhone);if(db.settings.iban)lines.push('IBAN: '+db.settings.iban);if(db.settings.paymentNote)lines.push(db.settings.paymentNote);if(q.notes)lines.push('','Observacoes: '+q.notes);lines.push('','Estado: '+(q.orderId?'Convertido':q.status),'Este documento e um orcamento e nao substitui fatura.');return lines.filter(Boolean)}
+function quotePdfLines(q){const c=quoteCalc(q),lines=['ArtEssencia ATELIÊ ARTESANAL - ORCAMENTO',q.id,'Emitido em: '+q.created,'Cliente: '+(q.client||'-'),'Contacto cliente: '+(q.contact||'-'),q.eventDate?'Data do evento: '+q.eventDate:'',q.validUntil?'Valido ate: '+q.validUntil:'','','ITENS'];(q.items||[]).forEach(i=>lines.push(`${i.qty} x ${i.name} | ${euro(i.price)}/un | ${euro(i.qty*i.price)}`));lines.push('','Subtotal: '+euro(c.sub));if(c.disc)lines.push('Desconto'+(q.discountType==='percent'?' ('+Number(q.discountValue||0).toLocaleString('pt-PT')+'%)':'')+': '+euro(c.disc));if(q.box)lines.push('Embalagem: '+q.box+' x '+Math.max(1,Number(q.boxes)||1));lines.push('TOTAL: '+euro(c.total),'','Pagamento: '+quotePaymentLabel(q),'Para confirmar: '+quoteInitialTextV1(q));const due=quoteOpenBalanceDateV1(q);if(due)lines.push('Saldo ate: '+due);if(db.settings.businessPhone)lines.push('Contacto / MB Way: '+db.settings.businessPhone);if(db.settings.iban)lines.push('IBAN: '+db.settings.iban);if(db.settings.paymentNote)lines.push(db.settings.paymentNote);if(q.notes)lines.push('','Observacoes: '+q.notes);lines.push('','Estado: '+(q.orderId?'Convertido':q.status),'Este documento e um orcamento e nao substitui fatura.');return lines.filter(Boolean)}
 const pendingQuoteConversions=new Set();
 async function convertQuoteToOrder(id){
  const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId||pendingQuoteConversions.has(id))return;
  if(q.status!=='Aceite')return toast('Marque primeiro o orçamento como Aceite');
  if(!q.eventDate)return toast('Defina a data do evento/entrega no orçamento antes de converter em encomenda');
  const required=quoteDepositRequired(q),paid=Math.max(0,Number(q.depositPaid)||0),target=quoteCalc(q).total;
- if(paid+0.001<required)return toast(`Pagamento insuficiente para confirmar. Necessário: ${euro(required)}; registado: ${euro(paid)}`);
+ if(paid+0.001<required)return toast(`Pagamento insuficiente para confirmar. Necessário: ${quoteInitialTextV1(q)} · registado: ${euro(paid)}`);
  if(!confirm(`Converter ${q.id} em encomenda?
 
 Cliente: ${q.client||'—'}
@@ -18710,7 +18813,7 @@ function showQuoteHistory(id){
  const rows=statusRows.concat(payRows).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
  const fmt=d=>{if(!d)return'—';const dt=new Date(d);return Number.isNaN(dt.getTime())?escapeHtml(String(d)):dt.toLocaleString('pt-PT')};
  quoteHistoryTitle.textContent='Histórico · '+q.id;
- quoteHistoryDetail.innerHTML=`<div class="totalbox"><div class="mini"><span>Cliente</span><strong>${escapeHtml(q.client||'—')}</strong></div><div class="mini"><span>Total</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${euro(Math.max(0,Number(q.depositPaid)||0))}</strong></div><div class="mini"><span>Estado</span><strong>${escapeHtml(q.orderId?'Convertido':(q.status||'Rascunho'))}</strong></div></div>${q.eventLeadDecision?`<div class="card" style="margin-top:12px;background:${q.eventLeadDecision.action==='exception_accepted'?'#fff8e8':'#eefbf8'}"><strong>Antecedência do evento</strong><div style="margin-top:6px">Disponível: ${escapeHtml(String(q.eventLeadDecision.available??'—'))} dias · Mínimo aplicável: ${escapeHtml(String(q.eventLeadDecision.required??'—'))} dias<br>${q.eventLeadDecision.action==='exception_accepted'?`Exceção aceite: ${escapeHtml(q.eventLeadDecision.reason||'—')}`:'Regra cumprida'}</div></div>`:''}${q.allowDifferentEventQty&&q.eventQtyDifferenceReason?`<div class="card" style="margin-top:12px;background:#fff8e8"><strong>Diferença de quantidade confirmada</strong><div style="margin-top:6px">Pedido: ${Math.max(0,Number(q.eventRequestedQty)||0)} · Orçamentado: ${quoteCountedQtyForSavedV1282(q)}<br>${escapeHtml(q.eventQtyDifferenceReason)}</div></div>`:''}${q.refusalReason?`<div class="card" style="margin-top:12px;background:#fff8f6"><strong>Motivo da recusa</strong><div style="margin-top:6px">${escapeHtml(q.refusalReason)}</div></div>`:''}<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Data/hora</th><th>Tipo</th><th>Registo</th><th>Nota</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${escapeHtml(r.type)}</td><td>${escapeHtml(r.detail)}</td><td>${escapeHtml(r.note||'—')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Ainda não existem movimentos neste orçamento.</td></tr>'}</tbody></table></div>`;
+ quoteHistoryDetail.innerHTML=`<div class="totalbox"><div class="mini"><span>Cliente</span><strong>${escapeHtml(q.client||'—')}</strong></div><div class="mini"><span>Total</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${quoteAmountTextV1(quoteReceivedV1(q))}</strong></div><div class="mini"><span>Estado</span><strong>${escapeHtml(q.orderId?'Convertido':(q.status||'Rascunho'))}</strong></div></div>${q.eventLeadDecision?`<div class="card" style="margin-top:12px;background:${q.eventLeadDecision.action==='exception_accepted'?'#fff8e8':'#eefbf8'}"><strong>Antecedência do evento</strong><div style="margin-top:6px">Disponível: ${escapeHtml(String(q.eventLeadDecision.available??'—'))} dias · Mínimo aplicável: ${escapeHtml(String(q.eventLeadDecision.required??'—'))} dias<br>${q.eventLeadDecision.action==='exception_accepted'?`Exceção aceite: ${escapeHtml(q.eventLeadDecision.reason||'—')}`:'Regra cumprida'}</div></div>`:''}${q.allowDifferentEventQty&&q.eventQtyDifferenceReason?`<div class="card" style="margin-top:12px;background:#fff8e8"><strong>Diferença de quantidade confirmada</strong><div style="margin-top:6px">Pedido: ${Math.max(0,Number(q.eventRequestedQty)||0)} · Orçamentado: ${quoteCountedQtyForSavedV1282(q)}<br>${escapeHtml(q.eventQtyDifferenceReason)}</div></div>`:''}${q.refusalReason?`<div class="card" style="margin-top:12px;background:#fff8f6"><strong>Motivo da recusa</strong><div style="margin-top:6px">${escapeHtml(q.refusalReason)}</div></div>`:''}<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Data/hora</th><th>Tipo</th><th>Registo</th><th>Nota</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${escapeHtml(r.type)}</td><td>${escapeHtml(r.detail)}</td><td>${escapeHtml(r.note||'—')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Ainda não existem movimentos neste orçamento.</td></tr>'}</tbody></table></div>`;
  quoteHistoryDialog.showModal()
 }
 

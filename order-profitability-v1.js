@@ -9,7 +9,8 @@ const cents=x=>Math.round((Number(x)+Number.EPSILON)*100);
 const money=x=>Number.isSafeInteger(x)&&x>=0;
 const close=(a,b)=>Math.abs(a-b)<.005;
 const sum=rows=>rows.reduce((n,r)=>n+r[1],0);
-const valid=(o)=>!!o?.id&&!['Cancelado','Cancelada'].includes(o.status)&&!o.voidedAt&&!o.promoReconciliationPending?.newOrder;
+const key=x=>typeof x==='string'||Number.isSafeInteger(x)?String(x).trim():'';
+const valid=(o)=>!!key(o?.id)&&!['Cancelado','Cancelada'].includes(o.status)&&!o.voidedAt&&!o.promoReconciliationPending?.newOrder;
 const components=['materials','labor','fixed','other'];
 
 // As simulações por quantidade guardam estes dois custos à parte, já incluídos
@@ -43,8 +44,16 @@ function savedDetails(order,verified){
 function extrasValid(extras){
  if(extras==null)return true;
  if(!Array.isArray(extras.items)||!money(extras.total_cents)||!money(extras.cost_cents))return false;
+ const ids=new Set();
  let cost=0,price=0;
  for(const x of extras.items){
+  // Os registos antigos sem revisão podem não trazer identificadores.
+  if(extras.revision!=null||x?.id!==undefined){
+   const id=key(x?.id);
+   if(!id||ids.has(id))return false;
+   ids.add(id);
+  }
+  if(x?.replaces_box!==undefined&&typeof x.replaces_box!=='boolean')return false;
   if(!money(x?.price_cents)||!money(x?.cost_cents)||!Number.isSafeInteger(x.qty)||x.qty<=0)return false;
   cost+=x.qty*x.cost_cents;price+=x.qty*x.price_cents;
  }
@@ -53,35 +62,92 @@ function extrasValid(extras){
 function unavailable(reason){
  return {state:'missing',label:'Dados em falta',cost:null,profit:null,margin:null,notes:[reason],sales:[],costs:[],comparison:[]};
 }
-function calculate(order,api){
- if(!valid(order))return unavailable('A encomenda está anulada ou a aguardar confirmação.');
+function orderProblem(order){
+ if(!valid(order))return 'A encomenda está anulada ou a aguardar confirmação.';
  if(!list(order.items).length||!order.items.some(l=>l&&!['quote_discount','quote_adjustment'].includes(l.type))||
-    order.items.some(l=>!l||!value(l.qty)||Number(l.qty)<=0||!number(l.price)||
+    Array.from(order.items).some(l=>!l||!value(l.qty)||Number(l.qty)<=0||!number(l.price)||!Number.isSafeInteger(cents(l.qty*l.price))||
      (Number(l.price)<0&&!['quote_discount','quote_adjustment'].includes(l.type))))
-  return unavailable('Revê os artigos, as quantidades e os preços guardados.');
+  return 'Revê os artigos, as quantidades e os preços guardados.';
  const online=order.source==='online_store';
+ if(online&&(order.total===null||order.subtotal===null))return 'Confirma os valores guardados pela loja online.';
  if([order.discountTotal,...(online?[order.subtotal,order.total,order.thematicExtra,order.fulfillmentFee??order.deliveryFee]:[])].some(x=>x!=null&&!value(x)))
-  return unavailable('Revê os preços e descontos guardados na encomenda.');
- if(!extrasValid(order.catalogExtrasV1))return unavailable('O preço ou o custo guardado dos extras não coincide com as quantidades.');
- const c=api.order(order);
+  return 'Revê os preços e descontos guardados na encomenda.';
+ if(!extrasValid(order.catalogExtrasV1))return 'O preço ou o custo guardado dos extras não coincide com as quantidades.';
+ for(const line of order.items){
+  if(line.type==='quote_discount'&&Number(line.price)>0)return 'Confirma o sinal do desconto do orçamento.';
+  // A importação antiga gravava zero quando não encontrava o produto.
+  if(line.costSnapshotSource==='online_order'&&Number(line.cost)===0&&!line.costBreakdownSnapshotV1769)
+   return 'Confirma o custo histórico do artigo importado da loja online.';
+ }
+ return '';
+}
+function reviewedCost(order,c,b,verified){
+ if(!c||!b)return unavailable('Faltam os valores da encomenda.');
  if(!c.boxReplaced&&((order.box&&(!value(order.boxes)||Number(order.boxes)<=0))||
    (order.boxes!=null&&(!value(order.boxes)||!Number.isInteger(Number(order.boxes))))||
    (Number(order.boxes)>0&&!value(order.boxCostSnapshot))))
   return unavailable('Falta confirmar a quantidade ou o custo histórico da embalagem.');
- const b=api.components(order);
- if(c.missingCost||b.missing||![c.total,c.cost,c.itemCost,b.total,b.plannedMaterials,b.labor,b.fixed,b.other].every(value))
+
+ if(c.missingCost||b.missing||![c.total,c.cost,c.itemCost,c.boxCost,c.catalogExtraCost,b.total,b.plannedMaterials,b.labor,b.fixed,b.other].every(value))
   return unavailable('Falta o custo histórico de um ou mais artigos. Revê os registos no Mapa de Fundos.');
+ const saved=savedDetails(order,verified);
+ const item=cents(c.itemCost),box=cents(c.boxCost),extrasCost=cents(c.catalogExtraCost);
+ const split=[['Materiais das fichas',cents(b.plannedMaterials-c.boxCost)],['Trabalho',cents(b.labor)],
+  ['Custos fixos imputados',cents(b.fixed)],['Outros custos dos artigos',cents(b.other)]];
+ if(saved.waste!==null)split.push(['Desperdício previsto no lote',saved.waste]);
+ if(saved.packaging)split.push(['Embalagem incluída no lote',saved.packaging]);
+ const residual=item-sum(split);
+ const details=saved.complete&&residual>=-2&&split.every(([,n])=>money(n));
+ const recorded=value(b.recordedMaterials),applied=!!(recorded&&details&&b.productionMaterials&&number(b.materialVariance));
+ const cost=c.cost+(applied?b.materialVariance:0);
+ if(![cost,c.total,c.subtotal,c.discountTotal].every(x=>money(cents(x)))||Math.abs(cents(c.cost)-item-box-extrasCost)>2)
+  return unavailable('Os custos ou os totais não coincidem. Confirma a ficha.');
+ const estimated=!!b.estimated||saved.estimated||!applied||residual>2||!!saved.waste||
+  order.status!=='Entregue'||(order.source==='online_store'&&c.fulfillmentFee>0);
+ const materialVariance=recorded&&details&&number(b.materialVariance)?b.materialVariance:null;
+ return {cost,estimated,materialVariance,saved,item,box,extrasCost,split,residual,details,recorded,applied};
+}
+// O relatório regista comissões na Caixa. Conservar os euros do histórico,
+// sem arredondar cada parcela nem somar novamente os custos do lote.
+function aeOrderReportCostV1(order,c,b){
+ if(orderProblem(order))return null;
+ const verified=typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206;
+ const result=reviewedCost(order,c,b,verified);
+ if(result.cost===null)return null;
+ const {cost,estimated,materialVariance}=result;
+ return {cost,estimated,materialVariance};
+}
+function calculate(order,api){
+ const problem=orderProblem(order);
+ if(problem)return unavailable(problem);
+ if(api.orders&&list(api.orders()).filter(o=>key(o?.id)===key(order.id)||
+    key(order._rid)&&key(o?._rid)===key(order._rid)).length>1)
+  return unavailable('A referência da encomenda está repetida. Confirma os registos antes de atribuir custos.');
+ const online=order.source==='online_store',c=api.order(order),b=api.components(order);
+ const review=reviewedCost(order,c,b,api.verified);
+ if(review.cost===null)return review;
+ const {saved,item,box,extrasCost,split,residual,details,recorded,applied}=review;
  const discounts=api.discounts([order]),fees=api.gateway(order);
- const ids=new Set();
+ const feeError='Revê as comissões de pagamento em falta ou repetidas.';
+ if(!value(fees.fee)||order.gatewayFees!=null&&!Array.isArray(order.gatewayFees))return unavailable(feeError);
+ const ids=new Map();
  for(const fee of fees.rows){
-  if(!value(fee?.total)||fee.paymentId&&ids.has(fee.paymentId))return unavailable('Revê as comissões de pagamento em falta ou repetidas.');
-  if(fee.paymentId)ids.add(fee.paymentId);
+  const id=key(fee?.paymentId);
+  if(!value(fee?.total)||!id||ids.has(id))return unavailable(feeError);
+  ids.set(id,cents(fee.total));
  }
- const saved=savedDetails(order,api.verified);
+ for(const payment of list(order.paymentHistory)){
+  const fee=payment?.gatewayFee;
+  if(fee!=null&&(!value(fee.total)||ids.get(key(payment.id))!==cents(fee.total)))return unavailable(feeError);
+ }
  const notes=[],sales=[],costs=[],comparison=[];
  const sale=cents(c.total),extras=cents(c.catalogExtraTotal),shipping=online?cents(c.fulfillmentFee):0,themed=online?cents(c.thematicExtra):0;
  const quoteReductions=cents(discounts.total)-cents(c.discountTotal);
- sales.push(['Artigos antes dos descontos',cents(c.subtotal)+quoteReductions]);
+ // A conversão de orçamento grava o acerto como linha com sinal, já
+ // incluída no subtotal. Não atribuir o acerto ao preço dos artigos.
+ const adjustment=cents(order.items.reduce((n,x)=>x.type==='quote_adjustment'?n+x.price*x.qty:n,0));
+ sales.push(['Artigos antes dos descontos',cents(c.subtotal)+quoteReductions-adjustment]);
+ if(adjustment)sales.push(['Ajuste do orçamento',adjustment]);
  for(const [title,amount] of [['Vouchers utilizados',discounts.used],['Vouchers reservados',discounts.reserved],
   ['Outros descontos',discounts.other],['Códigos por classificar',discounts.unknown]])
   if(amount)sales.push([title,-cents(amount)]);
@@ -91,13 +157,6 @@ function calculate(order,api){
  const difference=sale-sum(sales);
  if(difference)sales.push([Math.abs(difference)<=1?'Arredondamento':'Diferença para o total guardado',difference]);
  if(shipping)notes.push('Os portes cobrados entram na venda. O custo da deslocação não está individualizado.');
- const item=cents(c.itemCost),box=cents(c.boxCost),extrasCost=cents(c.catalogExtraCost);
- const split=[['Materiais das fichas',cents(b.plannedMaterials-c.boxCost)],['Trabalho',cents(b.labor)],
-  ['Custos fixos imputados',cents(b.fixed)],['Outros custos dos artigos',cents(b.other)]];
- if(saved.waste!==null)split.push(['Desperdício previsto no lote',saved.waste]);
- if(saved.packaging)split.push(['Embalagem incluída no lote',saved.packaging]);
- const residual=item-sum(split);
- const details=saved.complete&&residual>=-2&&split.every(([,n])=>money(n));
  if(details){
   costs.push(...split.filter(([,n])=>n));
   if(residual)costs.push([Math.abs(residual)<=2?'Arredondamento dos artigos':'Custo guardado sem discriminação',residual]);
@@ -110,7 +169,6 @@ function calculate(order,api){
  if(order.catalogExtrasV1?.items.length)costs.push(['Custo dos sacos e extras',extrasCost]);
  // O Dashboard retira os extras ao custo de produção antes da comparação.
  // Substituir apenas a parcela de materiais aceite pela regra existente.
- const recorded=value(b.recordedMaterials),applied=!!(recorded&&details&&b.productionMaterials&&number(b.materialVariance));
  const variance=applied?cents(b.materialVariance):0;
  if(recorded){
   if(details)comparison.push(['Materiais previstos com embalagem',cents(b.plannedMaterials)]);
@@ -121,7 +179,7 @@ function calculate(order,api){
  if(variance)costs.push(['Acerto de materiais da produção',variance]);
  const fee=cents(fees.fee);
  if(fee)costs.push(['Comissões de pagamento',fee]);
- const cost=cents(c.cost+(applied?b.materialVariance:0))+fee;
+ const cost=cents(review.cost)+fee;
  const rounding=cost-sum(costs);
  if(Math.abs(rounding)>2||!money(cost)||!money(sale))return unavailable('Os custos ou os totais não coincidem. Confirma a ficha.');
  if(rounding)costs.push(['Arredondamento do total',rounding]);
@@ -132,10 +190,10 @@ function calculate(order,api){
   notes.push('Confirma se estas perdas já entraram na produção. Não foi acrescentado um custo sem confirmação.');
  }else notes.push('Sem registo de desperdício real ligado à encomenda. Não se repartem perdas gerais do stock.');
  if(fee)notes.push('As comissões da encomenda entram uma única vez. O resumo do período mostra as taxas nas saídas de caixa.');
- if(details&&residual>2)notes.push('Mantém-se o custo total guardado. A parte sem detalhe pode explicar diferenças face ao resumo do período.');
+ if(details&&residual>2)notes.push('O custo histórico inclui uma parcela cuja composição não ficou registada.');
  const conflict=recorded&&!applied||Math.abs(difference)>1||waste.length>0;
- const observed=applied&&!b.estimated&&!saved.estimated&&order.status==='Entregue'&&!shipping&&!saved.waste&&residual<=2&&!fees.rows.some(f=>f.calculated);
- const reconciled=order.source==='direct_sale'&&saved.manual&&details&&!saved.estimated&&!b.productionMaterials&&order.status==='Entregue';
+ const observed=!review.estimated&&!fees.rows.some(f=>f.calculated);
+ const reconciled=order.source==='direct_sale'&&saved.manual&&details&&!saved.estimated&&!b.productionMaterials&&order.status==='Entregue'&&residual<=2&&!fees.rows.some(f=>f.calculated);
  const state=conflict?'review':observed?'recorded':reconciled?'reconciled':'estimate';
  const label={recorded:'Consumo registado',reconciled:'Custo conciliado',estimate:'Estimativa',review:'A conferir'}[state];
  if(observed)notes.push('Consumos registados na produção. Trabalho e custos fixos seguem a repartição guardada.');
@@ -144,18 +202,20 @@ function calculate(order,api){
  const profit=sale-cost;
  return {state,label,sale,cost,profit,margin:sale>0?profit/sale:null,sales,costs,comparison,notes,applied};
 }
+const orderDay=(o,period)=>typeof period.orderDay==='function'?period.orderDay(o):o.delivery||o.created;
 function periodOrders(orders,period,open){
- return list(orders).filter(o=>valid(o)&&period.matchDate(o.delivery||o.created)&&(open?o.status!=='Entregue':o.status==='Entregue'))
-  .sort((a,b)=>String(b.delivery||b.created||'').localeCompare(String(a.delivery||a.created||''))||String(a.id).localeCompare(String(b.id)));
+ return list(orders).filter(o=>valid(o)&&period.matchDate(orderDay(o,period))&&(open?o.status!=='Entregue':o.status==='Entregue'))
+  .sort((a,b)=>String(orderDay(b,period)||'').localeCompare(String(orderDay(a,period)||''))||String(a.id).localeCompare(String(b.id)));
 }
-if(typeof module!=='undefined'&&module.exports){module.exports={calculate,periodOrders};return}
+if(typeof module!=='undefined'&&module.exports){module.exports={calculate,periodOrders,aeOrderReportCostV1};return}
+window.aeOrderReportCostV1=aeOrderReportCostV1;
 const node=(tag,text,cls)=>{
  const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;
 };
 const amount=n=>reportCostLabelV20261202(n==null?null:n/100);
 const margin=n=>reportCostLabelV20261202(n,true);
 const api={
- order:o=>calcOrder(o),components:o=>dashboardOrderCostComponentsV1769(o),discounts:rows=>reportDiscounts(rows),
+ orders:()=>db.orders,order:o=>calcOrder(o),components:o=>dashboardOrderCostComponentsV1769(o),discounts:rows=>reportDiscounts(rows),
  gateway:o=>orderGatewaySummaryV12621(o),verified:(...args)=>window.aeFundsVerifiedLineCostV20261206?.(...args),
  waste:o=>list(db.stockMoves).filter(m=>m?.type==='waste'&&!m.voidedAt&&m.orderId===o.id&&m.item&&value(m.qty)&&Number(m.qty)>0)
 };
@@ -166,11 +226,12 @@ function inspect(o){
 function available(){
  return orderEditorAvailableV2()&&!localAccountMismatchV1();
 }
-function card(o,result,fromReport=false){
+function card(o,result,period){
  const box=node('details','','ae-opv1 ae-order-detail-section'),head=node('summary');
  box.dataset.section='Rentabilidade';
  const text=node('span'),metrics=node('strong',result.profit==null?'N/D':amount(result.profit)+' · '+margin(result.margin),'op-result');
- text.append(node('b',fromReport?String(o.id):'Rentabilidade da encomenda'),node('small',(fromReport?o.status+' · ':'')+result.label));
+ const day=period?String(orderDay(o,period)||'').slice(0,10).split('-').reverse().join('/'):'';
+ text.append(node('b',period?String(o.id):'Rentabilidade da encomenda'),node('small',(period?day+' · '+o.status+' · ':'')+result.label));
  if(result.profit<0)metrics.classList.add('op-loss');
  head.append(text,metrics);box.append(head);
  box.addEventListener('toggle',()=>{
@@ -198,12 +259,11 @@ function card(o,result,fromReport=false){
 function detail(root){
  const layout=root.querySelector('.ae-order-detail-layout');
  if(!layout||layout.querySelector('.ae-opv1')||!available())return;
- const id=root.dataset.orderId,orders=list(db.orders).filter(o=>String(o.id)===id);
- if(orders.length!==1)return;
+ const id=root.dataset.orderId,orders=list(db.orders).filter(o=>String(o?.id)===id);
  const order=orders[0],totals=layout.querySelector('.totalbox');
  if(!totals)return;
  const old=[...totals.querySelectorAll('.mini')].find(x=>x.querySelector('span')?.textContent.trim()==='Margem');
- if(!valid(order)){if(old)old.hidden=true;return}
+ if(orders.length!==1||!valid(order)){if(old)old.hidden=true;return}
  const result=inspect(order);
  if(old){
   old.querySelector('span').textContent=['recorded','reconciled'].includes(result.state)?'Margem calculada':result.state==='missing'?'Margem indisponível':'Margem estimada';
@@ -234,7 +294,7 @@ function report(kpis){
   const start=page*size,end=Math.min(start+size,data.length);
   prev.disabled=page===0;next.disabled=end>=data.length;
   range.textContent=period.pref+' · '+(data.length?(start+1)+'–'+end+' de '+data.length:'Sem encomendas nesta seleção');
-  for(const order of data.slice(start,end))rows.append(card(order,inspect(order),true));
+  for(const order of data.slice(start,end))rows.append(card(order,inspect(order),period));
  }
  panel.addEventListener('toggle',render);
  select.addEventListener('change',()=>{page=0;render()});
