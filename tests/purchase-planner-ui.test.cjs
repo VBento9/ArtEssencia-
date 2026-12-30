@@ -92,7 +92,7 @@ test('Distingue a receção no próprio dia da quantidade a comprar e identifica
 function installPurchaseForm(w){
  // Exercitar o formulário existente e a cópia integral de purchases nos dois sentidos da Cloud.
  const keys=html.match(/const CLOUD_OPERATIONAL_KEYS_V139=\[[^\n]+/)[0];
- const use=['purchaseForecastDayV1','purchaseForecastFormV1','purchaseForecastNoteV1','validProductionActualDateV1',
+ const use=['materialQueryV1','purchaseForecastDayV1','purchaseForecastFormV1','purchaseForecastNoteV1','validProductionActualDateV1',
   'purchaseStatusV135','purchaseIsTestVoidedV1770','stockByName','normalizeBaseUnitV120','purchaseUnitsForBaseV120',
   'convertToBaseV120','fillPurchaseUnitSelectV120','syncPurchaseUnitV120','updatePurchasePreview','refreshStockSelectors',
   'purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
