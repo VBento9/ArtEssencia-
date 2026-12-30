@@ -918,4 +918,330 @@
     #stockHistoryDetail .totalbox, #ae-product-sheet .ts-grid, #ae-product-sheet .ts-head,
     dialog.fl-batch-dialog .fl-batch-row { grid-template-columns: minmax(0,1fr); }
   }
+
+  /* Vendas. O contacto pode incluir um email comprido sem espaços. */
+  .app #sale .sale-client-match-v1756 {
+    min-height: 48px;
+    align-items: stretch;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .app #sale .sale-client-match-v1756:focus-visible { outline: 3px solid #0b7285; outline-offset: -3px; }
+  .app #sale .sale-client-match-v1756 strong { font-size: var(--ae-label-size); }
+  .app #sale :is(.sale-client-match-v1756 small,.sale-client-match-empty-v1756) {
+    font-size: var(--ae-note-size);
+    color: #695448;
+    line-height: 1.45;
+  }
+  .app #sale :is(.sale-customer-grid-v1727,.sale-product-filters-v1754) .field > label {
+    font-size: var(--ae-label-size) !important;
+  }
+  .app #sale .sale-customer-grid-v1727 #saleClient,
+  .app #sale .sale-product-filters-v1754 :is(input,select) { font-size: var(--ae-value-size) !important; }
+  .app #sale :is(.sale-section-head-v1727 small,.sale-picker-meta-v1754,
+    .sale-product-action-v1754 b,.sale-cart-shortcut-v19166 [role=status]) {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #sale :is(.sale-clear-product-filters-v19165,.sale-cart-nav-v19166 .btn,
+    .sale-cart-open-v19166,.sale-step-link-v19166) {
+    font-size: var(--ae-label-size) !important;
+    min-height: 44px !important;
+    white-space: normal;
+    max-width: 100%;
+  }
+  .app #sale :is(.sale-product-main-v1754,.sale-cart-product-v1754) strong {
+    font-size: var(--ae-label-size) !important;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .app #sale .sale-product-main-v1754 small,
+  .app #sale #cart :is(.sale-cart-product-v1754 small,.sale-cart-mini-field-v1754 span) { color: #695448; }
+  .app #sale .sale-product-picker-v1754 { grid-auto-rows: max-content; }
+  .app #sale .sale-product-action-v1754 .price,
+  .app #sale #cart .sale-cart-line-total-v1754, .app #sale #cart .sale-cart-mini-field-v1754 input {
+    font-size: var(--ae-value-size) !important;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+  }
+  .app #sale #cart .sale-cart-mini-field-v1754 input { min-height: 44px !important; height: auto; }
+  .app #sale #cart { container-type: inline-size; min-width: 0; }
+  .app #sale .sale-cart-nav-v19166 { margin-bottom: 10px; }
+  @container (max-width: 360px) {
+    .app #sale .sale-product-btn-v1754 { grid-template-columns: minmax(0,1fr); }
+    .app #sale .sale-product-action-v1754 {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    .app #sale #cart .sale-cart-row-v1754 { grid-template-columns: minmax(0,1fr) minmax(0,1.25fr) 44px; }
+    .app #sale #cart .sale-cart-row-v1754 > .sale-cart-product-v1754 { grid-column: 1/-1; }
+    .app #sale #cart .sale-cart-row-v1754 > .sale-cart-line-total-v1754 {
+      grid-column: 1/-1;
+      grid-row: 3;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* Fichas de custos. A quantidade e a unidade têm espaço próprio. */
+  .app #costs :is(.recipe-product-picker-v1763,.recipe-material-picker-v1758) {
+    container-type: inline-size;
+    min-width: 0;
+  }
+  .app #costs :is(.recipe-search-panel-v1763 > small,.recipe-search-more-v1763,
+    .recipe-choice-display-v1763 small,.recipe-result-v1763 small,.costs-card-head small,.recipe-line-v146 .recipe-warning-v146) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+  }
+  .app #costs :is(.recipe-search-panel-v1763 > small,.recipe-search-more-v1763,
+    .recipe-choice-display-v1763 small,.recipe-result-v1763 small,.costs-card-head small) { color: #695448; }
+  .app #costs .recipe-search-results-v1763 { grid-auto-rows: max-content; grid-template-columns: minmax(0,1fr); }
+  .app #costs :is(.recipe-search-button-v1763,.recipe-search-row-v1763 .btn,
+    .recipe-line-v146 > span,.recipe-line-v146 .btn) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #costs :is(.recipe-choice-display-v1763,.recipe-result-v1763):focus-visible {
+    outline: 3px solid #0b7285;
+    outline-offset: -3px;
+  }
+  .app #costs .recipe-line-v146 {
+    grid-template-columns: minmax(0,1fr) 10.5rem minmax(5rem,7rem) auto !important;
+    align-items: center;
+    gap: 10px;
+  }
+  .app #costs .recipe-line-v146 :is(strong,.recipe-qty-input-v181) {
+    font-size: var(--ae-value-size);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #costs .recipe-qty-edit-v181 { min-width: 0; }
+  .app #costs .recipe-qty-input-v181 { width: 8rem; min-width: 0; max-width: 100%; }
+  @container (max-width: 640px) {
+    .app #costs .recipe-line-v146 { grid-template-columns: minmax(0,1fr) auto !important; }
+    .app #costs .recipe-line-v146 > span:first-child { grid-column: 1/-1; }
+    .app #costs .recipe-line-v146 .recipe-qty-edit-v181 { justify-content: start; }
+    .app #costs .recipe-line-v146 .btn { grid-column: 1/-1; justify-self: end; }
+  }
+  @container (max-width: 350px) {
+    .app #costs .recipe-touch-choice-v1763,
+    .app #costs .recipe-search-row-v1763, .app #costs .recipe-result-v1763,
+    .app #costs .recipe-line-v146 { grid-template-columns: minmax(0,1fr) !important; gap: 6px; }
+    .app #costs .recipe-line-v146 .btn { justify-self: stretch; }
+  }
+
+  /* Precificação em quantidade. Pesquisa, histórico e consulta da proposta. */
+  .app #quantityPricing :is(.aeq-product-finder > label,.aeq-product-search-toggle,.aeq-history-row > span,
+    .aeq-box-costs dd,.aeq-history-row button,.aeq-actions button,.aeq-offer-actions-v24 button) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #quantityPricing :is(.aeq-product-finder > small,.aeq-panel > p,.aeq-box-note,.aeq-box-costs dt,
+    .aeq-offer-privacy-v24,.aeq-status-history-v25 p,.aeq-snapshot dt,#aeQCloudState) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #quantityPricing :is(.aeq-product-finder > small,.aeq-offer-privacy-v24,.aeq-snapshot dt) { color: #695448; }
+  .app #quantityPricing .aeq-product-finder > input { font: 400 var(--ae-value-size)/1.4 var(--ae-ui-font); }
+  .app #quantityPricing .aeq-product-found { grid-template-columns: minmax(0,1fr); grid-auto-rows: max-content; }
+  .app #quantityPricing .aeq-product-found .aeq-product-choice:focus-visible { outline-offset: -3px; }
+  .app #quantityPricing .aeq-panel h3 { font: 650 var(--ae-value-size)/1.4 var(--ae-ui-font); }
+  .app #quantityPricing :is(.aeq-snapshot dd,.aeq-box-costs dd,.aeq-history-row > span) {
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .app #quantityPricing .aeq-history-row > span { flex: 1 1 14rem; min-width: 0; }
+  .app #quantityPricing .aeq-panel .aeq-status-actions-v25 textarea { min-height: 7.5rem; resize: vertical; }
+
+  /* Editor de produtos. Cada indicador tem espaço próprio junto ao nome do passo. */
+  .app #products .products-form-card { min-width: 0; overflow-wrap: anywhere; }
+  .app #products .product-editor-nav-v1762 {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,178px),1fr));
+  }
+  .app #products .product-editor-nav-v1762 button {
+    grid-template-columns: 24px minmax(0,1fr) auto;
+    flex-basis: min(180px,100%);
+    max-width: none;
+    align-items: center;
+  }
+  .app #products .product-editor-nav-v1762 button span {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.35 !important;
+    font-weight: 700;
+    padding-right: 0;
+  }
+  .app #products .product-editor-nav-v1762 button small { grid-column: 2/-1; padding-right: 0; }
+  .app #products .product-editor-nav-v1762 .product-step-state-v1851 {
+    position: static;
+    grid-area: 1/3;
+    font-size: var(--ae-note-size);
+    min-height: 22px;
+  }
+  .app #products :is(.products-form-head small,.product-editor-nav-v1762 button small,
+    .product-block-title-v1748 small,.product-section-divider-v1748 small,
+    .product-editor-panel-v1762 > .field > small,.production-profile-v130 .cost-input-suffix-v110 span),
+  #products #prodTechSheetBridge :is(.product-techsheet-head-v1250 span,.product-techsheet-stats-v1250 span,
+    .product-composition-head-v144 small,.composition-row-v144 .cost,.save-state-v143 small,.empty) {
+    font-size: var(--ae-note-size);
+    line-height: 1.5;
+    color: #665244;
+  }
+  .app #products :is(.ae-editor-progress,.ae-editor-section-jump-label,.ae-editor-section-empty,
+    .ae-editor-step-help > span,.product-block-title-v1748 > span,.product-section-divider-v1748 > span,
+    .product-completeness-editor-v1762 span,.production-profile-v130 .product-cost-editor-head-v110 > span) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    letter-spacing: normal;
+  }
+  .app #products :is(.ae-editor-guide-copy,.product-section-divider-v1748,.product-block-title-v1748) strong,
+  .app #products #prodTechSheetBridge strong {
+    font-size: var(--ae-value-size);
+    line-height: 1.4;
+  }
+  .app #products :is(.ae-products-compact-bar button,.ae-editor-step-actions button,.ae-editor-step-help summary,
+    .ae-editor-section-jump button,.product-actions-v147 .btn,.product-editor-panel-v1762 > .field > .btn),
+  #products #prodTechSheetBridge .btn {
+    font: 650 var(--ae-label-size)/1.4 var(--ae-ui-font);
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .app #products .product-actions-v147 { grid-column: 1/-1; }
+  .app #products .production-profile-v130 { container-type: inline-size; grid-column: 1/-1; }
+  .app #products .production-profile-v130 .product-cost-editor-head-v110 { flex-wrap: wrap; }
+  .app #products .production-profile-v130 .cost-input-suffix-v110 { grid-template-columns: minmax(0,1fr) auto; }
+  .app #products .production-profile-v130 .product-shop-toggle { min-height: 44px; }
+  #products #prodTechSheetBridge .composition-total-v144 { flex-wrap: wrap; }
+  #products #prodTechSheetBridge :is(.composition-row-v144,.composition-total-v144) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  #products #prodTechSheetBridge .composition-row-v144 :is(.qty,.cost) { white-space: normal; }
+  @container (max-width: 820px) {
+    .app #products .production-profile-grid-v130 { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (max-width: 480px) {
+    .app #products .production-profile-grid-v130 { grid-template-columns: minmax(0,1fr); }
+    .app #products .production-profile-grid-v130 > .span2 { grid-column: 1/-1; }
+    #products #prodTechSheetBridge .composition-row-v144 { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+    #products #prodTechSheetBridge .composition-row-v144 :is(.name,.btn) { grid-column: 1/-1; }
+  }
+
+  /* Artigos e preços de encomendas existentes. */
+  .ae-order-add-header-v19160 h2, .ae-order-price-dialog-v19168 h2 {
+    font: 500 clamp(1.25rem, 3vw, 1.5rem)/1.3 var(--ae-title-font);
+    text-wrap: balance;
+  }
+  .ae-order-add-dialog-v19160, .ae-order-price-dialog-v19168 {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .ae-order-add-header-v19160 p, .ae-order-add-dialog-v19160 :is(small:not(.ae-order-add-selected-v19162),.ae-order-add-empty-v19160),
+  .ae-order-add-results-v19160 .ae-order-add-results-count-v19162,
+  #orderDetail :is(.ae-existing-order-add-entry-v19160 small,.ae-order-price-unit-v19168,.ae-order-price-history-v19168 li) {
+    font-size: var(--ae-note-size); line-height: 1.45; color: #675345;
+  }
+  .ae-order-add-dialog-v19160 .ae-order-add-selected-v19162 { font-size: var(--ae-note-size); line-height: 1.45; }
+  .ae-order-add-dialog-v19160 :is(.btn,.ae-order-add-field-v19160 > span,.ae-order-add-show-more-v19162,.ae-order-add-product-v19160 > strong),
+  .ae-order-add-footer-v19160 [data-ae-order-total-v19160],
+  .ae-order-price-dialog-v19168 form :is(p,label,.btn,.ae-order-price-preview-v19168),
+  #orderDetail :is(.ae-existing-order-add-entry-v19160 .btn,.ae-order-price-open-v19168,.ae-order-price-history-v19168 summary) {
+    font-size: var(--ae-label-size); line-height: 1.45;
+  }
+  .ae-order-add-dialog-v19160 :is(h3,.ae-order-add-line-head-v19160 strong),
+  .ae-order-price-dialog-v19168 form .ae-order-price-sub-v19168 {
+    font-size: var(--ae-value-size); font-weight: 650; line-height: 1.35;
+  }
+  .ae-order-add-controls-v19160 { align-items: end; margin-top: 8px; }
+  .ae-order-add-dialog-v19160 .ae-order-add-field-v19160 :is(input,select,textarea),
+  .ae-order-price-dialog-v19168 input[type=text] {
+    min-width: 0; max-width: 100%; font: 500 var(--ae-value-size)/1.4 var(--ae-ui-font);
+  }
+  .ae-order-price-dialog-v19168 form,
+  .ae-order-price-dialog-v19168 label:not(.ae-order-price-ack-v19168) {
+    grid-template-columns: minmax(0,1fr);
+  }
+  .ae-order-price-dialog-v19168 .ae-order-price-preview-v19168 { font-weight: 650; }
+  .ae-order-add-actions-v19160 .btn { padding-inline: 8px; }
+
+  /* O histórico e a rentabilidade pertencem ao detalhe, sem afetar os relatórios. */
+  #orderDetail .ae-order-price-open-v19168 { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
+  #orderDetail .ae-order-price-history-v19168 summary {
+    min-height: 44px; padding-block: 11px; box-sizing: border-box; overflow-wrap: anywhere;
+  }
+  #orderDetail .ae-order-price-history-v19168 ul { padding-inline-start: 1.25rem; margin-block: 0; }
+  #orderDetail :is(.ae-order-price-history-v19168,.ae-order-price-unit-v19168) { font-variant-numeric: tabular-nums; }
+  #orderDetail .ae-opv1 :is(.op-result,.op-total dd,.op-bottom,h4) {
+    font-size: var(--ae-value-size); line-height: 1.45;
+  }
+  #orderDetail .ae-opv1 dl > div {
+    grid-template-columns: minmax(0,1fr) minmax(0,max-content); align-items: baseline;
+  }
+
+  /* Edições Especiais — editor por etapas, calendário, capa e seleção de produtos. */
+  .app #specialEditions :is(.special-form-section-head-v1816 strong,.special-cover-title) {
+    font-size: var(--ae-value-size) !important;
+    line-height: 1.35;
+  }
+  .app #specialEditions .special-form-grid-v1816 .field > label,
+  .app #specialEditions :is(.ae-edition-hints-v193 > summary,.ae-edition-hints-controls-v193 label) {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.4;
+    letter-spacing: normal;
+  }
+  .app #specialEditions .special-editor-card-v1734 :is(.special-editor-head small,.special-form-section-head-v1816 small,
+    .special-products-title-v1816 small,.mix-help,.special-image-fallback,.special-media-eyebrow-v1816,
+    .ae-edition-hints-body-v193 > small,.ae-edition-hints-preview-v193 p,.ae-edition-hints-status-v193,
+    .special-products-empty,.special-picker-empty-v1962) {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.45;
+    color: var(--ae-modern-muted) !important;
+    letter-spacing: normal;
+  }
+  .app #specialEditions :is(.special-form-section-head-v1816 > span,.special-products-title-v1816 > span,
+    .catalog-digital-note,.catalog-theme-preview small,.special-editor-head .badge) { font-size: var(--ae-note-size); }
+  .app #specialEditions .special-editor-card-v1734 :is(.special-editor-actions-v1734,.special-cover-panel,.ae-edition-hints-buttons-v193) .btn {
+    font-size: var(--ae-note-size) !important;
+    min-height: 44px !important;
+    min-width: 0;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .app #specialEditions .special-form-grid-v1816 :is(input:not([type=checkbox],[type=radio],[type=hidden]),select) { min-height: 44px !important; }
+  .app #specialEditions :is(.special-form-grid-v1816 input[type=datetime-local],
+    .catalog-theme-grid input[type=color],.special-cover-panel input[type=file],.ae-edition-hints-controls-v193 select) {
+    font-size: var(--ae-value-size) !important;
+    min-height: 44px !important;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .app #specialEditions .special-cover-panel input::file-selector-button { font-size: var(--ae-label-size); min-height: 42px; }
+  .app #specialEditions :is(.special-editor-head,.special-editor-grid-v1734,.special-compact-tabs-v1962,.special-products-head) {
+    overflow-wrap: anywhere;
+  }
+  .app #specialEditions .special-product-option small { font-variant-numeric: tabular-nums; }
+  .app #specialEditions #specialEditionProducts .special-product-exclusive { min-height: 44px; align-items: center; }
+  .app #specialEditions .catalog-theme-preview { flex-wrap: wrap; gap: 8px; }
+  .app #specialEditions .catalog-theme-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr)); }
+  .app #specialEditions .special-cover-panel .btnrow { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+  @container (max-width: 920px) {
+    .app #specialEditions .special-editor-grid-v1734 { grid-template-columns: minmax(0,1fr) !important; }
+    .app #specialEditions .special-editor-side-v1734 { position: static; }
+  }
+  @container (max-width: 490px) {
+    .app #specialEditions .special-compact-tabs-v1962,
+    .app #specialEditions .special-cover-panel .btnrow { grid-template-columns: minmax(0,1fr) !important; }
+    .app #specialEditions .special-compact-tabs-v1962,
+    .app #specialEditions .special-editor-actions-v1734 { position: static; }
+    .app #specialEditions .special-compact-tab-v1962 { justify-content: flex-start; text-align: left; }
+  }
 }
