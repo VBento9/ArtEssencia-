@@ -99,3 +99,25 @@ test('O menu móvel acompanha os módulos adicionados depois de a barra arrancar
   assert.equal(modules(nav).length, 0);
   assert.match(page.slice(end), /function render\(\)\s*\{[^}]*mobileModulesV1\(nav\)\.filter/);
 });
+
+test('As pesquisas compactas de venda e custos mantêm os critérios e os eventos existentes', () => {
+  const page = read('index.html');
+  for (const [id, label, handler] of [
+    ['saleProductSearchV1754', 'Pesquisar produtos por nome, código, tipo, grupo ou coleção', 'renderPicker()'],
+    ['recipeProductSearchInputV1763', 'Pesquisar produto por nome, código ou tipo', 'renderRecipeProductResultsV1763()'],
+    ['recipeMaterialSearchInputV1758', 'Pesquisar material por nome, fornecedor ou referência', 'filterRecipeMaterialsV1758()']
+  ]) {
+    const matches = page.match(new RegExp('<input[^>]* id="' + id + '"[^>]*>', 'g'));
+    assert.equal(matches?.length, 1, id);
+    assert(matches[0].includes('aria-label="' + label + '"'));
+    assert(matches[0].includes('oninput="' + handler + '"'));
+  }
+  assert.match(page, /id="saleClient" list="clientSuggestions"[^>]+oninput="handleSaleClientInputV1756\(\)/);
+});
+
+test('O carrinho dá espaço ao total e as sugestões de cliente mantêm o foco visível', () => {
+  assert.match(css, /\.sale-client-match-v1756:focus-visible\s*\{[^}]*outline:/);
+  assert.match(css, /#cart\s*\{[^}]*container-type:\s*inline-size/);
+  assert.match(css, /#cart \.sale-cart-row-v1754 > \.sale-cart-line-total-v1754\s*\{[^}]*grid-column:\s*1\s*\/\s*-1/);
+  assert.match(css, /\.sale-cart-mini-field-v1754 input\s*\{[^}]*min-height:\s*44px/);
+});
