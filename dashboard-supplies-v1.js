@@ -40,9 +40,11 @@
    if(!number(x.qty)||scope.bags?.has(name)&&!Number.isFinite(x.qty)||stock<0||!Number.isFinite(need)||need<0)warnings.push('Confirma a quantidade');
    if(!Number.isFinite(minimum)||minimum<0||x.target!=null&&x.target!==''&&(!number(x.target)||Number(x.target)<0)||saved&&target<minimum)warnings.push('Confirma o mínimo e o objetivo');
    const lines=[];
-   let incoming=0,used=0,firstGap='';
+   // Os sacos já reservados reduzem o saldo disponível para o primeiro prazo,
+   // mesmo quando a entrega da encomenda que os reservou ainda não tem data.
+   let incoming=0,used=sources.reduce((sum,a)=>sum+(a.bagQty||0),0),firstGap='';
    for(const a of sources){
-    used=clean(used+a.qty);
+    used=clean(used+a.qty-(a.bagQty||0));
     if(used>stock&&valid(a.day)){firstGap=a.day;break}
    }
    for(const p of receipts.get(name)||[]){

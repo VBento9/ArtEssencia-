@@ -50,8 +50,15 @@
   const tokens=term(query).split(/\s+/).filter(Boolean);
   return rows.filter(r=>{
    if(mode==='ready'&&!(r.available>0)||mode==='reserved'&&!(r.reserved>0)||mode==='check'&&r.available!==null)return false;
-   const text=term([r.code,r.name,r.category,...r.variants.map(v=>v.name),...r.locations.map(l=>l.name)].join(' '));
-   return tokens.every(t=>text.includes(t));
+   // Um saldo de outra fragrância não satisfaz a pesquisa de peças livres ou reservadas.
+   const variants=mode==='ready'?r.variants.filter(v=>v.available>0):
+    mode==='reserved'?r.variants.filter(v=>v.reserved>0):r.variants;
+   const text=term([r.code,r.name,r.category,...r.locations.map(l=>l.name)].join(' '));
+   const scent=tokens.filter(t=>!text.includes(t));
+   return !scent.length||variants.some(v=>{
+    const name=term(v.name);
+    return scent.every(t=>name.includes(t));
+   });
   });
  }
  const api=Object.freeze({catalog,filter});

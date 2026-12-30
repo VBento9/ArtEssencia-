@@ -18,8 +18,10 @@
    function resolve(o){
      if(!o||o.clientDeleted||o.source==='direct_sale')return null;
      const phone=customerPhoneKey(o.contact),mail=key(o.email);
-     if(!phone&&!mail&&!clean(o.clientId))return null;
-     const c=clean(o.clientId)?byId.get(clean(o.clientId)):phones.get(phone)||emails.get(mail);
+     const reference=clean(typeof clientHistoryIdV1==='function'?clientHistoryIdV1(o):o.clientId);
+     if(reference&&clean(o.clientId)&&reference!==clean(o.clientId))return null;
+     if(!phone&&!mail&&!reference)return null;
+     const c=reference?byId.get(reference):phones.get(phone)||emails.get(mail);
      if(!c||!clean(c.id)||byId.get(clean(c.id))!==c||isQuarantinedProductClient(c))return null;
      if(phone&&phones.get(phone)!==c||mail&&emails.get(mail)!==c)return null;
      if(clean(o.client)&&key(o.client)!==key(c.name))return null;

@@ -71,12 +71,13 @@
   if(blocked)return model();
   // Usar a encomenda completa preserva os índices das fichas congeladas e as embalagens.
   function add(o,part,bagOnly=false){
+   const reservedBags=aggregate?(bagOnly?part:catalogBagNeedsV1(o)):null;
    for(const [name,n] of Object.entries(part)){
     if(!Number.isFinite(n)||n<=0){block(o.id+' · '+name+' · Quantidade por confirmar.');continue}
     needs.set(name,clean((needs.get(name)||0)+n));
     if(aggregate){
      if(!sources.has(name))sources.set(name,[]);
-     sources.get(name).push({id:String(o.id),day:o.delivery,qty:n,bagOnly});
+     sources.get(name).push({id:String(o.id),day:o.delivery,qty:n,bagOnly,bagQty:reservedBags[name]||0});
      if(bagOnly)bags.add(name);
     }
    }
@@ -110,8 +111,11 @@
    const entries=(db.stock||[]).filter(item=>item.name===name),item=entries[0];
    const unit=units(item?.unit),prior=clean(Object.hasOwn(reserved,name)?reserved[name]:0);
    const stock=Number(item?.qty);
+   // A Produção verifica o artigo do saco antes de normalizar a unidade ou a quantidade.
+   const invalidBag=bags.has(name)&&(!Number.isFinite(item?.qty)||
+    !['un','unidade','unidades','uni'].includes(String(item?.unit||'').trim().toLowerCase()));
    const invalid=entries.length!==1||!validNumber(item?.qty)||stock<0||!unit||mismatched.has(name)||
-    bags.has(name)&&unit!=='un'||!Number.isFinite(prior)||prior<0;
+    invalidBag||!Number.isFinite(prior)||prior<0;
    const known=!invalid&&!doubtful;
    if(invalid)issues.push(name+' · Confirma o registo, a quantidade e a unidade no stock.');
    const free=known?clean(Math.max(0,stock-prior)):null;

@@ -42,6 +42,11 @@
     if(oid&&direct.length===1&&claims.length===1&&direct[0]===claims[0]&&byClaim(oid).length===1&&
      byQuote(id).length===1&&direct[0].id===q.orderId&&direct[0].sourceQuoteId===q.id)order=direct[0];
     else warn('Ligação à encomenda em falta, repetida ou incoerente.');
+    // O vínculo continua declarado, mas a ficha não pode exibir dados de outro cliente.
+    if(order&&text(q.clientId)&&text(order.clientId)&&text(q.clientId)!==text(order.clientId)){
+     warn('A encomenda indica outro cliente.');
+     order=null;
+    }
    }
    if(!now)warn('Data de referência por confirmar.');
    const validUntil=validDate(q.validUntil),eventDate=validDate(q.eventDate);
@@ -111,7 +116,6 @@
       }
       paid=cents(order.paid);
       if(total==null||paid==null||paid>total||paid<quotePaid)warn('Valores da encomenda por confirmar.');
-      if(text(q.clientId)&&text(order.clientId)&&text(q.clientId)!==text(order.clientId))warn('A encomenda indica outro cliente.');
      }
     }
    }

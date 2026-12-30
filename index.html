@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.331">
+<meta name="artessencia-version" content="1.9.332">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -42,6 +42,8 @@ if (/^\/conta\/?$/.test(location.pathname)) {
 <script src="catalog-classification-bulk-v192.js?rev=lote191-1" defer></script>
 <script src="material-margin-impact.js"></script>
 <script src="order-pickup-notice-v1.js"></script>
+<script src="./client-links-v1.js"></script>
+<script src="./client-history-v1.js"></script>
 <script src="order-pickup-notice-ui-v1.js"></script>
 <script src="catalog-navigation-v1.js"></script>
 <script src="catalog-navigation-seed-v1.js"></script>
@@ -3957,7 +3959,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <button id="ordersHistoryTabV1882" type="button" onclick="setOrdersModeV1882('history')">Histórico <span id="ordersHistoryCountV1882">0</span></button>
       </div>
       <div class="orders-toolbar-controls orders-toolbar-controls-v1728">
-        <div class="field orders-search"><label for="orderSearch">Pesquisar</label><input id="orderSearch" placeholder="N.º, cliente ou telefone" oninput="renderOrders()"></div>
+        <div class="field orders-search"><label for="orderSearch">Pesquisar</label><input id="orderSearch" type="search" placeholder="Cliente, artigo, fragrância…" aria-label="Pesquisar por número, cliente, contacto, artigo ou fragrância" oninput="renderOrders()"></div>
         <div class="field"><label for="orderFilter">Produção</label><select id="orderFilter" onchange="renderOrders()"><option value="">Todos</option><option value="Pedido">Pedido</option><option value="Confirmada">Confirmada</option><option value="Em produção">Em produção</option><option value="Pronta">Pronta</option><option value="Entregue">Entregue</option><option value="Cancelado">Cancelado</option></select></div>
         <div class="field orders-delivery-filter"><label for="orderDeliveryFilter">Entrega</label><select id="orderDeliveryFilter" onchange="renderOrders()"><option value="">Todas</option><option value="pickup">Por levantar</option><option value="delivery">Por entregar</option><option value="pending">Por combinar</option><option value="waiting">A aguardar resposta</option><option value="delivered">Entregue</option><option value="cancelled">Cancelada</option></select></div>
         <div class="field orders-payment-filter-v19164"><label for="orderPaymentFilterV19164">Pagamento</label><select id="orderPaymentFilterV19164" aria-label="Filtrar por pagamento" onchange="renderOrders()"><option value="">Todos</option><option value="due">Com saldo por pagar</option><option value="unpaid">Não pagas</option><option value="partial">Pagamento parcial</option><option value="paid">Pagas</option><option value="unknown">A verificar</option><option value="ready-due">Prontas e por pagar</option></select></div>
@@ -5699,7 +5701,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="cash-tools">
         <label class="account-period" hidden>Mês dos movimentos<input id="accountCashMonth" type="month" onchange="renderCash()"></label>
-        <input id="cashSearch" aria-label="Pesquisar movimentos de caixa" placeholder="Pesquisar descrição…" oninput="renderCash()">
+        <input id="cashSearch" aria-label="Pesquisar por descrição, meio de pagamento ou referência" placeholder="Descrição, meio ou referência…" oninput="renderCash()">
         <select id="cashTypeFilter" aria-label="Tipo de movimento de caixa" onchange="renderCash()">
           <option value="all">Todos os tipos</option>
           <option value="Entrada">Entradas</option>
@@ -5796,7 +5798,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <button class="btn" type="button" id="aeOpenClientList" hidden>Consultar histórico e saldos</button>
       </div>
       <div class="clients-tools">
-        <input id="clientSearch" aria-label="Pesquisar clientes por nome, telefone ou email" placeholder="Pesquisar nome, telefone ou email…" oninput="renderClients()">
+        <input id="clientSearch" aria-label="Pesquisar clientes por nome, contacto, referência ou encomenda" placeholder="Nome, contacto ou encomenda…" oninput="renderClients()">
         <select id="clientOrderFilter" aria-label="Filtrar clientes por encomendas" onchange="renderClients()">
           <option value="all">Todos os clientes</option>
           <option value="with">Com encomendas</option>
@@ -5806,6 +5808,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
     </div>
 
     <div id="clientsSummary" class="clients-summary"></div>
+    <p class="muted" role="status" id="clientsSummaryNote" hidden></p>
 
     <div class="clients-stack-v1724">
       <section class="card clients-form-card clients-form-section-v1724">
@@ -6676,7 +6679,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.331';
+const APP_VERSION='1.9.332';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9227,6 +9230,29 @@ function materialQueryV1(query){
   return words.every(word=>text.includes(word));
  };
 }
+function orderQueryV1(query){
+ const words=normalizeOrderSearchV1928(query).split(/\s+/).filter(Boolean);
+ if(!words.length)return ()=>true;
+ const text=values=>normalizeOrderSearchV1928(values.filter(v=>typeof v==='string'||typeof v==='number').join(' '));
+ return o=>{
+  const head=text([o.id,o.client,o.contact,o.phone,o.email,...[o.contact,o.phone].map(v=>String(v||'').replace(/\D/g,''))]);
+  const rest=words.filter(t=>!head.includes(t));
+  if(!rest.length)return true;
+  return (Array.isArray(o.items)?o.items:[]).some(l=>{
+   if(!l||!(Number(l.qty)>0)||['quote_discount','quote_adjustment','quote_extra'].includes(l.type))return false;
+   const product=text([l.code,l.name]);
+   const missing=rest.filter(t=>!product.includes(t));
+   if(!missing.length)return true;
+   const parts=l.fragranceSelectionV1;
+   const scents=Array.isArray(parts)&&parts.length?parts.filter(p=>p&&(p.qty==null||Number(p.qty)>0)).map(p=>p.name):
+    [String(l.directSaleOptionsV19158?.fragrance||'').trim()||l.fragrance];
+   return scents.some(v=>{
+    const name=text([v]);
+    return missing.every(t=>name.includes(t));
+   });
+  });
+ };
+}
 function dash(){
  const v=filteredOrders(),p=dashboardProfitabilityV1769(),pending=v.filter(o=>o.status!=='Entregue').length,stockLow=db.stock.filter(x=>stockMatchesLevelV1(x,'replenish')).length;
  const receivables=receivablesPositionV19223(v,calcOrder);
@@ -10287,7 +10313,7 @@ function orderPageRowsV1928(rows,key){
  return rows.slice(start,start+size);
 }
 let ordersModeV1882='active';
-const ORDER_TERMINAL_STATUSES_V1882=new Set(['Entregue','Cancelado']);
+const ORDER_TERMINAL_STATUSES_V1882=new Set(['Entregue','Cancelado','Cancelada']);
 function isOrderHistoryV1882(o){return ORDER_TERMINAL_STATUSES_V1882.has(String(o?.status||''))}
 function setOrdersModeV1882(mode){
  ordersModeV1882=mode==='history'?'history':'active';
@@ -10405,20 +10431,23 @@ function orderAttentionLabelV1915(o){
 }
 /* 1.9.164 — filtros de pagamento independentes do estado operacional. */
 function orderPaymentPositionV19164(order){
- const result=calcOrder(order);
- const total=Number(result?.total);
- const paid=Number(order?.paid);
- if(!Number.isFinite(total)||total<=0||!Number.isFinite(paid)||paid<0){
-  return {kind:'unknown',due:0};
- }
+ const unknown={kind:'unknown',due:0};
+ if(!order||order.voidedAt||order.promoReconciliationPending?.newOrder||
+    !['Pedido','Confirmada','Em produção','Pronta','Entregue'].includes(order.status))return unknown;
+ const raw=order.paid;
+ if(!(typeof raw==='number'||typeof raw==='string'&&raw.trim())||Number(raw)<0)return unknown;
+ const total=Math.round(Number(calcOrder(order)?.total)*100),paid=Math.round(Number(raw)*100);
+ if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(paid))return unknown;
+ // Um sinal anterior à confirmação continua visível na ficha. A Caixa só soma encomendas confirmadas.
+ if(order.status==='Pedido'&&!paid)return unknown;
  const due=Math.max(0,total-paid);
- return {kind:due<=0.005?'paid':paid>0.005?'partial':'unpaid',due};
+ return {kind:!due?'paid':paid?'partial':'unpaid',due:due/100};
 }
 function orderPaymentMatchesV19164(order,filter){
  if(!filter)return true;
  const {kind,due}=orderPaymentPositionV19164(order);
  if(filter==='ready-due')return order?.status==='Pronta'&&due>0.005;
- if(filter==='due')return due>0.005;
+ if(filter==='due')return order.status!=='Pedido'&&due>0;
  return kind===filter;
 }
 function showReadyDueOrdersV19164(){
@@ -10451,12 +10480,13 @@ function orderOverviewV1(o){
  const delivery={delivered:'Entregue',cancelled:'Cancelada',pickup:'Por levantar',waiting:'A aguardar resposta',delivery:'Por entregar',pending:'Por combinar'}[orderDeliveryStateV2(o)];
  const production=cancelled?'Cancelada':ready?'Pronta':done||isOrderProduced(o.id)?'Concluída':
   status==='Pedido'?'Por confirmar':status==='Confirmada'?'Por iniciar':status;
- const noReceipt=payment.kind==='unpaid'||o.paid==null||o.paid==='';
+ const noReceipt=payment.kind==='unpaid';
  const paid=payment.kind==='paid',paymentLabel=paid?'Paga':payment.kind==='partial'?'Parcial · faltam '+euro(payment.due):
-  noReceipt?'Sem recebimento registado':'A verificar';
+  noReceipt?'Sem recebimento registado':cancelled||o.voidedAt?'Anulada':status==='Pedido'?'Pedido por confirmar':'A verificar';
  let action='Rever encomenda';
  if(o.promoReconciliationPending?.newOrder)action='Voucher por confirmar';
- else if(cancelled)action='Consultar anulação';
+ else if(cancelled||o.voidedAt)action='Consultar anulação';
+ else if((ready||done)&&payment.kind==='unknown')action='Verificar pagamento';
  else if((ready||done)&&!paid)action=payment.kind==='partial'?'Confirmar saldo de '+euro(payment.due):'Confirmar recebimento';
  else if(done)action='Sem ações pendentes';
  else if(ready)action=scheduled||orderDeliveryStateV2(o)==='pickup'?'Registar entrega':pickup?.state==='aguardar_resposta'?'Aguardar resposta do cliente':
@@ -10506,10 +10536,10 @@ function renderOrders(){
  const activeAll=(db.orders||[]).filter(o=>o.source!=='direct_sale'&&!isOrderHistoryV1882(o));
  const historyAll=(db.orders||[]).filter(o=>o.source!=='direct_sale'&&isOrderHistoryV1882(o));
  const base=ordersModeV1882==='history'?historyAll:activeAll;
+ const matchesOrder=orderQueryV1(q);
  const rows=base.filter(o=>{
-   const hay=normalizeOrderSearchV1928([o.id,o.client,o.contact,o.phone,o.email].map(v=>String(v||'')).join(' '));
    const d=orderFilterDateV1882(o);
-   return (!q||hay.includes(q))&&(!f||o.status===f)&&(!from||d>=from)&&(!to||d<=to)&&orderPaymentMatchesV19164(o,paymentFilter)&&(!deliveryFilter||orderDeliveryStateV2(o)===deliveryFilter)
+   return matchesOrder(o)&&(!f||o.status===f||f==='Cancelado'&&o.status==='Cancelada')&&(!from||d>=from)&&(!to||d<=to)&&orderPaymentMatchesV19164(o,paymentFilter)&&(!deliveryFilter||orderDeliveryStateV2(o)===deliveryFilter)
  }).slice().reverse();
  const sortControl=document.getElementById('ordersSortV1916'),sortMode=sortControl?.value||'recent';
  if(sortControl)sortControl.disabled=ordersModeV1882==='history';
@@ -10518,7 +10548,7 @@ function renderOrders(){
  const empty=base.length?'Sem resultados para estes filtros':'Sem encomendas';
  const emptyAction=base.length?'<button class="btn" type="button" onclick="clearOrderFiltersV1915()">Limpar filtros</button>':history?'':'<button class="btn primary" type="button" onclick="go(&quot;sale&quot;)">Nova encomenda</button>';
  const readyDue=activeAll.filter(o=>orderPaymentMatchesV19164(o,'ready-due'));
- const readyDueTotal=readyDue.reduce((sum,o)=>sum+orderPaymentPositionV19164(o).due,0);
+ const readyDueTotal=readyDue.reduce((sum,o)=>sum+Math.round(orderPaymentPositionV19164(o).due*100),0)/100;
  const shortcut=document.getElementById('ordersReadyDueShortcutV19164');
  if(shortcut){shortcut.hidden=ordersModeV1882==='history';shortcut.disabled=ordersModeV1882==='history'||!readyDue.length;shortcut.textContent='Prontas por receber · '+readyDue.length+' · '+euro(readyDueTotal);shortcut.setAttribute('aria-pressed',String(paymentFilter==='ready-due'));}
  const clearBtn=document.getElementById('ordersClearFiltersV1915'),results=document.getElementById('ordersResultsV1915');
@@ -10543,12 +10573,12 @@ function renderOrders(){
  if(ft)ft.textContent=ordersModeV1882==='history'?'Resumo do histórico':'Fluxo das encomendas ativas';
  if(fs)fs.textContent=ordersModeV1882==='history'?'Encomendas entregues e canceladas.':'Resumo do trabalho que ainda necessita de ação.';
  if(lt)lt.textContent=ordersModeV1882==='history'?'Histórico de encomendas':'Encomendas ativas';
- if(ls)ls.textContent=ordersModeV1882==='history'?'Pesquisa por número, cliente ou telefone e filtra por período/estado.':'Consulta, edita e acompanha os pedidos ainda operacionais.';
+ if(ls)ls.textContent=ordersModeV1882==='history'?'Pesquisa por número, cliente, contacto, artigo ou fragrância.':'Consulta, edita e acompanha os pedidos ainda operacionais.';
 
  const statuses=ordersModeV1882==='history'?['Entregue','Cancelado']:['Pedido','Confirmada','Em produção','Pronta'];
  const flow=document.getElementById('ordersFlow');
  if(flow){
-   const counts=Object.fromEntries(statuses.map(s=>[s,base.filter(o=>o.status===s).length]));
+   const counts=Object.fromEntries(statuses.map(s=>[s,base.filter(o=>o.status===s||s==='Cancelado'&&o.status==='Cancelada').length]));
    flow.innerHTML=statuses.map((s,i)=>`<button class="orders-flow-step ${orderStatusClass(s)} ${f===s?'selected':''}" onclick="orderFilter.value='${s}';renderOrders()"><span>${i+1}</span><div><b>${s}</b><small>${counts[s]} encomenda${counts[s]===1?'':'s'}</small></div></button>`).join('')+`<button class="orders-flow-clear ${!f?'selected':''}" onclick="orderFilter.value='';renderOrders()">Todas</button>`;
  }
  const pageRows=orderPageRowsV1928(rows,JSON.stringify([ordersModeV1882,q,f,from,to,paymentFilter,sortMode,deliveryFilter,document.getElementById('ordersPageSizeV1928')?.value]));
@@ -11777,12 +11807,14 @@ function deleteCash(id){
 }
 function receivablesPositionV19223(orders, calculate){
  const result={rows:[],delivered:0,ready:0,future:0,total:0,unconfirmed:0,invalid:0};
+ const valid=v=>(typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number(v)>=0&&Number.isSafeInteger(Math.round(Number(v)*100));
  for(const o of orders||[]){
-  if(!o||o.voidedAt||o.status==='Cancelado')continue;
+  if(!o||o.voidedAt||['Cancelado','Cancelada'].includes(o.status))continue;
   if(o.status==='Pedido'){result.unconfirmed++;continue;}
+  if(o.promoReconciliationPending?.newOrder){result.invalid++;continue;}
   if(!['Entregue','Pronta','Confirmada','Em produção'].includes(o.status)){result.invalid++;continue;}
   const raw=calculate(o)?.total, paidRaw=o.paid;
-  if(raw==null||raw===''||!Number.isFinite(Number(raw))||Number(raw)<0||paidRaw==null||paidRaw===''||!Number.isFinite(Number(paidRaw))||Number(paidRaw)<0){result.invalid++;continue;}
+  if(!valid(raw)||!valid(paidRaw)){result.invalid++;continue;}
   const total=Math.round(Number(raw)*100),paid=Math.round(Number(paidRaw)*100),due=Math.max(0,total-paid);
   if(!due)continue;
   const group=o.status==='Entregue'?'delivered':o.status==='Pronta'?'ready':'future';
@@ -11802,7 +11834,12 @@ function renderReceivablesOverviewV19223(){
  const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
  const q=norm(document.getElementById('receivablesSearchV19223')?.value),g=document.getElementById('receivablesGroupV19223')?.value||'';
  cards.innerHTML=[['Entregues por liquidar',data.delivered],['Prontas por liquidar',data.ready],['Confirmadas / em produção',data.future],['Total por receber',data.total]].map(([label,cents])=>'<div class="card"><small>'+escapeHtml(label)+'</small><div style="font-size:1.35rem;font-weight:700">'+euro(cents/100)+'</div></div>').join('');
- const rows=data.rows.filter(r=>(!g||r.group===g)&&(!q||norm([r.o.id,r.o.client].join(' ')).includes(q))).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
+ const words=q.split(/\s+/).filter(Boolean);
+ const rows=data.rows.filter(r=>{
+  if(g&&r.group!==g)return false;
+  const text=norm([r.o.id,r.o.client].join(' '));
+  return words.every(t=>text.includes(t));
+ }).sort((a,b)=>a.group===b.group?String(a.o.delivery||'9999').localeCompare(String(b.o.delivery||'9999')):['delivered','ready','future'].indexOf(a.group)-['delivered','ready','future'].indexOf(b.group));
  note.textContent=rows.length+' de '+data.rows.length+(data.rows.length===1?' encomenda':' encomendas')+' com saldo pendente. Saldo da seleção · '+euro(rows.reduce((sum,r)=>sum+r.due,0)/100)+'.'+(data.unconfirmed?' Pedidos não confirmados excluídos: '+data.unconfirmed+'.':'')+(data.invalid?' Atenção: '+data.invalid+' registos com estado ou valores por validar; total potencialmente incompleto.':'');
  body.innerHTML=rows.length?rows.map(r=>'<tr><td>'+escapeHtml(r.o.id||'—')+'</td><td>'+escapeHtml(r.o.client||'—')+'</td><td>'+escapeHtml(r.o.status||'—')+'</td><td>'+escapeHtml(String(r.o.delivery||'—').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1'))+'</td><td>'+euro(r.total/100)+'</td><td>'+euro(r.paid/100)+'</td><td><strong>'+euro(r.due/100)+'</strong></td><td><button type="button" class="btn" data-receivable-order="'+escapeAttr(r.o.id||'')+'">Abrir / pagamento</button> <button type="button" class="btn" data-statement-order="'+escapeAttr(r.o.id)+'">Enviar extrato de conta</button></td></tr>').join(''):'<tr><td colspan="8" class="empty">Sem saldos pendentes nesta seleção.</td></tr>';
  body.onclick=e=>{const btn=e.target.closest('button[data-receivable-order]');if(btn&&body.contains(btn))showOrder(btn.dataset.receivableOrder);};
@@ -11828,12 +11865,12 @@ function renderCash(){
  ].map(([l,v,n])=>`<div class="card kpi cash-kpi"><div class="label">${l}</div><div class="value">${v}</div><small>${n}</small></div>`).join('');
 
  const month=document.documentElement.classList.contains('business-account') ? document.getElementById('accountCashMonth').value : '';
- const q=(document.getElementById('cashSearch')?.value||'').trim().toLowerCase();
+ const matchMovement=materialQueryV1(document.getElementById('cashSearch')?.value);
  const type=document.getElementById('cashTypeFilter')?.value||'all';
  const method=document.getElementById('cashMethodFilter')?.value||'all';
 
  const rows=(db.cash||[]).slice().reverse().filter(x=>{
-   const mq=!q||String(x.desc||'').toLowerCase().includes(q)||String(x.method||'').toLowerCase().includes(q);
+   const mq=matchMovement(x.desc,x.description,x.method,x.orderId,x.quoteId);
    const mt=type==='all'||x.type===type;
    const mm=method==='all'||x.method===method;
    return mq&&mt&&mm&&(!month||String(x.date||'').slice(0,7)===month);
@@ -11853,7 +11890,7 @@ function renderCash(){
    return `<tr>
      <td>${escapeHtml(x.date||'—')}</td>
      <td><span class="badge ${x.type==='Entrada'?'ok':'warn'}">${escapeHtml(x.type||'—')}</span></td>
-     <td><strong>${escapeHtml(x.desc||'—')}</strong></td>
+     <td><strong>${escapeHtml(x.desc||x.description||'—')}</strong></td>
      <td>${escapeHtml(x.method||'—')}</td>
      <td><strong class="${valueClass}">${sign} ${euro(x.value)}</strong></td>
      <td><span class="badge ${originClass}">${origin}</span></td>
@@ -11893,26 +11930,52 @@ function isQuarantinedProductClient(c){
    (name&&String(p?.name||'').trim().toLocaleLowerCase('pt-PT')===name)
  );
 }
-function renderClients(){
- ensureRecordIds();
- const all=(Array.isArray(db.clients)?db.clients:[]).filter(c=>!isQuarantinedProductClient(c));
- const orders=Array.isArray(db.orders)?db.orders:[];
- const quotes=Array.isArray(db.quotes)?db.quotes:[];
-
- const stats=all.map((c,i)=>{
-   const cname=String(c.name||'').trim().toLowerCase();
-   const related=orders.filter(o=>o.clientId===c.id||(!o.clientId&&String(o.client||'').trim().toLowerCase()===cname));
-   const relatedQuotes=quotes.filter(q=>q.clientId===c.id||(!q.clientId&&String(q.client||'').trim().toLowerCase()===cname));
-   const commercial=related.filter(o=>completed(o));
-   const spent=commercial.reduce((s,o)=>s+(Number(calcOrder(o).total)||0),0);
-   const orderPaid=commercial.reduce((s,o)=>s+Math.min(Math.max(Number(o.paid)||0,0),Number(calcOrder(o).total)||0),0);
-   const quotePaid=relatedQuotes.filter(q=>!q.orderId).reduce((s,q)=>s+Math.max(0,Number(q.depositPaid)||0),0);
-   const paid=orderPaid+quotePaid;
-   const due=commercial.reduce((s,o)=>s+Math.max(0,(Number(calcOrder(o).total)||0)-Math.max(0,Number(o.paid)||0)),0);
-   const activeQuotes=relatedQuotes.filter(q=>!q.orderId&&!['Recusado','Expirado'].includes(q.status));
-   return {c,i,related,relatedQuotes,activeQuotes,commercial,spent,paid,due};
+// Aplicar à lista e à ficha os mesmos vínculos e saldos já usados no painel.
+function clientRecordsV1(){
+ if(typeof window.aeClientLinksV1!=='function'||typeof window.aeClientHistoryV1!=='function')return null;
+ const clients=(db.clients||[]).filter(c=>c&&!isQuarantinedProductClient(c));
+ const linked=window.aeClientLinksV1(clients,db.orders,clientHistoryIdV1);
+ const quotes=window.aeClientLinksV1(clients,db.quotes);
+ const byClient=new Map(quotes.rows.map(row=>[row.client,row.orders]));
+ const converted=new Set((db.orders||[]).map(o=>o?.sourceQuoteId).filter(Boolean));
+ const stats=linked.rows.map(({client:c,orders:related})=>{
+  const relatedQuotes=byClient.get(c)||[];
+  const history=window.aeClientHistoryV1(related);
+  const items=history.items.filter(({order:o})=>!o.voidedAt&&!['Pedido','Cancelado','Cancelada'].includes(o.status));
+  const pending=items.some(i=>i.due==null);
+  const spent=items.reduce((sum,i)=>sum+(i.total??0),0);
+  // Um sinal convertido já está no pagamento da encomenda.
+  const independent=relatedQuotes.filter(q=>!q.orderId&&!converted.has(q.id)&&q.status!=='Convertido');
+  const activeQuotes=independent.filter(q=>!['Recusado','Expirado','Cancelado','Cancelada'].includes(q.status));
+  let paid=history.paid,checkPaid=pending;
+  for(const q of independent){
+   const raw=q.depositPaid??0,amount=Math.round(Number(raw)*100);
+   if((typeof raw==='number'||typeof raw==='string'&&raw.trim())&&Number(raw)>=0&&Number.isSafeInteger(amount))paid+=amount;
+   else checkPaid=true;
+  }
+  return {c,related,relatedQuotes,activeQuotes,spent,paid,due:history.due,bought:history.spent,
+   pending,checkPaid,checkSpent:items.some(i=>i.total==null),checkBought:items.some(i=>i.order.status==='Entregue'&&i.total==null)};
  });
-
+ return {stats,unlinked:linked.unlinked.length+quotes.unlinked.length};
+}
+function clientAmountV1(cents,partial){
+ if(partial&&!cents)return 'A confirmar';
+ return euro(cents/100)+(partial?' · parcial':'');
+}
+function renderClients(){
+ const records=clientRecordsV1(),note=document.getElementById('clientsSummaryNote');
+ if(!records){
+  for(const id of ['clientsCards','clientsSummary','clientsResultCount'])document.getElementById(id)?.replaceChildren();
+  if(note){note.hidden=false;note.textContent='Histórico indisponível. Atualiza o Backoffice para consultar os saldos.'}
+  return;
+ }
+ const {stats,unlinked}=records;
+ const partial=stats.some(x=>x.pending),checkSpent=stats.some(x=>x.checkSpent),incomplete=partial||checkSpent||stats.some(x=>x.checkPaid);
+ if(note){
+  note.hidden=!unlinked&&!incomplete;
+  note.textContent=[unlinked?'Registos sem associação segura a uma ficha · '+unlinked+'. Foram excluídos dos totais.':'',
+   incomplete?'Há valores ou estados por confirmar. Os totais parciais incluem apenas valores confirmados.':''].filter(Boolean).join(' ');
+ }
  const totalOrders=stats.reduce((s,x)=>s+x.related.length,0);
  const withOrders=stats.filter(x=>x.related.length>0).length;
  const totalValue=stats.reduce((s,x)=>s+x.spent,0);
@@ -11921,22 +11984,21 @@ function renderClients(){
 
  const summary=document.getElementById('clientsSummary');
  if(summary)summary.innerHTML=[
-   ['Clientes',all.length,'Total registado'],
+   ['Clientes',stats.length,'Total registado'],
    ['Com encomendas',withOrders,'Clientes ativos'],
    ['Encomendas',totalOrders,'Histórico associado'],
-   ['Valor acumulado',euro(totalValue),'Total encomendado'],
-   ['Por receber',euro(totalDue),'Saldo dos clientes'],
+   ['Valor acumulado',clientAmountV1(totalValue,checkSpent),'Confirmadas, em curso ou entregues'],
+   ['Por receber',clientAmountV1(totalDue,partial),'Saldo dos clientes'],
    ['Orçamentos ativos',activeQuotes,'Ainda não convertidos']
  ].map(([label,value,note])=>`<div class="card clients-kpi">
    <span>${label}</span><strong>${value}</strong><small>${note}</small>
  </div>`).join('');
 
- const searchKey=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
- const q=searchKey(document.getElementById('clientSearch')?.value);
+ const matchClient=materialQueryV1(document.getElementById('clientSearch')?.value);
  const filter=document.getElementById('clientOrderFilter')?.value||'all';
  const rows=stats.filter(x=>{
    const c=x.c||{};
-   const matchQ=!q||[c.name,c.phone,c.email,c.note||c.notes].some(v=>searchKey(v).includes(q));
+   const matchQ=matchClient(c.name,c.id,c.phone,normalizePhone(c.phone),c.email,c.note||c.notes,...x.related.map(o=>o.id));
    const matchF=filter==='all'||(filter==='with'&&x.related.length>0)||(filter==='without'&&!x.related.length);
    return matchQ&&matchF;
  });
@@ -11946,7 +12008,7 @@ function renderClients(){
 
  const box=document.getElementById('clientsCards');
  if(!box)return;
- box.innerHTML=rows.length?rows.map(({c,i,related,relatedQuotes,activeQuotes,spent,paid,due})=>{
+ box.innerHTML=rows.length?rows.map(({c,related,relatedQuotes,activeQuotes,spent,paid,due,pending,checkPaid,checkSpent})=>{
    const last=related.slice().sort((a,b)=>String(b.created||b.delivery||'').localeCompare(String(a.created||a.delivery||'')))[0];
    return `<div class="client-card">
      <div class="client-card-main">
@@ -11958,9 +12020,9 @@ function renderClients(){
        </div>
        <div class="client-metrics">
          <div><small>Encomendas</small><strong>${related.length}</strong></div>
-         <div><small>Total</small><strong>${euro(spent)}</strong></div>
-         <div><small>Recebido</small><strong>${euro(paid)}</strong></div>
-         <div><small>Por receber</small><strong>${euro(due)}</strong></div>
+         <div><small>Confirmado</small><strong>${clientAmountV1(spent,checkSpent)}</strong></div>
+         <div><small>Recebido</small><strong>${clientAmountV1(paid,checkPaid)}</strong></div>
+         <div><small>Por receber</small><strong>${clientAmountV1(due,pending)}</strong></div>
          <div><small>Orçamentos</small><strong>${activeQuotes.length}</strong></div>
        </div>
      </div>
@@ -12017,8 +12079,11 @@ function logClientCommunicationV171(c,channel,kind,message,orderId){
 }
 let clientCommunicationStateV172=null;
 function clientOrdersForCommunicationV172(c){
- const phone=customerPhoneKey(c.phone),mail=String(c.email||'').trim().toLowerCase(),name=normText(c.name);
- return (db.orders||[]).filter(o=>o.clientId===c.id||(!o.clientId&&((phone&&customerPhoneKey(o.contact)===phone)||(mail&&String(o.email||'').trim().toLowerCase()===mail)||(!phone&&!mail&&normText(o.client)===name)))).slice().sort((a,b)=>String(b.created||b.delivery||'').localeCompare(String(a.created||a.delivery||'')));
+ const record=clientRecordsV1()?.stats.find(x=>x.c===c);
+ const phone=customerPhoneKey(c.phone),mail=String(c.email||'').trim().toLowerCase();
+ return (record?.related||[]).filter(o=>o.source!=='direct_sale'&&
+  (o.clientId===c.id||!o.clientId&&((phone&&customerPhoneKey(o.contact)===phone)||(mail&&String(o.email||'').trim().toLowerCase()===mail))))
+  .sort((a,b)=>String(b.created||b.delivery||'').localeCompare(String(a.created||a.delivery||'')));
 }
 function clientCommunicationV171(id,channel){
  const c=(db.clients||[]).find(x=>x.id===id);if(!c)return toast('Cliente não encontrado');
@@ -12081,17 +12146,10 @@ function clientCommunicationHistoryV171(c){
  return `<div class="tablewrap"><table><thead><tr><th>Data</th><th>Canal</th><th>Tipo</th><th>Registo</th></tr></thead><tbody>${h.slice(0,30).map(x=>`<tr><td>${escapeHtml(String(x.date||'').slice(0,16).replace('T',' '))}</td><td>${escapeHtml(x.channel||'—')}</td><td>${escapeHtml(x.kind||'—')}</td><td>${escapeHtml(x.message||'—')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function showClientDetail(id){
- const c=(db.clients||[]).find(x=>x.id===id);if(!c)return toast('Cliente não encontrado');
- const cname=normText(c.name),phone=customerPhoneKey(c.phone),mail=String(c.email||'').trim().toLowerCase();
- const orders=(db.orders||[]).filter(o=>o.clientId===c.id||(!o.clientId&&((phone&&customerPhoneKey(o.contact)===phone)||(mail&&String(o.email||'').trim().toLowerCase()===mail)||(!phone&&!mail&&normText(o.client)===cname))));
- const quotes=(db.quotes||[]).filter(q=>q.clientId===c.id||(!q.clientId&&((phone&&customerPhoneKey(q.contact)===phone)||(mail&&String(q.email||'').trim().toLowerCase()===mail)||(!phone&&!mail&&normText(q.client)===cname))));
- const validOrders=orders.filter(completed),delivered=validOrders.filter(o=>o.status==='Entregue');
- const ordered=validOrders.reduce((s,o)=>s+(Number(calcOrder(o).total)||0),0);
- const bought=delivered.reduce((s,o)=>s+(Number(calcOrder(o).total)||0),0);
- const orderPaid=validOrders.reduce((s,o)=>s+Math.min(Math.max(Number(o.paid)||0,0),Number(calcOrder(o).total)||0),0);
- const quotePaid=quotes.filter(q=>!q.orderId).reduce((s,q)=>s+Math.max(0,Number(q.depositPaid)||0),0);
- const received=orderPaid+quotePaid;
- const due=validOrders.reduce((s,o)=>s+Math.max(0,(Number(calcOrder(o).total)||0)-Math.max(0,Number(o.paid)||0)),0);
+ const found=clientRecordsV1()?.stats.filter(x=>x.c.id===id);
+ if(!id||found?.length!==1)return toast('Confirma a referência e a ficha do cliente.');
+ const {c,related:orders,relatedQuotes:quotes,spent:ordered,bought,paid:received,due,pending,checkPaid,checkSpent,checkBought}=found[0];
+ const delivered=orders.filter(o=>!o.voidedAt&&o.status==='Entregue');
  const last=orders.slice().sort((a,b)=>String(b.created||b.delivery||'').localeCompare(String(a.created||a.delivery||'')))[0];
  const products=new Map();
  delivered.forEach(o=>(o.items||[]).forEach(i=>{const key=String(i.code||i.name||'Produto'),old=products.get(key)||{name:i.name||i.code||'Produto',qty:0,value:0};old.qty+=Number(i.qty)||0;old.value+=(Number(i.qty)||0)*(Number(i.price)||0);products.set(key,old)}));
@@ -12102,16 +12160,16 @@ function showClientDetail(id){
  document.getElementById('clientDetailTitle').textContent='Ficha · '+(c.name||'Cliente');
  document.getElementById('clientDetailBody').innerHTML=`
   <div class="client-detail-grid">
-   <div class="mini"><span>Encomendado</span><strong>${euro(ordered)}</strong></div>
-   <div class="mini"><span>Comprado / entregue</span><strong>${euro(bought)}</strong></div>
-   <div class="mini"><span>Recebido</span><strong>${euro(received)}</strong></div>
-   <div class="mini"><span>Por receber</span><strong>${euro(due)}</strong></div>
+   <div class="mini"><span>Confirmado</span><strong>${clientAmountV1(ordered,checkSpent)}</strong></div>
+   <div class="mini"><span>Comprado / entregue</span><strong>${clientAmountV1(bought,checkBought)}</strong></div>
+   <div class="mini"><span>Recebido</span><strong>${clientAmountV1(received,checkPaid)}</strong></div>
+   <div class="mini"><span>Por receber</span><strong>${clientAmountV1(due,pending)}</strong></div>
    <div class="mini"><span>Última encomenda</span><strong>${escapeHtml(last?(last.delivery||last.created||'—'):'—')}</strong></div>
   </div>
   <div class="card" style="margin-top:10px;padding:11px"><strong>${escapeHtml(c.name||'Sem nome')}</strong><div style="margin-top:5px;font-size:9px;line-height:1.6">Telefone: ${escapeHtml(c.phone||'—')} · Email: ${escapeHtml(c.email||'—')}<br>Notas: ${escapeHtml(c.note||c.notes||'—')}</div><div class="btnrow" style="margin-top:8px"><button class="btn primary" onclick="clientDetailDialog.close();startOrderForClient('${c.id}')">Nova encomenda</button><button class="btn" onclick="clientDetailDialog.close();editClient('${c.id}')">Editar cliente</button>${c.phone?`<button class="btn" onclick="clientCommunicationV171('${c.id}','whatsapp')">WhatsApp</button><button class="btn" onclick="clientCommunicationV171('${c.id}','phone')">Telefonar</button>`:''}${c.email?`<button class="btn" onclick="clientCommunicationV171('${c.id}','email')">Email</button>`:''}</div></div>
   <div class="client-detail-section" style="margin-top:10px"><h3>Comunicações</h3>${clientCommunicationHistoryV171(c)}</div>
   <div class="client-detail-columns">
-   <div class="client-detail-section"><h3>Encomendas</h3><div class="tablewrap"><table><thead><tr><th>N.º</th><th>Data</th><th>Estado</th><th>Total</th><th>Recebido</th></tr></thead><tbody>${orders.length?orders.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(o=>`<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.delivery||o.created||'—')}</td><td>${escapeHtml(o.status||'Pedido')}</td><td>${euro(calcOrder(o).total)}</td><td>${euro(Math.max(0,Number(o.paid)||0))}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Sem encomendas.</td></tr>'}</tbody></table></div></div>
+   <div class="client-detail-section"><h3>Encomendas</h3><div class="tablewrap"><table><thead><tr><th>N.º</th><th>Data</th><th>Estado</th><th>Total</th><th>Recebido</th></tr></thead><tbody>${orders.length?orders.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(o=>`<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(o.delivery||o.created||'—')}</td><td>${escapeHtml(o.status||'Pedido')}</td><td>${euro(calcOrder(o).total)}</td><td>${o.paid!=null&&String(o.paid).trim()!==''&&Number.isFinite(Number(o.paid))&&Number(o.paid)>=0?euro(o.paid):'A confirmar'}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Sem encomendas.</td></tr>'}</tbody></table></div></div>
    <div class="client-detail-section"><h3>Orçamentos</h3><div class="tablewrap"><table><thead><tr><th>N.º</th><th>Evento</th><th>Estado</th><th>Total</th></tr></thead><tbody>${quotes.length?quotes.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(q=>`<tr><td>${escapeHtml(q.id||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${escapeHtml(q.orderId?'Convertido':(q.status||'Rascunho'))}</td><td>${euro(quoteCalc(q).total)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Sem orçamentos.</td></tr>'}</tbody></table></div></div>
   </div>
   <div class="client-detail-columns">
@@ -22986,8 +23044,6 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./product-inventory-v1.js"></script>
 <script defer src="./product-cost-review-v1.js"></script>
 <script defer src="./dashboard-products-v1.js"></script>
-<script defer src="./client-links-v1.js"></script>
-<script defer src="./client-history-v1.js"></script>
 <script defer src="./dashboard-clients-v1.js"></script>
 <script defer src="./quote-tracking-v1.js"></script>
 <script defer src="./dashboard-quotes-v1.js"></script>

@@ -185,6 +185,9 @@
      c={id:uid('CLI'),name,phone:order.contact||'',email:order.email||'',notes:'',created:order.created||todayISO(),source:order.source==='online_store'?'online_store':'order'};
      db.clients.push(c);
     }
+    if(typeof clientHistoryIdV1==='function'&&typeof clientLinksBeforeAutoV1!=='undefined'){
+     clientLinksBeforeAutoV1.set(order,{previous:clientHistoryIdV1(order),automatic:c.id});
+    }
     order.clientId=c.id;
    });
   };
@@ -360,14 +363,10 @@
  window.__aeOrderColorsV19163=true;
  function visualState(order){
   const status=String(order?.status||'Pedido').trim();
-  let total=NaN;
-  try{if(typeof calcOrder==='function')total=Number(calcOrder(order)?.total)}catch(_){}
-  const rawPaid=Number(order?.paid);
-  const amountPaid=Number.isFinite(rawPaid)?Math.max(0,rawPaid):0;
-  const knownTotal=Number.isFinite(total)&&total>0;
-  const balance=knownTotal?Math.max(0,total-amountPaid):0;
-  const fullyPaid=knownTotal&&balance<=0.005;
-  const partial=knownTotal&&amountPaid>0.005&&!fullyPaid;
+  let position={kind:'unknown',due:0};
+  try{position=orderPaymentPositionV19164(order)}catch(_){}
+  const balance=position.due,knownTotal=position.kind!=='unknown';
+  const fullyPaid=position.kind==='paid',partial=position.kind==='partial';
   let state='other';
   if(status==='Pedido')state='created';
   else if(status==='Confirmada')state='confirmed';

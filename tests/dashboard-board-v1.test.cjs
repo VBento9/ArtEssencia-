@@ -8,7 +8,7 @@ const source=file=>fs.readFileSync(require.resolve('../'+file),'utf8');
 // Usar as regras de Caixa e Produção da aplicação, sem iniciar uma sessão.
 const html=source('index.html');
 const helpers=`euro calcOrder knownLineCostV20261202 catalogReplacesBoxV1
- productionLisbonTodayV1 normalizeOrderSearchV1928 dashboardPaymentV1 receivablesPositionV19223
+ productionLisbonTodayV1 normalizeOrderSearchV1928 orderQueryV1 dashboardPaymentV1 receivablesPositionV19223
  orderAlreadyProducedIds dashboardProductionPendingV1 productionReadyOnlyV1
  productionLineIgnoredV148 orderPackagingStockNeedV1757 catalogBagNeedsV1 stockByName`
  .split(/\s+/).map(name=>{

@@ -10,6 +10,8 @@ const start=src.indexOf(' function visualState(order){');
 const end=src.indexOf('\n window.aeOrderVisualStateV19163=visualState;',start);
 assert.ok(start>0&&end>start,'Classificador visual 1.9.163 presente');
 const ctx={calcOrder:o=>({total:o.testTotal})};
+const html=fs.readFileSync('index.html','utf8');
+vm.runInNewContext(html.slice(html.indexOf('function orderPaymentPositionV19164('),html.indexOf('function orderPaymentMatchesV19164(')),ctx);
 vm.runInNewContext(src.slice(start,end),ctx);
 const classify=(status,total,paid)=>ctx.visualState({status,testTotal:total,paid});
 test('fase visual corresponde ao estado funcional existente',()=>{

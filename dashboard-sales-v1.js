@@ -13,14 +13,15 @@
  }
  function card(r){
   const balance=r.available==null?'Por confirmar':r.available===0?'Sem peças livres':count(r.available,'livre','livres');
-  const line=(name,value)=>'<div class="vs-row"><span>'+esc(name)+'</span><b>'+esc(value)+'</b></div>';
+  const line=(name,value,reserved)=>'<div class="vs-row"><span>'+esc(name)+'</span><span><b>'+esc(value)+'</b>'+
+   (reserved?'<small>'+esc(count(reserved,'reservada','reservadas'))+'</small>':'')+'</span></div>';
   return '<article class="vs-item"><div class="vs-head"><span class="vs-photo" aria-hidden="true">'+
    '<svg viewBox="0 0 24 24" width="23" height="23"><path d="M4 8h16l1 13H3zM8 9V6a4 4 0 1 1 8 0v3"/></svg></span>'+
    '<div><small>'+esc(r.code||'Sem referência')+'</small><h4>'+esc(r.name)+'</h4></div><b>'+format.format(r.price)+'</b></div>'+
    '<div class="vs-row vs-balance"><strong'+(r.available>0?' class="vs-free"':'')+'>'+balance+'</strong>'+
    '<small>'+(r.reserved?count(r.reserved,'reservada','reservadas'):'')+'</small></div>'+
    (r.notice?'<small>'+esc(r.notice)+'</small>':'')+
-   r.variants.map(v=>line(v.name,count(v.available,'livre','livres'))).join('')+
+   r.variants.map(v=>line(v.name,count(v.available,'livre','livres'),v.reserved)).join('')+
    (r.locations.length?'<details><summary>Stock por local</summary>'+r.locations.map(l=>line(l.name,count(l.available,'peça','peças'))).join('')+'</details>':'')+'</article>';
  }
  if(typeof module==='object'&&module.exports){module.exports={card,thumbnail};return}
