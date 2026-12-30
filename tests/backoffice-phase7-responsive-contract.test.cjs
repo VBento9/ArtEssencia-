@@ -10,7 +10,11 @@ test('fase 7: selectors limitados aos módulos e contentores',()=>{
 test('fase 7: permanecem os botões e funções críticas no código original',()=>{
  const h=read('index.html');
  for(const id of ['quantityPricing','homepage','socialAI','legal','settings','cloud','backup'])assert.ok(h.includes('<section id="'+id+'"'));
- for(const fn of ['cloudConnect()','saveHomepageAdminV12637()','exportBackup()','importBackup()','renderSettings()','generateSocialProposalV3()'])assert.ok(h.includes(fn),fn);
+ for(const fn of ['cloudConnect()','saveHomepageAdminV12637()','exportBackup()','importBackup()','renderSettings()'])assert.ok(h.includes(fn),fn);
+ const editor=h.slice(h.indexOf('<section id="socialAI"'),h.indexOf('<section id="campaigns"'));
+ assert.ok(editor.includes('onclick="selectSocialProductV2(socialSelectedProductKeyV3,true)">Novo texto</button>'));
+ assert.ok(editor.includes(`onclick="saveSocialPublicationV7('draft')">Guardar rascunho</button>`));
+ assert.doesNotMatch(h,/generateSocialProposalV3|\/api\/social-ai/);
 });
 test('CSS sem contentores incompletos e sem quebra arbitrária',()=>{
  const c=read('backoffice-visual.css').replace(/\/\*[\s\S]*?\*\//g,'').replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,'');

@@ -15,8 +15,21 @@ if (todayPreview && process.env.VERCEL==='1') {
   const run = (args)=>require('node:child_process').execFileSync(process.execPath,args,
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
-  run(['--test','--test-reporter=spec','tests/dashboard-hoje-fase1.test.cjs','tests/task-dashboard-19165.test.cjs',
-    'tests/dashboard-compact-functional.test.cjs','tests/daily-layout.test.cjs']);
+  const tests=[
+    'backoffice-phase7-responsive-contract','caixa-manual-258','client-history-v1',
+    'client-integration-v1','client-links-v1','client-statement',
+    'daily-layout','dashboard-board-v1','dashboard-clients-v1',
+    'dashboard-compact-functional','dashboard-finance-v1','dashboard-hoje-fase1',
+    'dashboard-manual-v1','dashboard-products-v1','dashboard-quotes-v1',
+    'dashboard-receivables-consistency','dashboard-resume-v1','dashboard-supplies-v1',
+    'dashboard-week-v1','dashboard-workshop-v1','funds-coverage',
+    'funds-period-balances-19137','funds-sales-allocation-19136','indicator-scopes',
+    'product-cost-review-v1','product-inventory-v1','product-stale-tabs',
+    'quote-simulation-v1','quote-tracking-v1','receivables-overview',
+    'retired-ai-contract','stock-compact-contract','stock-manual-258',
+    'task-dashboard-19165','ui-compact-integration-contract'
+  ];
+  run(['--test','--test-reporter=spec',...tests.map(name=>'tests/'+name+'.test.cjs')]);
 } else if (extrasPreview && process.env.VERCEL==='1') {
   const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack','order-profitability','purchase-planner'];
   require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',

@@ -10,6 +10,7 @@ function block(start,end){
  assert.ok(i>=0&&j>i,start);return html.slice(i,j);
 }
 const source=[
+ block('function historyCopyV1(', 'function relOrderPendingSet('),
  block('function stableStringify(','// Backoffice-only production transaction'),
  block('function pendingProductEditsV19102(', 'function saveFromCloud('),
  block('function persistManualOrderV1(', 'async function saveOrder('),
