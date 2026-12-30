@@ -70,3 +70,32 @@ test('Os campos da biblioteca e da venda direta preservam os controlos de seleç
   assert.match(inputs, /font-size:\s*var\(--ae-value-size\)/);
   assert.match(inputs, /min-height:\s*44px/);
 });
+
+test('O menu móvel acompanha os módulos adicionados depois de a barra arrancar', () => {
+  const page = read('index.html');
+  const start = page.indexOf('function mobileModulesV1(');
+  const end = page.indexOf('(function initUXQuickNav', start);
+  assert(start > 0 && end > start);
+  const modules = require('node:vm').runInNewContext(page.slice(start, end) + '\nmobileModulesV1');
+  const item = (page, name) => ({
+    dataset: { page },
+    closest: selector => selector === '[hidden]' ? null : { querySelector: () => ({ textContent: 'Visão geral' }) },
+    querySelector: () => ({ textContent: name })
+  });
+  const buttons = [item('dashboard', 'Dashboard')];
+  const nav = { querySelectorAll: selector => {
+    assert.equal(selector, 'button[data-page]');
+    return buttons;
+  } };
+  assert.equal(modules(nav).length, 1);
+  buttons.push(item('taskPlanning', ' Planeamento de Tarefas '));
+  const result = modules(nav);
+  assert.equal(result.length, 2);
+  assert.equal(result[1].id, 'taskPlanning');
+  assert.equal(result[1].name, 'Planeamento de Tarefas');
+  assert.equal(result[1].group, 'Visão geral');
+  buttons[0].disabled = true;
+  buttons[1].closest = selector => selector === '[hidden]' ? {} : null;
+  assert.equal(modules(nav).length, 0);
+  assert.match(page.slice(end), /function render\(\)\s*\{[^}]*mobileModulesV1\(nav\)\.filter/);
+});

@@ -144,7 +144,7 @@
   close.setAttribute('aria-label','Fechar pesquisa de módulos');
   header.append(title,close);
   const search=document.createElement('input');search.id='aeModulePaletteInput';
-  search.type='search';search.autocomplete='off';search.placeholder='Pesquisar Produtos, Stock, Encomendas…';
+  search.type='search';search.autocomplete='off';search.placeholder='Módulo ou tarefa…';
   search.setAttribute('aria-label','Pesquisar módulo');
   search.setAttribute('aria-controls','aeModulePaletteResults');
   const results=document.createElement('div');results.id='aeModulePaletteResults';

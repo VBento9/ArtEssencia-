@@ -663,4 +663,259 @@
   .app #cloud :is(.cloud-pro-card-head small,.cloud-info-item small,.cloud-safety-note,.cloud-pro-kpi span,.cloud-pro-kpi small) {
     color: var(--ae-modern-muted, #6d5a4d);
   }
+
+  /* A pesquisa de módulos usa a mesma hierarquia nos dois menus. */
+  .ae-module-palette #aePaletteHeading, dialog.ae-ux-module-panel .ae-ux-module-panel-head h2 {
+    font: 500 clamp(1.375rem, 3vw, 1.625rem)/1.2 var(--ae-title-font);
+    letter-spacing: -.02em;
+    color: #422e22;
+    text-wrap: balance;
+  }
+  .ae-module-palette .ae-palette-close, dialog.ae-ux-module-panel button,
+  .app .sidebar .ae-ux-quickbar button, #aeModulePaletteResults button.ae-palette-result {
+    font: 600 var(--ae-label-size)/1.35 var(--ae-ui-font);
+    min-height: 44px;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ae-module-palette #aeModulePaletteInput, dialog.ae-ux-module-panel input {
+    font: 450 var(--ae-value-size)/1.4 var(--ae-ui-font);
+    min-height: 48px;
+    border-color: #a38b78;
+    color: #39291f;
+    background: white;
+  }
+  .ae-module-palette #aeModulePaletteInput::placeholder, dialog.ae-ux-module-panel input::placeholder {
+    color: #705c4e;
+    opacity: 1;
+  }
+  .ae-module-palette .ae-module-palette-help, .ae-module-palette .ae-palette-empty {
+    font: 450 var(--ae-note-size)/1.45 var(--ae-ui-font);
+    color: #695345;
+  }
+  .ae-module-palette .ae-module-palette-results { min-height: 0; overscroll-behavior: contain; }
+  .ae-module-palette #aeModulePaletteResults .ae-palette-result.is-current,
+  dialog.ae-ux-module-panel .ae-ux-module-list button[aria-current="page"] {
+    background: #65432d;
+    border-color: #65432d;
+    color: white;
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+  @media (max-width: 650px) {
+    .app .sidebar .ae-ux-quickbar button { min-height: 53px; }
+    .app .sidebar .ae-ux-quickbar button:not(:disabled), dialog.ae-ux-module-panel button {
+      background: #fffaf3;
+      border-color: #dfcdbc;
+      color: #4a3122;
+    }
+    dialog.ae-ux-module-panel[open] {
+      width: 100% !important;
+      max-width: none !important;
+      padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)) !important;
+    }
+    dialog.ae-ux-module-panel .ae-ux-module-panel-inner { background: #fffcf8; padding: 12px; }
+    dialog.ae-ux-module-panel .ae-ux-module-list {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, max(8.25rem, 50% - 4px)), 1fr));
+      grid-auto-rows: max-content;
+      margin-top: 6px;
+      gap: 8px;
+    }
+    dialog.ae-ux-module-panel .ae-ux-module-list :is(h3,p) {
+      font: 650 var(--ae-label-size)/1.4 var(--ae-ui-font);
+      color: #664331;
+    }
+    dialog.ae-ux-module-panel .ae-ux-module-list button { padding: 9px 8px; background: white; }
+    dialog.ae-ux-module-panel .ae-ux-module-list button:focus-visible { outline-offset: -3px; }
+  }
+  @media (max-height: 460px) {
+    .ae-module-palette-backdrop { padding-block: 8px; }
+    .ae-module-palette-backdrop .ae-module-palette { max-height: calc(100dvh - 16px); padding: 10px 14px; }
+    .ae-module-palette .ae-module-palette-header { margin-bottom: 6px; }
+    .ae-module-palette .ae-module-palette-results, .ae-module-palette .ae-module-palette-help,
+    dialog.ae-ux-module-panel input { margin-top: 6px; }
+  }
+
+  /* Ficha de cliente, composição e leitura de mensagens. */
+  :is(#clientDetailDialog,#clientCommunicationDialogV172,#emailDetailDialogV177) > .card {
+    container-type: inline-size;
+    overflow-wrap: anywhere;
+    color: #402f24;
+  }
+  :is(#clientDetailDialog,#clientCommunicationDialogV172,#emailDetailDialogV177) > .card > div:first-child h2 {
+    font: 500 clamp(1.375rem,4cqi,1.75rem)/1.35 var(--ae-title-font);
+  }
+  :is(#clientDetailDialog,#clientCommunicationDialogV172,#emailDetailDialogV177) > .card > div:first-child small,
+  #clientDetailBody .mini span, #clientCommunicationDialogV172 .client-comm-meta-v172 span,
+  #emailDetailBodyV177 :is(.email1711-assoc-head small,.email1711-assoc-card small,.email1711-assoc-card span,
+    .email1711-assoc-note,.email179-msg-head time,.email179-thread-assoc) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    color: #6d594b;
+  }
+  :is(#clientDetailDialog,#clientCommunicationDialogV172,#emailDetailDialogV177) :is(.btn,.smallbtn) {
+    font-size: var(--ae-label-size);
+    min-height: 44px;
+    max-width: 100%;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  :is(#clientCommunicationDialogV172,#emailDetailDialogV177) :is(select,textarea) {
+    font: 400 var(--ae-value-size)/1.5 var(--ae-ui-font);
+    min-width: 0;
+    max-width: 100%;
+  }
+  :is(#clientCommunicationDialogV172,#emailDetailDialogV177) select { min-height: 44px; }
+  :is(#clientCommunicationDialogV172,#emailDetailDialogV177) label,
+  #emailDetailBodyV177 :is(.email1711-assoc-card b,.email179-msg-head b,.email177-detail-grid) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  #clientDetailBody > .card > strong + div { font-size: var(--ae-label-size) !important; }
+  #clientDetailBody :is(.mini strong,.client-detail-section h3) { font-size: var(--ae-value-size); line-height: 1.4; }
+  #clientDetailBody :is(.mini strong,.client-product-row,.tablewrap td) { font-variant-numeric: tabular-nums; }
+  #clientDetailBody .client-detail-section { min-width: 0; }
+  #clientDetailBody .tablewrap table { min-width: 29rem; }
+  #clientDetailBody .tablewrap th { font-size: var(--ae-note-size); letter-spacing: normal; }
+  #clientCommunicationBodyV172 .client-comm-preview-v172 { min-height: 9.5rem; }
+  #emailDetailBodyV177 .email1711-assoc-head strong { margin-inline-end: .5em; }
+  #emailDetailBodyV177 :is(.email177-message,.email179-msg-body) { font-size: var(--ae-value-size); line-height: 1.55; }
+  #emailDetailBodyV177 :is(.email1711-assoc-save,.email179-msg-head) { flex-wrap: wrap; }
+  #emailDetailBodyV177 .email179-msg-head time { white-space: normal; }
+  #emailDetailBodyV177 .email1715-detail-actions .btn { margin-top: 8px; }
+  @container (max-width: 780px) {
+    #clientDetailBody .client-detail-columns, #clientCommunicationBodyV172 .client-comm-grid-v172 { grid-template-columns: minmax(0,1fr); }
+    #clientDetailBody .client-detail-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #clientDetailBody .client-detail-grid > .mini:last-child:nth-child(odd) { grid-column: 1/-1; }
+  }
+  @container (max-width: 460px) {
+    #clientDetailBody .client-product-row { grid-template-columns: minmax(0,1fr) auto; }
+    #clientDetailBody .client-product-row strong { grid-column: 1/-1; }
+    #emailDetailBodyV177 .email1711-assoc-save .btn { flex: 1 1 10rem; }
+  }
+  #emailDetailBodyV177 #emailThreadReplyV179 { min-height: 8rem; resize: vertical; }
+  #emailDetailBodyV177 .email179-msg-body { white-space: break-spaces; overflow-wrap: anywhere; }
+
+  /* Encomendas e orçamentos. O painel lateral pode ser mais estreito do que o ecrã. */
+  :is(#orderDialog,#quoteHistoryDialog) > .card > div:first-child > :first-child,
+  :is(#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) .ae-edit-scroll > div:first-child > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  :is(#orderDialog,#quoteHistoryDialog) > .card > div:first-child h2,
+  :is(#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) .ae-edit-scroll h2 {
+    font: 500 clamp(1.25rem, 3vw, 1.5rem)/1.3 var(--ae-title-font);
+    text-wrap: balance;
+  }
+  :is(#orderDialog,#quoteHistoryDialog) > .card > div:first-child > .btn,
+  :is(#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) .ae-edit-scroll .btn {
+    flex-shrink: 0; min-height: 44px; padding: 8px 12px; font-size: var(--ae-label-size);
+  }
+  :is(#orderDetail,#quoteHistoryDetail) .mini span,
+  #orderDetail :is(.ae-material-values dt,.ae-material-note,.muted),
+  :is(#quoteHistoryDialog,#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) small {
+    font-size: var(--ae-note-size); line-height: 1.45; color: #675345; overflow-wrap: anywhere;
+  }
+  :is(#orderDetail,#quoteHistoryDetail) .mini strong, #orderDetail .cart-row strong {
+    font-size: var(--ae-value-size); font-variant-numeric: tabular-nums;
+    line-height: 1.35; overflow-wrap: anywhere; white-space: normal;
+  }
+  #orderDetail :is(.cart-row > span,.ae-material-values dd,.ae-material-warning,.order-form-actions button),
+  #quoteHistoryDetail > .card,
+  :is(#orderDialog,#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) :is(.field label,.soft-note,.ae-edit-actions .btn) {
+    font-size: var(--ae-label-size); line-height: 1.45; overflow-wrap: anywhere;
+  }
+  :is(#orderDialog,#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) .field label {
+    font-weight: 650; letter-spacing: normal; text-transform: none;
+  }
+  :is(#orderDialog,#eventDateDialogV1284,#quoteQtyDifferenceDialogV1282) .field :is(input:not([type=checkbox],[type=radio]),select,textarea),
+  #orderDetail .cart-row input[type=number] {
+    min-height: 44px; min-width: 0; max-width: 100%; box-sizing: border-box;
+    font: 500 var(--ae-value-size)/1.4 var(--ae-ui-font);
+  }
+  #quoteHistoryDetail .totalbox { grid-template-columns: repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); }
+  #quoteHistoryDetail .tablewrap table { min-width: 31rem; }
+  #quoteHistoryDetail .tablewrap :is(th,td) {
+    font-size: var(--ae-note-size); line-height: 1.45; white-space: normal; overflow-wrap: anywhere;
+  }
+  #quoteHistoryDetail td:nth-child(3) { font-variant-numeric: tabular-nums; font-weight: 650; }
+  #orderDetail .form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #orderDetail .form-grid > .field { min-width: 0; }
+  @container (max-width: 430px) {
+    #orderDetail .form-grid { grid-template-columns: minmax(0,1fr); }
+    #orderDetail .form-grid > .span2 { grid-column: 1 / -1; }
+    #orderDialog #orderDetail .cart-row { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+    #orderDetail .cart-row > span { grid-column: 1 / -1; }
+    #orderDetail .cart-row > strong:last-of-type { text-align: right; }
+  }
+
+  /* Histórico de stock, receção de materiais e registo manual de fragrâncias. */
+  dialog:is(#stockDialog,#aeReviewStockV1,#purchaseReceiptV1),
+  dialog.ae-fl-dialog-v1:not(.fl-history-dialog,.fl-report-dialog) {
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  dialog:is(#stockDialog,#aeReviewStockV1,#purchaseReceiptV1) h2,
+  dialog.ae-fl-dialog-v1 form h2 {
+    font: 500 1.375rem/1.35 var(--ae-title-font);
+    text-wrap: balance;
+  }
+  #stockDialog > .card > div:first-child { flex-wrap: wrap; }
+  #stockDialogTitle { flex: 1 1 11rem; min-width: 0; }
+  #stockHistoryDetail .totalbox { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  #stockHistoryDetail .mini { min-width: 0; }
+  #stockHistoryDetail .mini strong { font-size: var(--ae-value-size); line-height: 1.4; }
+  #stockHistoryDetail .tablewrap td { white-space: normal; vertical-align: top; }
+  #stockHistoryDetail .tablewrap td:first-child { white-space: nowrap; }
+  #stockHistoryDetail :is(.mini span,th,td),
+  dialog.ae-fl-dialog-v1 form :is(.muted,label small) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+  }
+  dialog.ae-fl-dialog-v1 form :is(.muted,label small) { color: #685649; font-weight: 450; }
+  #purchaseReceiptV1 label, #aeReviewStockV1 .ae-edit-scroll p,
+  dialog.ae-fl-dialog-v1 form label { font-size: var(--ae-label-size); line-height: 1.45; }
+  #purchaseReceiptV1 :is(input,select),
+  dialog.ae-fl-dialog-v1 form :is(.ae-fl-edit-v1 input:not([type=file]),select,textarea,.fl-batch-row input,input[type=date]) {
+    font: 500 var(--ae-value-size)/1.4 var(--ae-ui-font);
+    box-sizing: border-box;
+    min-height: 44px;
+    min-width: 0;
+  }
+  dialog:is(#stockDialog,#aeReviewStockV1,#purchaseReceiptV1) .btn,
+  dialog.ae-fl-dialog-v1 form :is(button,.fl-optional summary), #ae-product-sheet .ts-actions .btn {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  /* Ficha à vista no Backoffice. A impressão A4 e A5 usa o seu próprio documento. */
+  #ae-product-sheet .ts-sheet { font-family: var(--ae-ui-font); font-variant-numeric: tabular-nums; }
+  #ae-product-sheet :is(.ts-doc-kind small,.ts-meta,.ts-legend,.ts-section-head span,
+    .ts-field small,.ts-eyebrow,.ts-empty) { color: #69564a; }
+  #ae-product-sheet :is(.ts-doc-kind small,.ts-doc-kind strong,.ts-meta,.ts-legend,.ts-section-head span,
+    .ts-field small,.ts-eyebrow,.ts-tag,.ts-empty,.ts-missing,.ts-warn,.ts-table th,.ts-table td) {
+    font-size: var(--ae-note-size);
+    letter-spacing: normal;
+    line-height: 1.45;
+  }
+  #ae-product-sheet :is(.ts-field strong,.ts-note,.ts-note-item b,.ts-section-head h3) { font-size: var(--ae-label-size); }
+  #ae-product-sheet .ts-highlight strong { font-size: var(--ae-value-size); }
+  @media (max-width: 620px) {
+    #stockHistoryDetail .totalbox { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #ae-product-sheet .ts-masthead { flex-wrap: wrap; }
+    #ae-product-sheet .ts-table th { text-transform: none; }
+    #ae-product-sheet .ts-table.has-cost :is(th,td):last-child { width: 28%; }
+  }
+  @media (max-width: 380px) {
+    #stockHistoryDetail .totalbox, #ae-product-sheet .ts-grid, #ae-product-sheet .ts-head,
+    dialog.fl-batch-dialog .fl-batch-row { grid-template-columns: minmax(0,1fr); }
+  }
 }
