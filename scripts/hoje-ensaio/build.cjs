@@ -27,6 +27,7 @@ function styles(source) {
     }
   }
   chunks.push(read('task-manager-v2.css'), read('dashboard-delivery-focus-v19165.css'), read('dashboard-week-v1.css'), read('dashboard-board-v1.css'), read('dashboard-workshop-v1.css'), read('dashboard-supplies-v1.css'), read('dashboard-finance-v1.css'), read('dashboard-products-v1.css'), read('dashboard-clients-v1.css'), read('dashboard-quotes-v1.css'), read('dashboard-sales-v1.css'), read('dashboard-cash-v1.css'), read('dashboard-funds-v1.css'), read('dashboard-pricing-v1.css'), read('dashboard-navigation-v1.css'));
+  chunks.push(read('backoffice-typography.css'));
   assert(chunks.some(css => css.includes('--hoje-ink')));
   return chunks.map(css => '<style>' + css.replace(/url\((?!data:)[^)]*\)/gi,'none') + '</style>').join('');
 }
@@ -104,7 +105,7 @@ function scripts(source) {
 module.exports = function build() {
   const env = process.env;
   assert(env.VERCEL_ENV === 'preview' && env.VERCEL_TARGET_ENV !== 'production' &&
-    ['ensaio/hoje-fase1-20261229','ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335','ensaio/backoffice-modulos-19336'].includes(env.VERCEL_GIT_COMMIT_REF), 'Demonstração reservada ao ensaio do painel');
+    ['ensaio/hoje-fase1-20261229','ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335','ensaio/backoffice-modulos-19336','ensaio/backoffice-modulos-19337'].includes(env.VERCEL_GIT_COMMIT_REF), 'Demonstração reservada ao ensaio do painel');
   // Ler a origem antes dos ajustes de autenticação. Nunca incluir a página de entrada.
   const source = read('index.html');
   const logo = 'data:image/svg+xml;base64,' + fs.readFileSync('brand-artessencia-transparente.svg').toString('base64');
