@@ -180,9 +180,9 @@ function period(){
  const until=y+'-'+String(m2).padStart(2,'0')+'-'+String(new Date(y,m2,0).getDate()).padStart(2,'0');
  return {from,until,label,year:y,firstMonth:m1,lastMonth:m2};
 }
-function calculate(p=period()){
+function calculate(p=period(),records=movements()){
  const opening=base(),inflow=base(),outflow=base(),closing=base(),rows=[],invalid=[];
- for(const m of movements()){
+ for(const m of records){
   if(!m.date){invalid.push(m);continue}
   if(m.date<p.from){fill(opening,m.amounts);continue}
   if(m.date>p.until)continue;
@@ -227,6 +227,13 @@ function coverage(r,settings){
  return {months,hourly,fixed,labor,pool,pending,
   missing:labor.missing===null?null:fixed.missing+labor.missing};
 }
+// Consulta isolada. Não altera o período selecionado no Mapa de Fundos.
+window.aeFundsSnapshotV1=(period,valid=()=>true)=>{
+ const records=movements().map(m=>valid(m)?m:{...m,date:''});
+ const r=calculate(period,records);
+ const pending=records.filter(m=>m.date&&m.date<=period.until&&m.amounts.unclassified);
+ return {r,pending,coverage:coverage(r,db.settings||{}),isPayment:source=>SOURCES.has(source)};
+};
 function renderCoverage(r,kpi){
  if(!kpi||!kpi.parentElement)return;
  let panel=document.getElementById('fundsCoverage');

@@ -18,7 +18,7 @@ const functions=`euro completed escapeAttr escapeHtml calcOrder knownLineCostV20
  orderAlreadyProducedIds catalogReplacesBoxV1 catalogBagNeedsV1 orderPackagingStockNeedV1757
  productionLineIgnoredV148 productionReadyOnlyV1 dashboardProductionPendingV1 productionLisbonTodayV1
  dashboardTomorrowV1 dashboardPaymentV1 receivablesPositionV19223 renderReceivables
- renderDashboardDaily smartAlertsDataV1810 dashboardGoProduction viewOrderProductionV1915
+ renderDashboardDaily smartAlertsDataV1810 dashboardUniqueOrderV1 dashboardGoProduction viewOrderProductionV1915
  productionOriginDeliveryDay showOrderDeliveryDay productionSelectionV2`.split(/\s+/).map(name=>{
  const start=html.indexOf('function '+name+'(');
  assert.ok(start>=0,name);
@@ -139,4 +139,37 @@ test('Hoje · abrir Produção para B deixa A fora da confirmação no mesmo dia
  assert.equal(c.prodDate.value,today);
  assert.deepEqual(Array.from(c.productionSelectionV2(today).orders,o=>o.id),['B']);
  assert.equal(c.productionSelectionV2('2026-07-16').orders.length,0);
+});
+
+test('Hoje · referências em falta ou repetidas não permitem abrir a ficha ou a produção',()=>{
+ const ui=screen([order('A'),order('A',today,'Cancelada'),order('B'),order(' ','2026-07-16')]);
+ assert.deepEqual(ui.ids(),['B']);
+ assert.equal(ui.open.hidden,true);
+ assert.match(ui.list.innerHTML,/Referência repetida/);
+ assert.match(ui.list.innerHTML,/Sem referência/);
+ assert.doesNotMatch(ui.list.innerHTML,/data-dashboard-production="A"/);
+ ui.db.orders.splice(1,1);ui.refresh();
+ assert.equal(ui.open.dataset.dashboardOrder,'A');
+});
+
+test('Hoje e Agenda · revalidar a referência no clique e após a navegação',()=>{
+ const ui=screen([order('A')]),c=ui.context,steps=[],alerts=[];
+ const start=html.indexOf('function dashboardDailyOpen(');
+ vm.runInContext(html.slice(start,html.indexOf('\n}',start)+2),c);
+ let finish;
+ Object.assign(c,{go:id=>steps.push(id),toast:t=>alerts.push(t),setTimeout:fn=>{finish=fn},
+  showOrder:id=>steps.push(id),viewOrderProductionV1915:id=>steps.push('produção '+id)});
+ const duplicate=order('A',today,'Entregue');
+ ui.db.orders.push(duplicate);
+ ui.click();c.dashboardGoProduction('A');
+ assert.deepEqual(steps,[]);
+ assert.equal(alerts.length,2);
+ ui.db.orders.pop();ui.click();ui.db.orders.push(duplicate);finish();
+ assert.deepEqual(steps,['orders']);
+ assert.equal(alerts.length,3);
+ ui.db.orders.pop();ui.click();ui.db.orders[0]=order('A');finish();
+ assert.deepEqual(steps,['orders','orders']);
+ assert.equal(alerts.length,4);
+ ui.click();finish();c.dashboardGoProduction('A');
+ assert.deepEqual(steps,['orders','orders','orders','A','produção A']);
 });

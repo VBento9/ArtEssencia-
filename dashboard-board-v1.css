@@ -1,0 +1,123 @@
+/* Quadro do atelier. A largura disponível determina a passagem de colunas para lista. */
+@media screen {
+.app #dashboard #aeOrderBoard {
+ --ob-accent:#74402c;--ob-rule:#e3d8cb;
+ margin:0 0 16px;min-width:0;color:var(--hoje-ink);
+ font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.app #dashboard #aeOrderBoard :is(p,h3) {margin:0;padding:0;letter-spacing:normal;color:inherit}
+.app #dashboard #aeOrderBoard svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;width:19px;height:19px;flex-shrink:0}
+.app #dashboard #aeOrderBoard button {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;
+ font:600 13px/1.26 system-ui,sans-serif;letter-spacing:normal;text-align:center;padding:8px 12px;
+ background:#fffdf9;color:inherit;box-shadow:none;border:1px solid var(--ob-rule);border-radius:11px;cursor:pointer;margin:0;
+ white-space:normal;overflow-wrap:anywhere;transition:background .15s,color .15s}
+.app #dashboard #aeOrderBoard button:not(:disabled):hover {border-color:#9c735c}
+.app #dashboard #aeOrderBoard button:disabled {opacity:.68;cursor:default}
+.app #dashboard #aeOrderBoard button:focus-visible {outline:3px solid #166969!important;outline-offset:2px}
+.app #dashboard #aeOrderBoard .ob-title {display:flex;align-items:center;justify-content:space-between;gap:10px 24px;flex-wrap:wrap;
+ border-radius:17px;padding:18px 19px;background:linear-gradient(112deg,#583626,#874933);color:#fff8ee}
+.app #dashboard #aeOrderBoard .ob-title h3 {font:normal 30px/1.15 var(--hoje-serif);letter-spacing:-.7px}
+.app #dashboard #aeOrderBoard .ob-tools {display:flex;align-items:center;min-width:0;gap:7px;flex:0 1 415px}
+.app #dashboard #aeOrderBoard .ob-tools label {flex:1;display:flex;align-items:center;gap:8px;border-radius:10px;min-width:0;background:#fffdf9;color:#76533e;margin:0;padding:0 8px 0 12px}
+.app #dashboard #aeOrderBoard .ob-tools label:focus-within {outline:2px solid #ffe0af;outline-offset:3px}
+.app #dashboard #aeOrderBoard .ob-tools input {background:none;box-shadow:none!important;border:0!important;min-width:0;width:100%;margin:0;padding:0 2px;color:#31271f;font:400 14px/1.4 system-ui,sans-serif;height:44px;outline:0!important}
+.app #dashboard #aeOrderBoard .ob-tools input::placeholder {color:#766355;opacity:1}
+.app #dashboard #aeOrderBoard .ob-tools button {border-color:#ffedd296;color:#fffaf0;background:transparent}
+.app #dashboard #aeOrderBoard .ob-tools button:focus-visible {outline-color:#fffaf0!important}
+.app #dashboard #aeOrderBoard .ob-tools button:hover {background:#fff2}
+.app #dashboard #aeOrderBoard .ob-filters {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:12px 0 0}
+.app #dashboard #aeOrderBoard .ob-filters button {color:#534338}
+.app #dashboard #aeOrderBoard .ob-filters b {border-radius:7px;padding:3px 6px;font-size:12px;min-width:20px;background:#efe8df;color:#654736}
+.app #dashboard #aeOrderBoard .ob-filters [data-board-filter=late] b {background:#fee4d9;color:#983b26}
+.app #dashboard #aeOrderBoard .ob-filters button[aria-pressed=true] {background:#513b2e;border-color:#513b2e;color:white}
+.app #dashboard #aeOrderBoard .ob-filters button[aria-pressed=true] b {background:#fff3;color:#fff}
+.app #dashboard #aeOrderBoard .ob-meta {display:flex;align-items:center;justify-content:space-between;gap:10px;color:#705f53;font-size:13px;margin:12px 0}
+.app #dashboard #aeOrderBoard .ob-meta button {background:none;border:none;text-decoration:underline;color:var(--ob-accent);padding:3px}
+.app #dashboard #aeOrderBoard :is(.ob-heads,.ob-results) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.app #dashboard #aeOrderBoard [data-state=request] {--tint:#f5e1ce;--color:#854324}
+.app #dashboard #aeOrderBoard [data-state=confirmed] {--tint:#f4eacb;--color:#735217}
+.app #dashboard #aeOrderBoard [data-state=making] {--tint:#eae4ef;--color:#604875}
+.app #dashboard #aeOrderBoard [data-state=ready] {--tint:#e0ebdc;--color:#395a3e}
+.app #dashboard #aeOrderBoard [data-state=delivered] {--tint:#ddece9;--color:#215c56}
+.app #dashboard #aeOrderBoard [data-state=review] {--tint:#fae3df;--color:#8e3023}
+.app #dashboard #aeOrderBoard .ob-heads button {justify-content:flex-start;padding:12px 13px;border:1px solid transparent;
+ border-radius:14px 14px 0 0;background:var(--tint);color:var(--color);font-size:14px}
+.app #dashboard #aeOrderBoard .ob-heads button b {margin-left:auto;background:#fffcf4ad;padding:3px 8px;border-radius:9px;font-size:13px}
+.app #dashboard #aeOrderBoard .ob-heads button[aria-pressed=true] {border-color:var(--color);box-shadow:inset 0 0 0 1px var(--color)}
+.app #dashboard #aeOrderBoard .ob-lane {display:flex;flex-direction:column;gap:10px;background:#ece6dd;border-radius:0 0 14px 14px;padding:9px;min-width:0}
+.app #dashboard #aeOrderBoard .ob-card {background:#fffefa;border:1px solid #e1d6c9;border-radius:13px;box-shadow:0 2px 6px #5b341105;padding:13px;min-width:0}
+.app #dashboard #aeOrderBoard .ob-stamp {display:flex;gap:4px 6px;justify-content:space-between;align-items:center;flex-wrap:wrap;font-size:12px;font-weight:600;min-height:20px}
+.app #dashboard #aeOrderBoard .ob-stamp span {color:#705946}
+.app #dashboard #aeOrderBoard .ob-stamp small {font-size:11.5px;font-weight:500;color:#716257}
+.app #dashboard #aeOrderBoard .ob-stamp [data-bucket=late] {color:#96331e}
+.app #dashboard #aeOrderBoard .ob-stamp [data-bucket=today] {color:#8b4d18}
+.app #dashboard #aeOrderBoard .ob-stamp [data-bucket=missing] {color:#705749;font-style:italic}
+.app #dashboard #aeOrderBoard .ob-name {display:flex;gap:5px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin:10px 0 4px}
+.app #dashboard #aeOrderBoard .ob-name strong {font:500 21px/1.13 var(--hoje-serif);color:#37271d;letter-spacing:-.35px}
+.app #dashboard #aeOrderBoard .ob-name span {display:none;background:var(--tint);color:var(--color);font-size:12px;font-weight:600;padding:4px 8px;border-radius:7px}
+.app #dashboard #aeOrderBoard .ob-item {font-size:13px;color:#655242}
+.app #dashboard #aeOrderBoard .ob-info {font-size:12px;color:#5a4634;background:#f8f2e7;border-radius:7px;padding:6px 8px;margin:8px 0}
+.app #dashboard #aeOrderBoard .ob-cash {border-top:1px solid #ebe4da;margin:13px 0 0;padding-top:10px;display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;justify-content:space-between}
+.app #dashboard #aeOrderBoard .ob-cash b {font-weight:650;font-size:14px;color:#493729}
+.app #dashboard #aeOrderBoard .ob-cash span {font:500 12px/1.4 system-ui,sans-serif;color:#426047}
+.app #dashboard #aeOrderBoard .ob-cash .ob-due {color:#933d25}
+.app #dashboard #aeOrderBoard .ob-cash .ob-pending {color:#786045}
+.app #dashboard #aeOrderBoard .ob-actions {display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.app #dashboard #aeOrderBoard .ob-actions button {flex:1;padding:8px 3px;font-size:12px;border-radius:10px}
+.app #dashboard #aeOrderBoard .ob-open {color:#fff;background:#75402e;border-color:#75402e}
+.app #dashboard #aeOrderBoard .ob-open:hover {background:#512d22}
+.app #dashboard #aeOrderBoard .ob-make {color:#74402d;border-color:#dac6b5;background:#fbf6ed}
+.app #dashboard #aeOrderBoard .ob-empty {grid-column:1/-1;text-align:center;padding:30px 15px;background:#fffdf8;color:#72583e;border:1px solid #e1d6c9;border-radius:14px;margin-top:10px}
+.app #dashboard #aeOrderBoard .ob-empty svg {width:35px;height:35px;margin-bottom:8px}
+.app #dashboard #aeOrderBoard .ob-none {padding:20px 10px;text-align:center;font-size:13px;color:#776358}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-heads {grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:7px;margin-bottom:10px}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-heads button {border-radius:12px}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-results {display:block}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-lane {background:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(315px,100%),1fr))}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-name span {display:inline}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-name {margin-top:5px}
+.app #dashboard #aeOrderBoard[data-flat=true] .ob-actions button {font-size:13px}
+.app #dashboard #aeOrderBoard[data-flat=true] [data-board-more] {grid-column:1/-1}
+.app #orders #aeOpenBoardFromOrders {margin-block:8px;min-height:44px}
+@container (max-width:825px){
+ .app #dashboard #aeOrderBoard .ob-title {padding:14px;gap:10px;border-radius:15px}
+ .app #dashboard #aeOrderBoard .ob-title h3 {font-size:25px}
+ .app #dashboard #aeOrderBoard .ob-tools {flex:1 1 355px}
+ .app #dashboard #aeOrderBoard .ob-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0}
+ .app #dashboard #aeOrderBoard .ob-filters button {font-size:12px;padding:7px 3px;gap:5px}
+ .app #dashboard #aeOrderBoard .ob-meta {margin:7px 0;min-height:20px;font-size:12px}
+}
+@container (max-width:660px){
+ .app #dashboard .ae-dash-intro:has([data-view-board]) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 8px;align-items:center}
+ .app #dashboard .ae-dash-intro:has([data-view-board])>div:first-child {display:contents}
+ .app #dashboard .ae-dash-intro:has([data-view-board]) #aeWeekSwitch {grid-row:1;grid-column:1/-1;width:100%}
+ .app #dashboard #aeWeekSwitch:has([data-view-board]) button {flex:1;padding-inline:5px}
+ .app #dashboard .ae-dash-intro:has([data-view-board]) #aeTaskDashboardShortcutV19165 {max-width:none;min-height:44px;padding:6px 8px;font-size:12px;line-height:1.2}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads {grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads button {display:flex;flex-direction:column-reverse;justify-content:flex-end;align-items:center;gap:3px;padding:7px 2px;font-size:11.5px;line-height:1.23}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads button b {margin:0;font:500 23px/1 var(--hoje-serif);background:none;padding:0}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads button svg {display:none}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads button span {margin-block:auto}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads:has(button:nth-child(5)) {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .app #dashboard #aeOrderBoard .ob-tools input {font-size:14px}
+ .app #dashboard #aeOrderBoard .ob-tools label {gap:5px;padding-inline:8px 4px}
+ .app #dashboard #aeOrderBoard .ob-title {padding:12px}
+ .app #dashboard #aeOrderBoard .ob-actions {margin-top:9px}
+ .app #dashboard #aeOrderBoard .ob-cash {margin-top:9px;padding-top:8px}
+ .app #dashboard #aeOrderBoard .ob-card {padding:11px 12px}
+}
+@container (max-width:395px){
+ .app #dashboard .ae-dash-intro:has([data-view-board]) #aeTaskDashboardShortcutV19165 {max-width:132px}
+ .app #dashboard #aeOrderBoard .ob-filters button {padding:5px 2px;font-size:11.5px;gap:3px}
+ .app #dashboard #aeOrderBoard .ob-filters button b {min-width:17px;font-size:11px;padding:2px 4px}
+ .app #dashboard #aeOrderBoard .ob-heads button span {font-size:11px;line-height:1.25}
+ .app #dashboard #aeOrderBoard .ob-tools input {font-size:13px}
+}
+@container (max-width:345px){
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app #dashboard #aeOrderBoard[data-flat=true] .ob-heads button {flex-direction:row-reverse;justify-content:center;gap:6px}
+ .app #dashboard #aeOrderBoard .ob-title {padding:10px;gap:7px}
+ .app #dashboard #aeOrderBoard .ob-tools button {padding:7px}
+ .app #dashboard #aeOrderBoard .ob-tools svg {display:none}
+}
+}

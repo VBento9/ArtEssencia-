@@ -1,0 +1,138 @@
+/* Grelha de produtos e ficha técnica */
+@media screen {
+.app #products #aeOpenProductGrid[hidden],.app #dashboard #aeProducts[hidden],.app #dashboard #aeProducts [hidden],.app #dashboard #aeProducts dialog:not([open]) {display:none!important}
+.app #dashboard #aeProducts {--line-pg:#e3d6c6;--ink-pg:#3e2d23;--muted-pg:#6c594b;--green-pg:#255d50;--paper-pg:#fffdf9;font:14px/1.36 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--ink-pg);overflow-wrap:anywhere;min-width:0;margin:0 0 16px}
+.app #dashboard #aeProducts * {box-sizing:border-box;min-width:0}
+.app #dashboard #aeProducts :is(h3,h4,h5,p,small,label,button,input,select) {margin:0;letter-spacing:normal;text-transform:none}
+.app #dashboard #aeProducts :is(h3,h4) {font:normal 24px/1.14 var(--hoje-serif);color:inherit}
+.app #dashboard #aeProducts h3 {font-size:29px}
+.app #dashboard #aeProducts h5 {font:650 14px/1.3 system-ui;color:#693922;margin:16px 0 8px}
+.app #dashboard #aeProducts small {font:normal 12px/1.4 system-ui,sans-serif;display:block;color:var(--muted-pg)}
+.app #dashboard #aeProducts svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aeProducts button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;background:var(--paper-pg);color:#663921;box-shadow:none;padding:7px 12px;border:1px solid var(--line-pg);border-radius:11px;width:auto;cursor:pointer;font:600 13px/1.25 system-ui,sans-serif;white-space:normal;gap:7px;text-align:center;transition:background .12s}
+.app #dashboard #aeProducts button:hover {border-color:#a37156}
+.app #dashboard #aeProducts button[aria-pressed=true] {background:#6b3924;color:#fffdf9;border-color:transparent}
+.app #dashboard #aeProducts :is(button,input,select):focus-visible {outline:3px solid #197875!important;outline-offset:1px}
+.app #dashboard #aeProducts :is(.pg-header,.pg-tools,.pg-summary,.pg-amount,.pg-foot,.pg-line,.pg-dialog-header,.pg-identity) {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app #dashboard #aeProducts .pg-header {padding:15px 19px;background:linear-gradient(112deg,#583321,#7c422c 70%,#814932);color:#fffaf0;border-radius:17px}
+.app #dashboard #aeProducts .pg-sub {display:block;font-size:13px;color:#ffe4ce;margin-top:3px}
+.app #dashboard #aeProducts .pg-tools {flex:1;justify-content:flex-end;gap:9px}
+.app #dashboard #aeProducts .pg-find {display:block;position:relative;max-width:385px;flex:1}
+.app #dashboard #aeProducts .pg-find svg {position:absolute;top:50%;left:13px;transform:translateY(-50%);color:#754632;pointer-events:none}
+.app #dashboard #aeProducts :is(input,select) {background-color:#fffdf8;color:#492d20;border:1px solid transparent;box-shadow:none;border-radius:11px;font:14px/1.25 system-ui,sans-serif;padding:9px 10px;min-height:44px;width:100%;text-overflow:ellipsis}
+.app #dashboard #aeProducts select {width:min(37%,214px);font-size:13px}
+.app #dashboard #aeProducts input {padding-left:39px}
+.app #dashboard #aeProducts input::placeholder {color:#766050}
+.app #dashboard #aeProducts .pg-filters {display:flex;gap:7px;flex-wrap:wrap;margin:13px 0 1px}
+.app #dashboard #aeProducts .pg-filters b {display:inline-grid;place-items:center;min-width:24px;min-height:23px;border-radius:8px;background:#f1e7db;color:#713d25;font-size:12px;padding:3px 6px}
+.app #dashboard #aeProducts .pg-filters [aria-pressed=true] b {background:#fffaf0;color:#60301d}
+.app #dashboard #aeProducts .pg-summary {min-height:37px;font-size:13px;color:var(--muted-pg);gap:7px}
+.app #dashboard #aeProducts [data-pg-reset] {background:none;border:none;text-decoration:underline;text-underline-offset:3px;flex:none;padding:3px 0}
+.app #dashboard #aeProducts .pg-list {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.app #dashboard #aeProducts .pg-card {display:flex;align-items:stretch}
+.app #dashboard #aeProducts .pg-card button {display:flex;align-items:stretch;flex-direction:column;text-align:left;width:100%;height:100%;background:var(--paper-pg);border:1px solid var(--line-pg);border-radius:16px;box-shadow:0 3px 9px #5b321308;padding:0;gap:0;overflow:hidden;color:inherit}
+.app #dashboard #aeProducts .pg-card button:hover {box-shadow:0 5px 14px #5d32181c;border-color:#a07456}
+.app #dashboard #aeProducts :is(.pg-cover,.pg-photo) {position:relative;display:block;width:100%;overflow:hidden}
+.app #dashboard #aeProducts .pg-photo {background:#e8e0d3;color:#6b594b;display:flex;justify-content:center;align-items:center;flex-direction:column;gap:6px;aspect-ratio:1;font-size:12px;font-weight:500}
+.app #dashboard #aeProducts .pg-photo svg {width:26px;height:26px;stroke-width:1.3}
+.app #dashboard #aeProducts .pg-photo img {position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 46%;display:block;border:0;border-radius:0}
+.app #dashboard #aeProducts .pg-badge {position:absolute;top:10px;left:10px;max-width:calc(100% - 20px);padding:5px 9px;border-radius:8px;color:#743211;background:#fff0d9;font-size:12px;box-shadow:0 2px 6px #37190912}
+.app #dashboard #aeProducts .pg-copy {display:flex;flex-direction:column;flex:1;padding:13px 15px 10px;width:100%}
+.app #dashboard #aeProducts .pg-copy small {font-size:11px;letter-spacing:.6px}
+.app #dashboard #aeProducts .pg-copy strong {font:normal 21px/1.2 var(--hoje-serif);display:block;margin:3px 0 9px;letter-spacing:-.25px}
+.app #dashboard #aeProducts .pg-amount {margin-top:auto;flex-wrap:wrap;gap:6px}
+.app #dashboard #aeProducts .pg-amount b {font-weight:680;font-size:17px}
+.app #dashboard #aeProducts .pg-rate {padding:4px 7px;border-radius:7px;font-size:12px;color:#654333;background:#f1e8dd}
+.app #dashboard #aeProducts .pg-rate.pg-good {background:#e3f0e5;color:var(--green-pg)}
+.app #dashboard #aeProducts :is(.pg-rate.pg-warn,.pg-rate.pg-loss) {background:#ffe9d6;color:#923c1f}
+.app #dashboard #aeProducts .pg-caption {display:block;margin:5px 0 10px;font-size:13px;color:var(--muted-pg);font-weight:450}
+.app #dashboard #aeProducts .pg-foot {border-top:1px solid #eadfd1;padding-top:10px;justify-content:flex-start;gap:6px;font-size:13px;color:#673e26}
+.app #dashboard #aeProducts .pg-foot svg {height:16px;width:16px}
+.app #dashboard #aeProducts .pg-foot svg:last-child {margin-left:auto}
+.app #dashboard #aeProducts [data-pg-more] {margin:14px auto;display:flex}
+.app #dashboard #aeProducts .pg-note {padding:12px 14px;background:#f6eee3;color:#614434;border-radius:12px;font-size:13px;line-height:1.45;margin:12px 0 0}
+.app #dashboard #aeProducts dialog {width:min(490px,94vw);max-width:94vw;max-height:88vh;max-height:88dvh;position:fixed;inset:0;margin:auto;padding:20px;box-shadow:0 20px 70px #24151042;border:1px solid #cfbcab;border-radius:20px;color:var(--ink-pg);background:var(--paper-pg);overflow:auto;overscroll-behavior:contain}
+.app #dashboard #aeProducts dialog[open] {display:flex;flex-direction:column}
+.app #dashboard #aeProducts dialog::backdrop {background:#301e147a}
+.app #dashboard #aeProducts .pg-dialog-header {align-items:flex-start;gap:8px;flex:none}
+.app #dashboard #aeProducts .pg-identity {justify-content:flex-start;gap:14px}
+.app #dashboard #aeProducts .pg-identity h4 {margin:3px 0 6px}
+.app #dashboard #aeProducts .pg-identity .pg-photo {flex:none;width:86px;height:93px;border-radius:12px;text-align:center}
+.app #dashboard #aeProducts [data-pg-close] {flex:none;border-radius:50%;width:44px;padding:0}
+.app #dashboard #aeProducts .pg-tabs {display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:4px;background:#eee6db;border-radius:13px;padding:3px;margin:17px 0 13px;flex:none}
+.app #dashboard #aeProducts .pg-tabs button {padding:5px 2px}
+.app #dashboard #aeProducts .pg-tabs button[aria-pressed=false] {background:none;border-color:transparent}
+.app #dashboard #aeProducts .pg-details {min-height:0;overflow:auto;overscroll-behavior:contain;padding:0 2px 2px}
+.app #dashboard #aeProducts .pg-numbers {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.app #dashboard #aeProducts .pg-numbers.pg-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+.app #dashboard #aeProducts .pg-numbers>div {padding:11px;border:1px solid #e8dfd3;border-radius:12px;background:#faf6f0}
+.app #dashboard #aeProducts .pg-numbers b {font-size:16px;display:block;margin-top:4px}
+.app #dashboard #aeProducts .pg-numbers:not(.pg-pair)>div:last-child {background:#eaf1e9;color:#275344}
+.app #dashboard #aeProducts .pg-line {padding:10px 0;border-top:1px solid #e8ddcf;gap:10px;font-size:14px}
+.app #dashboard #aeProducts .pg-line span {flex:1}
+.app #dashboard #aeProducts .pg-line b {max-width:48%;text-align:right;font-size:14px}
+.app #dashboard #aeProducts .pg-line small {margin-top:3px}
+.app #dashboard #aeProducts .pg-review {background:#fff0d9;color:#733517;margin:14px 0;border-radius:12px;padding:11px 15px;font-size:13px}
+.app #dashboard #aeProducts .pg-review ul {margin:4px 0 0;padding-left:17px}
+@media (max-width:1440px){
+ .app #dashboard #aeWeekSwitch:has([data-view-products]) button {padding-inline:7px}
+ .app #dashboard #aeWeekSwitch:has([data-view-products]) svg {display:none}
+}
+@media (max-width:1220px){
+ .app #dashboard #aeProducts .pg-list {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .app #dashboard #aeProducts .pg-copy {padding:11px}
+}
+@media (max-width:960px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-products]) {display:grid;width:100%;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-products]) button {padding-inline:2px;font-size:12px}
+ .app #dashboard #aeProducts .pg-header {flex-wrap:wrap}
+ .app #dashboard #aeProducts .pg-tools {flex-basis:100%}
+ .app #dashboard #aeProducts .pg-find {max-width:none}
+ .app #dashboard #aeProducts .pg-filters {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .app #dashboard #aeProducts .pg-filters button {font-size:12px;padding:6px;gap:4px}
+ .app #dashboard #aeProducts .pg-copy strong {font-size:19px}
+}
+@media (max-width:740px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-products]) {grid-template-columns:repeat(12,minmax(0,1fr))}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-products]) button {grid-column:span 3;font-size:12px;letter-spacing:0;padding:4px 2px}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-products]) button:nth-child(n+5) {grid-column:span 4}
+ .app #dashboard #aeProducts .pg-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .app #dashboard #aeProducts .pg-header {padding:12px;display:grid;grid-template-columns:1fr;gap:10px}
+ .app #dashboard #aeProducts .pg-header>div:first-child {display:flex;align-items:center;justify-content:space-between;gap:5px}
+ .app #dashboard #aeProducts .pg-header h3 {font-size:24px}
+ .app #dashboard #aeProducts .pg-sub {font-size:12px}
+ .app #dashboard #aeProducts .pg-tools {display:grid;grid-template-columns:1fr;gap:6px}
+ .app #dashboard #aeProducts .pg-tools select {width:100%}
+ .app #dashboard #aeProducts .pg-tools input {font-size:16px}
+ .app #dashboard #aeProducts .pg-tools input::placeholder {font-size:13px}
+ .app #dashboard #aeProducts .pg-filters {grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px}
+ .app #dashboard #aeProducts .pg-filters button {justify-content:space-between;padding:6px 9px}
+ .app #dashboard #aeProducts .pg-copy {padding:10px}
+ .app #dashboard #aeProducts .pg-copy strong {font-size:18px}
+ .app #dashboard #aeProducts .pg-amount b {font-size:15px}
+ .app #dashboard #aeProducts .pg-rate {font-size:11.5px;padding:4px 6px}
+ .app #dashboard #aeProducts .pg-badge {top:7px;left:7px;font-size:11px;max-width:calc(100% - 14px);padding:5px 7px}
+ .app #dashboard #aeProducts .pg-caption,.app #dashboard #aeProducts .pg-foot,.app #dashboard #aeProducts .pg-summary {font-size:12px}
+ .app #dashboard #aeProducts .pg-foot {gap:4px}
+ .app #dashboard #aeProducts .pg-photo {aspect-ratio:1.04}
+ .app #dashboard #aeProducts dialog {padding:15px}
+ .app #dashboard #aeProducts .pg-identity .pg-photo {width:69px;height:78px}
+ .app #dashboard #aeProducts .pg-identity h4 {font-size:21px}
+ .app #dashboard #aeProducts .pg-identity {gap:10px}
+ .app #dashboard #aeProducts .pg-numbers>div {padding:8px}
+ .app #dashboard #aeProducts .pg-numbers b {font-size:14px}
+ .app #dashboard #aeProducts .pg-line {font-size:13px;padding:9px 0}
+ .app #dashboard #aeProducts .pg-tabs button {font-size:12px}
+}
+@media (max-width:370px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-products]) button {font-size:11px;letter-spacing:-.2px}
+ .app #dashboard #aeProducts .pg-filters button {font-size:11px;padding:5px}
+ .app #dashboard #aeProducts .pg-filters b {min-width:19px;padding:3px}
+ .app #dashboard #aeProducts .pg-copy {padding:8px}
+ .app #dashboard #aeProducts .pg-identity .pg-photo {width:48px;height:65px;font-size:9px}
+ .app #dashboard #aeProducts .pg-numbers>div {padding:6px}
+ .app #dashboard #aeProducts .pg-numbers small {font-size:11px}
+ .app #dashboard #aeProducts .pg-tabs button {font-size:11px}
+}
+}
+@media print {#aeProducts,#aeOpenProductGrid {display:none!important}}

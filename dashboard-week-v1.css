@@ -1,0 +1,144 @@
+/* Agenda de entregas · vista alternativa a Hoje. */
+@media screen {
+.app #dashboard #aeWeekSwitch,
+.app #dashboard #aeWeek {font:14px/1.45 system-ui,sans-serif;color:var(--hoje-ink);min-width:0}
+.app #dashboard #aeWeekSwitch {display:inline-flex;background:#e8dfd3;border-radius:13px;padding:3px;gap:2px;align-self:center}
+.app #dashboard :is(#aeWeek,#aeWeekSwitch) button {
+ display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:0;min-height:44px;
+ font:600 13px/1.25 system-ui,sans-serif;letter-spacing:normal;text-align:center;
+ padding:8px 13px;background:transparent;color:inherit;box-shadow:none;
+ border-radius:10px;border:1px solid transparent;cursor:pointer;margin:0;
+ white-space:normal;overflow-wrap:anywhere;transition:background-color .15s,color .15s
+}
+.app #dashboard :is(#aeWeek,#aeWeekSwitch) button:focus-visible {outline:3px solid #185e64!important;outline-offset:2px}
+.app #dashboard :is(#aeWeekSwitch,#aeWeek) svg {width:18px;height:18px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.app #dashboard #aeWeekSwitch button[aria-pressed=true] {background:#fffdf9;color:#723720;box-shadow:0 1px 5px #4c33131c}
+.app #dashboard #aeWeekSwitch button[aria-pressed=false]:hover {background:#f4ede3}
+.app #dashboard #aeWeek {margin:0 0 16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.app #dashboard #aeWeek :is(h3,h4,p,ul) {margin:0;padding:0;letter-spacing:normal;color:inherit}
+.app #dashboard #aeWeek .aw-calendar {background:#54362a;background:linear-gradient(112deg,#583626,#83452f);color:#fffaf0;border-radius:20px;padding:17px 20px 19px}
+.app #dashboard #aeWeek .aw-top {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+.app #dashboard #aeWeek .aw-top h3 {font:normal 29px/1.15 var(--hoje-serif);letter-spacing:-.6px}
+.app #dashboard #aeWeek .aw-interval {display:block;margin-top:3px;color:#ffe9cf;font:500 14px/1.4 system-ui,sans-serif}
+.app #dashboard #aeWeek .aw-nav {display:flex;align-items:center;gap:6px;flex-shrink:0}
+.app #dashboard #aeWeek .aw-nav button {border-color:#ffffff57;color:#fff8ee;min-width:44px;padding:7px}
+.app #dashboard #aeWeek .aw-nav button svg {width:22px;height:22px}
+.app #dashboard #aeWeek .aw-nav [data-week-shift="-1"] svg {transform:rotate(180deg)}
+.app #dashboard #aeWeek .aw-nav button:hover {background:#ffffff20}
+.app #dashboard #aeWeek .aw-days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.app #dashboard #aeWeek .aw-days button {background:#fff4e414;border-color:#fff4e439;border-radius:13px;color:#fff7ed;display:grid;justify-items:center;gap:3px;padding:9px 3px}
+.app #dashboard #aeWeek .aw-days span {font:600 12px/1.3 system-ui,sans-serif;text-transform:capitalize}
+.app #dashboard #aeWeek .aw-days strong {font:normal 29px/1.2 var(--hoje-serif);color:inherit}
+.app #dashboard #aeWeek .aw-days small {font:650 12px/20px system-ui,sans-serif;border-radius:12px;min-width:24px;padding:0 5px;color:inherit}
+.app #dashboard #aeWeek .aw-days button[data-occupied=true] small {background:#ffdfb8;color:#583120}
+.app #dashboard #aeWeek .aw-days [aria-current=date] {border-color:#ffdcb3}
+.app #dashboard #aeWeek .aw-days button:hover {background:#ffefcf3b}
+.app #dashboard #aeWeek .aw-days button[aria-pressed=true] {color:#553224;background:#fffbf1;border-color:#fffbf1;box-shadow:0 3px 8px #2c110e1a}
+.app #dashboard #aeWeek .aw-days button[aria-pressed=true] small {color:white;background:#85442d}
+.app #dashboard #aeWeek .aw-calendar button:focus-visible {outline-color:#fff0d4!important}
+.app #dashboard #aeWeek .aw-filters {display:flex;gap:7px;margin:12px 0;flex-wrap:wrap}
+.app #dashboard #aeWeek .aw-filters button {background:#fffdf9;border:1px solid #ded0c0}
+.app #dashboard #aeWeek .aw-filters b {display:inline-block;min-width:20px;line-height:20px;border-radius:7px;font-size:12px;font-weight:650;background:#eee7dd}
+.app #dashboard #aeWeek .aw-filters [data-range=late] b {color:#943d28;background:#fbe2d7}
+.app #dashboard #aeWeek .aw-filters button[aria-pressed=true] {color:white;background:#49362b;border-color:#49362b}
+.app #dashboard #aeWeek .aw-filters button[aria-pressed=true] b {background:#fff3;color:inherit}
+.app #dashboard #aeWeek .aw-filters button[aria-pressed=false]:hover,.app #dashboard #aeWeek .aw-make:hover {background:#f7ecdb}
+.app #dashboard #aeWeek .aw-summary {font-size:13px;margin:10px 0;color:var(--hoje-dim)}
+.app #dashboard #aeWeek .aw-summary::first-letter {text-transform:uppercase}
+.app #dashboard #aeWeek .aw-body {display:grid;align-items:start;gap:15px;grid-template-columns:minmax(0,1fr)}
+.app #dashboard #aeWeek .aw-orders {display:grid;gap:12px;min-width:0}
+.app #dashboard #aeWeek :is(.aw-group,.aw-empty,.aw-production) {min-width:0;border:1px solid var(--hoje-edge);border-radius:16px;background:#fffefa}
+.app #dashboard #aeWeek .aw-group h4 {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;padding:12px 15px;background:#fbf6ed;border-radius:16px 16px 0 0;font:normal 21px/1.2 var(--hoje-serif)}
+.app #dashboard #aeWeek h4.aw-late {color:#883723;background:#ffede6}
+.app #dashboard #aeWeek .aw-group h4 small {font:500 12px/1.4 system-ui,sans-serif;color:var(--hoje-dim)}
+.app #dashboard #aeWeek .aw-row {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;border-top:1px solid #ebe2d7;padding:14px 15px}
+.app #dashboard #aeWeek .aw-client div {display:flex;gap:3px 10px;align-items:baseline;flex-wrap:wrap}
+.app #dashboard #aeWeek .aw-client strong {color:#38291f;font-size:15px;font-weight:650}
+.app #dashboard #aeWeek .aw-client small {font:500 11.5px/1.4 system-ui,sans-serif;color:#796657}
+.app #dashboard #aeWeek .aw-client p {font-size:13px;margin-top:4px;color:#564638}
+.app #dashboard #aeWeek .aw-state {display:grid;gap:4px;justify-items:start;font-size:12px;color:#635547}
+.app #dashboard #aeWeek .aw-state b {font-weight:600;background:#f0e9df;color:#614635;border-radius:6px;padding:3px 8px}
+.app #dashboard #aeWeek .aw-state b[data-tone=ready] {background:#e5efdf;color:#345539}
+.app #dashboard #aeWeek .aw-state b[data-tone=work] {background:#f8ecd5;color:#754a0f}
+.app #dashboard #aeWeek .aw-state b[data-tone=check] {background:#efe8f4;color:#684e71}
+.app #dashboard #aeWeek .aw-due {color:#923e28;font-weight:550}
+.app #dashboard #aeWeek .aw-actions {display:flex;gap:7px;justify-content:flex-end}
+.app #dashboard #aeWeek .aw-make {border-color:#dacbba;background:#fffaf2;color:#68402c}
+.app #dashboard #aeWeek .aw-open {background:#77402e;color:#fff}
+.app #dashboard #aeWeek .aw-open:hover {background:#502e21}
+.app #dashboard #aeWeek .aw-empty {text-align:center;padding:35px 14px;color:#72583e}
+.app #dashboard #aeWeek .aw-empty svg {width:32px;height:32px;margin-bottom:7px}
+.app #dashboard #aeWeek .aw-production {background:#eff1e8;border-color:#d6dbcd;color:#354736;padding:17px}
+.app #dashboard #aeWeek .aw-production h4 {font:normal 23px/1.18 var(--hoje-serif);letter-spacing:-.45px}
+.app #dashboard #aeWeek .aw-production p {font-size:12px;margin:5px 0 0;color:#546451}
+.app #dashboard #aeWeek .aw-production ul {list-style:none;padding-top:5px}
+.app #dashboard #aeWeek .aw-production li {display:flex;gap:10px;align-items:baseline;border-top:1px solid #d5dacd;margin:9px 0 0;padding-top:9px;font-weight:600;font-size:13px}
+.app #dashboard #aeWeek .aw-production li span {color:#455944;font:normal 21px/1.15 var(--hoje-serif);flex-shrink:0}
+.app #dashboard #aeWeek .aw-production li small {display:block;margin-top:3px;color:#50604d;font-size:12px;font-weight:400}
+@container (min-width:900px){
+ .app #dashboard #aeWeek .aw-body:has(aside:not([hidden])) {grid-template-columns:minmax(0,1fr) minmax(250px,27%)}
+}
+@container (max-width:660px){
+ .app #dashboard #aeWeekSwitch button {padding:6px 9px;gap:5px}
+ .app #dashboard #aeWeekSwitch svg {width:16px;height:16px}
+ .app #dashboard #aeWeek .aw-calendar {padding:13px 10px;border-radius:16px}
+ .app #dashboard #aeWeek .aw-top {margin-bottom:11px}
+ .app #dashboard #aeWeek .aw-top h3 {font-size:23px}
+ .app #dashboard #aeWeek .aw-interval {font-size:12px}
+ .app #dashboard #aeWeek .aw-days {gap:4px}
+ .app #dashboard #aeWeek .aw-days button {padding:7px 0;gap:2px;border-radius:10px}
+ .app #dashboard #aeWeek .aw-days span {font-size:11px}
+ .app #dashboard #aeWeek .aw-days strong {font-size:24px}
+ .app #dashboard #aeWeek .aw-days small {padding:0 3px;font-size:11px;min-width:19px;line-height:18px}
+ .app #dashboard #aeWeek .aw-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:9px 0}
+ .app #dashboard #aeWeek .aw-filters button {font-size:12px;padding:7px 2px;gap:4px}
+ .app #dashboard #aeWeek .aw-row {grid-template-columns:minmax(0,1fr) auto;gap:10px 7px;padding:12px}
+ .app #dashboard #aeWeek .aw-state {justify-items:end;max-width:125px;text-align:right}
+ .app #dashboard #aeWeek .aw-actions {grid-column:1/-1}
+ .app #dashboard #aeWeek .aw-actions button {flex:1}
+ .app #dashboard #aeWeek .aw-group h4 {padding:10px 12px;font-size:19px}
+ .app #dashboard #aeWeek .aw-summary {font-size:12px}
+ .app #dashboard #aeWeek .aw-production {padding:13px}
+ .app #dashboard #aeWeek .aw-nav {display:grid;grid-template-columns:44px 44px;gap:5px}
+ .app #dashboard #aeWeek .aw-nav [data-week-reset] {grid-row:2;grid-column:1/-1;padding-inline:0;font-size:12px}
+}
+@container (max-width:366px){
+ .app #dashboard #aeWeekSwitch button {font-size:12px;padding-inline:7px}
+ .app #dashboard #aeWeekSwitch svg {display:none}
+ .app #dashboard #aeWeek .aw-calendar {padding-inline:7px}
+ .app #dashboard #aeWeek .aw-top h3 {font-size:20px}
+ .app #dashboard #aeWeek .aw-days {gap:2px}
+ .app #dashboard #aeWeek .aw-state {font-size:11.5px;max-width:110px}
+ .app #dashboard #aeWeek .aw-days strong {font-size:21px}
+ .app #dashboard #aeWeek .aw-filters button {font-size:11.5px}
+ .app #dashboard #aeWeek .aw-filters b {font-size:11px;min-width:17px}
+}
+}
+@media screen {
+ .app #dashboard .ae-dash-intro:has(#aeWeekSwitch)>div:first-child {align-items:center}
+ .app #dashboard #aeWeekSwitch {width:fit-content;max-width:100%}
+ .app #dashboard #aeWeek .aw-meta {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+ .app #dashboard #aeWeek .aw-summary {margin:0}
+ .app #dashboard #aeWeek .aw-toggle {display:none}
+ .app #dashboard #aeWeek .aw-days span {white-space:nowrap}
+ @container (max-width:899.99px){
+  .app #dashboard #aeWeek .aw-meta {margin:0 0 7px}
+  .app #dashboard #aeWeek .aw-summary {flex:1 1 32%;font-size:12px}
+  .app #dashboard #aeWeek .aw-toggle {display:inline-flex;font-size:12px;background:#e8eee1;color:#374f36;border-color:#cdd8c6;gap:7px;padding:6px 9px}
+  .app #dashboard #aeWeek .aw-toggle::after {content:"+";font:20px/1 var(--hoje-serif)}
+  .app #dashboard #aeWeek .aw-toggle[aria-expanded=true]::after {content:"−"}
+  .app #dashboard #aeWeek:has(.aw-toggle[aria-expanded=false]):not([data-range=missing]) .aw-production {display:none}
+  .app #dashboard #aeWeek:has(.aw-toggle[hidden]):not([data-range=missing]) .aw-production {display:none}
+  .app #dashboard #aeWeek .aw-production {grid-row:1}
+  .app #dashboard #aeWeek .aw-body {gap:10px}
+  .app #dashboard #aeWeek .aw-filters {margin-bottom:6px}
+ }
+ @container (max-width:345px){
+  .app #dashboard #aeWeek .aw-toggle {font-size:11.5px;padding:5px;max-width:55%}
+  .app #dashboard #aeWeek .aw-days span {font-size:10px}
+ }
+}
+@media screen and (min-width:651px) {
+ .app .main:has(> #dashboard.active #aeWeekSwitch) > .topbar .page-heading {flex-direction:row;align-items:center;padding-top:0}
+ .app .main:has(> #dashboard.active #aeWeekSwitch) > .topbar .page-heading .ae-heading-actions {margin-top:0}
+}

@@ -1,0 +1,158 @@
+/* Orçamentos · prazos e pagamentos */
+@media screen {
+.app #quotes #aeOpenQuoteList[hidden],.app #dashboard #aeQuotes[hidden],.app #dashboard #aeQuotes [hidden],.app #dashboard #aeQuotes dialog:not([open]) {display:none!important}
+.app #dashboard #aeQuotes {--qt-ink:#3b2b21;--qt-soft:#6d5b4e;--qt-wood:#673922;--qt-stroke:#e2d4c6;--qt-paper:#fffdf9;--qt-leaf:#21594b;color:var(--qt-ink);font:14px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0;margin:0 0 16px}
+.app #dashboard #aeQuotes * {box-sizing:border-box;min-width:0}
+.app #dashboard #aeQuotes :is(h3,h4,p,small,label,button,input,select) {margin:0;text-transform:none;letter-spacing:normal}
+.app #dashboard #aeQuotes :is(h3,h4) {font:normal 25px/1.13 var(--hoje-serif);color:inherit}
+.app #dashboard #aeQuotes h3 {font-size:29px}
+.app #dashboard #aeQuotes small {display:block;color:var(--qt-soft);font:normal 12px/1.45 system-ui,sans-serif}
+.app #dashboard #aeQuotes strong {font-weight:660}
+.app #dashboard #aeQuotes svg {stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app #dashboard #aeQuotes button {display:inline-flex;align-items:center;justify-content:center;min-height:44px;cursor:pointer;background:var(--qt-paper);color:var(--qt-wood);box-shadow:none;padding:7px 12px;border:1px solid var(--qt-stroke);border-radius:11px;font:600 14px/1.25 system-ui;gap:8px;white-space:normal;width:auto;height:auto;transform:none}
+.app #dashboard #aeQuotes button:hover {border-color:#9e6d54}
+.app #dashboard #aeQuotes button[aria-pressed=true] {color:#fffdf9;background:#6c3923;border-color:transparent}
+.app #dashboard #aeQuotes :focus-visible {outline:3px solid #19705b;outline-offset:-3px}
+.app #dashboard #aeQuotes :is(.qt-header,.qt-tools) {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.app #dashboard #aeQuotes .qt-header {border-radius:17px;background:linear-gradient(112deg,#583321,#7c422c 70%,#814932);color:#fffaf0;padding:15px 19px}
+.app #dashboard #aeQuotes .qt-header>div>span {font-size:13px;color:#ffebda}
+.app #dashboard #aeQuotes .qt-tools {width:min(67%,550px);gap:8px}
+.app #dashboard #aeQuotes label {position:relative;display:block;flex:1}
+.app #dashboard #aeQuotes label svg {position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--qt-wood)}
+.app #dashboard #aeQuotes :is(input,select) {border:1px solid #d5c4b4;background:var(--qt-paper);height:44px;padding:8px 10px;font:14px/1.3 system-ui;border-radius:11px;color:var(--qt-ink);width:100%;box-shadow:none}
+.app #dashboard #aeQuotes input {padding-left:39px}
+.app #dashboard #aeQuotes input::placeholder {color:#755f50}
+.app #dashboard #aeQuotes select {width:min(36%,160px);font-size:13px;appearance:auto}
+.app #dashboard #aeQuotes :is(.qt-filters,.qt-tabs) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:12px 0 0}
+.app #dashboard #aeQuotes .qt-filters b {display:inline-block;background:#82503215;color:inherit;padding:3px 6px;min-width:24px;border-radius:7px;font-size:13px}
+.app #dashboard #aeQuotes .qt-filters [aria-pressed=true] b {background:#fff3e529}
+.app #dashboard #aeQuotes :is(.qt-row,.qt-info,.qt-title,.qt-pair,.qt-actions) {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.app #dashboard #aeQuotes .qt-filters {grid-template-columns:repeat(6,minmax(0,1fr))}
+.app #dashboard #aeQuotes .qt-filters button {font-size:14px;padding-inline:5px;gap:6px}
+.app #dashboard #aeQuotes .qt-info {flex-wrap:wrap;gap:2px 8px;min-height:51px;font-size:13px;font-weight:600;color:var(--qt-soft);padding:3px 1px}
+.app #dashboard #aeQuotes .qt-info button {background:none;border:none;padding:0 2px;color:var(--qt-wood);font-size:13px;gap:5px}
+.app #dashboard #aeQuotes .qt-info [data-qt-restart] {margin-left:auto}
+.app #dashboard #aeQuotes .qt-title>div {flex:1}
+.app #dashboard #aeQuotes .qt-title .qt-badge {max-width:100%}
+.app #dashboard #aeQuotes .qt-info button:hover {text-decoration:underline}
+.app #dashboard #aeQuotes .qt-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:13px}
+.app #dashboard #aeQuotes [data-qt-open] {display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-height:100%;width:100%;text-align:left;padding:15px 16px 0;border-radius:16px;box-shadow:0 2px 5px #4e291007}
+.app #dashboard #aeQuotes [data-qt-open]:hover {box-shadow:0 4px 13px #73523716}
+.app #dashboard #aeQuotes .qt-ref {display:flex;align-items:center;gap:7px;color:var(--qt-soft);font:600 13px/1.35 system-ui}
+.app #dashboard #aeQuotes .qt-badge {display:inline-flex;align-items:center;gap:6px;max-width:65%;width:fit-content;color:#645344;background:#ede8e0;padding:5px 9px;border-radius:20px;font:650 12px/1.28 system-ui}
+.app #dashboard #aeQuotes .qt-badge::before {content:"";width:6px;height:6px;flex:none;border-radius:50%;background:currentColor}
+.app #dashboard #aeQuotes .qt-sent {color:#355672;background:#e6eef4}
+.app #dashboard #aeQuotes .qt-deposit {color:#844913;background:#faeacb}
+.app #dashboard #aeQuotes .qt-ready {color:#215849;background:#e3efe6}
+.app #dashboard #aeQuotes .qt-converted {color:#614c75;background:#eee7f2}
+.app #dashboard #aeQuotes .qt-review {color:#943d29;background:#fbe2d7}
+.app #dashboard #aeQuotes .qt-name {margin-top:13px;font:normal 23px/1.2 var(--hoje-serif);color:var(--qt-ink)}
+.app #dashboard #aeQuotes .qt-item {margin:3px 0 auto;color:var(--qt-soft);font:400 14px/1.4 system-ui}
+.app #dashboard #aeQuotes .qt-numbers {margin:15px 0 12px;color:var(--qt-ink);align-items:flex-start}
+.app #dashboard #aeQuotes .qt-numbers strong {display:block;font:650 16px/1.3 system-ui;margin-top:3px}
+.app #dashboard #aeQuotes .qt-numbers>span:last-child {text-align:right;color:var(--qt-wood)}
+.app #dashboard #aeQuotes .qt-when {justify-content:flex-start;padding:11px 0;border-top:1px solid var(--qt-stroke);font:500 13px/1.4 system-ui;color:var(--qt-soft)}
+.app #dashboard #aeQuotes .qt-when svg:last-child {margin-left:auto}
+.app #dashboard #aeQuotes .qt-late {color:#963d27}
+.app #dashboard #aeQuotes [data-qt-more] {margin:12px auto;display:flex}
+.app #dashboard #aeQuotes dialog {display:flex;flex-direction:column;position:fixed;inset:0;width:min(510px,94vw);max-width:94vw;max-height:90vh;max-height:90dvh;margin:auto;padding:21px;border:1px solid #cfbcab;border-radius:21px;background:var(--qt-paper);color:var(--qt-ink);box-shadow:0 20px 70px #24151042;overflow:auto;overscroll-behavior:contain}
+.app #dashboard #aeQuotes dialog::backdrop {background:#27191080}
+.app #dashboard #aeQuotes .qt-title {flex:none}
+.app #dashboard #aeQuotes .qt-title h4 {margin-top:7px;font-size:26px}
+.app #dashboard #aeQuotes .qt-title .qt-ref {flex-wrap:wrap}
+.app #dashboard #aeQuotes [data-qt-close] {flex:none;width:44px;padding:8px;border-radius:50%}
+.app #dashboard #aeQuotes .qt-totals {flex:none}
+.app #dashboard #aeQuotes .qt-metrics {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:14px;background:#f6eee4;border-radius:12px;padding:12px 0}
+.app #dashboard #aeQuotes .qt-metrics>div {padding:0 5px;border-left:1px solid #decebd;text-align:center}
+.app #dashboard #aeQuotes .qt-metrics>div:first-child {border-left:0}
+.app #dashboard #aeQuotes .qt-metrics strong {display:block;font-size:17px;margin-top:3px}
+.app #dashboard #aeQuotes .qt-metrics>div:last-child strong {color:#884122}
+.app #dashboard #aeQuotes progress {display:block;border:0;height:5px;width:calc(100% - 24px);margin:-5px auto 0;background:#e6d9c8;accent-color:#44745e;border-radius:10px}
+.app #dashboard #aeQuotes progress::-webkit-progress-bar {background:#e6d9c8;border-radius:10px}
+.app #dashboard #aeQuotes progress::-webkit-progress-value {background:#44745e;border-radius:10px}
+.app #dashboard #aeQuotes .qt-tabs {grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;flex:none}
+.app #dashboard #aeQuotes .qt-tabs button {font-size:14px;padding:6px 2px}
+.app #dashboard #aeQuotes .qt-detail {overflow:auto;min-height:85px;overscroll-behavior:contain;margin:9px 0 0;padding:4px 0}
+.app #dashboard #aeQuotes .qt-dates {display:grid;grid-template-columns:1fr 1fr;gap:5px;font-weight:600}
+.app #dashboard #aeQuotes .qt-dates>div:last-child {text-align:right}
+.app #dashboard #aeQuotes .qt-detail h5 {font:650 14px/1.4 system-ui;color:var(--qt-wood);margin:16px 0 4px;letter-spacing:normal;text-transform:none}
+.app #dashboard #aeQuotes .qt-detail h5:first-child {margin:0 0 10px}
+.app #dashboard #aeQuotes .qt-pair {border-bottom:1px solid #e8dfd3;font-size:14px;padding:8px 0}
+.app #dashboard #aeQuotes .qt-pair strong {text-align:right}
+.app #dashboard #aeQuotes .qt-pair strong:last-child {flex:none;max-width:54%}
+.app #dashboard #aeQuotes .qt-event {display:flex;align-items:center;position:relative;gap:15px;padding:9px 6px}
+.app #dashboard #aeQuotes .qt-event>span {width:11px;height:11px;flex:none;border-radius:50%;background:#477a63;box-shadow:0 0 0 4px #e6efe7}
+.app #dashboard #aeQuotes .qt-event:not(:last-of-type)::after {content:"";position:absolute;top:calc(50% + 10px);bottom:calc(-50% + 10px);left:11px;width:1px;background:#b9cbbe}
+.app #dashboard #aeQuotes .qt-detail label {font-size:14px;margin-bottom:6px}
+.app #dashboard #aeQuotes #aeQuoteAmount {padding:8px 12px;font-size:16px}
+.app #dashboard #aeQuotes .qt-note {font-size:13px;color:var(--qt-soft);margin-top:10px;line-height:1.45}
+.app #dashboard #aeQuotes :is(.qt-alert,.qt-msg) {padding:9px 11px;background:#fbebd9;color:#7a3d1a;border-radius:9px;margin:10px 0 1px;font-size:13px;flex:none}
+.app #dashboard #aeQuotes .qt-msg {color:#234f43;background:#ebf3ee}
+.app #dashboard #aeQuotes .qt-actions {margin-top:11px;flex:none;color:var(--qt-soft);font-size:13px}
+.app #dashboard #aeQuotes .qt-actions:empty {display:none}
+.app #dashboard #aeQuotes .qt-actions .qt-main {flex:1;background:var(--qt-wood);color:#fffdf9;border-color:transparent;gap:10px}
+.app #dashboard #aeQuotes .qt-main:hover {background:#512c1c}
+.app #dashboard #aeQuotes .qt-main:focus-visible {outline-color:#eccb9c}
+.app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) {flex-wrap:wrap}
+.app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button {padding-inline:7px}
+@media (max-width:1550px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button {padding-inline:5px;font-size:13px}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) svg {display:none}
+}
+@media (max-width:1250px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) {display:grid;grid-template-columns:repeat(9,minmax(0,1fr));width:100%;gap:1px}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button {padding-inline:1px;font-size:12px}
+ .app #dashboard #aeQuotes .qt-filters button {font-size:13px}
+}
+@media (max-width:1080px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) {grid-template-columns:repeat(3,minmax(0,1fr))}
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button,.app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button:nth-child(n+5) {grid-column:auto;font-size:13px;letter-spacing:normal;min-height:39px;padding:5px 1px}
+ .app #dashboard #aeQuotes .qt-filters {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+}
+@media (max-width:740px){
+ .app #dashboard #aeQuotes .qt-header {display:grid;grid-template-columns:1fr 40%;gap:10px;padding:13px}
+ .app #dashboard #aeQuotes .qt-header h3 {font-size:24px}
+ .app #dashboard #aeQuotes .qt-header>div>span {font-size:12px}
+ .app #dashboard #aeQuotes .qt-tools {display:contents}
+ .app #dashboard #aeQuotes .qt-tools label {grid-column:1/-1;grid-row:2}
+ .app #dashboard #aeQuotes .qt-tools select {grid-column:2;grid-row:1;width:100%;font-size:13px!important;padding-inline:5px!important}
+ .app #dashboard #aeQuotes .qt-filters button {padding:5px 1px;gap:3px}
+ .app #dashboard #aeQuotes .qt-filters b {min-width:18px;padding:2px 4px;font-size:12px}
+ .app #dashboard #aeQuotes .qt-list {gap:10px}
+ .app #dashboard #aeQuotes [data-qt-open] {padding:12px 14px 0}
+ .app #dashboard #aeQuotes .qt-name {font-size:22px;margin-top:10px}
+ .app #dashboard #aeQuotes .qt-numbers {margin:12px 0 9px}
+ .app #dashboard #aeQuotes .qt-when {padding:9px 0}
+ .app #dashboard #aeQuotes dialog {padding:15px}
+ .app #dashboard #aeQuotes .qt-tabs button {font-size:13px}
+ .app #dashboard #aeQuotes .qt-metrics strong {font-size:16px}
+ .app #dashboard #aeQuotes .qt-header input {font-size:16px}
+}
+@media (max-width:410px){
+ .app #dashboard #aeQuotes .qt-filters button {font-size:12px}
+ .app #dashboard #aeQuotes .qt-header>div>span {font-size:11px}
+ .app #dashboard #aeQuotes .qt-tabs button {font-size:12px}
+ .app #dashboard #aeQuotes .qt-info button {font-size:12px}
+ .app #dashboard #aeQuotes .qt-info [role=status] {flex:1 1 50%;font-size:12px}
+}
+@media (max-width:370px){
+ .app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button,.app #dashboard .ae-dash-intro #aeWeekSwitch:has([data-view-quotes]) button:nth-child(n+5) {font-size:12px}
+ .app #dashboard #aeQuotes .qt-header {padding:10px;gap:8px;grid-template-columns:1fr 42%}
+ .app #dashboard #aeQuotes .qt-header h3 {font-size:21px}
+ .app #dashboard #aeQuotes .qt-header>div>span {display:none}
+ .app #dashboard #aeQuotes .qt-tools select {font-size:12px!important;padding-inline:2px!important}
+ .app #dashboard #aeQuotes .qt-header input::placeholder {font-size:12px!important}
+ .app #dashboard #aeQuotes .qt-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .app #dashboard #aeQuotes .qt-tabs button {font-size:11px}
+ .app #dashboard #aeQuotes dialog {padding:12px}
+ .app #dashboard #aeQuotes .qt-title h4 {font-size:23px}
+ .app #dashboard #aeQuotes .qt-metrics strong {font-size:14px}
+ .app #dashboard #aeQuotes .qt-metrics small {font-size:11px}
+ .app #dashboard #aeQuotes .qt-pair {font-size:13px}
+ .app #dashboard #aeQuotes .qt-actions button {font-size:13px;padding:7px 8px}
+}
+@media(max-height:600px){
+ .app #dashboard #aeQuotes .qt-detail {overflow:visible;min-height:auto;flex:none}
+}
+}
+@media print{#aeQuotes,#aeOpenQuoteList {display:none!important}}

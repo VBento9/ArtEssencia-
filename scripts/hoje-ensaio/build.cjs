@@ -26,7 +26,7 @@ function styles(source) {
       if (allowed.has(name)) chunks.push(read(name));
     }
   }
-  chunks.push(read('task-manager-v2.css'), read('dashboard-delivery-focus-v19165.css'));
+  chunks.push(read('task-manager-v2.css'), read('dashboard-delivery-focus-v19165.css'), read('dashboard-week-v1.css'), read('dashboard-board-v1.css'), read('dashboard-workshop-v1.css'), read('dashboard-supplies-v1.css'), read('dashboard-finance-v1.css'), read('dashboard-products-v1.css'), read('dashboard-clients-v1.css'), read('dashboard-quotes-v1.css'));
   assert(chunks.some(css => css.includes('--hoje-ink')));
   return chunks.map(css => '<style>' + css.replace(/url\((?!data:)[^)]*\)/gi,'none') + '</style>').join('');
 }
@@ -50,9 +50,9 @@ function scripts(source) {
   const line = start => part(start, '\n');
   const block = name => part('function '+name+'(', '\n}')+'\n}';
   const dashboard = [
-    here('exemplos.js'),
+    here('exemplos.js'), block('reportOrderFinanceV20261202'),
     part('function moduleTermV1(s)', 'function updateTopDateTimeV1906()'),
-    line('function euro(v){'), line('function pct(v){'), line('function escapeHtml(s){'),
+    line('function normalizeOrderSearchV1928('), line('function euro(v){'), line('function pct(v){'), line('function escapeHtml(s){'),
     part('function completed(o){','function normalizePhone(v){'),
     line('function renderTrend(){'), block('dashboardKpiGo'),
     part('function renderPickupAgendaV1(){','function saleProductFilterOptionsV1754()'),
@@ -62,11 +62,33 @@ function scripts(source) {
     block('globalSearchKeyV142'),
     part('function dashboardProductionPendingV1(', 'function renderPickupAgendaV1('),
     line('function orderAlreadyProducedIds('), line('function stockByName('),
-    ...['receivablesPositionV19223','productionLisbonTodayV1','productionReadyOnlyV1',
+    part('function materialUnitCost(', 'function productEditionExtraLaborCost('),
+    part('function productNullableNumberV110(', 'function productLaborCostV110('),
+    block('normalizeProductAvailabilityV1244'),block('recipeLinesForCodeV1805'),
+    line('let editingProductCodeV147=null;'),line('let newProductRecipeDraftV1805='),
+    ...['productCostBreakdownV110','calculatedProductCost','artessenciaPricingRoundStepV1251',
+     'artessenciaPriceHealthV1251','productTechSheetStateV146','productUsableV1803',
+     'productPublicDescriptionV1762','productCompletenessV1762','publicationExpectedPublicV1812',
+     'productEditionIdsV138','visualProductImageV192'].map(n=>line('function '+n+'(')),
+    part('function normalizePhone(v){','function customerWhatsAppPhone(v)'),
+    part('function quoteCalc(q){','function quoteStatusOptions(cur)'),
+    line('function stockTargetValueV135('),line('function purchaseStatusV135('),line('function purchaseIsTestVoidedV1770('),
+    line('function productArchivedV1803('), line('function productionProductForLineV130('), line('function productManufacturedV130('),
+    ...['orderSnapshotLineV1757','productionRecipeForOrderLineV1757','productionOrderNeedsV12632',
+      'productionOtherCommitmentsV20261021','productionActiveCommitmentOrdersV136','catalogReservedBagsV1',
+      'productionMissingRecipesV1757','productionUnresolvedLinesV148','directOrderLineInstructionsV19158',
+      'receivablesPositionV19223','productionLisbonTodayV1','productionReadyOnlyV1',
       'productionLineIgnoredV148','orderPackagingStockNeedV1757','catalogBagNeedsV1'].map(block)
   ].join('\n').replace('const lb=localStorage.getItem(LAST);','const lb=null;');
   const runtime = [
-    ...agenda(), dashboard, read('dashboard-compact-ui.js').split('/* Planeamento Cloud:')[0],
+    ...agenda(), dashboard,
+    read('funds-ledger-v1.js').split('function renderCoverage(')[0]+'})();',
+    '(function(){'+between(read('ready-stock.js'),' function inventory(runs,orders){',' // FIFO is a valuation view only.')+
+      'window.readyStockInventory=()=>inventory(db.productionRuns,db.orders);})();',
+    read('product-inventory-v1.js'),read('product-cost-review-v1.js'),read('dashboard-products-v1.js'),
+    read('client-links-v1.js'), read('client-history-v1.js'), read('dashboard-clients-v1.js'),
+    read('quote-tracking-v1.js'), here('simular-orcamentos.js'), read('dashboard-quotes-v1.js'),
+    read('dashboard-board-v1.js'), read('dashboard-workshop-v1.js'), read('dashboard-supplies-v1.js'), read('dashboard-finance-v1.js'), read('dashboard-week-v1.js'), read('dashboard-compact-ui.js').split('/* Planeamento Cloud:')[0],
     read('dashboard-delivery-focus-v19165.js'), read('tablet-navigation.js'),
     '(function(){' + between(read('module-search-shortcut.js'),' function init(){').replace('initCommercialHub();',''),
     "document.addEventListener('DOMContentLoaded',installSample,{once:true});"
@@ -90,15 +112,19 @@ module.exports = function build() {
   const frame = `<!doctype html><html lang="pt-PT"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>ArtEssencia · Hoje · Pré-visualização</title>${styles(source)}
+<title>ArtEssencia · Orçamentos · Pré-visualização</title>${styles(source)}
 <style>
 #readOnly{border:1px solid #d5c9b9;border-radius:20px;max-width:min(420px,92vw);width:100%;padding:22px;color:#433528;background:#fffcf6;overflow-wrap:anywhere}
 #readOnly::backdrop{background:#33231773}#readOnly h2{font:normal 25px Georgia}#readOnly small{color:#88442f;font-size:11px;letter-spacing:1px}
 #readRows p{padding:10px 0;margin:0;border-top:1px solid #eadfd4}#readClose{margin-top:12px;min-height:44px;background:#783b29;color:white}
+#demoSteps{padding:10px 0 0;border-top:1px solid #e4d8c8}#demoSteps p{margin:0 0 8px;line-height:1.45;color:#6b513d;font-size:13px}#demoSteps button{border:1px solid #ddccbd;border-radius:11px;background:#fffcf6;color:#633f2c;padding:9px 13px;font:600 13px system-ui;min-height:44px;cursor:pointer;margin:0 3px 4px 0}#demoSteps #demoAdvance{background:#436043;color:white;border:0}
+#demoSteps[hidden],#demoSteps button[hidden]{display:none!important}
 </style></head><body>${app}
 <dialog id="readOnly" aria-labelledby="readTitle"><small>ARTESSENCIA · EXEMPLO SEM GRAVAÇÃO</small>
 <h2 id="readTitle"></h2><p id="readDesc"></p><div id="readRows"></div>
-<button id="readClose" class="btn" type="button">Voltar a Hoje</button></dialog>
+<div id="demoSteps" hidden><p id="demoStatus" role="status"></p><button id="demoAdvance" type="button"></button>
+<button id="demoUndo" type="button">Desfazer</button></div>
+<button id="readClose" class="btn" type="button">Voltar</button></dialog>
 ${scripts(source)}</body></html>`;
   const shell = here('moldura.html');
   assert(shell.includes('sandbox="allow-scripts" srcdoc="<!--frame-->"'));

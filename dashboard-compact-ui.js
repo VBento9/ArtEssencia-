@@ -47,7 +47,7 @@ function init(){
    const target=production||open;if(!target||!dash.contains(target))return;
    event.stopPropagation();
    if(production)dashboardGoProduction(production.dataset.dashboardProduction);
-   else if(target.closest('#dashboardTodayList, #aeNextDeadline'))dashboardDailyOpen(target.dataset.dashboardOrder);
+   else if(target.closest('#dashboardTodayList, #aeNextDeadline, #aeWeek'))dashboardDailyOpen(target.dataset.dashboardOrder);
    else showOrder(target.dataset.dashboardOrder);
  });
  const bodyIds=['pendingOrders','receivablesBody','quotePipelineBody'];
