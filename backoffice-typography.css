@@ -1244,4 +1244,360 @@
     .app #specialEditions .special-editor-actions-v1734 { position: static; }
     .app #specialEditions .special-compact-tab-v1962 { justify-content: flex-start; text-align: left; }
   }
+
+  /* Produção. As seis vistas usam o espaço deixado pelo menu lateral. */
+  .app #production #aeProductionTabs {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,7.75rem),1fr));
+    gap: 8px;
+  }
+  .app #production #aeProductionTabs button,
+  .app #production .prod-head .prod-head-actions :is(.btn,.ae-production-pdf > summary),
+  .app #production .prod-order-actions .btn {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #production .prod-head .prod-head-actions :is(.production-complete-action,#aeReviewProduction) {
+    min-height: 48px;
+  }
+  .app #production .prod-head-actions .ae-production-tools:has(.ae-production-pdf) > * { flex-basis: 8rem; }
+  .app #production .prod-head-actions .ae-production-pdf[open] { flex-basis: 100%; }
+  .app #production #aeProductionDates small, .app #production .prod-head-actions #aeProductionDateHelp,
+  .app #production #productionSummary .prod-kpi :is(span,small),
+  .app #production .prod-day-agenda-v12653 :is(small,.prod-day-agenda-meta-v12653 span),
+  .app #production :is(.prod-card-title,.prod-order-main,.prod-stock-line,.prod-history) small,
+  .app #production :is(.prod-order-foot,.prod-stock-right) .badge,
+  .app #production .prod-order-prep-v12632 summary span,
+  .app #production .prod-alert-v12653 small {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #production .production-section-v1729 { min-width: 0; container-type: inline-size; }
+  .app #production .prod-order-card .prod-order-main {
+    grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.2fr);
+    align-items: start;
+  }
+  .app #production .prod-order-card .prod-order-main strong { overflow: visible; text-overflow: clip; }
+  .app #production .prod-order-prep-v12632 summary {
+    flex-wrap: wrap;
+    min-height: 44px;
+    gap: 6px 12px;
+    font-size: var(--ae-label-size);
+    overflow-wrap: anywhere;
+  }
+  .app #production .production-section-v1729 :is(.prod-line span,.prod-line span > strong,
+    .prod-recipe-head span,.prod-stock-line > div:first-child strong,.prod-order-prep-v12632 .soft-note) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }
+  .app #production .production-section-v1729 .prod-tech-v130 {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    color: #695448;
+    overflow-wrap: anywhere;
+  }
+  .app #production .production-section-v1729 :is(.prod-line,.prod-recipe-head) > strong,
+  .app #production .production-section-v1729 :is(.prod-stock-right,.prod-history) strong {
+    font-size: var(--ae-value-size);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .app #production .prod-stock-line { grid-template-columns: minmax(0,1fr) minmax(0,42%); }
+  .app #production .prod-stock-right { text-align: right; }
+  @container (max-width: 600px) {
+    .app #production .prod-order-card .prod-order-main { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .app #production .prod-order-card .prod-order-main > .prod-order-id { grid-column: 1/-1; }
+    .app #production .prod-order-card .prod-order-main > span:last-child { grid-column: auto; }
+    .app #production .prod-stock-line { grid-template-columns: minmax(0,1fr); }
+    .app #production .prod-stock-line .prod-stock-right { text-align: left; justify-content: space-between; }
+  }
+  @container (max-width: 385px) {
+    .app #production .prod-order-card .prod-order-main,
+    .app #production .production-section-v1729 :is(.prod-line,.prod-recipe-head,.prod-history) {
+      grid-template-columns: minmax(0,1fr);
+      gap: 4px;
+    }
+    .app #production .prod-history > div:last-child { text-align: left; }
+    .app #production .prod-order-foot .prod-order-actions { width: 100%; gap: 8px; }
+    .app #production .prod-order-actions .btn { flex: 1 1 7rem; }
+  }
+
+  /* Lista de produtos. Os preços e o estado de cada ficha podem ocupar duas linhas. */
+  .app #products .products-hero .products-filter-group-v1853 {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
+  }
+  .app #products .products-hero .products-search-v1853 label,
+  .app #products .products-filter-title-v1853,
+  .app #products .products-filter-field-v1101 > span,
+  .app #products .products-search-actions-v1101 > button,
+  .app #products .products-list-card .product-card-actions :is(.btn,summary) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .app #products .products-hero :is(#productSearch,.products-filter-field-v1101 > select) {
+    font: 450 var(--ae-value-size)/1.4 var(--ae-ui-font);
+    min-height: 46px;
+    min-width: 0;
+    border: 1px solid #ac9686;
+    border-radius: 10px;
+    padding: 9px 10px;
+    color: #402f24;
+    background-color: #fffdf9;
+  }
+  .app #products .products-hero .products-filter-field-v1101 > select:disabled {
+    color: #6d594b;
+    background-color: #f3efe9;
+    opacity: 1;
+  }
+  .app #products .products-hero .products-filter-field-v1101 > span,
+  .app #products .products-hero > div:first-child small,
+  .app #products #productsResultCount,
+  .app #products .products-list-card :is(.product-card-metrics small,.product-card-foot > span) { color: #695448; }
+  .app #products .products-hero > div:first-child small,
+  .app #products .products-filter-group-v1853 #catalogClassificationProgressV191,
+  .app #products #productsResultCount,
+  .app #products .products-kpi :is(small,span),
+  .app #products .products-list-card :is(.product-card-code,.product-card-category,.product-catalog-label-v191,
+    .product-card-flags .badge,.product-card-collections .badge,.product-card-status-v1852 span,
+    .product-completeness-mini-v1762 span,.product-tags-v1753 span,
+    .product-card-mixmeta span,.product-card-metrics small,.product-card-foot > span) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #products .products-summary {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,9.5rem),1fr));
+    gap: 9px;
+  }
+  .app #products .products-kpi { min-width: 0; }
+  .app #products .products-kpi strong,
+  .app #products .products-list-card .product-card-metrics strong {
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #products .products-list-card .product-card-metrics strong { font-size: var(--ae-value-size); }
+  .app #products .products-list-card .product-card-status-v1852 b { font-size: var(--ae-label-size); }
+  .app #products .products-list-card .product-card-actions :is(.btn,summary) {
+    min-height: 44px;
+    white-space: normal;
+    box-sizing: border-box;
+  }
+  @container (max-width: 560px) {
+    .app #products .products-list-card .product-card-metrics > div:last-child { grid-column: 1/-1; }
+  }
+  @container (max-width: 320px) {
+    .app #products .products-list-card .product-card-status-v1852,
+    .app #products .products-list-card .product-card-metrics { grid-template-columns: minmax(0,1fr); }
+  }
+
+  /* Listas de encomendas e histórico de orçamentos. */
+  .app #orders .orders-toolbar-v1728 :is(.field label,.orders-sort-control-v1940,#aeOrdersAdvanced > label),
+  .app #orders .ae-orders-list-nav > label, .app #quotes .qh-toolbar-1965 label {
+    font: 650 var(--ae-label-size)/1.4 var(--ae-ui-font);
+    letter-spacing: normal; text-transform: none;
+  }
+  .app #orders .orders-toolbar-v1728 :is(input,select,#ordersSortV1916),
+  .app #orders #ordersPageSizeV1928, .app #quotes .qh-toolbar-1965 :is(input,select),
+  .app #quotes .quotes-history-table-v1730 tbody td:nth-child(7) select {
+    min-width: 0; max-width: 100%; box-sizing: border-box;
+    font: 500 var(--ae-value-size)/1.4 var(--ae-ui-font);
+  }
+  .app #orders .orders-toolbar-v1728 :is(button,#aeOrdersCompact,.ae-orders-links .btn),
+  .app #orders .orders-list-card-v1728 :is(.order-card-actions > .btn,.ae-order-more > summary,.ae-order-colors-legend-v19163 > summary),
+  .app #orders :is(.ae-orders-list-nav,.ae-orders-pagination,#ordersBody) button,
+  .app #quotes .qh-more-1965 > summary {
+    font-size: var(--ae-label-size); line-height: 1.4; overflow-wrap: anywhere;
+  }
+  .app #orders .ae-order-more-content > button,
+  .app #quotes .quotes-history-table-v1730 tbody td:nth-child(8) button,
+  .app #quotes .qh-nav-1965 button {
+    font-size: var(--ae-label-size) !important; min-width: 0; overflow-wrap: anywhere;
+  }
+  .app #orders .ae-order-more-content > select { font-size: var(--ae-value-size) !important; min-width: 0; }
+  .app #orders .orders-list-card-v1728 :is(.order-ref,.order-status-pill,.ae-order-next small,.ae-order-colors-legend-list-v19163 > *),
+  .app #orders :is(#ordersResultsV1915,.ae-orders-pagination > span),
+  .app #quotes :is(.qh-counter-1965,.qh-nav-1965 span,.quotes-history-table-v1730 .badge) {
+    font-size: var(--ae-note-size); line-height: 1.45; overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .app #orders #ordersResultsV1915 { color: #695448; }
+  .app #orders .ae-order-colors-legend-v19163 > summary { min-height: 44px; padding-block: 12px; }
+  .app #orders .orders-toolbar-v1728 #aeOrdersAdvanced > .field { flex: 1 1 12rem; min-width: 0; }
+  .app #orders .orders-filter-utility-v1915 { flex-wrap: wrap; }
+  .app #orders .orders-view-switch button { padding-inline: 5px; }
+  @container (max-width: 410px) {
+    .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728:has(#readyOrderOpenV1) {
+      grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    }
+    .app #orders .orders-toolbar-v1728 .orders-toolbar-controls-v1728 #aeOrdersCompact { grid-column: 1 / -1; }
+  }
+  .app #orders .ae-orders-pagination { flex-wrap: wrap; gap: 8px; }
+  .app #orders .ae-orders-pagination button { min-height: 44px; }
+  .app #orders .orders-list-card-v1728 .order-card-actions:has(.ae-order-more[open]) > * { grid-column: 1 / -1; }
+  .app #orders #ordersBody td { font-size: var(--ae-label-size); line-height: 1.45; }
+  .app #orders #ordersBody td :is(.badge,small,.ae-order-dates), .app #orders #ordersBody td::before {
+    font-size: var(--ae-note-size); line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
+  }
+  @container (max-width: 650px) {
+    .app #orders #ordersBody td:is(:nth-child(3),:nth-child(4)) { white-space: normal; }
+    .app #orders #ordersBody .ae-order-dates b { white-space: normal; }
+  }
+  @container (max-width: 500px) {
+    .app #orders #ordersBody tr {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      grid-template-areas: "client client" "reference delivery" "total balance" "state open";
+    }
+  }
+  .app #quotes .quotes-history-table-v1730 tbody td::before {
+    font-size: var(--ae-note-size); font-weight: 650; letter-spacing: normal;
+  }
+  .app #quotes .quotes-history-table-v1730 tbody td:is(:nth-child(1),:nth-child(3),:nth-child(4),:nth-child(6),:nth-child(7)) {
+    font-size: var(--ae-label-size) !important;
+  }
+  .app #quotes .quotes-history-card-v1730 .quotes-history-table-v1730 tbody td { overflow-wrap: anywhere; }
+  .app #quotes .quotes-history-table-v1730 tbody td:nth-child(7) select { width: 100%; }
+  @container (max-width: 360px) {
+    .app #quotes .quotes-history-card-v1730 .quotes-history-table-v1730 tbody td:is(:first-child,:nth-child(2),:nth-child(5)) {
+      grid-column: 1 / -1; grid-row: auto; text-align: left;
+    }
+  }
+
+  /* Stock. Manter pesquisa e estado legíveis com a barra lateral aberta. */
+  .app #stock .stock-hero .stock-tools {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,22rem),1fr)) !important;
+  }
+  .app #stock .stock-hero .stock-tools :is(input,select),
+  .app #stock .stock-list-head .ae-stock-page-size select {
+    font-size: var(--ae-value-size);
+    min-height: 44px;
+  }
+  .app #stock #stockSummary .stock-kpi :is(span,small),
+  .app #stock .stock-list-card :is(.stock-list-head small,.ae-stock-pages span),
+  .app #stock .stock-list-card .stock-table td:first-child small {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    color: #665244;
+    overflow-wrap: anywhere;
+  }
+  .app #stock #stockSummary .stock-kpi span { text-transform: none; letter-spacing: normal; }
+  .app #stock .stock-list-head .ae-stock-page-size {
+    font-size: var(--ae-label-size);
+    flex-wrap: wrap;
+  }
+  .app #stock .stock-list-card .ae-stock-pages { flex-wrap: wrap; max-width: 100%; }
+  .app #stock .stock-list-card .ae-stock-pages span { flex: 1 1 5rem; max-width: max-content; text-align: center; }
+  .app #stock .stock-hero .ae-stock-areas button,
+  .app #stock .stock-list-card :is(.stock-list-head .btn,.ae-stock-action-tabs button,.ae-stock-pages button),
+  .app #stock .stock-list-card .stock-table :is(.stock-actions .btn,.ae-stock-more summary,.ae-stock-more .danger) {
+    font-size: var(--ae-label-size);
+    line-height: 1.4;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #stock .stock-list-card .stock-table :is(th,.badge),
+  .app #stock .stock-list-card .stock-table td::before {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .app #stock .stock-list-card .stock-table th { padding-inline: 5px; }
+  .app #stock .stock-list-card .stock-table td:nth-child(n) {
+    font-size: var(--ae-label-size);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #stock .stock-list-card .stock-table td strong {
+    font-size: var(--ae-value-size);
+    line-height: 1.4;
+  }
+  .app #stock .stock-list-card .stock-name-cell-v1771 > div { overflow-wrap: anywhere; }
+  @container (max-width: 349px) {
+    .app #stock .stock-list-card .stock-table td.ae-stock-row-tools { grid-template-columns: minmax(0,1fr); }
+  }
+  @container (min-width: 480px) and (max-width: 800px) {
+    .app #stock .stock-list-card .stock-table tr:has(.ae-stock-row-tools .ae-stock-more) {
+      grid-template-columns: repeat(4,minmax(0,1fr));
+    }
+    .app #stock .stock-list-card .stock-table tr:has(.ae-stock-row-tools .ae-stock-more) td:first-child { grid-column: 1/4; }
+    .app #stock .stock-list-card .stock-table tr:has(.ae-stock-row-tools .ae-stock-more) td:nth-child(9) { grid-column: 4; }
+    .app #stock .stock-list-card .stock-table tr td:nth-child(2) { grid-column: span 2; }
+  }
+
+  /* Compras. Saldos e quantidades de simulação no planeamento da reposição. */
+  #purchases #purchasePlannerV1 :is(.rp-balances,.rp-state) { font-size: var(--ae-note-size); }
+  #purchases #purchasePlannerV1 :is(label,.rp-notes summary) { font-size: var(--ae-label-size); }
+  #purchases #purchasePlannerV1 :is(.rp-info strong,.rp-balances b,.rp-total,select,input:not([type=checkbox])) {
+    font-size: var(--ae-value-size);
+    font-variant-numeric: tabular-nums;
+  }
+  #purchases #purchasePlannerV1 :is(.rp-cost,.rp-after,.rp-supplier > .rp-heading) { font-variant-numeric: tabular-nums; }
+  @container (max-width: 960px) {
+    #purchasePlannerV1 .rp-balances { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  }
+  @container (max-width: 310px) {
+    #purchasePlannerV1 .rp-edit { grid-template-columns: minmax(0,1fr); }
+  }
+
+  /* Caixa — movimentos, pesquisa e contas a receber. */
+  .app #cash .cash-tools > :is(input,select),
+  .app #cash .ae-cash-pages select { font-size: var(--ae-value-size); }
+  .app #cash .receivables-filters-v19223 {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,18rem),1fr));
+  }
+  .app #cash :is(.cash-list-head small,.cash-kpi small,.cash-kpi .label,.ae-cash-summary-note),
+  .app #cash #receivablesHeadingV19223 + small,
+  .app #cash #receivablesTotalsV19223 small,
+  .app #cash.ae-cash-compact .cash-list-card .cash-table :is(th,.badge,.cash-locked),
+  .app #cash.ae-cash-compact .cash-list-card .cash-table td::before,
+  .app #cash #receivablesOverviewV19223 th {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+  }
+  .app #cash.ae-cash-compact .cash-list-card .cash-table .cash-locked,
+  .app #cash .cash-list-head small { color: var(--ae-modern-muted); }
+  .app #cash #receivablesNoteV19223,
+  .app #cash.ae-cash-compact .cash-list-card .cash-table :is(td,td:nth-child(3) strong) {
+    font-size: var(--ae-label-size);
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+  }
+  .app #cash.ae-cash-compact .cash-list-card .cash-table .badge {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #cash :is(.cash-hero,.ae-cash-toolbar,.cash-form-head) .btn,
+  .app #cash.ae-cash-compact .cash-list-card .cash-actions .btn,
+  .app #cash #receivablesRowsV19223 .btn {
+    font-size: var(--ae-label-size);
+    min-height: 44px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .app #cash .ae-cash-pages label { flex-wrap: wrap; min-width: 0; }
+  @container (min-width: 861px) {
+    .app #cash #receivablesRowsV19223 td {
+      font-size: var(--ae-label-size);
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+  }
+  @container (min-width: 1061px) {
+    .app #cash.ae-cash-compact .cash-list-card .cash-table :is(th,td):nth-child(2) { width: 104px; }
+    .app #cash.ae-cash-compact .cash-list-card .cash-table :is(th,td):nth-child(5) { width: 144px; }
+    .app #cash.ae-cash-compact .cash-list-card .cash-table :is(th,td):nth-child(6) { width: 132px; }
+  }
+  @container (max-width: 320px) {
+    .app #cash.ae-cash-compact .cash-list-card .cash-table tr { grid-template-columns: minmax(0,1fr); }
+    .app #cash #receivablesRowsV19223 td:nth-child(n+5) { flex-wrap: wrap; }
+  }
 }

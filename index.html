@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.340">
+<meta name="artessencia-version" content="1.9.341">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4487,7 +4487,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
 
       </div>
       <div class="purchase-tools">
-        <input id="purchaseSearch" aria-label="Pesquisar compras por fornecedor, artigo, referência ou nota" placeholder="Fornecedor, artigo ou referência…" oninput="renderPurchases()">
+        <input id="purchaseSearch" aria-label="Pesquisar compras por fornecedor, artigo, referência ou nota" placeholder="Fornecedor ou artigo…" title="Fornecedor, artigo, referência ou nota" oninput="renderPurchases()">
         <select id="purchaseMethodFilter" aria-label="Meio de pagamento da compra" onchange="renderPurchases()">
           <option value="all">Todos os pagamentos</option>
           <option>Dinheiro</option>
@@ -5702,7 +5702,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       </div>
       <div class="cash-tools">
         <label class="account-period" hidden>Mês dos movimentos<input id="accountCashMonth" type="month" onchange="renderCash()"></label>
-        <input id="cashSearch" aria-label="Pesquisar por descrição, meio de pagamento ou referência" placeholder="Descrição, meio ou referência…" oninput="renderCash()">
+        <input id="cashSearch" aria-label="Pesquisar por descrição, meio de pagamento ou referência" placeholder="Descrição ou referência…" title="Descrição, meio de pagamento ou referência" oninput="renderCash()">
         <select id="cashTypeFilter" aria-label="Tipo de movimento de caixa" onchange="renderCash()">
           <option value="all">Todos os tipos</option>
           <option value="Entrada">Entradas</option>
@@ -5727,7 +5727,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
   <div class="section-title" id="receivablesHeadingV19223">Contas a receber</div>
   <small>Valores por receber de encomendas confirmadas de todos os períodos.</small>
   <div class="grid4 cash-kpis" id="receivablesTotalsV19223" style="margin:12px 0"></div>
-  <div class="receivables-filters-v19223"><div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Cliente, referência, artigo ou fragrância…"></div>
+  <div class="receivables-filters-v19223"><div class="field"><label for="receivablesSearchV19223">Pesquisar cliente ou encomenda</label><input id="receivablesSearchV19223" oninput="renderReceivablesOverviewV19223()" placeholder="Cliente ou artigo…" title="Cliente, referência, artigo ou fragrância" aria-description="Pesquisa por cliente, referência, artigo ou fragrância."></div>
   <div class="field"><label for="receivablesGroupV19223">Situação</label><select id="receivablesGroupV19223" onchange="renderReceivablesOverviewV19223()"><option value="">Todas</option><option value="delivered">Entregues por liquidar</option><option value="ready">Prontas por liquidar</option><option value="future">Confirmadas / em produção</option></select></div></div>
   <p id="receivablesNoteV19223" role="status"></p>
   <div class="tablewrap" tabindex="0" role="region" aria-label="Contas a receber por encomenda"><table><thead><tr><th>Encomenda</th><th>Cliente</th><th>Estado</th><th>Entrega</th><th>Valor da encomenda</th><th>Recebido</th><th>Por receber</th><th>Ações</th></tr></thead><tbody id="receivablesRowsV19223"></tbody></table></div>
@@ -6108,7 +6108,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="products-search-row-v1101">
           <div class="products-search-v1853">
           <label for="productSearch">Pesquisar produtos</label>
-          <input id="productSearch" type="search" placeholder="Nome, código, tipo, grupo ou coleção…" autocomplete="off" oninput="renderProducts()">
+          <input id="productSearch" type="search" placeholder="Nome ou código…" title="Nome, código, tipo, grupo ou coleção" aria-description="Pesquisa por nome, código, tipo, grupo ou coleção." autocomplete="off" oninput="renderProducts()">
           </div>
           <div class="products-search-actions-v1101"><button type="button" class="btn ghost products-clear-filters-v1853" onclick="resetProductFiltersV1853()">Limpar filtros</button></div>
         </div>
@@ -6124,12 +6124,12 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
             <option value="Personalizados">Personalizados</option>
             <option value="Outros produtos artesanais">Outros produtos artesanais</option>
           </select></label>
-                    <label class="products-filter-field-v1101"><span>Categoria comercial</span><select id="productCatalogGroupFilterV191" onchange="updateCatalogSubFilterV191();renderProducts()" aria-label="Filtrar por família comercial"><option value="all">Todas as famílias comerciais</option></select></label>
+                    <label class="products-filter-field-v1101"><span>Categoria comercial</span><select id="productCatalogGroupFilterV191" onchange="updateCatalogSubFilterV191();renderProducts()" aria-label="Filtrar por família comercial"><option value="all">Todas as categorias</option></select></label>
           <label class="products-filter-field-v1101"><span>Subcategoria</span><select id="productCatalogSubFilterV191" onchange="renderProducts()" aria-label="Filtrar por subcategoria comercial" disabled><option value="all">Todas as subcategorias</option></select></label>
           <small id="catalogClassificationProgressV191" class="catalog-classification-info-v191" aria-live="polite"></small>
-          <label class="products-filter-field-v1101"><span>Grupo / utilização</span><select id="productTagFilterV1753" onchange="renderProducts()" aria-label="Filtrar por grupo ou utilização"><option value="all">Todos os grupos / utilizações</option></select></label>
+          <label class="products-filter-field-v1101"><span>Grupo / utilização</span><select id="productTagFilterV1753" onchange="renderProducts()" aria-label="Filtrar por grupo ou utilização"><option value="all">Todos os grupos</option></select></label>
           <label class="products-filter-field-v1101"><span>Sazonalidade</span><select id="productSeasonFilterV1761" onchange="renderProducts()" aria-label="Filtrar por sazonalidade"><option value="all">Todas as sazonalidades</option></select></label>
-          <label class="products-filter-field-v1101"><span>Coleção / tema</span><select id="productCollectionFilterV1752" onchange="renderProducts()" aria-label="Filtrar por coleção ou tema"><option value="all">Todas as coleções / temas</option><option value="none">Sem coleção</option></select></label>
+          <label class="products-filter-field-v1101"><span>Coleção / tema</span><select id="productCollectionFilterV1752" onchange="renderProducts()" aria-label="Filtrar por coleção ou tema"><option value="all">Todas as coleções</option><option value="none">Sem coleção</option></select></label>
         </div>
         <div class="products-filter-group-v1853 products-state-v1101" id="productsStateFiltersV1101">
           <div class="products-filter-title-v1853">Estado e publicação</div>
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.340';
+const APP_VERSION='1.9.341';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7130,7 +7130,7 @@ function aprecoMaterialToStockV1753(m){
  if(type==='Peso (Kg)'){factor=1000;unit='g'}else if(type==='Volume (L)'){factor=1000;unit='ml'}
  return {name:String(m.name||'').trim(),qty:(Number(m.stock)||0)*factor,unit,min:0,target:null,unitCost:(Number(m.price)||0)/factor,preferredSupplier:'',imageUrl:'',notesV1753:String(m.notes||''),aprecoImportIdV1753:m.id,aprecoSourceNameV1753:m.sourceName||m.name};
 }
-function updateProductTagFilterV1753(products){const el=document.getElementById('productTagFilterV1753');if(!el)return;const prev=el.value||'all',tags=[...new Set((products||[]).flatMap(p=>Array.isArray(p.tagsV1753)?p.tagsV1753:[]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));el.innerHTML='<option value="all">Todos os grupos / utilizações</option>'+tags.map(t=>`<option value="${escapeAttr(t)}">${escapeHtml(t)}</option>`).join('');el.value=[...el.options].some(o=>o.value===prev)?prev:'all'}
+function updateProductTagFilterV1753(products){const el=document.getElementById('productTagFilterV1753');if(!el)return;const prev=el.value||'all',tags=[...new Set((products||[]).flatMap(p=>Array.isArray(p.tagsV1753)?p.tagsV1753:[]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));el.innerHTML='<option value="all">Todos os grupos</option>'+tags.map(t=>`<option value="${escapeAttr(t)}">${escapeHtml(t)}</option>`).join('');el.value=[...el.options].some(o=>o.value===prev)?prev:'all'}
 function uniqueSeasonTagsV1761(arr){return [...new Set((arr||[]).map(x=>String(x||'').trim()).filter(Boolean))]}
 function parseSeasonTagsV1761(v){return uniqueSeasonTagsV1761(String(v||'').split(/[,;]+/))}
 function seasonalTagsForV1761(name,description=''){
@@ -15819,7 +15819,7 @@ function updateProductCollectionFilterV1752(){
  const sel=document.getElementById('productCollectionFilterV1752');if(!sel)return;
  const prev=sel.value||'all';
  const editions=(Array.isArray(specialEditionsAdmin)?specialEditionsAdmin:[]).slice().sort((a,b)=>String(a?.name||'').localeCompare(String(b?.name||''),'pt'));
- const opts=['<option value="all">Todas as coleções / temas</option>','<option value="none">Sem coleção</option>'];
+ const opts=['<option value="all">Todas as coleções</option>','<option value="none">Sem coleção</option>'];
  for(const ed of editions){const id=editionIdV1244(ed);if(!id)continue;opts.push(`<option value="${escapeAttr(id)}">${escapeHtml(ed.name||ed.slug||id)}</option>`)}
  sel.innerHTML=opts.join('');
  if([...sel.options].some(o=>o.value===prev))sel.value=prev;else sel.value='all';
@@ -15912,7 +15912,7 @@ function updateCatalogFiltersV191(products){
  const field=document.getElementById('productCatalogGroupFilterV191');if(!field)return;
  const selected=field.value||'all',counts=new Map();
  (products||[]).forEach(p=>{const id=catalogBrowseAssignmentV1(p)?.category_id||'none';counts.set(id,(counts.get(id)||0)+1)});
- field.innerHTML='<option value="all">Todas as categorias comerciais</option><option value="none">Por classificar ('+(counts.get('none')||0)+')</option>'+catalogBrowseFamiliesV1().map(f=>'<option value="'+escapeAttr(f.id)+'">'+escapeHtml(f.name)+' ('+(counts.get(f.id)||0)+')</option>').join('');
+ field.innerHTML='<option value="all">Todas as categorias</option><option value="none">Por classificar ('+(counts.get('none')||0)+')</option>'+catalogBrowseFamiliesV1().map(f=>'<option value="'+escapeAttr(f.id)+'">'+escapeHtml(f.name)+' ('+(counts.get(f.id)||0)+')</option>').join('');
  field.value=[...field.options].some(o=>o.value===selected)?selected:'all';updateCatalogSubFilterV191();
  const info=document.getElementById('catalogClassificationProgressV191');
  if(info){
