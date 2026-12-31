@@ -299,6 +299,14 @@
     & span {grid-row:1;grid-column:1/-1}
    }
   }
+  /* A data e o meio de pagamento acompanham o tamanho da letra. */
+  @container movimentos (width > 1060px) {
+   & .cash-list-card .cash-table {
+    & :is(th,td):first-child {width:clamp(102px,7rem,152px)}
+    & :is(th,td):nth-child(4) {width:clamp(122px,8.5rem,176px)}
+    & :is(th,td):is(:first-child,:nth-child(4)) {white-space:normal;overflow-wrap:anywhere}
+   }
+  }
   @container movimentos (max-width:1060px) {
    & .cash-list-card .cash-table {
     & tbody {gap:8px}
