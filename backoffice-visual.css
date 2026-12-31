@@ -2746,3 +2746,154 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   }
  }
 }
+
+/* 1.9.357 · Reserva de peças acabadas. O resumo pertence à reserva e deve
+   continuar visível quando o rodapé de navegação é reduzido no telemóvel. */
+@media screen {
+ html:not(.business-account) dialog#readyOrderV1 {
+  container:reserva / inline-size;
+  padding:0!important;scroll-padding-block:6rem 12px;
+  font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+  & > header {
+   position:sticky;top:0;z-index:2;flex-wrap:nowrap;gap:8px;
+   background:#1b4538;color:#fffaf0;border:0;padding:10px clamp(10px,3cqi,18px);
+   & div {min-width:0}
+   & small {color:#dfebdf;font-weight:500}
+   & h2 {font:500 clamp(1.05rem,6.2cqi,1.52rem)/1.2 var(--ae-title-font)}
+   & #roClose {background:#fffaf1;border:1px solid #eadcce;color:#513827;flex-shrink:0}
+   & #roClose:focus-visible {outline-color:#ffdf9a}
+  }
+  &[data-ae-short] > header {padding-block:5px}
+  & h3 {color:#204b3c;font:500 1.3rem/1.2 var(--ae-title-font)}
+  & button.btn {font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);padding:7px 10px;overflow-wrap:anywhere;border-radius:10px}
+  & #roFields {
+   gap:9px;padding:12px clamp(10px,3cqi,18px);
+   & label {gap:4px;font-weight:600;color:#543d2f}
+   & :is(input,textarea,select) {border-color:#cfbdab;font:400 var(--ae-value-size)/1.35 var(--ae-ui-font);padding:7px}
+   & .ro-pair {gap:8px}
+   & .ro-tools {flex-wrap:wrap}
+   & #roRefresh, & .ro-add button {background:#e8f1e9;color:#204b3c;border:1px solid #bdd4c5}
+   & #roEligibility, & #roComparison :is(p,.ro-note) {font-size:var(--ae-note-size);line-height:1.45}
+   & #roComparison {
+    background:#f6f0e7;border-radius:10px;padding-inline:10px;
+    & summary {min-height:44px;color:#61432c}
+    & ul {margin:8px 0 0}
+    & li {display:grid;gap:3px}
+    & li > div:nth-child(3) {color:#214f3f;font-weight:600}
+   }
+   & #roLines {gap:8px}
+   & .ro-line {
+    gap:7px;padding:10px;background:#eff5ed;border-color:#cddfce;
+    & .ro-tools strong {color:#204b3c;font-size:var(--ae-value-size)}
+    & button {background:#fffdf9;border:1px solid #d5c7bd;color:#8a3d2c}
+    & [data-ro=balance] {font-size:var(--ae-note-size);line-height:1.45}
+    & [data-ro=price]:not(.ro-error) {color:#204b3c;font:650 var(--ae-value-size)/1.35 var(--ae-ui-font);text-align:right}
+    &[data-mode=make] {background:#faf4eb;border-color:#e0d1bf}
+    &[data-mode=make] .ro-tools strong {color:#68472d}
+   }
+   & .ro-add {grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+   & #roMake {color:#65462f;background:#faf4eb;border-color:#e0d1bf}
+   & :is(.ro-add button,#roRefresh,.ro-tools button):hover:not(:disabled) {border-color:currentColor}
+   & > h3 {border-top:1px solid #e6ddd2;padding-top:12px;margin-top:3px}
+  }
+  & footer {padding:12px clamp(10px,3cqi,18px)!important;background:#f6f0e7;gap:8px}
+  & footer #roSummary {display:block!important;color:#493427;font:650 var(--ae-value-size)/1.4 var(--ae-ui-font);text-wrap:balance}
+  & #roSubmit {background:#204b3c;color:#fffdf8}
+  & #roSubmit:hover:not(:disabled) {background:#295f4c}
+  @container reserva (min-width:20rem) {
+   & #roFields .ro-qty {grid-template-columns:minmax(0,1fr) 6.3rem}
+   & #roFields > h3 + .ro-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & #roFields label:has(#roPaidValue) {grid-column:1/-1}
+  }
+  @container reserva (min-width:28rem) {
+   & #roFields > .ro-pair:first-child {grid-template-columns:minmax(0,1fr) minmax(12rem,.7fr)}
+  }
+  @container reserva (min-width:32rem) {
+   & #roFields > h3 + .ro-pair:has(label:not([hidden]) > #roPaidValue) {grid-template-columns:1fr 1.15fr .85fr}
+   & #roFields label:has(#roPaidValue) {grid-column:auto}
+   & #roFields .ro-line {
+    grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);
+    & > :is(.ro-tools,[data-ro=price],[data-ro=balance]) {grid-column:1/-1}
+   }
+  }
+ }
+}
+
+/* 1.9.357 · Histórico de Orçamentos. A data do evento e a validade são
+   independentes. As ações de conversão e consulta mantêm a ordem de foco. */
+@media screen {
+ html:not(.business-account) .app #quotes .quotes-history-card-v1730 {
+  & .qh-toolbar-1965 {gap:7px;border-radius:12px;background:#f8f2e9;border-color:#e8dbcc}
+  & .qh-counter-1965 {color:#665044}
+  & #quotesBody tr[data-qh-ready1965] {
+   grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;
+   grid-template-areas:"client ref" "event valid" "total status" "payment payment" "actions actions";
+   align-items:center;padding:11px;background:#fffdf9;border-color:#ded0bf;border-radius:14px;box-shadow:none;
+   & td {line-height:1.35!important;font-variant-numeric:tabular-nums;color:#4b3629}
+   & td::before {color:#70543e;font:500 var(--ae-note-size)/1.35 var(--ae-ui-font)}
+   & td:nth-child(1) {grid-area:ref;text-align:right}
+   & td:nth-child(2) {grid-area:client;color:#402e22;font:650 var(--ae-value-size)/1.35 var(--ae-ui-font)!important}
+   & td:nth-child(3) {grid-area:event}
+   & td:nth-child(4) {grid-area:valid}
+   & td:nth-child(5) {grid-area:total;color:#204b3c;font:650 1.12rem/1.35 var(--ae-ui-font)!important}
+   & td:nth-child(6) {
+    grid-area:payment;display:grid!important;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"title badge" "amount badge" "note note";column-gap:5px;
+    background:#f7f1e7;border-radius:9px;padding:7px 9px!important;
+    &::before {grid-area:title}
+    & br {display:none}
+    & small {grid-area:note;margin-top:3px;color:#654f3f;font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+    & .badge {grid-area:badge;align-self:center;max-width:7rem;white-space:normal;margin:0}
+   }
+   & td:nth-child(7) {grid-area:status}
+   & td:nth-child(7) select {border-color:#cfbdab;padding:7px}
+   & td:nth-child(8) {
+    grid-area:actions;display:flex!important;align-items:stretch;flex-wrap:wrap;gap:7px;
+    border:0!important;padding:0!important;
+    & .qh-primary-1965 {display:contents}
+    & .qh-more-1965 {margin:0}
+    & .qh-more-1965[open] {flex-basis:100%}
+    & summary {border-color:#d6c6b6;background:#faf4eb;justify-content:center;gap:4px;height:100%;padding:7px;text-align:center;line-height:1.35}
+    & .qh-more-1965[open] summary {height:auto}
+    & .qh-secondary-1965 {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr))}
+    & .qh-secondary-1965 .danger {margin:0}
+    & button.btn {padding:7px 8px!important;border-radius:10px!important}
+    & button.btn:not(.primary,.danger) {color:#583d2b;background:#fffbf5;border:1px solid #d9c8b7}
+    & button.btn.primary {color:#fffdf8!important;background:#204b3c!important;border-color:#204b3c!important}
+    & button.btn:enabled:hover:not(.danger) {color:#fffdf8!important;background:#295f4c!important}
+   }
+  }
+  @container (width < 32rem) {
+   & #quotesBody tr[data-qh-ready1965] td:nth-child(8) {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    & .qh-more-1965 {min-width:0}
+    &:has(.qh-more-1965[open]) .qh-primary-1965 > button:nth-child(odd):last-child,
+    &:has(.qh-primary-1965 > button:nth-child(2):last-child) .qh-more-1965, & .qh-more-1965[open] {grid-column:1/-1}
+    & summary {width:100%;display:flex}
+   }
+  }
+  @container (width < 19rem) {
+   & #quotesBody tr[data-qh-ready1965] {
+    grid-template-areas:"client client" "ref total" "event valid" "status status" "payment payment" "actions actions";
+    & td:nth-child(1) {text-align:left}
+    & td:nth-child(6) {grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "amount" "note" "badge";row-gap:2px}
+    & td:nth-child(6) .badge {justify-self:start}
+   }
+  }
+  @container (min-width:32rem) {
+   & #quotesBody tr[data-qh-ready1965] {
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    grid-template-areas:"client client ref ref" "event valid total status" "payment payment payment payment" "actions actions actions actions";
+    & td:nth-child(6) {grid-template-columns:max-content minmax(0,1fr) auto;grid-template-areas:"title amount badge" "note note note";column-gap:8px}
+   }
+  }
+  @container (min-width:50rem) {
+   & #quotesBody tr[data-qh-ready1965] {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.8fr) minmax(0,1.5fr);
+    grid-template-areas:"client client total ref" "event valid payment status" "actions actions actions actions";
+    & td:nth-child(6) {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title badge" "amount badge" "note note"}
+   }
+  }
+ }
+}

@@ -299,3 +299,116 @@ test('Duas consultas sem a fragrância escolhida nunca selecionam outra automati
  $('#roSubmit').click();await tick();
  assert.equal(calls.length,3);assert.equal(w.localStorage.length,0);
 });
+
+async function requestFixture(t){
+ const ctx=await setup(t,false),{w,calls}=ctx;
+ const row={id:'00000000-0000-4000-8000-000000000022',revision:4,user_id:w.cloudUser.id,
+  data:{status:'ready',client:'Cliente de ensaio',contact:'+351 123 456 789',desiredDate:'2098-01-02',
+   items:[{code:'LT',name:'Lata',qty:'2'}],personalization:'Texto fictício',notes:'Tampa clara',nextAction:'Ação interna'}};
+ Object.assign(w,{normText:value=>String(value||'').trim().toLowerCase(),
+  customerPhoneKey:value=>String(value||'').replace(/\D/g,'').replace(/^351(\d{9})$/,'$1'),
+  productionLisbonTodayV1:w.todayISO,validEventDateV1284:()=>true,validCustomerPhone:()=>true,validCustomerEmail:()=>true});
+ w.eval(source('pending-conversion-v1.js'));
+ const rpc=w.cloudClient.rpc;
+ w.cloudClient.rpc=async(name,args)=>{
+  if(name!=='artessencia_reserve_request_v1')return rpc(name,args);
+  calls.push({name,args});
+  if(w.reject)return {error:{message:w.reject}};
+  w.saved={order:{...args.p_order,readyTokenV1:args.p_token}};
+  if(w.lost)throw Error('offline');
+  return {data:w.saved};
+ };
+ return {...ctx,row,openRequest:async()=>{w.ReadyOrdersV1.openForRequest(row);await tick()}};
+}
+
+test('Pedido confirmado pré-preenche a reserva, pede confirmação e só grava na operação associada',async t=>{
+ const {w,$,row,openRequest,calls,updates,send,set}=await requestFixture(t);
+ const original=JSON.stringify({db:w.db,row});
+ await openRequest();
+ assert.equal($('#roClient').value,uuid);
+ assert.equal($('#roDate').value,row.data.desiredDate);
+ assert.equal($('#roDate').readOnly,true);
+ assert.equal($('#roNotes').value,'Personalização: Texto fictício\nTampa clara');
+ assert.equal($('[data-ro=code]').value,'LT');
+ assert.equal($('[data-ro=qty]').value,'2');
+ assert.equal($('#roPaid').value,'none');
+ set('#roMethod','MB Way');
+ let prompt;
+ w.confirm=value=>{prompt=value;return false};
+ await send();
+ assert.match(prompt,/02\/01\/2098/);
+ assert.match(prompt,/2 × Lata · Lavanda · pronta · 12.50 €\/un./);
+ assert.match(prompt,/25.00 €/);
+ assert.equal(calls.length,1);assert.equal(w.localStorage.length,0);
+ assert.equal(JSON.stringify({db:w.db,row}),original);
+ w.confirm=()=>true;
+ $('#roSubmit').click();$('#roSubmit').click();await tick();
+ assert.equal(updates.length,1);assert.equal(calls.length,2);
+ const {name,args}=calls[1];
+ assert.equal(name,'artessencia_reserve_request_v1');
+ assert.equal(args.p_account,row.user_id);
+ assert.equal(args.p_id,row.id);
+ assert.equal(args.p_revision,row.revision);
+ assert.equal(args.p_order.client_id,uuid);
+ assert.equal(args.p_order.paid,0);
+ assert.doesNotMatch(JSON.stringify(args),/Ação interna/);
+ assert.equal(w.localStorage.length,0);
+});
+
+test('O pedido permite repartir uma referência, mas não aceita mais unidades nem outra data',async t=>{
+ const {openRequest,set,$,calls,send,updates}=await requestFixture(t);
+ await openRequest();set('#roMethod','MB Way');
+ set('[data-ro=qty]','1');await send();
+ assert.match($('#roMessage').textContent,/quantidades/);
+ $('#roMake').click();set('[data-ro=code]','LT',1);
+ set('#roDate','2098-01-04');await send();
+ assert.equal(calls.length,1);assert.match($('#roMessage').textContent,/data/);
+ set('#roDate','2098-01-02');
+ await send();
+ assert.equal(updates.length,1);
+ assert.equal(updates[0].order.items[0].fulfillment,'ready');
+ assert.equal(updates[0].order.items[1].fulfillment,'make');
+});
+
+test('Não associa clientes ambíguos por iniciativa própria e não abre pedidos de outra conta ou já convertidos',async t=>{
+ const {w,openRequest,$,row,calls}=await requestFixture(t);
+ row.user_id='outra';await openRequest();
+ row.user_id=w.cloudUser.id;row.data.status='converted';await openRequest();
+ assert.equal(calls.length,0);
+ assert.equal($('#readyOrderV1'),null);
+ row.data.status='ready';
+ w.db.clients.push({...w.db.clients[0],_rid:'00000000-0000-4000-8000-000000000012'});
+ await openRequest();
+ assert.equal($('#roClient').value,'');
+ assert.equal($('#roClient').options.length,3);
+ $('#roClose').click();
+ row.data.contact='000000000';
+ await openRequest();
+ assert.equal($('#roClient').options.length,1);
+ assert.ok($('#roSubmit').disabled);
+ assert.match($('#roMessage').textContent,/mesmo nome e telefone/);
+});
+
+test('Um conflito de revisão do pedido nunca repete a criação como uma reserva normal',async t=>{
+ const {w,openRequest,$,calls,send,set,updates}=await requestFixture(t);
+ await openRequest();set('#roMethod','Dinheiro');
+ w.reject='REQUEST_CONFLICT';
+ await send();await send();
+ assert.match($('#roMessage').textContent,/outro dispositivo/);
+ assert.ok($('#roSubmit').disabled);
+ assert.equal(calls.length,2);assert.equal(calls[1].name,'artessencia_reserve_request_v1');
+ assert.equal(w.localStorage.length,0);assert.equal(updates.length,0);
+});
+
+test('Reserva de pedido com recebimento e resposta perdida recupera pelo token sem nova conversão',async t=>{
+ const {w,openRequest,$,calls,send,set,updates}=await requestFixture(t);
+ await openRequest();set('#roMethod','MB Way');set('#roPaid','part');set('#roPaidValue','5.25');
+ w.lost=true;await send();
+ assert.equal(w.localStorage.length,1);
+ assert.equal(w.localStorage.getItem(w.localStorage.key(0)),calls[1].args.p_token);
+ assert.equal(updates.length,0);
+ $('#roCheck').click();await tick();
+ assert.equal(updates[0].order.paid,5.25);
+ assert.deepEqual(calls.map(x=>x.name),['artessencia_ready_options_v1','artessencia_reserve_request_v1','artessencia_ready_order_result_v1']);
+ assert.equal(w.localStorage.length,0);
+});

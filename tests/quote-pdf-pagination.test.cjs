@@ -2,12 +2,12 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
-const source=html.slice(html.indexOf('async function buildQuotePdfBlob(q)'),html.indexOf('async function jpegBlobsToPDF('));
+const source=html.slice(html.indexOf('function quoteDepositPct(q)'),html.indexOf('function quoteStatusOptions(cur)'))+
+  html.slice(html.indexOf('async function buildQuotePdfBlob(q)'),html.indexOf('async function jpegBlobsToPDF('));
 let pages=[];
 const db={settings:{businessName:'ArtEssencia',businessPhone:'900000000',iban:'PT50 TESTE',paymentNote:''}};
 const env={db,loadQuoteLogo:async()=>null,todayISO:()=> '2026-11-04',euro:n=>Number(n).toFixed(2)+' EUR',
   quoteCalc:q=>({sub:q.items.reduce((s,i)=>s+i.qty*i.price,0),disc:5,total:q.items.reduce((s,i)=>s+i.qty*i.price,0)-5}),
-  quoteDepositRequired:()=>10,quoteBalanceDueDate:()=> '2026-12-01',quotePaymentLabel:()=> '50% na reserva',
   createCatalogPrintCanvas(){
     const entries=[];pages.push(entries);
     const ctx={font:'',textAlign:'left',measureText:s=>({width:Array.from(String(s)).length*11}),
