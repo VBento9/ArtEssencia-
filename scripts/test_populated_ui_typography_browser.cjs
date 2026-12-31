@@ -126,6 +126,70 @@ async function checkHistoryPanels(p,width,goScreen){
  }
 }
 
+async function checkOrderAndCostForms(p,width,goScreen){
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.productRecipes,db.orders,db.quotes,db.cash]));
+ const before=await snapshot();
+ const inspect=async(selectors,values={})=>{
+  for(const scale of [100,125]){
+   const style=await p.addStyleTag({content:'html:root {font-size:'+scale+'% !important;}'});
+   const issues=await p.evaluate(({selectors,values})=>{
+    const issues=[],visible=e=>e.offsetWidth&&e.offsetHeight&&!e.closest('details:not([open])');
+    for(const selector of selectors){
+     const root=document.querySelector(selector);
+     if(!root||!visible(root)){issues.push(selector+' oculto');continue}
+     const box=root.getBoundingClientRect();
+     const children=root.querySelectorAll('input:not([type=hidden],[type=file],[type=checkbox],[type=radio]),select,button,.mini,.cart-row,td,.field,.aeq-tab-nav,.tablewrap');
+     for(const el of [root,...children].filter(visible)){
+      const rect=el.getBoundingClientRect(),name=el.id||el.className||el.tagName;
+      if(rect.left<box.left-2||rect.right>box.right+2||(!el.matches('input,select')&&el.scrollWidth>el.clientWidth+2))issues.push(name+' largura');
+      if(el.matches('input,select,button')&&rect.height<43.9)issues.push(name+' altura');
+     }
+    }
+    for(const [selector,expected] of Object.entries(values)){
+     const e=document.querySelector(selector);
+     if(!e||!visible(e)||e.innerText.trim().replace(/\s+/g,' ')!==expected)issues.push([selector,e?.innerText,expected]);
+    }
+    return issues;
+   },{selectors,values});
+   await style.evaluate(e=>e.remove());
+   assert.deepEqual(issues,[],JSON.stringify({width,scale,selectors,issues}));
+  }
+ };
+ await goScreen('sale');
+ await p.evaluate(()=>{renderPicker();renderCart()});
+ await inspect(['.sale-customer-card-v1727','.sale-cart-side-v1754'],{'#saleFinalTotalV1813':'35,30 €'});
+ await goScreen('quotes');
+ await inspect(['.quotes-main-card-v1730','.quotes-custom-line-v1730','.quotes-items-card-v1730','.quotes-summary-card-v1730'],
+  {'#quoteTotal':'96,40 €','#quoteDepositView':'48,20 €'});
+ await goScreen('costs');
+ await p.evaluate(()=>{showCostTabV1927('recipes');chooseRecipeProductV1763('ENSAIO-P01');chooseRecipeMaterialV1763(db.stock[2].name)});
+ await inspect(['.cost-tabs-v1927','#costPanelrecipes'],{
+  '.cost-totalbox-v1248 .mini:nth-last-child(2) strong':'4,56 €','.cost-totalbox-v1248 .mini:last-child strong':'7,60 €'});
+ const price=await p.locator('.cost-totalbox-v1248 .mini:last-child').evaluate(el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el.querySelector('strong')).color]);
+ assert.deepEqual(price,['rgb(32, 75, 60)','rgb(255, 250, 240)']);
+ await p.locator('#costTabrecipes').press('ArrowRight');
+ await p.locator('#costSearchproducts').fill('ENSAIO-P01');
+ const table=p.locator('#costPanelproducts table');
+ for(const details of [false,true]){
+  await p.locator('.cost-details-toggle-v1927 input').setChecked(details);
+  await inspect(['#costPanelproducts'],{'#costProductsBody td:nth-child(10) strong':'7,60 €'});
+  const cells=await table.evaluate(t=>[...t.querySelectorAll('tbody td')].filter(e=>e.offsetWidth).map(e=>({
+   label:getComputedStyle(e,'::before').content,header:t.tHead.rows[0].cells[e.cellIndex].textContent
+  })));
+  assert.equal(cells.length,details?11:5);
+  if(width<=800)for(const {label,header} of cells.slice(1))assert.equal(label,JSON.stringify(header));
+ }
+ await p.locator('#costTabmaterials').click();
+ await p.locator('.cost-manual-details-v1927 summary').click();
+ await inspect(['#costPanelmaterials .costs-table-card','.costs-manual-section-v1720']);
+ await p.locator('#costTabpackaging').click();await inspect(['#costPanelpackaging']);
+ await p.locator('#costTabpricing').click();await inspect(['#costPanelpricing']);
+ await goScreen('quantityPricing');
+ await p.locator('#qtyPricingProductV1750').selectOption('ENSAIO-P01');
+ await inspect(['.aeq-main-summary','.aeq-tab-nav'],{'#aeqSummaryTotal':'380,00 €','#aeqSummaryProfit':'152,12 €'});
+ assert.ok(await snapshot()===before,'A consulta de preços alterou a amostra');
+}
+
 async function checkEntryPanels(p,width,goScreen){
  const panels=[
   ['clients','.clients-form-card','#aeClientsToolbar',4],
@@ -258,6 +322,7 @@ async function checkEntryPanels(p,width,goScreen){
    }
    await checkHistoryPanels(p,width,goScreen);
    await checkEntryPanels(p,width,goScreen);
+   await checkOrderAndCostForms(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});

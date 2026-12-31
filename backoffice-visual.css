@@ -398,7 +398,7 @@
 
 @media screen {
  .auth-card-v1880 img { width:150px; height:auto; max-height:94px; object-fit:contain; }
- #brandSplashV1778 img { object-fit:contain; background:transparent; border-radius:0; }
+ #brandSplashV1778 img { max-width:100%; height:auto; object-fit:contain; background:transparent; border-radius:0; }
 }
 
 
@@ -2195,6 +2195,199 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   @container entry (min-width:62rem) {
    & .cash-main-grid-v1723:not(:has(#cashCancelBtn:not(.hidden))) {
     grid-template-columns:1fr .8fr 1.72fr 1fr .78fr minmax(12.5rem,1.2fr)!important;
+   }
+  }
+ }
+}
+
+/* 1.9.353 · Fichas técnicas e custos. A largura útil já desconta o menu lateral. */
+@media screen {
+ html .app #costs {
+  & .cost-tabs-v1927 {
+   padding:6px;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr));
+   background:#f6eee3;border:1px solid #dfcfbe;border-radius:15px;
+   & button {
+    min-height:44px;min-width:0;padding:7px 5px;border:1px solid transparent;border-radius:10px;
+    background:transparent;color:#594433;font:600 var(--ae-label-size)/1.3 var(--ae-ui-font);
+    letter-spacing:normal;text-transform:none;white-space:normal;overflow-wrap:anywhere;
+   }
+   & button:hover {background:#fffaf0;border-color:#cfbda8}
+   & button[aria-selected="true"] {background:#204b3c;color:#fffaf0}
+   & button:last-child {grid-column:1/-1}
+  }
+  @container records (min-width:26rem) {
+   & .cost-tabs-v1927 {
+    grid-template-columns:repeat(6,minmax(0,1fr));
+    & button:nth-child(n) {grid-column:span 2}
+    & button:nth-child(-n+2) {grid-column:span 3}
+   }
+  }
+  @container records (min-width:45rem) {
+   & .cost-tabs-v1927 {grid-template-columns:repeat(5,minmax(0,1fr))}
+   & .cost-tabs-v1927 button:nth-child(n) {grid-column:auto}
+  }
+  & :is(.costs-recipe-section-v1720,.costs-manual-section-v1720,.costs-table-card) {
+   container:costcard / inline-size;min-width:0;--cost-pad:clamp(12px,2vw,18px);
+   padding:var(--cost-pad);border:1px solid #dfcfbe;border-radius:16px;background:#fffdf9;box-shadow:none;
+  }
+  & .costs-card-head {
+   display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:calc(-1 * var(--cost-pad)) calc(-1 * var(--cost-pad)) 14px;
+   padding:14px var(--cost-pad);background:linear-gradient(112deg,#183d32,#285e4c);border:0;border-radius:15px 15px 0 0;
+   & > div {flex:1 1 17rem;min-width:0}
+   & .section-title {font:500 clamp(1.25rem,3cqi,1.55rem)/1.2 var(--ae-title-font);color:#fffaf0;letter-spacing:normal;padding:0;border:0}
+   & small {display:block;margin-top:5px;font:400 var(--ae-note-size)/1.4 var(--ae-ui-font);color:#e7f2eb}
+   & > .btn {color:#204b3c;background:#fffaf0}
+  }
+  & .cost-panel-v1927 :is(.btn,.recipe-search-button-v1763,.recipe-quick-btn-v180,.recipe-quick-all-v180) {
+   min-width:0;min-height:44px;padding:8px 10px;font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);
+   white-space:normal;overflow-wrap:anywhere;border-radius:10px;
+  }
+  & .cost-panel-v1927 .btn.primary {background:#204b3c;color:#fffaf0;border-color:#204b3c}
+  & :is(.costs-recipe-grid-v1720,.costs-manual-grid-v1720) {
+   grid-template-columns:minmax(0,1fr)!important;gap:12px;align-items:end;
+   & > .field {grid-column:auto;margin:0;padding:0;background:none;border:0;min-width:0}
+  }
+  & :is(.costs-manual-grid-v1720,.costs-recipe-grid-v1720,.cost-list-tools-v1927) {
+   & label {color:#563e2e;font:620 var(--ae-label-size)/1.35 var(--ae-ui-font);letter-spacing:normal}
+   & :is(input,select) {
+    background:#fff;min-height:44px;padding:8px;width:100%;min-width:0;border:1px solid #c8b7a4;border-radius:10px;
+    font:400 var(--ae-value-size)/1.35 var(--ae-ui-font);color:#3f3026;font-variant-numeric:tabular-nums;
+   }
+  }
+  & .costs-recipe-action-v1720 > label {display:none}
+  & :is(.recipe-touch-choice-v1763,.recipe-search-row-v1763) {grid-template-columns:minmax(0,1fr) auto!important;gap:8px}
+  & .recipe-search-panel-v1763 {padding:8px;box-shadow:none;background:#f8f2e9}
+  & :is(.recipe-choice-display-v1763,.recipe-result-v1763) {
+   & :is(span,b,small,em) {max-width:100%;overflow:visible;white-space:normal;overflow-wrap:anywhere}
+   & :is(span,b) {font:620 var(--ae-label-size)/1.4 var(--ae-ui-font)}
+   & :is(small,em) {font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+  }
+  & .costs-manual-footer-v1720 {display:grid;grid-template-columns:minmax(0,1fr)}
+  & #costUnitPreview {background:#edf5ee!important;color:#163f31;font-weight:650}
+  & :is(.costs-manual-help-v1720,#costManualReasonV146Ajuda,.recipe-quick-head-v180 small) {font:400 var(--ae-note-size)/1.45 var(--ae-ui-font);color:#685344}
+  & :is(.save-state-v143,.recipe-quick-head-v180) strong {font:620 var(--ae-label-size)/1.4 var(--ae-ui-font)}
+  & .save-state-v143 small {font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+  & :is(.cost-totalbox-v1248,.apreco-config-summary-v1744) {
+   display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:0;background:none;border:0;
+   & > div {
+    display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;min-width:0;
+    padding:9px 10px;background:#f7f1e8!important;border:0;border-radius:10px;color:#584333;
+   }
+   & span {font:500 var(--ae-note-size)/1.4 var(--ae-ui-font);color:inherit;letter-spacing:normal;text-transform:none}
+   & strong {font:650 var(--ae-value-size)/1.3 var(--ae-ui-font);color:inherit;font-variant-numeric:tabular-nums;margin:0;overflow-wrap:anywhere}
+  }
+  & .cost-totalbox-v1248 > .mini:nth-last-child(-n+2), & .apreco-config-summary-v1744 > .highlight {color:#193f34;background:#e2eee4!important}
+  & .cost-totalbox-v1248 > .mini:last-child {background:#204b3c!important;color:#fffaf0}
+  & .recipe-quick-v180 {padding:10px;border-radius:12px;background:#faf5ec}
+  & .recipe-quick-actions-v180 {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:7px}
+  & .recipe-line-v146 {
+   grid-template-columns:minmax(0,1fr) minmax(4rem,auto)!important;gap:6px 10px!important;padding:12px 0;
+   & > span:first-child {grid-column:1/-1;font-weight:600}
+   & .recipe-qty-edit-v181 {display:grid;grid-template-columns:minmax(0,7rem) minmax(1.6rem,auto);justify-content:start}
+   & .recipe-qty-input-v181 {width:100%;min-height:44px;padding-inline:6px}
+   & .recipe-qty-unit-v181 {font-size:var(--ae-label-size)}
+   & strong {color:#193f34;text-align:right}
+   & .btn {grid-column:1/-1;justify-self:stretch}
+  }
+  & .cost-list-tools-v1927 {align-items:end;grid-template-columns:minmax(0,1fr) minmax(5.5rem,15%);background:none;border:0;padding:0}
+  & .cost-details-toggle-v1927 {margin:8px 0;font:500 var(--ae-label-size)/1.4 var(--ae-ui-font);accent-color:#204b3c}
+  @container costcard (max-width:15rem) {
+   & :is(.recipe-touch-choice-v1763,.recipe-search-row-v1763,.cost-list-tools-v1927) {grid-template-columns:minmax(0,1fr)!important}
+  }
+  @container costcard (min-width:19rem) {
+   & :is(.costs-manual-grid-v1720,.costs-recipe-grid-v1720) {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+   & .costs-manual-grid-v1720 > :is(.field:first-child,.costs-manual-reason-v1720),
+   & .costs-recipe-grid-v1720 > .field:nth-child(-n+2) {grid-column:1/-1}
+   & .recipe-line-v146 {grid-template-columns:minmax(0,1fr) minmax(4rem,26%) auto!important}
+   & .recipe-line-v146 .btn {grid-column:auto}
+  }
+  @container costcard (min-width:31rem) {
+   & .costs-manual-footer-v1720 {grid-template-columns:minmax(0,1fr) auto}
+   & .cost-totalbox-v1248 {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .cost-totalbox-v1248 > .mini:first-child:nth-last-child(odd) {grid-column:1/-1}
+   & .apreco-config-summary-v1744 {grid-template-columns:repeat(3,minmax(0,1fr))}
+   & .apreco-config-summary-v1744 > div {flex-direction:column}
+  }
+  @container costcard (min-width:40rem) {
+   & .costs-recipe-grid-v1720 > .field:nth-child(-n+2) {grid-column:auto;align-self:start}
+   & .recipe-line-v146 {grid-template-columns:minmax(0,1fr) 10rem minmax(5rem,7rem) auto!important}
+   & .recipe-line-v146 > span:first-child {grid-column:auto}
+   & .costs-manual-grid-v1720 {grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  }
+  @container costcard (min-width:64rem) {
+   & .costs-recipe-grid-v1720 {grid-template-columns:1fr 1fr 12rem 11rem!important;align-items:start}
+   & .costs-recipe-grid-v1720 > .costs-recipe-action-v1720 {padding-top:calc(var(--ae-label-size) * 1.35 + 6px)}
+  }
+ }
+}
+
+/* A tabela mantém os cabeçalhos e a ordem de leitura, incluindo a composição opcional. */
+@media screen {
+ html .app #costs #costPanelproducts[data-details=true] .costs-table-card {
+  --composition:open;
+  & th:first-child {width:15%}
+  & th:last-child {width:13%}
+ }
+ html .app #costs .costs-table-card {
+  & .tablewrap {max-height:none}
+  & table {width:100%;min-width:0;table-layout:fixed}
+  & :is(td,th) {min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4;padding:10px 7px}
+  & th {font:600 var(--ae-note-size)/1.4 var(--ae-ui-font);text-transform:none;letter-spacing:normal;color:#574233}
+  & td {font-size:var(--ae-label-size)}
+  & td strong {font-size:inherit;color:#204b3c}
+  & td :is(.badge,small) {font-size:var(--ae-note-size);white-space:normal;max-width:100%}
+  & td .price-health-v132 {min-width:0;max-width:100%}
+  & td .price-health-v1251.warn {color:#75511d;background:none;opacity:1}
+  & th:first-child {width:28%}
+  @container costcard (width < 48rem) or ((width < 74rem) and style(--composition:open)) {
+   & .tablewrap {border:0;background:none;overflow:visible}
+   & table {display:block}
+   & thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+   & tbody {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+   & tr {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;
+    background:#fff;border:1px solid #dfcfbe;border-radius:12px;
+   }
+   & td {padding:0;text-align:left;border:0;border-top:0!important;background:none;min-width:0;font-weight:600}
+   & td:first-child {
+    grid-column:1/-1;font-size:var(--ae-value-size);color:#403024;padding:0 0 8px;border-bottom:1px solid #e6dcd0;
+    & small {font-weight:400}
+   }
+   & td[colspan] {padding:0;border:0}
+   & td:not(:first-child)::before {
+    display:block;color:#705542;content:var(--cost-label);margin-bottom:2px;
+    font:450 var(--ae-note-size)/1.35 var(--ae-ui-font);
+   }
+   & #costProductsBody {
+    & td:nth-child(2) {--cost-label:"Categoria"}
+    & td:nth-child(3) {--cost-label:"Materiais"}
+    & td:nth-child(4) {--cost-label:"Mão de obra"}
+    & td:nth-child(5) {--cost-label:"Custos gerais"}
+    & td:nth-child(6) {--cost-label:"Outros"}
+    & td:nth-child(7) {--cost-label:"Custo total"}
+    & td:nth-child(8) {--cost-label:"Margem alvo"}
+    & td:nth-child(9) {--cost-label:"PVP definido"}
+    & td:nth-child(10) {--cost-label:"PVP recomendado";font-size:var(--ae-value-size)}
+    & td:nth-child(11) {--cost-label:"Margem real"}
+   }
+   & #costMaterialsBody {
+    & td:nth-child(2) {--cost-label:"Unidade"}
+    & td:nth-child(3) {--cost-label:"Custo/base"}
+    & td:nth-child(4) {--cost-label:"Stock"}
+    & td:nth-child(5) {--cost-label:"Valor stock"}
+    & td:nth-child(6) {--cost-label:"Origem";grid-column:1/-1}
+   }
+   & #costPackagingBody {
+    & td:nth-child(2) {--cost-label:"Capacidade"}
+    & td:nth-child(3) {--cost-label:"Custo/un."}
+    & td:nth-child(4) {--cost-label:"Custo por unidade cheio";grid-column:1/-1}
+   }
+   @container costcard (min-width:39rem) {
+    & tbody {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & tr:only-child {grid-column:1/-1}
+   }
+   @container costcard (min-width:48rem) {
+    & #costProductsBody tr:only-child {grid-template-columns:repeat(5,minmax(0,1fr))}
    }
   }
  }
