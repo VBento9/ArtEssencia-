@@ -282,6 +282,67 @@ async function checkSeasonalForms(p,width,goScreen){
  assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
 }
 
+async function checkServiceScreens(p,width,goScreen){
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.orders,db.cash,db.stock,db.clients]));
+ const initial=await snapshot();
+ await goScreen('legal');
+ await p.evaluate(()=>fillLegalFormV1286({tradeName:'Atelier de ensaio',email:'teste@example.invalid',status:'draft'}));
+ await inspectFormLayout(p,width,['#legal .legal-section-v1286:has(#legalNameV1286)','#legal .legal-section-v1286:has(#legalReviewedAtV1286)','#legal .legal-actions-v1286']);
+ const heading=p.locator('#legal .legal-section-head-v1286 .section-title').first();
+ assert.ok(await heading.evaluate(e=>e.clientWidth>=160&&e.offsetHeight<145),'Identificação com título demasiado estreito '+width);
+ const confirm=p.locator('#legalProfessionalReviewV1286');
+ await confirm.press('Space');assert.ok(await confirm.isChecked());
+ await confirm.press('Space');assert.ok(!await confirm.isChecked());
+ assert.equal(await p.evaluate(()=>legalFormV1286().status),'draft');
+
+ await goScreen('email');
+ await p.evaluate(()=>{
+  emailRowsV177=[{id:'m-teste',direction:'inbound',from_email:'cliente@example.invalid',to_email:'loja@example.invalid',
+   subject:'Personalização das velas de demonstração',received_at:'2026-12-31T10:52:00Z',body_text:'Mensagem de ensaio'}];
+  setEmailFolderV177('inbound');
+  if(document.getElementById('emailComposeBodyV1715').classList.contains('hidden'))toggleEmailComposeV1715();
+ });
+ const pick=p.locator('#email .email1715-select').first();
+ assert.ok(await pick.evaluate(e=>e.offsetWidth>=44&&e.offsetHeight>=44),'Seleção de email '+width);
+ await pick.click();
+ await inspectFormLayout(p,width,['#email .email1715-compose','#email .email177-toolbar','#emailBulkToolbarV1715','#emailListV177']);
+ assert.equal(await p.locator('#email .email1715-row-shell.selected').count(),1);
+ await pick.click();
+ assert.equal(await p.locator('#email .email1715-row-shell.selected').count(),0);
+
+ await goScreen('delivery');
+ await p.evaluate(async()=>{
+  const read=deliveryZonesRpcV197;
+  try{
+   deliveryZonesRpcV197=async name=>{
+    if(name!=='artessencia_list_delivery_zones_v1')throw Error('Apenas consulta no ensaio');
+    return [{locality:'Localidade fictícia de ensaio',fee_cents:250,active:false,verified_postal_count:0}];
+   };
+   await loadDeliveryZonesV197();
+  }finally{deliveryZonesRpcV197=read}
+ });
+ await inspectFormLayout(p,width,['#deliveryZonesV197','#delivery .delivery-v33-card:has(#setLocalStart)','#delivery .delivery-v33-card:has(#setLeadDays)']);
+ assert.ok(await p.locator('#deliveryZonesRowsV197 .btn').evaluateAll(els=>els.length===2&&els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=14)));
+
+ // A última vista usa dados locais. O pedido agendado por go() não deve substituir a amostra.
+ await p.evaluate(()=>{loadDigitalStatsV1795=async()=>{};});
+ await goScreen('digitalStats');
+ await p.evaluate(()=>{
+  clearInterval(digitalStatsAutoRefreshV1907);
+  document.getElementById('digitalStatsPeriodV1795').value='custom';
+  digitalStatsPeriodChangedV1795();
+  Object.assign(digitalStatsStateV1795,{loading:false,error:'',updatedAt:new Date(),data:{
+   daily:[{day:'2026-12-31',visits:22,visitors:18,product_views:42}],top_products:[],
+   totals:{visitors:18,sessions:22,product_views:42,contact_clicks:2}
+  }});
+  renderDigitalStatsV1795();
+  document.querySelector('[data-ds-tab="resumo"]').click();
+ });
+ await inspectFormLayout(p,width,['#digitalStats .card:has(#digitalStatsPeriodV1795)','#dsExecutiveV1966'],{'#dsExecutiveV1966 .ds-insight-kpi-v1966:first-child strong':'18'});
+ assert.equal(await snapshot(),initial,'Registos alterados nos módulos de apoio '+width);
+}
+
+
 async function checkCatalogEditors(p,width,goScreen){
  const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.orders,db.cash,db.productionRuns]));
  const before=await snapshot();
@@ -550,6 +611,7 @@ async function checkEntryPanels(p,width,goScreen){
    await checkPlanningAndStock(p,width,goScreen);
    await checkSeasonalForms(p,width,goScreen);
    await checkCatalogEditors(p,width,goScreen);
+   await checkServiceScreens(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});
