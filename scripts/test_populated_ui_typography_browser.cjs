@@ -1,0 +1,86 @@
+'use strict';
+// Regressão da auditoria 1.9.347. Dados exclusivamente fictícios, sem rede.
+const {chromium}=require('playwright');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),origin='http://127.0.0.1:8765';
+const mime={'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.webp':'image/webp'};
+const names=['Vela de soja com pétalas de rosa e fragrância de lavanda','Conjunto de quatro corações artesanais perfumados','Ceras perfumadas para queimador','Vela em lata de demonstração','Arranjo floral em cera de soja personalizado','Peça decorativa em resina de ensaio','Lembrança personalizada com embalagem individual','Vela de edição sazonal de demonstração'];
+const materials=['Cera de soja para velas decorativas','Fragrância de lavanda e camomila','Pavio de algodão com base metálica','Caixa kraft com janela e proteção interior','Fragrância de coco e baunilha','Etiqueta artesanal de demonstração','Lata para vela de 150 ml','Resina acrílica de demonstração'];
+const products=names.map((name,i)=>({code:'ENSAIO-P'+String(i+1).padStart(2,'0'),name,price:i===7?null:7.5+i*3.2,category:i===1?'Conjuntos':i===2?'Ceras perfumadas':i===5?'Peças em resina':i===3?'Velas em recipiente':'Velas decorativas',manufactured:true,shopVisible:i!==7,shopDescription:'Descrição exclusivamente fictícia para verificar a paginação, os textos compridos e a organização de dados.',laborMinutes:8+i*3,otherCost:.4,availabilityType:i===7?'edition':'regular',publicPriceMode:i===7?'quote':'fixed',seasonalTagsV1761:i===7?['Natal']:[]}));
+const stock=materials.map((name,i)=>({name,qty:[4200,18,95,0,180,4,36,2000][i],unit:['g','g','un','un','g','un','un','g'][i],unitCost:[.012,.09,.12,.55,.09,.05,1.25,.01][i],min:[500,30,10,10,30,10,5,500][i],target:[4500,100,100,30,100,30,50,4000][i],preferredSupplier:'Fornecedor fictício de materiais artesanais '+(i%3+1)}));
+const clients=Array.from({length:8},(_,i)=>({id:'ENSAIO-C'+(i+1),name:i===0?'Cliente fictício com nome especialmente comprido para ensaio de leitura':'Cliente de ensaio '+(i+1),email:'cliente'+(i+1)+'@example.invalid',created:'2026-10-12'}));
+const aromas=['Lavanda e Camomila','Coco e Baunilha','Figo e Lótus','Frutos Vermelhos','Âmbar e Sândalo'];
+function line(i,qty){const p=products[i%products.length],price=p.price??20;return {code:p.code,name:p.name,category:p.category,qty,price,cost:price*.42,costBreakdownSnapshotV1769:{materials:price*.2,labor:price*.17,fixed:price*.05,other:0,total:price*.42},fragranceSelectionV1:[{id:'ENSAIO-A'+(i%5),name:aromas[i%5],qty}]} }
+const statuses=['Pedido','Confirmada','Em produção','Pronta','Entregue','Cancelado'];
+const days=['2026-12-30','2026-12-31','2027-01-02','2027-01-03','2026-12-20','2026-12-28'];
+const orders=Array.from({length:16},(_,i)=>{const c=clients[i%8],status=statuses[i%6],delivery=days[i%6],items=[line(i,1+i%4),...(i%3===0?[line(i+2,2)]:[])],total=items.reduce((s,x)=>s+x.price*x.qty,0);return {id:'ENSAIO-E'+String(i+1).padStart(3,'0'),client:c.name,clientId:c.id,email:c.email,status,delivery,created:'2026-12-21',deliveryTime:'16:00',items,paid:status==='Entregue'?total:status==='Pronta'?total/2:0,payment:'MB Way',note:'Nota de ensaio fictícia, sem comunicação externa.',...(status==='Entregue'?{deliveredAt:delivery+'T15:00:00Z'}:{})}});
+const quotes=Array.from({length:8},(_,i)=>{const c=clients[i],status=['Rascunho','Enviado','Aceite','Recusado'][i%4];return {id:'ENSAIO-O'+String(i+1).padStart(3,'0'),client:c.name,clientId:c.id,email:c.email,status,created:'2026-12-21',validUntil:'2027-01-05',eventDate:'2027-01-15',items:[line(i,10+i),line(i+1,2)],depositPaid:0,paymentHistory:[],statusHistory:[{status,date:'2026-12-21T12:00:00Z'}],depositPct:50,paymentTerms:'50_50',paymentMethod:'MB Way',balanceDays:3,discountType:'none',discountValue:0}});
+const purchases=stock.map((s,i)=>({id:'ENSAIO-COMP'+i,item:s.name,supplier:s.preferredSupplier,date:'2026-12-2'+(i%7),qty:100+i*10,total:50+i*3.5,unitCost:(50+i*3.5)/(100+i*10),baseUnit:s.unit,purchaseUnit:s.unit,status:i%2?'ordered':'received',method:'Transferência',expectedReceiptV1:'2027-01-05',note:'Material fictício para verificar a leitura do histórico de compras.'}));
+const cash=orders.filter(o=>o.paid>0).map((o,i)=>({id:'ENSAIO-CX'+i,date:o.status==='Entregue'?o.delivery:'2026-12-29',value:o.paid,type:'Entrada',source:'order_payment',orderId:o.id,method:'MB Way',desc:'Pagamento de ensaio '+o.id})).concat(purchases.filter(p=>p.status==='received').map((p,i)=>({id:'ENSAIO-SA'+i,date:p.date,value:p.total,type:'Despesa',source:'purchase',method:'Transferência',desc:'Compra de ensaio '+p.item})));
+const productRecipes=Object.fromEntries(products.slice(0,7).map((p,i)=>[p.code,[{item:materials[0],qty:90+i*10},{item:materials[1],qty:10},{item:materials[2],qty:1},{item:materials[3],qty:1}]]));
+const productionRuns=products.slice(0,6).map((p,i)=>({id:'ENSAIO-LOTE'+i,kind:'ready_stock',mode:'already',date:'2026-12-27',orders:[],products:[{code:p.code,name:p.name,qty:4+i}],fragranceSelectionV1:[{id:'ENSAIO-A'+(i%5),name:aromas[i%5],qty:4+i}],fragranceLibraryPolicyV1:'already_accounted'}));
+const fixture={products,stock,clients,orders,quotes,purchases,cash,productRecipes,productionRuns};
+const screens=['dashboard','taskPlanning','sale','orders','quotes','production','costs','technicalLibrary','stock','purchases','cash','funds','clients','reports','quantityPricing','products','commercialCalendar','catalogDigital','publication','homepage','specialEditions','visualCatalogs','catalogs','campaigns','delivery','legal','settings','cloud','backup','email','digitalStats'];
+
+
+(async()=>{
+ const browser=await chromium.launch({headless:true,...(process.env.AE_TEST_CHROMIUM?{executablePath:process.env.AE_TEST_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']}: {})});
+ try{
+ for(const width of [390,320,800,1440]){
+   const context=await browser.newContext({viewport:{width,height:900},locale:'pt-PT',timezoneId:'Europe/Lisbon',serviceWorkers:'block'});
+   await context.clock.setFixedTime(new Date('2026-12-31T12:00:00Z'));
+   await context.route('**/*',async r=>{
+    const u=new URL(r.request().url());
+    if(u.origin!==origin||r.request().method()!=='GET'||u.pathname.startsWith('/api/'))return r.abort();
+    const file=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));
+    if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return r.abort();
+    return r.fulfill({body:fs.readFileSync(file),contentType:mime[path.extname(file)]||'application/octet-stream'});
+   });
+   const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+   await p.goto(origin);await p.waitForFunction(()=>typeof finishAppUnlockV19135==='function'&&!!document.querySelector('.ae-ux-quickbar')&&entryReadyV1===null);
+   await p.evaluate(f=>{
+    document.getElementById('authGateV1880')?.remove();if(!finishAppUnlockV19135())throw Error('Ensaio visual não desbloqueado');scheduleCloudPushV1860=()=>{};
+    Object.assign(db,f);db.settings={...db.settings,pricingLaborMode:'salary',pricingSalaryMonthly:1300,pricingProductiveHoursMonthly:130,pricingFixedCosts:[{name:'Espaço de ensaio',value:125},{name:'Energia de ensaio',value:45}],pricingDefaultMarginPct:40};
+    cart=f.orders[0].items.map(x=>({...x}));quoteCart=f.quotes[0].items.map(x=>({...x}));go('dashboard');
+   },fixture);
+   const fit=async id=>{assert.ok(await p.evaluate(()=>unlocked&&!document.querySelector('.app').inert&&document.getElementById('lockScreen').classList.contains('hidden')),'Ensaio bloqueado '+id+' '+width);assert.ok(await p.locator('#'+id).evaluate(e=>e.getBoundingClientRect().width>0&&e.scrollWidth<=e.clientWidth+2),'Overflow '+id+' '+width);};
+   const goScreen=async id=>{await p.evaluate(id=>go(id),id);await p.locator('#'+id+'.active').waitFor();await p.waitForTimeout(100)};
+   const metrics=async (selector,minimum,count)=>{
+    const nodes=p.locator(selector+':visible');assert.ok(await nodes.count()>=count,selector+' '+width);
+    const sizes=await nodes.evaluateAll(es=>es.map(e=>({font:parseFloat(getComputedStyle(e).fontSize),overflow:e.scrollWidth-e.clientWidth,text:e.textContent.trim()})));
+    assert.ok(sizes.every(x=>x.font>=minimum&&x.overflow<=2),JSON.stringify({width,selector,sizes}));
+   };
+   await goScreen('cash');
+   const link=p.locator('#cash .business-account-launch');await link.waitFor();
+   const a=await link.evaluate(e=>({href:e.getAttribute('href'),rects:e.getClientRects().length,h:e.getBoundingClientRect().height,overflow:e.scrollWidth-e.clientWidth,display:getComputedStyle(e).display}));
+   assert.equal(a.href,'/conta/');assert.equal(a.rects,1);assert.ok(a.h>=43.99&&a.overflow<=2&&a.display==='flex',JSON.stringify({width,a}));
+   // Verificar ocultação em modo Conta sem navegar, autenticar ou abrir a conta.
+   await p.evaluate(()=>document.documentElement.classList.add('business-account'));assert.equal(await link.isVisible(),false);
+   await p.evaluate(()=>document.documentElement.classList.remove('business-account'));assert.equal(await link.isVisible(),true);await fit('cash');
+   await goScreen('dashboard');
+   await metrics('#dashboardProfitabilityV1769 small',13,8);await metrics('#dashboardProfitabilityV1769 em',13,8);
+   await metrics('#dashboardProfitabilityV1769 strong',18,8);await metrics('#dashboardProfitabilityNoteV1769 strong',13,1);await metrics('#dashboardProfitabilityNoteV1769 span',13,1);
+   const amounts=await p.locator('#dashboardProfitabilityV1769 strong').allTextContents();
+   const normalized=amounts.map(s=>s.replace(/\s+/g,' ').trim());
+   assert.deepEqual(normalized,['82,90 €','70,47 €','20,73 €','0,00 €','174,09 €','240,41 €','58,0%','242,00 €']);
+   await fit('dashboard');
+   await goScreen('production');await metrics('#production .prod-notes-v130 strong',14,3);await fit('production');
+   await goScreen('specialEditions');await metrics('#specialEditionsCount',13,1);
+   await goScreen('settings');await metrics('#aprecoOrganizationSummaryV1761 small',13,1);
+   if(process.env.AE_TEST_SCREENSHOTS){
+    const out=process.env.AE_TEST_SCREENSHOTS;fs.mkdirSync(out,{recursive:true});
+    for(const [id,sel,name] of [['cash','#cash .cash-hero','cash'],['dashboard','#dashboardProfitabilityV1769','profit'],['dashboard','#dashboardProfitabilityNoteV1769','profit-note'],['production','#production .prod-notes-v130','production-note']]){
+     await goScreen(id);const l=p.locator(sel).first();await l.scrollIntoViewIfNeeded();await l.screenshot({path:path.join(out,name+'-'+width+'.png'),animations:'disabled'});
+    }
+   }
+   for(const id of screens){
+    await goScreen(id);await fit(id);
+    if(id==='orders'){const state=await p.evaluate(()=>{showOrder('ENSAIO-E001');return {unlocked,available:orderEditorAvailableV2(),open:orderDialog.open,order:!!dashboardUniqueOrderV1('ENSAIO-E001'),detail:orderDetail.innerHTML.length}});assert.ok(state.open&&state.detail>0,JSON.stringify(state));await p.locator('#orderDetail').waitFor({timeout:3000});await fit('orderDetail');}
+   }
+   assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
+   const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
+   assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});
+   console.log('PASS',width,'px: ligação íntegra, estados, rentabilidade e 32 vistas; valores e contagens preservados');await context.close();
+ }
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
