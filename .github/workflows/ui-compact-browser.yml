@@ -9,6 +9,8 @@ on:
       - 'tests/stock-products-orders-responsive-contract.test.cjs'
       - 'scripts/test_cash_layout_browser.cjs'
       - 'scripts/test_purchases_layout_browser.cjs'
+      - 'scripts/test_populated_ui_typography_browser.cjs'
+      - 'backoffice-typography.css'
       - 'tests/cash-purchases-responsive-layout.test.cjs'
       - '.github/workflows/ui-compact-browser.yml'
   workflow_dispatch:
@@ -44,3 +46,6 @@ jobs:
           node --test tests/cash-purchases-responsive-layout.test.cjs
           node scripts/test_cash_layout_browser.cjs
           node scripts/test_purchases_layout_browser.cjs
+
+      - name: Validar tipografia e rentabilidade com dados sintéticos
+        run: node scripts/test_populated_ui_typography_browser.cjs

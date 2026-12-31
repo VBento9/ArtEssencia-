@@ -2126,4 +2126,45 @@
   .app #catalogDigital .catalog-center-section-head-v1733 .badge,
   .app #cloud #pushStatusV12625,
   .app #legal .legal-section-head-v1286 .badge { max-width: 100%; }
+
+  /* Auditoria com registos: rentabilidade, nomes de produção e estados secundários. */
+  .app #dashboard .dashboard-section-head > div > span,
+  .app #dashboard .dashboard-section-head > small,
+  .app #dashboard .dashboard-profit-card-v1769 :is(small,em),
+  .app #dashboard .dashboard-profitability-note-v1769 :is(strong,span),
+  .app #dashboard #pendingOrders .badge,
+  .app #production .prod-notes-v130 small,
+  .app #specialEditions #specialEditionsCount,
+  .app #settings #aprecoOrganizationSummaryV1761 small,
+  .app #taskPlanning .ae-task-screen-intro-v19165 .dashboard-kicker {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    letter-spacing: normal !important;
+  }
+  .app #dashboard :is(.dashboard-section-head > div > span,.dashboard-section-head > small,
+    .dashboard-profit-card-v1769 small,.dashboard-profit-card-v1769 em,.dashboard-profitability-note-v1769 span),
+  .app #settings #aprecoOrganizationSummaryV1761 small,
+  .app #specialEditions #specialEditionsCount {
+    color: var(--ae-modern-muted, #6d5a4d) !important;
+  }
+  .app #dashboard .dashboard-section-head { flex-wrap: wrap; gap: 6px; }
+  .app #dashboard .dashboard-profit-card-v1769 > div { min-width:0; }
+  .app #dashboard .dashboard-profit-card-v1769 strong {
+    font-size: 1.125rem !important;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .app #production .prod-notes-v130 strong {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  @media (max-width: 370px) {
+    .app #dashboard .dashboard-profitability-v1769 { grid-template-columns: minmax(0,1fr); }
+  }
 }

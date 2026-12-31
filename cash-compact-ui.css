@@ -161,3 +161,22 @@
  .app #cash .cash-register-v1723 .field > label{font-size:13px;line-height:1.35}
  .app #cash .cash-form-actions-v1723 .btn{font-size:15px;line-height:1.3;min-height:48px}
 }
+
+/* Ações de entrada na Caixa: a ligação permanece oculta no modo Conta ArtEssencia. */
+@media screen {
+ html:not(.business-account) #cash .cash-hero > div:first-child {
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;
+ }
+ html:not(.business-account) #cash .cash-hero > div:first-child > :is(.section-title,small) {
+  flex:1 1 100%;min-width:0;
+ }
+ html:not(.business-account) #cash .cash-hero > div:first-child > :is(#aeOpenCashDay,#aeOpenFinance,a.business-account-launch) {
+  flex:1 1 140px;min-width:0;max-width:100%;min-height:44px;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.35;box-sizing:border-box;
+ }
+ html:not(.business-account) #cash .cash-hero > div:first-child > a.business-account-launch {
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none;
+ }
+ html:not(.business-account) #cash .cash-hero a.business-account-launch:focus-visible {
+  outline:3px solid #79512d;outline-offset:2px;
+ }
+}

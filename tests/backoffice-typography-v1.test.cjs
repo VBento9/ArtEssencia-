@@ -263,3 +263,12 @@ test('Avisos operacionais e calendário de encerramento preservam seleção e a�
   assert.match(css,/\.delivery-quickclose-day\s*\{[^}]*min-height:\s*44px/);
   assert.match(css,/\.delivery-quickclose-day\.closed::after\s*\{[^}]*white-space:\s*normal/);
 });
+
+test('Auditoria preenchida: ligação Caixa íntegra e legibilidade da rentabilidade sem mudanças de destino', () => {
+  const page=read('index.html'), layout=read('cash-compact-ui.css');
+  assert.match(page, /<a class="btn business-account-launch" href="\/conta\/">Abrir Conta ArtEssencia<\/a>/);
+  assert.match(page,/\.business-account \.business-account-launch\s*\{display:none\}/);
+  assert.match(layout,/html:not\(\.business-account\) #cash \.cash-hero > div:first-child > a\.business-account-launch\s*\{[^}]*display:inline-flex/);
+  assert.match(css,/\.dashboard-profit-card-v1769 :is\(small,em\)[\s\S]*?\.dashboard-profitability-note-v1769 :is\(strong,span\)[\s\S]*?\{[^}]*font-size:\s*var\(--ae-note-size\)/);
+  assert.match(css,/\.prod-notes-v130 strong\s*\{[^}]*font-size:\s*var\(--ae-label-size\)/);
+});
