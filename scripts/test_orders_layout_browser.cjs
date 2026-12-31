@@ -14,6 +14,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.ok(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+2),'Tabela de encomendas em tablet vertical');
  assert.equal(await page.locator('#ordersBody tr').first().evaluate(el=>getComputedStyle(el).display),'grid');
  await page.setViewportSize({width:1000,height:1000});
+ // Confirmar a ordenação inicial por entrega antes de paginar pelos pedidos recentes.
+ const ordering=page.locator('#ordersSortV1916');
+ assert.equal(await ordering.inputValue(),'due');
+ assert.equal(await page.locator('#ordersBody [data-order-open]').first().getAttribute('data-order-open'),'FIX-00');
+ await ordering.selectOption('recent');
  await page.locator('#orderSearch').fill('alvaro');assert.match(await page.locator('#ordersResultsV1915').innerText(),/25 de 25/);
  await page.locator('[data-orders-next]').first().click();assert.match(await page.locator('[data-orders-page-count]').first().innerText(),/11–20 de 25/);
  const button=page.locator('#ordersBody [data-order-open]').first(),id=await button.getAttribute('data-order-open');await button.click();await page.locator('#orderDetail > .ae-order-detail-layout').waitFor();
@@ -83,7 +88,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.deepEqual(await page.locator('#ordersBody [data-order-open]').evaluateAll(es=>es.slice(0,2).map(e=>e.dataset.orderOpen)),['FIX-01','FIX-00']);
  await page.locator('[data-orders-next]').first().click();await page.locator('[data-orders-next]').first().click();
  const lastIds=await page.locator('#ordersBody [data-order-open]').evaluateAll(es=>es.map(e=>e.dataset.orderOpen));
- assert.deepEqual(lastIds.slice(-2),['FIX-03','FIX-02']);
+ // Com a mesma chave de data inválida, a referência desempata por ordem numérica.
+ assert.deepEqual(lastIds,['FIX-22','FIX-23','FIX-24','FIX-02','FIX-03']);
  await page.locator('#ordersHistoryTabV1882').click();assert.equal(await page.locator('#ordersSortV1916').isDisabled(),true);assert.match(await page.locator('#ordersBody').innerText(),/HISTORY/);
  await page.locator('#ordersActiveTabV1882').click();await page.locator('#ordersClearFiltersV1915').click();assert.equal(await page.locator('#ordersSortV1916').inputValue(),'recent');
  assert.equal(await page.locator('#ordersBody [data-order-open]').first().getAttribute('data-order-open'),'FIX-24');

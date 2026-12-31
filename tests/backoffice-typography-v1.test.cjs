@@ -168,3 +168,42 @@ test('As pesquisas das listas mantêm as instruções completas e os eventos exi
   }
   assert.match(read('quote-history-compact-v1965.js'), /aria-description="[^"]*nome, referência, contacto ou data/);
 });
+
+test('Publicação mantém os estados e descreve os filtros abreviados', () => {
+  const page = read('index.html');
+  const filter = page.match(/<select id="publicationFilterV1812"[^>]*>.*?<\/select>/)[0];
+  assert.match(filter, /onchange="publicationFilterChangedV1925\(\)"/);
+  assert.deepEqual(Array.from(filter.matchAll(/<option value="([^"]+)"/g), m => m[1]), [
+    'all', 'inactive', 'published', 'hidden', 'issues', 'divergent', 'visible', 'outside',
+    'concealed', 'absent', 'photo', 'price', 'tech', 'pending', 'archived', 'archived-public'
+  ]);
+  assert.match(filter, /value="divergent"[^>]*aria-label="Divergências locais \(inclui arquivo\)"/);
+  assert.match(filter, /value="visible"[^>]*aria-label="Visíveis na consulta \(inclui edições\)"/);
+  assert.match(page, /id="publicationSearchV1812"[^>]*aria-description="[^"]*nome, código, categoria ou coleção\."[^>]*oninput="publicationFilterChangedV1925\(\)"/);
+  assert.match(page, /id="commercialSearchV1850"[^>]*oninput="renderCommercialCalendarV1850\(\)"/);
+});
+
+test('Estatísticas só apresentam os dois campos de data no período personalizado', () => {
+  const page = read('index.html');
+  const nodes = {digitalStatsPeriodV1795: {value: 'custom'}};
+  const dates = ['digitalStatsFromWrapV1795', 'digitalStatsToWrapV1795'];
+  for (const id of dates) {
+    assert(page.includes('id="' + id + '" style="display:none"'));
+    nodes[id] = {style: {display: 'none'}};
+  }
+  const code = page.match(/function digitalStatsPeriodChangedV1795\(\)\{[\s\S]+?\n\}/)[0];
+  const calls = [];
+  const change = require('node:vm').runInNewContext(code + '\ndigitalStatsPeriodChangedV1795', {
+    document: {getElementById: id => nodes[id]},
+    digitalStatsStateV1795: {}, digitalStatsRequestV1938: 0,
+    renderDigitalStatsV1795: () => calls.push('seleção'),
+    loadDigitalStatsV1795: () => calls.push('consulta')
+  });
+  change();
+  assert(dates.every(id => nodes[id].style.display !== 'none'));
+  assert.deepEqual(calls, ['seleção']);
+  nodes.digitalStatsPeriodV1795.value = '30';
+  change();
+  assert(dates.every(id => nodes[id].style.display === 'none'));
+  assert.deepEqual(calls, ['seleção', 'consulta']);
+});
