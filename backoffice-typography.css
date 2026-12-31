@@ -779,7 +779,6 @@
   #clientDetailBody :is(.mini strong,.client-detail-section h3) { font-size: var(--ae-value-size); line-height: 1.4; }
   #clientDetailBody :is(.mini strong,.client-product-row,.tablewrap td) { font-variant-numeric: tabular-nums; }
   #clientDetailBody .client-detail-section { min-width: 0; }
-  #clientDetailBody .tablewrap table { min-width: 29rem; }
   #clientDetailBody .tablewrap th { font-size: var(--ae-note-size); letter-spacing: normal; }
   #clientCommunicationBodyV172 .client-comm-preview-v172 { min-height: 9.5rem; }
   #emailDetailBodyV177 .email1711-assoc-head strong { margin-inline-end: .5em; }
@@ -838,7 +837,6 @@
     font: 500 var(--ae-value-size)/1.4 var(--ae-ui-font);
   }
   #quoteHistoryDetail .totalbox { grid-template-columns: repeat(auto-fit,minmax(min(100%,9.5rem),1fr)); }
-  #quoteHistoryDetail .tablewrap table { min-width: 31rem; }
   #quoteHistoryDetail .tablewrap :is(th,td) {
     font-size: var(--ae-note-size); line-height: 1.45; white-space: normal; overflow-wrap: anywhere;
   }
@@ -2166,5 +2164,65 @@
   }
   @media (max-width: 370px) {
     .app #dashboard .dashboard-profitability-v1769 { grid-template-columns: minmax(0,1fr); }
+  }
+
+  /* Nomes compridos não devem comprimir o botão de fecho de uma ficha. */
+  :is(#clientDetailDialog,#clientCommunicationDialogV172) > .card > div:first-child > div {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  :is(#clientDetailDialog,#clientCommunicationDialogV172) > .card > div:first-child > .btn {
+    flex: none;
+    white-space: nowrap;
+    padding: 8px 12px;
+  }
+  @container (max-width: 22rem) {
+    :is(#clientDetailDialog,#clientCommunicationDialogV172) > .card > div:first-child h2 {
+      font-size: 1.125rem;
+      line-height: 1.3;
+    }
+  }
+  :is(#clientDetailBody,#quoteHistoryDetail) .ae-detail-history td {
+    font-size: var(--ae-label-size);
+    font-variant-numeric: tabular-nums;
+    color: #402f24;
+  }
+
+  /* Os montantes e as condições usam os mesmos tamanhos nas duas fichas rápidas. */
+  .app #dashboard #aeClients #aeClientDialog :is(small,.cl-foot),
+  .app #dashboard #aeQuotes #aeQuoteDialog :is(small,.qt-badge) {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+  }
+  .app #dashboard #aeClients #aeClientDialog .cl-metrics strong,
+  .app #dashboard #aeQuotes #aeQuoteDialog .qt-metrics strong {
+    font-size: clamp(1rem, 2.4vw, 1.125rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .app #dashboard #aeClients #aeClientDialog .cl-tabs button,
+  .app #dashboard #aeQuotes #aeQuoteDialog .qt-tabs button {
+    flex: 1 1 auto;
+    font-size: var(--ae-note-size);
+    min-height: 44px;
+    padding-inline: 5px;
+    overflow-wrap: normal;
+    white-space: nowrap;
+  }
+
+  .app #quotes :is(.quotes-main-grid-v1730,.quotes-custom-grid-v1730,.quotes-summary-grid-v1730) {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,max(14rem,22%)),1fr));
+    align-items: end;
+  }
+  .app #quotes :is(.quotes-main-card-v1730,.quotes-custom-line-v1730,.quotes-summary-card-v1730,.quotes-items-card-v1730) .btn {
+    min-height: 44px;
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .app #quotes :is(.quotes-section-head-v1730 small,#quoteDiscountHint),
+  .app #clients .clients-kpi :is(span,small) {
+    font-size: var(--ae-note-size);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
   }
 }

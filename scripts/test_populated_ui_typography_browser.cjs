@@ -23,6 +23,83 @@ const fixture={products,stock,clients,orders,quotes,purchases,cash,productRecipe
 const screens=['dashboard','taskPlanning','sale','orders','quotes','production','costs','technicalLibrary','stock','purchases','cash','funds','clients','reports','quantityPricing','products','commercialCalendar','catalogDigital','publication','homepage','specialEditions','visualCatalogs','catalogs','campaigns','delivery','legal','settings','cloud','backup','email','digitalStats'];
 
 
+async function checkHistoryPanels(p,width,goScreen){
+ const note='Embalagem <teste> & '+('A'.repeat(65));
+ await p.evaluate(message=>{
+  db.clients[0].communications=[{date:'2026-12-27T15:00:00Z',channel:'Email',kind:'Encomenda',message}];
+  db.quotes[0].statusHistory.push({status:'Enviado',to:'Enviado',date:'2026-12-24T11:00:00Z',note:message});
+ },note);
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.clients,db.quotes,db.orders,db.cash]));
+ const before=await snapshot();
+ for(const scale of [100,125]){
+  const style=await p.addStyleTag({content:'html:root {font-size:'+scale+'% !important;}'});
+  const label=width+' px, letra '+scale+'%';
+  const checkFields=async selector=>{
+   const fields=await p.locator(selector).evaluateAll(els=>els.map(e=>{
+    const s=getComputedStyle(e),ctx=document.createElement('canvas').getContext('2d');
+    ctx.font=s.fontWeight+' '+s.fontSize+' '+s.fontFamily;
+    const texts=e.options?[...e.options].map(o=>o.text):[e.placeholder];
+    const available=e.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-(e.options?20:0);
+    return {id:e.id,available,needed:Math.max(...texts.map(t=>ctx.measureText(t).width))};
+   }));
+   assert.equal(fields.length,selector.split(',').length);
+   for(const f of fields)assert.ok(f.needed<=f.available+1,label+' '+JSON.stringify(f));
+  };
+  const close=async id=>{
+   const button=p.locator('#'+id+' > .card > div:first-child > .btn');
+   const dims=await button.evaluate(e=>{
+    const r=document.createRange();r.selectNodeContents(e);
+    return {lines:r.getClientRects().length,h:e.offsetHeight,overflow:e.parentElement.scrollWidth-e.parentElement.clientWidth};
+   });
+   assert.ok(dims.lines===1&&dims.h>=44&&dims.overflow<=1,label+' '+id+' '+JSON.stringify(dims));
+   await button.click({timeout:5000});
+   assert.equal(await p.locator('#'+id).isVisible(),false);
+  };
+  const checkTables=async (id,count)=>{
+   const tables=p.locator('#'+id+' .ae-detail-history');
+   const results=await tables.evaluateAll(areas=>areas.map(w=>{
+    const table=w.querySelector('table'),columns=[...table.querySelectorAll('th')].map(e=>e.textContent);
+    const cells=[...table.querySelectorAll('td[data-label]')];
+    const narrow=getComputedStyle(table).display==='block';
+    const match=cells.length>0&&cells.every(c=>c.dataset.label===columns[c.cellIndex]&&
+     (!narrow||getComputedStyle(c,'::before').content.includes(c.dataset.label)));
+    const overflow=Math.max(...[w,table,...cells,...table.querySelectorAll('td span')].map(e=>e.scrollWidth-e.clientWidth));
+    return {name:table.getAttribute('aria-label'),match,narrow,overflow};
+   }));
+   assert.equal(results.length,count,label+' '+id);
+   for(const r of results)assert.ok(r.match&&r.overflow<=2&&(width>390||r.narrow)&&
+    (width<800||id!=='quoteHistoryDetail'||!r.narrow),label+' '+JSON.stringify(r));
+   assert.ok((await tables.allTextContents()).some(t=>t.includes(note)),label+' '+id);
+  };
+  await goScreen('clients');
+  await checkFields('#clientSearch');
+  await p.evaluate(()=>showClientDetail('ENSAIO-C1'));
+  await checkTables('clientDetailBody',4);
+  await close('clientDetailDialog');
+  await p.evaluate(()=>openClientCommunicationV172('ENSAIO-C1','email'));
+  await close('clientCommunicationDialogV172');
+  await goScreen('quotes');
+  await checkFields('#quotePaymentTerms,#quoteFreeDesc,#quoteNotes');
+  await p.evaluate(()=>showQuoteHistory('ENSAIO-O001'));
+  await checkTables('quoteHistoryDetail',1);
+  await close('quoteHistoryDialog');
+  for(const [screen,open,key] of [['quotes','#aeOpenQuoteList','qt'],['clients','#aeOpenClientList','cl']]){
+   await goScreen(screen);await p.locator(open).click({timeout:5000});
+   await p.locator('[data-'+key+'-open]').filter({hasText:'especialmente'}).first().click({timeout:5000});
+   const tabs=p.locator('dialog[open] [data-'+key+'-tab]');
+   const sizes=await tabs.evaluateAll(es=>es.map(e=>({h:e.offsetHeight,w:e.offsetWidth,font:parseFloat(getComputedStyle(e).fontSize),overflow:e.scrollWidth-e.clientWidth})));
+   assert.ok(sizes.length===3&&sizes.every(s=>s.h>=44&&s.w>=44&&s.font>=13&&s.overflow<=1),label+' '+key+' '+JSON.stringify(sizes));
+   for(const i of [1,2,0]){
+    await tabs.nth(i).click({timeout:5000});
+    assert.equal(await tabs.nth(i).getAttribute('aria-pressed'),'true');
+   }
+   await p.keyboard.press('Escape');
+  }
+  assert.ok(await snapshot()===before,'A consulta alterou os registos '+label);
+  await style.evaluate(e=>e.remove());
+ }
+}
+
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.AE_TEST_CHROMIUM?{executablePath:process.env.AE_TEST_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']}: {})});
  try{
@@ -77,10 +154,11 @@ const screens=['dashboard','taskPlanning','sale','orders','quotes','production',
     await goScreen(id);await fit(id);
     if(id==='orders'){const state=await p.evaluate(()=>{showOrder('ENSAIO-E001');return {unlocked,available:orderEditorAvailableV2(),open:orderDialog.open,order:!!dashboardUniqueOrderV1('ENSAIO-E001'),detail:orderDetail.innerHTML.length}});assert.ok(state.open&&state.detail>0,JSON.stringify(state));await p.locator('#orderDetail').waitFor({timeout:3000});await fit('orderDetail');}
    }
+   await checkHistoryPanels(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});
-   console.log('PASS',width,'px: ligação íntegra, estados, rentabilidade e 32 vistas; valores e contagens preservados');await context.close();
+   console.log('PASS',width,'px: ligação íntegra, estados, rentabilidade e 32 vistas, fichas a 100% e 125%; valores e contagens preservados');await context.close();
  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
