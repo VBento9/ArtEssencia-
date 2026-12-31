@@ -2007,4 +2007,50 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+
+  /* Configuração e importação: preservar avisos e valores sem reduzir a leitura. */
+  .app #settings :is(.settings-hero p,.settings-hero-v1732 small,.pricing-method-pill-v1748,
+    #operatingModeBadgeV1420,#aprecoImportBadgeV1753,.apreco-import-summary-v1753 span,
+    .apreco-import-note-v1753,.apreco-import-result-v1753,#aprecoOrganizationSummaryV1761),
+  .app #specialEditions :is(.special-hero p,.special-kpi span,.special-kpi small),
+  .app #catalogs :is(.catalog-dashboard p,.catalog-document-card p) {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.45;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    letter-spacing: normal;
+  }
+  .app #settings :is(.settings-hero p,.apreco-import-summary-v1753 span,.apreco-import-note-v1753),
+  .app #specialEditions :is(.special-hero p,.special-kpi span,.special-kpi small),
+  .app #catalogs :is(.catalog-dashboard p,.catalog-document-card p) {
+    color: var(--ae-modern-muted, #6d5a4d);
+  }
+  .app #settings .apreco-import-summary-v1753 strong,
+  .app #specialEditions .special-kpi strong {
+    font-size: 1.125rem !important;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .app #settings .apreco-import-summary-v1753,
+  .app #specialEditions .special-summary {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,140px),1fr));
+  }
+  .app #settings .apreco-import-summary-v1753 > div,
+  .app #specialEditions .special-kpi { min-width: 0; }
+  .app #settings :is(.apreco-import-card-v1753,.settings-hero-actions) .btn,
+  .app #specialEditions .special-hero-actions > .btn,
+  .app #specialEditions > .btnrow:first-child > .btn {
+    font-size: var(--ae-label-size) !important;
+    min-height: 44px !important;
+    height: auto;
+    max-width: 100%;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #specialEditions .special-hero,
+  .app #settings .apreco-import-card-v1753 .settings-card-head { flex-wrap: wrap; }
+  .app #specialEditions .special-hero > *,
+  .app #settings :is(.settings-card-head,.pricing-settings-head-v1748) > * { min-width: 0; }
 }
