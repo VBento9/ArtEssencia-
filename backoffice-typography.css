@@ -1898,4 +1898,55 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
   }
+
+  /* Planeamento de capacidade e definições de entrega: leitura de datas, estados e regras.
+     A grelha semanal conserva as sete colunas e a deslocação interna. */
+  .app #catalogDigital .delivery-calendar-pro :is(.capacity-kicker,.capacity-head-pro p,.capacity-kpi-card span,.capacity-kpi-card small),
+  .app #catalogDigital #shopCapacityAgenda :is(.capacity-weekdays b,.capacity-state,.capacity-count,.capacity-remaining),
+  .app #delivery .delivery-v33 :is(.delivery-v33-status,.delivery-v33-head p,.delivery-v33-cardhead small,.delivery-input-suffix span,.delivery-v33-save small) {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .app #catalogDigital #shopCapacityAgenda .capacity-count,
+  .app #catalogDigital #shopCapacityAgenda .capacity-day-pro:not(.full):not(.closed) .capacity-remaining,
+  .app #catalogDigital .delivery-calendar-pro :is(.capacity-kpi-card span,.capacity-kpi-card small),
+  .app #delivery .delivery-v33 :is(.delivery-v33-cardhead small,.delivery-v33-head p,.delivery-v33-save small) {
+    color: var(--ae-modern-muted, #6d5a4d);
+  }
+  .app #catalogDigital .capacity-nav strong,
+  .app #delivery .delivery-v33-cardhead strong,
+  .app #delivery .delivery-v33-fields .field label,
+  .app #delivery .delivery-v33 .btn,
+  .app #homepage .field label:has(input[type=checkbox]) {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #catalogDigital .capacity-kpi-card b,
+  .app #catalogDigital #shopCapacityAgenda .capacity-date {
+    font-size: 1.125rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .app #catalogDigital #shopCapacityAgenda :is(.capacity-weekdays,.capacity-days) { min-width: 756px; }
+  .app #catalogDigital #shopCapacityAgenda .capacity-day-pro { min-height: 144px; }
+  .app #delivery .delivery-v33-fields .field :is(input:not([type=checkbox]),select,textarea) {
+    min-height: 44px;
+    min-width: 0;
+    font-size: var(--ae-value-size) !important;
+    box-sizing: border-box;
+  }
+  .app #delivery .delivery-v33 .btn { min-height: 44px; }
+  .app #homepage .field label:has(input[type=checkbox]) { min-height: 44px; }
+  .app #homepage .field label input[type=checkbox] {
+    width: 20px;
+    min-width: 20px;
+    height: 20px !important;
+    min-height: 20px !important;
+    padding: 0;
+    vertical-align: middle;
+    margin-inline-end: 6px;
+  }
 }

@@ -225,3 +225,14 @@ test('Os textos técnicos longos quebram linha sem alargar os painéis', () => {
   assert.match(rule, /white-space:\s*pre-wrap/);
   assert.match(rule, /overflow-wrap:\s*anywhere/);
 });
+
+test('Capacidade mantém sete colunas na grelha e não altera as regras de entrega', () => {
+  const calendar = css.split('}').find(rule=>rule.includes('#shopCapacityAgenda :is(.capacity-weekdays,.capacity-days)')&&rule.includes('756px'));
+  assert(calendar);
+  assert.match(css, /\.capacity-day-pro\s*\{\s*min-height:\s*144px/);
+  const page=read('index.html');
+  for(const id of ['setPickupEnabled','setLocalFee','setPostalPrefixes','setLeadDays']) {
+    assert.match(page,new RegExp('<input[^>]*(?:id="'+id+'"[^>]*disabled|disabled[^>]*id="'+id+'")'));
+  }
+  assert.match(css,/\.field label input\[type=checkbox\]\s*\{[^}]*width:\s*20px/);
+});
