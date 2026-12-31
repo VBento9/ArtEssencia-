@@ -3215,19 +3215,28 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
    display:block; font-size:var(--ae-label-size); line-height:1.5;
    color:#645044; margin:4px 0 0;
   }
-  & .catalog-documents-stack-v1731 {
+  /* Sem o seletor de PDF, mantêm-se as quebras da grelha original de três ações. */
+  & .catalog-documents-stack-v1731:has([aria-controls="aeCatalogPdfV2"]) {
    grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr)); gap:12px;
+   & .catalog-actions-v1731 {
+    grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0;
+   }
+   & .catalog-actions-v1731 .btn:last-child {grid-column:auto}
+   & .catalog-actions-v1731 .btn[aria-controls="aeCatalogPdfV2"] {grid-column:1/-1}
+   @container (width < 28rem) {
+    & .catalog-actions-v1731 {grid-template-columns:repeat(2,minmax(0,1fr))}
+    & .catalog-actions-v1731 .btn[aria-controls="aeCatalogPdfV2"] {grid-column:auto}
+    & .catalog-actions-v1731:not(:has([aria-controls="aeCatalogPdfV2"])) .btn:last-child {grid-column:1/-1}
+   }
+   @container (width < 18rem) {
+    & .catalog-actions-v1731 {grid-template-columns:minmax(0,1fr)}
+   }
   }
   & .catalog-document-card-v1731 {justify-content:flex-start; gap:12px}
   & .catalog-document-card .catalog-doc-kicker {
    border-radius:0; padding:0; background:none; color:#795439; font-weight:650;
   }
   & .catalog-document-card #aePdfSummary {margin:0; font-size:var(--ae-note-size)}
-  & .catalog-actions-v1731 {
-   grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0;
-  }
-  & .catalog-actions-v1731 .btn:last-child {grid-column:auto}
-  & .catalog-actions-v1731 .btn[aria-controls="aeCatalogPdfV2"] {grid-column:1/-1}
   & .catalog-document-card:has(>#aeCatalogPdfV2:not([hidden])) {grid-column:1/-1}
   & .catalog-editor-card .catalog-editor-grid-v1731 {
    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px;
@@ -3289,9 +3298,6 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
    & .catalog-editor-grid-v1731>.field:has(:is(#themeBoxCapacity,#themeBoxBasePackaging)) {grid-column:1/-1}
   }
   @container (width < 28rem) {
-   & .catalog-actions-v1731 {grid-template-columns:repeat(2,minmax(0,1fr))}
-   & .catalog-actions-v1731 .btn[aria-controls="aeCatalogPdfV2"] {grid-column:auto}
-   & .catalog-actions-v1731:not(:has([aria-controls="aeCatalogPdfV2"])) .btn:last-child {grid-column:1/-1}
    & .catalog-pro-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
    & .catalog-pro-metrics>div:last-child {grid-column:1/-1}
    & .catalog-pro-foot .btnrow {grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -3301,8 +3307,7 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
    & .catalog-pro-top {flex-direction:column; justify-content:flex-start}
   }
   @container (width < 18rem) {
-   & #catalogSummary, & #aeBoxesHubV1 .ae-hub-tabs,
-   & .catalog-actions-v1731, & .catalog-pro-metrics {grid-template-columns:minmax(0,1fr)}
+   & #catalogSummary, & #aeBoxesHubV1 .ae-hub-tabs, & .catalog-pro-metrics {grid-template-columns:minmax(0,1fr)}
    & .catalog-kpi {
     display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
     column-gap:10px; padding:10px;
