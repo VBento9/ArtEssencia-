@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.356">
+<meta name="artessencia-version" content="1.9.357">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.356';
+const APP_VERSION='1.9.357';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7926,7 +7926,7 @@ function moduleTermV1(s){return String(s||'').trim().normalize('NFD').replace(/[
 // A mesma pesquisa serve o menu, a janela móvel e a barra superior.
 function taskMatchV1(id,name,q){
  const terms={
-  dashboard:'início resumo hoje',sale:'vender nova venda registar venda',orders:'reservar peças reservas pré-encomendas levantamentos levantar receber pagamento receber sinal',
+  dashboard:'início resumo hoje',sale:'vender nova venda registar venda',orders:'pedidos por confirmar seguimento reservar peças reservas pré-encomendas levantamentos levantar receber pagamento receber sinal',
   production:'fabricar preparar produzir',technicalLibrary:'aromas perfumes',stock:'produtos acabados materiais matérias-primas embalagens inventário peças prontas',
   purchases:'receber materiais receção de materiais fornecedor fornecedores',cash:'despesas pagamentos entradas e saídas movimentos',funds:'saldo',
   quotes:'orçamentar',clients:'contactos',reports:'resultados',commercialCalendar:'sazonal',specialEditions:'coleção'
@@ -9997,6 +9997,8 @@ let savingManualOrderV19244=false;
 const manualOrderDraftsV1=new Map();
 let manualOrderSessionV1=0;
 function suspendManualOrderV1(){
+ window.aeCloseRequestsV1?.();
+ window.ReadyOrdersV1?.close();
  window.aeManualTabV1?.suspend();
  manualOrderSessionV1++;
  window.suspendCashEditorV1?.();
@@ -23887,3 +23889,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script src="promotions/campaigns.js" defer></script>
 
 <script src="promotions/order-integration.js" defer></script>
+
+<link rel="stylesheet" href="pending-requests-v1.css" media="screen">
+<script src="pending-conversion-v1.js" defer></script>
+<script src="pending-requests-v1.js" defer></script>
