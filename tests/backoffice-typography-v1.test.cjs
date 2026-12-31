@@ -207,3 +207,20 @@ test('Estatísticas só apresentam os dois campos de data no período personaliz
   assert(dates.every(id => nodes[id].style.display === 'none'));
   assert.deepEqual(calls, ['seleção', 'consulta']);
 });
+
+test('O foco de teclado é visível nos menus e nas janelas de detalhe', () => {
+  const focus = css.split('}').find(rule => rule.includes('.app .sidebar #nav :is(button[data-page],summary):focus-visible'));
+  assert(focus);
+  assert(focus.includes('dialog.ae-ux-module-panel'));
+  assert(focus.includes('#clientDetailDialog'));
+  assert.match(focus, /outline:\s*2px solid/);
+  assert.match(css, /@media \(forced-colors: active\)\s*\{[^}]*outline-color:\s*Highlight/);
+});
+
+test('Os textos técnicos longos quebram linha sem alargar os painéis', () => {
+  const rule = css.split('}').find(rule => rule.includes('.app #cloud .cloud-log,') && rule.includes('.app #backup .backup-preview {'));
+  assert(rule);
+  assert.match(rule, /max-width:\s*100%/);
+  assert.match(rule, /white-space:\s*pre-wrap/);
+  assert.match(rule, /overflow-wrap:\s*anywhere/);
+});
