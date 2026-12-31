@@ -236,3 +236,13 @@ test('Capacidade mantém sete colunas na grelha e não altera as regras de entre
   }
   assert.match(css,/\.field label input\[type=checkbox\]\s*\{[^}]*width:\s*20px/);
 });
+
+test('Atalhos operacionais e resumos permanecem ligados aos controlos existentes', () => {
+  const page=read('index.html');
+  assert.match(page,/id="emailComposeToggleV1715"/);
+  assert.match(page,/onclick="toggleEmailComposeV1715\(\)"/);
+  for(const id of ['aeOpenClientList','aeOpenProductGrid','cartTotal','quoteSubtotal','quoteSavingView'])assert(page.includes('id="'+id+'"'));
+  for(const [file,toolbar] of [['purchases-compact-ui.js','aePurchasesToolbar'],['clients-compact-ui.js','aeClientsToolbar']])assert(read(file).includes(toolbar));
+  assert.match(css,/#aePurchasesToolbar[\s\S]*?\.orders-flow-clear,[\s\S]*?#emailComposeToggleV1715\s*\{[^}]*min-height:\s*44px/);
+  assert.match(css,/\.sale-totalbox-v1727 \.mini strong,[\s\S]*?\.quotes-totalbox-v1730 \.mini strong\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+});

@@ -1949,4 +1949,62 @@
     vertical-align: middle;
     margin-inline-end: 6px;
   }
+
+  /* Ações de trabalho recorrente: os atalhos mantêm os eventos e estados existentes. */
+  .app #purchases :is(#aePurchasesToolbar,.purchase-form-head) button,
+  .app #clients :is(#aeClientsToolbar,.clients-form-head) button,
+  .app #clients #aeOpenClientList,
+  .app #products :is(#aeOpenProductGrid,.ae-bulk-trigger),
+  .app #orders #ordersFlow .orders-flow-clear,
+  .app #email #emailComposeToggleV1715 {
+    font-size: var(--ae-label-size) !important;
+    min-height: 44px !important;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app :is(#purchases,#clients) :is(#aePurchasesToolbar,#aeClientsToolbar) {
+    flex-wrap: wrap;
+  }
+  .app :is(#purchases,#clients) :is(#aePurchasesToolbar,#aeClientsToolbar) > button {
+    flex: 1 1 128px;
+  }
+  .app #orders #ordersFlow .orders-flow-clear { min-width: 76px; }
+  .app #clients #clientsResultCount,
+  .app #orders #catalogOrderInboxSectionV1 .badge,
+  .app #quotes #catalogDirectInboxCountV1,
+  .app #dashboard .dashboard-actions .dashboard-action small {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  .app #dashboard .dashboard-actions .dashboard-action b {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #dashboard .dashboard-actions .dashboard-action { min-height: 68px; }
+
+  /* Resumos de venda e orçamento: apenas hierarquia, sem intervenção no cálculo. */
+  .app #sale .sale-totalbox-v1727 .mini,
+  .app #quotes .quotes-totalbox-v1730 .mini { min-width: 0; }
+  .app #sale .sale-totalbox-v1727 .mini span,
+  .app #quotes .quotes-totalbox-v1730 .mini span {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #sale .sale-totalbox-v1727 .mini strong,
+  .app #quotes .quotes-totalbox-v1730 .mini strong {
+    font-size: var(--ae-value-size) !important;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }
