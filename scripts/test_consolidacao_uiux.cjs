@@ -32,8 +32,13 @@ fs.mkdirSync(evidence,{recursive:true});
   const termEnd=source.indexOf('const pages=',termStart);
   assert.ok(termStart>=0&&termEnd>termStart);
   await page.addScriptTag({content:source.slice(termStart,termEnd)});
-  const start=source.indexOf('(function initUXQuickNav20261019()');
-  await page.addScriptTag({content:source.slice(start,source.indexOf('function updateTopDateTimeV1906',start))});
+  // A janela móvel lê os módulos do menu quando abre, tal como na aplicação.
+  const start=source.indexOf('function mobileModulesV1(');
+  const init=source.indexOf('(function initUXQuickNav20261019()',start);
+  const end=source.indexOf('function updateTopDateTimeV1906',init);
+  assert.ok(start>termEnd&&init>start&&end>init,'Não foi possível isolar a navegação móvel');
+  await page.addScriptTag({content:source.slice(start,end)});
+  assert.ok(await page.evaluate(()=>typeof mobileModulesV1==='function'),'Falta a função que lista os módulos');
   const summary=[];
   for(const [w,h] of sizes){
    await page.setViewportSize({width:w,height:h});
