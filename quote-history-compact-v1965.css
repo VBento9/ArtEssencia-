@@ -104,3 +104,179 @@
   #quotes .quotes-history-card-v1730 .qh-secondary-1965 .danger{grid-column:1/-1;margin-left:0}
  }
 }
+
+/* 1.9.353 — Preparação do orçamento. Cada grelha acompanha a largura do seu painel. */
+@media screen {
+  .app #quotes .card:is(.quotes-main-card-v1730, .quotes-custom-line-v1730,
+                         .quotes-items-card-v1730, .quotes-summary-card-v1730) {
+    container: quote-editor / inline-size;
+    background: #fffdf9;
+    border: 1px solid #e4d8c8;
+    border-radius: 16px;
+    box-shadow: none;
+    padding: clamp(12px, 1.4vw, 20px);
+    font-family: var(--ae-ui-font);
+
+    & .quotes-section-head-v1730 {
+      padding: 0 0 10px;
+      margin: 0 0 12px;
+      border-bottom: 1px solid #e4d8c8;
+    }
+    & .quotes-section-head-v1730 .section-title {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: #1d483b;
+      font: 500 clamp(1.25rem, 2.2cqi, 1.5rem)/1.2 var(--ae-title-font);
+      letter-spacing: -.015em;
+    }
+    & .quotes-section-head-v1730 > div > small {
+      margin: 4px 0 0;
+      color: #665244;
+    }
+    & .form-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 12px clamp(8px, 1.2cqi, 14px);
+      align-items: end;
+    }
+    & .form-grid > :where(.field) {
+      grid-column: 1 / -1;
+      min-width: 0;
+      gap: 5px;
+    }
+    & .field :is(input, select), & .btn {
+      min-width: 0;
+      min-height: 46px;
+      border-radius: 10px;
+      font-family: var(--ae-ui-font);
+    }
+    & .field :is(input, select) {
+      width: 100%;
+      background-color: #fff;
+      border-color: #d7c9b9;
+      font-size: var(--ae-value-size);
+    }
+    & .field > label { color: #364d42; }
+    & .field input[type="date"] { padding-inline: 8px; }
+    & :is(.btn,input,select):focus-visible { outline: 3px solid #805124; outline-offset: 2px; }
+    & .field .btn { width: 100%; }
+    & .btn.primary { background: #1d483b !important; border-color: #1d483b !important; color: #fffdf9 !important; }
+    & .btn:not(.primary,.danger) { background: #fcf6ec; border-color: #dacbb7; color: #214f40; }
+    & .btn:not(.danger):enabled:hover { background: #285e4c !important; color: #fffdf9 !important; }
+    & .field:is(.quotes-product-action-v1730, .quotes-free-action-v1730) {
+      /* A marcação reserva um rótulo vazio acima de cada botão. */
+      gap: 0;
+      & > label:not([for]) { line-height: 0; }
+    }
+    & .field:has(> :where(#quoteDepositPct, #quoteBalanceDays, #quoteQty, #quoteUnitPrice,
+                          #quoteFreeQty, #quoteFreePrice)) { grid-column: span 6; }
+
+    @container quote-editor (min-width: 21rem) {
+      & .field:has(> :where(#quoteEventDate, #quoteValidUntil, #quoteBox, #quoteBoxes, #quoteFreeCost)),
+      & .field.quotes-free-action-v1730 { grid-column: span 6; }
+      & .field:has(> :where(#quoteDiscountType)) { grid-column: span 7; }
+      & .field:has(> :where(#quoteDiscount)) { grid-column: span 5; }
+    }
+    @container quote-editor (min-width: 30rem) {
+      & .field:has(> :where(#quoteContact, #quoteEmail, #quotePaymentTerms)) { grid-column: span 6; }
+      & .field:has(> :where(#quoteDepositPct, #quoteBalanceDays, #quoteBoxes, #quoteQty, #quoteUnitPrice)) { grid-column: span 3; }
+      & .field:has(> :where(#quoteBox)) { grid-column: span 4; }
+      & .field:has(> :where(#quotePaymentMethod)) { grid-column: span 5; }
+      & .field.quotes-product-action-v1730 { grid-column: span 6; }
+    }
+    @container quote-editor (min-width: 38rem) {
+      & .field:has(> :where(#quoteBoxes)) { grid-column: span 2; }
+      & .field:has(> :where(#quoteClient, #quoteContact, #quoteEmail, #quotePaymentMethod, #quoteDiscountType)) { grid-column: span 4; }
+      & .field:has(> :where(#quoteEventDate, #quoteValidUntil, #quoteFreeQty, #quoteFreePrice, #quoteFreeCost, #quoteDiscount)) { grid-column: span 3; }
+      & .field:has(> :where(#quoteBalanceDays, #quoteNotes)) { grid-column: span 5; }
+      & .field:has(> :where(#quoteProduct)) { grid-column: span 6; }
+      & .field.quotes-free-action-v1730 { grid-column: span 3; }
+    }
+    @container quote-editor (min-width: 62rem) {
+      & .field:has(> :where(#quoteClient, #quoteProduct, #quoteBox)) { grid-column: span 5; }
+      & .field:has(> :where(#quoteContact, #quotePaymentTerms, #quoteBalanceDays, #quoteBoxes, #quoteFreeDesc, #quoteFreeCost)),
+      & .field.quotes-product-action-v1730 { grid-column: span 3; }
+      & .field:has(> :where(#quoteEventDate, #quoteValidUntil, #quoteDepositPct, #quoteQty, #quoteUnitPrice,
+                            #quoteFreeQty, #quoteFreePrice, #quoteDiscount)),
+      & .field.quotes-free-action-v1730 { grid-column: span 2; }
+      & .field:has(> :where(#quoteNotes)) { grid-column: span 6; }
+    }
+  }
+
+  .app #quotes .quotes-items-card-v1730 #quoteCart .cart-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto !important;
+    align-items: center;
+    gap: 6px 10px;
+    padding-block: 10px;
+    border-color: #e4d8c8;
+    color: #41382e;
+
+    & > span { grid-column: 1 / -1; line-height: 1.45; overflow-wrap: anywhere; }
+    & > strong { min-width: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    & > strong:last-of-type { text-align: right; color: #1d483b; }
+    & > button { grid-column: auto; }
+    @container quote-editor (min-width: 30rem) {
+      grid-template-columns: minmax(0, 1fr) 15% 20% auto !important;
+      column-gap: 16px;
+      & > span { grid-column: auto; }
+      & > strong { text-align: right; }
+    }
+  }
+
+  .app #quotes .quotes-summary-card-v1730 {
+    & #quoteDiscountHint {
+      margin-block: 12px;
+      padding: 10px 12px;
+      background: #fbf5eb;
+      color: #614d38;
+      border: 1px solid #e4d8c8;
+      border-radius: 10px;
+    }
+    & .quotes-totalbox-v1730 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 12px;
+      padding: 14px;
+      background: linear-gradient(112deg, #183d32, #285e4c);
+      border-radius: 14px;
+    }
+    & .quotes-totalbox-v1730 .mini {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 4px;
+      background: transparent !important;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      box-shadow: none;
+    }
+    & .mini span { color: #e1eee6; font-weight: 550; }
+    & .mini strong { font-family: var(--ae-ui-font); color: #fffdf9; }
+    & .mini :is(#quoteTotal, #quoteDepositView) {
+      font-size: clamp(1.125rem, 2cqi, 1.375rem) !important;
+      color: #ffedc5;
+    }
+    & .quotes-actions-v1730 { display: flex; flex-wrap: wrap; margin-top: 12px; justify-content: end; gap: 8px; }
+    @container quote-editor (width < 19rem) {
+      & .quotes-totalbox-v1730 { padding-inline: 9px; column-gap: 6px; }
+    }
+    @container quote-editor (width < 45rem) {
+      & .quotes-totalbox-v1730 .mini:nth-child(-n+3) {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        padding-bottom: 7px;
+        border-bottom: 1px solid #ffffff36 !important;
+      }
+    }
+    @container quote-editor (min-width: 45rem) {
+      & .quotes-totalbox-v1730 {
+        grid-template-columns: 1fr 1.3fr 1.1fr 1.2fr 1.3fr;
+        padding: 16px;
+        column-gap: 8px;
+      }
+      & .mini + .mini { padding-left: 8px; border-left: 1px solid #ffffff36 !important; }
+    }
+  }
+}

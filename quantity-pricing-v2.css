@@ -211,3 +211,261 @@
   #quantityPricing .aeq-panel .aeq-offer-actions-v24 button{width:100%}
  }
 }
+
+/* 1.9.353 — Etapas, simulação e proposta na largura disponível do módulo. */
+@media screen {
+  .app .main #quantityPricing { container-name: precificacao; }
+  .app .main #quantityPricing :is(.quantity-pricing-card-v1750,.aeq-panel) {
+    padding: clamp(12px,1.6cqi,20px) !important;
+    background: #fffdf9;
+    border: 1px solid #e4d8c8;
+    border-radius: 15px;
+  }
+  .app .main #quantityPricing .quantity-pricing-section-v1750 {
+    grid-template-columns: 2rem minmax(0,1fr);
+    gap: 10px;
+    align-items: start;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-color: #e4d8c8;
+  }
+  .app .main #quantityPricing .quantity-pricing-section-v1750 > span {
+    width: 2rem;
+    height: 2rem;
+    font: 700 1rem/1 var(--ae-ui-font);
+    background: #1d483b;
+    color: #ffedc5;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-section-v1750 strong,.aeq-panel h3) {
+    font: 500 1.3rem/1.25 var(--ae-title-font);
+    color: #1d483b;
+    overflow-wrap: anywhere;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-section-v1750 small,.field small,.aeq-panel p) {
+    color: #645348;
+    line-height: 1.45;
+  }
+
+  /* Os rótulos e campos partilham a grelha sem um cartão por entrada. */
+  .app .main #quantityPricing :is(.quantity-pricing-base-grid-v1750,.quantity-pricing-cost-grid-v1750) {
+    grid-template-columns: minmax(0,1fr) !important;
+    gap: 12px 16px !important;
+    margin-bottom: 10px;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-base-grid-v1750,.quantity-pricing-cost-grid-v1750) > .field {
+    padding: 0 !important;
+    background: transparent;
+    border: 0;
+    align-content: start;
+    gap: 5px;
+  }
+  .app .main #quantityPricing :is(.field label,.aeq-panel label,summary,.cost-input-suffix-v110 span) {
+    color: #503e32;
+    font: 650 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  }
+  .app .main #quantityPricing :is(input:not([type=checkbox]),select,textarea) {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    font: 400 var(--ae-value-size)/1.4 var(--ae-ui-font);
+    font-variant-numeric: tabular-nums;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-material-row-v1750,.aeq-panel) :is(input:not([type=checkbox]),select,textarea) {
+    padding: 8px 10px;
+    border: 1px solid #cdb9a5;
+    border-radius: 10px;
+    color: #3c3028;
+    background: #fff;
+  }
+  .app .main #quantityPricing :is(.aeq-product-search-toggle,.aeq-quick-quantities) { margin-top: 2px; }
+  .app .main #quantityPricing :is(.aeq-manual-price,.aeq-margin-help,.aeq-breakdown,.aeq-offer-fields-v24) {
+    margin: 6px 0 0;
+    padding: 0 10px;
+    border: 1px solid #e4d8c8;
+    border-radius: 10px;
+    background: #fcf7ee;
+  }
+  .app .main #quantityPricing :is(.aeq-manual-price,.aeq-margin-help,.aeq-breakdown,.aeq-offer-fields-v24)[open] { padding-bottom: 10px; }
+  .app .main #quantityPricing details > summary { color: #1d483b; }
+
+  /* Resumo e navegação. Os cinco separadores podem ocupar duas linhas. */
+  .app .main #quantityPricing .aeq-main-summary {
+    background: #eef4ed;
+    border-color: #cedfd3;
+    border-radius: 15px;
+    padding: clamp(8px,1.2cqi,14px);
+  }
+  .app .main #quantityPricing .aeq-main-summary-grid {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+  }
+  .app .main #quantityPricing .aeq-main-summary-grid > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: clamp(7px,1.25cqi,14px);
+    border-color: #d7e1d6;
+  }
+  .app .main #quantityPricing .aeq-main-summary-grid small { color: #4a594d; font-weight: 600; }
+  .app .main #quantityPricing :is(.aeq-main-summary,.quantity-pricing-material-total-v1750) strong {
+    color: #1d483b;
+    font: 700 clamp(1.125rem,2cqi,1.375rem)/1.25 var(--ae-ui-font);
+    font-variant-numeric: tabular-nums;
+  }
+  .app .main #quantityPricing .aeq-main-summary-grid > div:has(#aeqSummaryTotal) {
+    background: #1d483b;
+    border-color: #1d483b;
+  }
+  .app .main #quantityPricing .aeq-main-summary-grid > div:has(#aeqSummaryTotal) small { color: #fffdf9; }
+  .app .main #quantityPricing #aeqSummaryTotal { color: #ffedc5; }
+  .app .main #quantityPricing .aeq-summary-profit { font-size: var(--ae-label-size); font-weight: 600; }
+  .app .main #quantityPricing .aeq-main-summary.aeq-negative { background: #fff1ed; border-color: #d7a396; }
+  .app .main #quantityPricing .aeq-negative .aeq-summary-profit strong { color: #913224; }
+  .app .main #quantityPricing .aeq-tab-nav { flex-wrap: wrap; gap: 6px; margin: 0; padding: 5px 5px 10px; }
+  .app .main #quantityPricing .aeq-tab {
+    flex: 1 1 5.5rem;
+    padding: 7px 5px;
+    white-space: normal;
+    font-size: var(--ae-label-size);
+  }
+  .app .main #quantityPricing :is(.aeq-tab[aria-selected="true"],.aeq-quick-quantity.active,.aeq-current .aeq-tier-choose) {
+    color: #fffdf9;
+    background: #1d483b;
+    border-color: #1d483b;
+  }
+  .app .main #quantityPricing .aeq-current { background: #edf5ef; color: #1d483b; }
+
+  /* Materiais e custos. */
+  .app .main #quantityPricing .quantity-pricing-head-row-v1750 { flex-wrap: wrap; gap: 10px; }
+  .app .main #quantityPricing .quantity-pricing-head-row-v1750 .quantity-pricing-section-v1750 {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .app .main #quantityPricing .quantity-pricing-actions-v1750 {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 8px;
+    max-width: 100%;
+  }
+  .app .main #quantityPricing .quantity-pricing-actions-v1750 .btn {
+    min-height: 44px;
+    min-width: 0;
+    padding-inline: 8px;
+    font-size: var(--ae-label-size);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-material-head-v1750,.quantity-pricing-material-row-v1750) {
+    grid-template-columns: minmax(0,1.55fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,.8fr) 44px;
+    gap: 8px;
+    overflow-wrap: anywhere;
+  }
+  .app .main #quantityPricing .quantity-pricing-material-head-v1750 { background: #f7f0e5; }
+  .app .main #quantityPricing .quantity-pricing-material-head-v1750 span { text-transform: none; color: #594537; }
+  .app .main #quantityPricing .quantity-pricing-material-head-v1750 span:nth-child(4) { text-align: right; }
+  .app .main #quantityPricing .quantity-pricing-material-remove-v1750 { width: 44px; height: 44px; font-size: 1.125rem; }
+  .app .main #quantityPricing .material-cost-v1750 { font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .app .main #quantityPricing .quantity-pricing-material-total-v1750 { justify-content: space-between; background: #eef4ed; }
+  .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) {
+    grid-template-columns: minmax(0,1fr);
+    gap: 6px;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 9px 10px;
+    border-radius: 9px;
+    min-height: 44px;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) > div span {
+    font: 600 var(--ae-note-size)/1.4 var(--ae-ui-font);
+    text-transform: none;
+    color: #614d3e;
+    margin: 0;
+  }
+  .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) > div strong {
+    font: 700 1.125rem/1.35 var(--ae-ui-font);
+    color: #1d483b;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  /* Ações secundárias e condições comerciais. */
+  .app .main #quantityPricing :is(#aeQReload,.quantity-pricing-actions-v1750 .btn:last-child,.aeq-offer-actions-v24 .btn):not(:disabled):not(:hover) {
+    background: #fffaf3;
+    border-color: #d3c3b0;
+    color: #503e32;
+  }
+  .app .main #quantityPricing :is(#aeQProposal,#aeQSave,.quantity-pricing-actions-v1750 .btn:first-child):not(:disabled):not(:hover) {
+    background: #1d483b;
+    border-color: #1d483b;
+    color: #fffdf9;
+  }
+  .app .main #quantityPricing #aeQProposal { white-space: normal; max-width: 100%; min-height: 44px; }
+  .app .main #quantityPricing .aeq-check { min-height: 44px; align-items: center; margin: 6px 0; }
+  .app .main #quantityPricing .aeq-check input { accent-color: #1d483b; }
+  .app .main #quantityPricing .aeq-offer-fields-v24 { padding-inline: 12px; }
+  .app .main #quantityPricing :is(.aeq-actions,.aeq-offer-actions-v24) button {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+  }
+  .app .main #quantityPricing #aeQProposalText { min-height: 11rem; resize: vertical; }
+
+  @container precificacao (min-width: 32rem) {
+    .app .main #quantityPricing :is(.quantity-pricing-base-grid-v1750,.quantity-pricing-cost-grid-v1750) {
+      grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+    }
+    .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+      gap: 9px;
+    }
+    .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) > div {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @container precificacao (min-width: 32rem) and (max-width: 53.99rem) {
+    .app .main #quantityPricing .quantity-pricing-base-grid-v1750 > .field:has(#qtyPricingModeV1750 option[value="product"]:checked) {
+      grid-column: 1 / -1;
+    }
+  }
+  @container precificacao (min-width: 43rem) {
+    .app .main #quantityPricing .aeq-main-summary-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+    .app .main #quantityPricing :is(.quantity-pricing-reference-v1750,.quantity-pricing-results-v1750) {
+      grid-template-columns: repeat(3,minmax(0,1fr));
+    }
+  }
+  @container precificacao (min-width: 54rem) {
+    .app .main #quantityPricing .aeq-offer-grid-v24 { grid-template-columns: repeat(3,minmax(0,1fr)); }
+    .app .main #quantityPricing .quantity-pricing-base-grid-v1750 {
+      grid-template-columns: minmax(0,1fr) minmax(0,1.35fr) minmax(0,1fr) !important;
+    }
+    .app .main #quantityPricing .quantity-pricing-base-grid-v1750:has(option[value="custom"]:checked) .field:has(> #qtyPricingUnitsV1750) {
+      grid-column: span 2;
+    }
+    .app .main #quantityPricing .field:has(> #aeQMarginMode) {
+      grid-column: span 2;
+      grid-template-columns: minmax(0,1fr) minmax(0,1.35fr);
+      column-gap: 16px;
+      grid-template-rows: auto auto auto;
+    }
+    .app .main #quantityPricing .field .aeq-sub-label { grid-column: 2; grid-row: 1; margin: 0; }
+    .app .main #quantityPricing .field #aeQMarginMode { grid-column: 2; grid-row: 2; }
+    .app .main #quantityPricing .field #aeQMarginMode + small { grid-column: 2; grid-row: 3; }
+  }
+}
+@media screen and (max-width: 700px) {
+  .app .main #quantityPricing .quantity-pricing-material-row-v1750 {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr) 44px;
+    padding-block: 10px;
+  }
+  .app .main #quantityPricing .quantity-pricing-material-row-v1750 select { grid-column: 1 / -1; }
+  .app .main #quantityPricing .quantity-pricing-material-row-v1750 .material-cost-v1750 {
+    grid-column: auto;
+    text-align: right;
+  }
+}
