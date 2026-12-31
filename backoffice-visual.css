@@ -1636,17 +1636,18 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
  .app #dashboard .dashboard-period :is(input,select) {min-height:44px!important;font-size:16px}
 }
 
-/* Nos quatro ecrãs de operação, a paleta já permite procurar módulos e tarefas.
+/* Em todos os módulos, a paleta já permite procurar módulos e tarefas.
    Manter a caixa original se a paleta não carregar ou houver texto a editar. */
 @media screen and (max-width:650px){
- .app .main:has(> :is(#dashboard,#orders,#production,#stock).active) > .topbar:has(#aeJumpModule){
-  position:relative;top:auto;grid-template-columns:auto minmax(0,1fr);
+ .app .main:has(> .screen.active) > .topbar:has(#aeJumpModule){
+  position:relative;top:auto;grid-template-columns:minmax(0,1fr) minmax(155px,45%);
   grid-template-areas:"heading actions" "search search" "tools tools";
   gap:0 6px;margin-bottom:8px;padding-block:calc(6px + env(safe-area-inset-top)) 6px;
   align-items:center;
   & .art-global-search:has(input:placeholder-shown):not(:focus-within),& #pageContext{display:none}
   & .page-heading{display:contents}
-  & .page-heading h1{grid-area:heading;font-size:clamp(18px,5.6vw,22px)!important;margin:0!important;padding:0}
+  & .page-heading h1{grid-area:heading;min-width:0;margin:0!important;padding:0}
+  & #ae-visible-app-version{grid-column:1/-1}
   & .top-actions{min-width:0;gap:4px;justify-content:flex-end;overflow:visible;flex-wrap:wrap}
   & .top-actions :is(.smallbtn,#cloudStatus){min-width:44px!important;min-height:44px!important;max-width:100%;margin:0}
   & #cloudStatus{flex:1 1 88px;justify-content:flex-end;padding-inline:4px}
@@ -1660,7 +1661,7 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   }
   & #aeModuleSearch{flex-grow:1.25}
  }
- .app :is(#dashboard,#orders,#production,#stock) :is(input,select,textarea):focus{scroll-margin-block:72px 110px}
+ .app .main > .screen :is(input,select,textarea):focus{scroll-margin-block:72px 110px}
 }
 
 /* Fichas de Clientes e Orçamentos. Manter as colunas nas áreas largas.
@@ -1731,4 +1732,327 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
     display: flex;
     flex-wrap: wrap;
   }
+}
+
+/* O título e os atalhos partilham a linha em ecrãs largos. Em tablet,
+   a área disponível depende do estado do menu lateral. */
+@media screen and (min-width:651px) {
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar {
+  row-gap:8px;
+  padding-block:10px;
+  margin-bottom:12px;
+  container:module-header / inline-size;
+ }
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar .page-heading:has(#aeJumpModule) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:2px 14px;
+  align-items:center;
+  min-width:0;
+ }
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar .page-heading:has(#aeJumpModule) h1 {margin:0!important}
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar .page-heading #ae-visible-app-version {margin:0!important}
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar .ae-heading-actions {
+  gap:6px;min-width:0;align-items:stretch;margin-top:5px;
+ }
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar .ae-heading-actions button.btn {
+  padding:8px 12px;min-height:44px;white-space:normal;align-self:stretch;
+  background:#fffbf6;color:#513727;border:1px solid #d6c7b5;box-shadow:none;
+ }
+ .app .main:has(> .screen.active:not(#dashboard)) > .topbar .ae-heading-actions button.btn:hover {background:#f1e5d6}
+ @container module-header (min-width:42rem) {
+  .app .main:has(> .screen.active:not(#dashboard)) > .topbar .page-heading:has(#aeJumpModule) {
+   grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  }
+  .app .main:has(> .screen.active:not(#dashboard)) > .topbar .page-heading>:is(#pageContext,#pageTitle,#ae-visible-app-version){grid-column:1}
+  .app .main:has(> .screen.active:not(#dashboard)) > .topbar .page-heading .ae-heading-actions {
+   grid-area:1/2/4/3;max-width:30rem;justify-content:flex-end;margin:0;
+  }
+ }
+}
+
+/* Indicadores que se consultam em conjunto. As notas e os avisos continuam
+   visíveis e os valores longos podem ocupar outra linha. */
+@media screen {
+ .app :is(#clients,#products,#costs,#sale,#settings) {container:records / inline-size}
+ .app .screen :is(#quoteKpis,#costKpis,#clientsSummary,#productsSummary,#settingsSummary),
+ .app #taskPlanning #aeTaskManagerV2 .ae-tm-kpis {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  padding:6px;gap:1px;margin-block:12px;
+  background:linear-gradient(112deg,#183d32,#285e4c);color:#fffaf0;
+  border:0;border-radius:16px;
+  & > :is(.card,.ae-tm-kpi) {
+   display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;
+   min-width:0;margin:0;padding:10px 11px;gap:3px;
+   background:transparent;border:0;border-radius:11px;box-shadow:none;
+   text-align:left;overflow-wrap:anywhere;white-space:normal;
+   & > :is(.label,span,small) {
+    font:600 var(--ae-note-size)/1.32 var(--ae-ui-font);
+    letter-spacing:normal;color:#e7f2eb;text-transform:none;
+   }
+   & > :is(.value,strong) {
+    font:650 clamp(1.13rem,2.4cqi,1.42rem)/1.22 var(--ae-ui-font);
+    color:#fffaf0;font-variant-numeric:tabular-nums;
+   }
+   & > small:not(.label) {font-weight:400;color:#d4e6d9}
+   &:is(.costs-kpi-warn,.products-kpi-warn,.is-late) {
+    background:#fff0d9;
+    & > :is(span,strong,small) {color:#69390e}
+   }
+  }
+ }
+ @container records (max-width:49.99rem) {
+  .app #costs #costKpis > :last-child:nth-child(odd) {grid-column:1/-1}
+ }
+ .app #taskPlanning #aeTaskManagerV2 .ae-tm-kpis {margin:0;border-radius:0}
+ .app #taskPlanning #aeTaskManagerV2 .ae-tm-kpi {flex-direction:column-reverse;justify-content:flex-end}
+ .app #sale #quoteKpis > .card {padding-block:8px}
+ .app #clients #clientsSummary > .card.clients-kpi:nth-child(5) strong {color:#ffedc5}
+ .app #clients .clients-tools :is(#clientSearch,#clientOrderFilter) {
+  border-radius:10px;min-height:46px;color:#412f24;background-color:#fffdf9;
+  width:100%;min-width:0;max-width:100%;border:1px solid #ac9686;
+  padding:9px 10px;font:450 1rem/1.35 var(--ae-ui-font);
+ }
+ .app #clients #aeOpenClientList,.app #products #aeOpenProductGrid {
+  margin-top:8px;background:#fff9f1;color:#68432f;border:1px solid #d6c3b0;box-shadow:none;
+ }
+ .app #products .products-hero .products-search-actions-v1101 button[aria-controls] {
+  border:1px solid #bba58e;border-radius:10px;
+  background:#fffdf9;color:#563621;padding:8px;cursor:pointer;
+ }
+ .app #products .products-hero .products-search-actions-v1101 button[aria-expanded=true] {
+  background:#214e40;color:#fffaf0;border-color:#214e40;
+ }
+ .app #products .products-hero :is(.products-search-row-v1101,.products-filter-group-v1853) {
+  gap:8px;padding:10px;
+ }
+ .app #products .products-hero .products-filter-group-v1853 :is(.products-filter-title-v1853,#catalogClassificationProgressV191) {grid-column:1/-1}
+ .app #products .products-hero .products-filter-field-v1101 {min-width:0;align-content:end}
+ @container records (min-width:32rem) {
+  .app #clients #clientsSummary {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .app :is(#sale #quoteKpis,#settings #settingsSummary) {grid-template-columns:repeat(4,minmax(0,1fr))}
+ }
+ @container records (min-width:40rem) {
+  .app #products #productsSummary {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .app #products #productsSummary>.products-kpi:last-child {grid-column:1/-1}
+ }
+ @container records (min-width:50rem) {
+  .app :is(#products #productsSummary,#costs #costKpis) {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .app :is(#products #productsSummary,#costs #costKpis)>:last-child {grid-column:auto}
+ }
+ @container records (min-width:62rem) {
+  .app #clients #clientsSummary {grid-template-columns:repeat(6,minmax(0,1fr))}
+ }
+ @media (min-width:760px) {
+  .app #taskPlanning #aeTaskManagerV2 .ae-tm-kpis {grid-template-columns:repeat(4,minmax(0,1fr))}
+ }
+}
+
+/* Distinguir a introdução das ações e da informação de estado. */
+@media screen {
+ .app .main .screen :is(.clients-hero,.costs-hero,.products-hero,.sale-hero-v1727,.quotes-events-card-v1730) {
+  background:#fffdf9;border:1px solid #e4d8c8;box-shadow:none;border-radius:16px;
+  gap:10px;padding:14px;
+ }
+ .app .main :is(#clients .clients-hero,#costs .costs-hero) .section-title {
+  color:#412f24;padding:0;border:0;border-radius:0;background:transparent;
+ }
+ .app .main .screen :is(.quantity-pricing-hero-v1750,
+   .commercial-hero-v1850,.publication-hero-v1812,.special-hero,.homepage-hero,.visual-catalog-hero,
+   .catalog-dashboard,.legal-hero-v1286,.delivery-hero,.backup-pro-hero,.cloud-pro-hero,
+   .fl-library-header,#digitalStats .reports-hero) {
+  --ae-modern-muted:#e7f2eb;
+  background:linear-gradient(112deg,#183d32,#285e4c);color:#fffaf0;
+  border:0;box-shadow:none;border-radius:16px;gap:12px;padding:clamp(14px,2.3vw,20px);
+  & > div:first-child {
+   min-width:0;
+   & > :is(.section-title,h2) {color:#fffaf0;padding:0;border:0;background:none}
+   & > :is(.dashboard-kicker,.fl-library-eyebrow) {color:#ffedc5}
+   & > :is(.muted,small,p) {color:#e7f2eb;font:400 var(--ae-note-size)/1.45 var(--ae-ui-font)}
+  }
+  & button.btn {
+   background:#fff9f0;color:#563621;box-shadow:none;border:1px solid #e9dccb;
+   white-space:normal;overflow-wrap:anywhere;min-width:0;
+  }
+  & button.btn.primary {background:#ffedc5!important;border-color:#ffedc5!important;color:#503122!important}
+  & button.btn.primary:hover:not(:disabled) {background:#f6dfbd!important}
+  & button.btn:focus-visible {outline:3px solid #ffdfa9;outline-offset:2px}
+  & button.btn:hover:not(:disabled) {background:#f6dfbd;color:#503122}
+ }
+ .app .main #technicalLibrary .fl-library-header {margin-bottom:12px}
+ .app .main #technicalLibrary .fl-library-cta .btn small {color:#644b3b}
+ .app .main #technicalLibrary .fl-library-summary {margin-bottom:12px}
+ @media (max-width:980px) {
+  .app #technicalLibrary .fl-library-header .fl-library-cta {
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:8px;
+  }
+  .app #technicalLibrary .fl-library-cta .btn {padding:8px;max-width:100%;min-height:44px}
+ }
+ .app #settings .settings-hero-v1732 {
+  margin-bottom:0;border-radius:16px 16px 0 0;background:#fffdf9;
+  box-shadow:none;border:1px solid #e4d8c8;border-bottom:0;padding:14px 14px 0;
+ }
+ .app #quantityPricing .quantity-pricing-hero-v1750 .pricing-method-pill-v1748 {
+  color:#ffedc5;align-self:center;line-height:1.35;font-size:var(--ae-label-size);
+ }
+ .app #taskPlanning .ae-task-screen-intro-v19165 {
+  padding:14px;gap:10px;border:1px solid #e4d8c8;background:#fffdf9;
+ }
+ .app #taskPlanning #aeTaskManagerV2 :is(button.btn,.ae-tm-tabs button){min-height:44px}
+ .app #quotes .quotes-section-head-v1730 > div > small {display:block;margin-block:5px}
+ .app #quotes .quotes-section-head-v1730 {gap:8px}
+ .app #sale .sale-hero-v1727 > div > button.btn:not(.primary) {
+  background:#fff9f1;color:#68432f;border:1px solid #d6c3b0;box-shadow:none;
+ }
+ @media (max-width:600px){
+  .app #sale .sale-hero-v1727 > div:has(#aeOpenSales:not([hidden])) > button.primary {grid-column:1/-1}
+ }
+ /* A base flexível em píxeis dimensiona a coluna de texto nos ecrãs largos.
+    Em coluna, a altura deve acompanhar o conteúdo. */
+ @media (max-width:900px){
+  .app .main :is(#commercialCalendar .commercial-hero-v1850,#publication .publication-hero-v1812,
+    #homepage .homepage-hero,#catalogDigital .catalog-center-hero) > div:first-child {
+   flex:1 1 auto;
+  }
+ }
+ .app .main .screen :is(#deliverySummary,#backupProSummary,#cloudProSummary,#legalSummaryV1286,
+    #commercialKpisV1850,#publicationKpisV1812,#specialEditionsSummary) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));
+  gap:8px;align-items:stretch;
+  & > .card {
+   min-width:0;box-shadow:none;border-radius:12px;padding:12px;
+   overflow-wrap:anywhere;white-space:normal;
+   & > span {font:600 var(--ae-note-size)/1.35 var(--ae-ui-font);text-transform:none;letter-spacing:normal}
+   & > strong {font:650 1.075rem/1.26 var(--ae-ui-font);font-variant-numeric:tabular-nums}
+   & > small {font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+  }
+  @media (max-width:650px) {
+   grid-template-columns:repeat(2,minmax(0,1fr));
+   & > .card:last-child:nth-child(odd) {grid-column:1/-1}
+  }
+ }
+ .app #settings .settings-hero {
+  border-radius:0 0 16px 16px;margin-top:0;padding:12px 14px;
+  background:#fffdf9;border:1px solid #e4d8c8;border-top:none;box-shadow:none;
+ }
+ .app #settings .settings-hero > div:first-child > .section-title {display:none}
+}
+
+/* Caixa, Mapa de Fundos e Relatórios. Hierarquia para consulta em ecrã,
+   sem interferir na vista Conta ArtEssencia ou nos documentos impressos. */
+@media screen {
+ html:not(.business-account) .app :is(#cash,#funds,#reports) {
+  container:finance / inline-size;
+ }
+ @container finance (min-width:0px) {
+  .app :is(#cash .cash-hero,#funds .funds-hero-v1929,#reports .reports-hero) {
+   padding:clamp(14px,2.4cqi,20px);gap:10px;border:0;border-radius:16px;
+   background:linear-gradient(112deg,#183d32,#285e4c);color:#fffaf0;box-shadow:none;
+  }
+  .app :is(#cash .cash-hero,#funds .funds-hero-v1929,#reports .reports-hero) :is(.section-title,h2) {
+   background:none;color:#fffaf0;padding:0;border:0;border-radius:0;
+   font:500 clamp(1.45rem,3cqi,1.8rem)/1.16 var(--ae-title-font);letter-spacing:-.02em;
+  }
+  .app :is(#cash .cash-hero,#funds .funds-hero-v1929,#reports .reports-hero) :is(small,p) {
+   color:#e7f2eb;line-height:1.45;font-size:var(--ae-note-size);
+  }
+  .app #cash .cash-hero small {margin-top:0}
+  .app #funds .funds-hero-v1929 .dashboard-kicker {
+   color:#ffedc5;font-size:var(--ae-note-size);letter-spacing:.07em;
+  }
+  .app :is(#cash .cash-hero,#funds .funds-hero-v1929,#reports .reports-hero) .btn {
+   padding:8px 10px;background:#fffaf2;color:#50331f;border:1px solid #e4d8c8;box-shadow:none;
+  }
+  .app :is(#cash .cash-hero,#funds .funds-hero-v1929,#reports .reports-hero) .btn:not(.primary):hover {
+   background:#ffedc5;
+  }
+  .app :is(#cash .cash-hero,#funds .funds-hero-v1929,#reports .reports-hero) :is(.btn,input,select):focus-visible {
+   outline:3px solid #ffedc5;outline-offset:2px;
+  }
+  .app #reports .reports-hero .btn.primary {
+   background:#ffedc5!important;border-color:#ffedc5!important;color:#412f24!important;
+  }
+  .app #reports .reports-hero .btn.primary:hover {background:#f2d69f!important}
+  .app #reports .reports-hero {display:grid;grid-template-columns:minmax(0,1fr);align-items:center}
+  .app #reports .reports-hero .reports-actions {
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;
+  }
+  .app #reports .reports-actions .btn {padding-inline:6px;min-width:0}
+  .app #cash .cash-tools {gap:8px;min-width:0}
+  .app #funds .funds-controls-v1929,.app #reports .report-period-v1927 {
+   padding:12px;border:1px solid #e4d8c8;background:#fffdf9;
+  }
+  .app #reports .report-period-fields-v1927 {margin:0 0 9px;gap:8px}
+  .app #reports #reportPeriodAppliedV1927 {padding-top:8px;color:#1c483a}
+  .app #reports .report-period-v1927 > small {margin-top:4px}
+  .app :is(#cash,#reports,#funds) :is(.cash-list-head,.cash-form-head,.reports-section-head-v1725,.reports-export-card,.funds-card-head-v1929) .section-title,
+  .app #cash #receivablesHeadingV19223,.app #funds #fundsCoverage h3 {
+   font:500 1.25rem/1.26 var(--ae-title-font);
+   background:none;color:#412f24;padding:0;border:0;margin:0 0 5px;
+  }
+  .app :is(#cash #cashKpis,#reports #reportKpis,#funds #fundsKpisV1929) {
+   display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
+  }
+  .app :is(#cash #cashKpis,#reports #reportKpis,#funds #fundsKpisV1929) > :is(.cash-kpi,.report-kpi,.funds-kpi-v1929) {
+   display:flex;flex-direction:column;gap:4px;
+   background:#fffdf9;border:1px solid #e4d8c8;box-shadow:none;
+   padding:clamp(11px,2cqi,15px);border-radius:12px;
+  }
+  .app :is(#cash #cashKpis,#reports #reportKpis,#funds #fundsKpisV1929) :is(.label,span,.funds-kpi-v1929 small) {
+   font-size:var(--ae-label-size);font-weight:620;line-height:1.35;
+   color:#664631;text-transform:none;
+  }
+  .app :is(#cash #cashKpis,#reports #reportKpis,#funds #fundsKpisV1929) :is(.value,strong) {
+   color:#193f34;font-size:clamp(1.2rem,2.4cqi,1.55rem);font-weight:680;line-height:1.25;
+   margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+  }
+  .app :is(#cash #cashKpis,#reports #reportKpis) small {color:#625043}
+  .app #cash #cashKpis .cash-kpi:last-child,.app #funds #fundsKpisV1929 .funds-kpi-v1929:last-child {
+   background:#ecf3eb;border-color:#bfcebe;
+  }
+ }
+ @container finance (min-width:31.01rem) {
+  .app #funds .funds-controls-v1929 {grid-template-columns:1.05fr .8fr 1.15fr}
+  .app #funds .funds-controls-v1929 label:first-child {grid-column:auto}
+  .app #reports .report-period-v1927 .report-period-fields-v1927 {
+   grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  }
+ }
+ @container finance (max-width:21.99rem) {
+  .app #reports .reports-actions .btn:last-child {grid-column:1/-1}
+ }
+ @container finance (min-width:19rem) and (max-width:31rem) {
+  .app #funds .funds-controls-v1929 {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+  .app #funds .funds-controls-v1929 label:first-child {grid-column:auto}
+  .app #funds .funds-controls-v1929 label:last-child {grid-column:1/-1}
+ }
+ @container finance (min-width:21rem) {
+  @supports (grid-template-rows:subgrid) {
+   .app :is(#cash #cashKpis,#reports #reportKpis) > .card:is(.cash-kpi,.report-kpi) {
+    display:grid;grid-template-rows:subgrid;grid-row:span 3;row-gap:4px;
+   }
+   .app #funds #fundsKpisV1929 > .funds-kpi-v1929 {
+    display:grid;grid-template-rows:subgrid;grid-row:span 2;row-gap:4px;
+   }
+  }
+  .app :is(#cash #cashKpis,#reports #reportKpis,#funds #fundsKpisV1929) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ }
+ @container finance (min-width:21rem) and (max-width:45.99rem) {
+  .app #reports #reportKpis .report-kpi:last-child:nth-child(odd) {grid-column:1/-1}
+ }
+ @container finance (min-width:22rem) {
+  .app #reports .reports-hero .reports-actions {grid-template-columns:1fr 1fr 1.22fr}
+  .app #cash .cash-hero .cash-tools {grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .app #cash .cash-tools select {padding-inline:7px}
+ }
+ @container finance (min-width:42rem) {
+  .app #cash .cash-hero .cash-tools {grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr))!important}
+  .app #cash .cash-hero .cash-tools #cashSearch {grid-column:auto}
+  .app #reports .reports-hero {grid-template-columns:minmax(0,1fr) minmax(21rem,36%)}
+  .app #funds #fundsKpisV1929 {grid-template-columns:repeat(3,minmax(0,1fr))}
+ }
+ @container finance (min-width:46rem) {
+  .app :is(#cash #cashKpis,#reports #reportKpis) {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .app #reports #reportKpis .report-kpi:nth-last-child(3):nth-child(4n+1) {grid-column:span 2}
+ }
 }

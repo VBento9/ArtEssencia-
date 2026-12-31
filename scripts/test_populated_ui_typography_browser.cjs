@@ -23,6 +23,32 @@ const fixture={products,stock,clients,orders,quotes,purchases,cash,productRecipe
 const screens=['dashboard','taskPlanning','sale','orders','quotes','production','costs','technicalLibrary','stock','purchases','cash','funds','clients','reports','quantityPricing','products','commercialCalendar','catalogDigital','publication','homepage','specialEditions','visualCatalogs','catalogs','campaigns','delivery','legal','settings','cloud','backup','email','digitalStats'];
 
 
+// Testar as barras e os indicadores nas mesmas vistas com dados fictícios.
+async function checkModuleLayout(p,id,width){
+ const result=await p.evaluate(id=>{
+  const root=document.getElementById(id);
+  const rect=e=>e.getBoundingClientRect();
+  const bar=document.querySelector('.topbar');
+  const controls=[...bar.querySelectorAll('h1,button,input')].filter(e=>e.getClientRects().length);
+  const clipped=controls.filter(e=>rect(e).left<-1||rect(e).right>innerWidth+1||e.scrollWidth>e.clientWidth+2).map(e=>e.id);
+  const group=root.querySelector('#costKpis,#clientsSummary,#quoteKpis,#productsSummary,#productionSummary,#stockSummary,#purchaseSummary');
+  const intro=root.querySelector('.commercial-hero-v1850,.publication-hero-v1812,.quantity-pricing-hero-v1750,.fl-library-header,.reports-hero,.backup-pro-hero,.cloud-pro-hero,.legal-hero-v1286,.delivery-hero');
+  return {
+   clipped,bar:bar.offsetHeight,jump:bar.querySelector('#aeJumpModule')?.offsetHeight,
+   grid:group?.children.length?getComputedStyle(group).gridTemplateColumns.split(' ').length:null,
+   font:intro?getComputedStyle(intro.querySelector('.section-title,h2')).fontFamily.split(',')[0]:null,
+   text:intro?getComputedStyle(intro.querySelector('div:first-child > :is(p,small)')).color:null
+  };
+ },id);
+ const detail=JSON.stringify({id,width,...result});
+ assert.deepEqual(result.clipped,[],detail);
+ if(id!=='dashboard')assert.ok(result.jump>=44,detail);
+ if(width<500)assert.ok(result.bar<220,detail);
+ if(result.grid!==null&&width>=390)assert.ok(result.grid>=2,detail);
+ if(result.font)assert.equal(result.font,'Georgia',detail);
+ if(result.text)assert.ok(result.text.match(/\d+/g).slice(0,3).every(n=>Number(n)>=200),detail);
+}
+
 async function checkHistoryPanels(p,width,goScreen){
  const note='Embalagem <teste> & '+('A'.repeat(65));
  await p.evaluate(message=>{
@@ -151,7 +177,7 @@ async function checkHistoryPanels(p,width,goScreen){
     }
    }
    for(const id of screens){
-    await goScreen(id);await fit(id);
+    await goScreen(id);await fit(id);await checkModuleLayout(p,id,width);
     if(id==='orders'){const state=await p.evaluate(()=>{showOrder('ENSAIO-E001');return {unlocked,available:orderEditorAvailableV2(),open:orderDialog.open,order:!!dashboardUniqueOrderV1('ENSAIO-E001'),detail:orderDetail.innerHTML.length}});assert.ok(state.open&&state.detail>0,JSON.stringify(state));await p.locator('#orderDetail').waitFor({timeout:3000});await fit('orderDetail');}
    }
    await checkHistoryPanels(p,width,goScreen);

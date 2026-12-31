@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.349">
+<meta name="artessencia-version" content="1.9.351">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.349';
+const APP_VERSION='1.9.351';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -13296,7 +13296,7 @@ function showOrder(id){
  <div class="section-title">Produtos</div>
  ${promoLineLock?`<div class="soft-note">${escapeHtml(promoLineLock)}</div>`:''}
  ${!promoLineLock&&!o.promoReconciliationPending?.newOrder&&!produced&&['Pedido','Confirmada'].includes(String(o.status||'Pedido'))&&o.source!=='online_store'&&!o.voidedAt?`<div class="ae-existing-order-add-entry-v19160"><button type="button" class="btn primary" data-existing-order-add-v19160="${escapeAttr(o.id)}">+ Adicionar artigos</button><small>Antes de iniciar a produção · mantém a encomenda e os pagamentos</small></div>`:''}
- ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
+ ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" aria-label="Quantidade de ${escapeAttr(i.name||'artigo')}" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
  <div class="totalbox"><div class="mini"><span>${o.promoReconciliationPending?.newOrder?'Total provisório':'Encomenda'}</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${receivedText}</strong></div><div class="mini"><span>Por receber</span><strong>${dueText}</strong></div><div class="mini"><span>Margem</span><strong>${c.missingCost?'N/D':pct(c.margin)}</strong></div></div>
  <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Valor recebido (€)</label><input id="detailNewPaid" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="order-form-actions span2"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Rever recebimento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
@@ -13338,7 +13338,9 @@ function showOrder(id){
    'Esta referência corresponde a outra encomenda. O rascunho anterior não foi aplicado.';
   orderDetail.querySelector('.order-sync-notice').after(notice);
  }
+ const openingDetail=!orderDialog.open;
  orderDialog.showModal();
+ if(openingDetail)orderDialog.scrollTop=0;
  window.aeFitEditorV1?.(orderDialog);
  renderSyncNoticesV1(cloudPresentationV1(cloudMeta()));
 }

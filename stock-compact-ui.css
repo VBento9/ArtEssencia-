@@ -305,3 +305,91 @@
   .app #stock .ae-stock-compact-controls .ae-stock-action-tabs{padding:0;background:transparent;border:0;gap:6px}
  }
 }
+
+/* Inventário. Um único resumo e uma leitura contínua da lista de materiais. */
+@media screen {
+ .app #stock {container:inventory / inline-size}
+ .app #stock .stock-hero.card,
+ .app #stock .stock-list-card.card {
+  border:1px solid #e4d8c8;
+  border-radius:16px;
+  background:#fffdf9;
+  padding:10px 12px;
+  box-shadow:none;
+ }
+ .app #stock .stock-hero .stock-tools {gap:8px}
+ .app #stock .stock-hero .stock-tools :is(input,select),
+ .app #stock .stock-list-head .ae-stock-page-size select {
+  color:#412f24;
+  background:#fff;
+  border:1px solid #d5c7b5;
+  border-radius:10px;
+  padding:8px;
+ }
+ .app #stock #stockSummary.stock-summary {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:0;
+  background:linear-gradient(112deg,#183d32,#285e4c);
+  border-radius:16px;
+ }
+ .app #stock #stockSummary .stock-kpi.card {
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  padding:12px 16px;
+  gap:2px 6px;
+ }
+ .app #stock #stockSummary .stock-kpi+.stock-kpi {border-inline-start:1px solid #ffffff47}
+ .app #stock #stockSummary .stock-kpi.card :is(span,small) {color:#e7f2eb;line-height:1.35}
+ .app #stock #stockSummary .stock-kpi.card span {font-weight:600}
+ .app #stock #stockSummary .stock-kpi.card strong {
+  color:#fffaf0;
+  font-size:clamp(1.125rem,2.1cqi,1.5rem);
+  font-weight:650;
+  overflow-wrap:anywhere;
+ }
+ .app #stock #stockSummary .stock-kpi.card:is(.stock-kpi-warn,:last-child) strong {color:#ffedc5}
+ .app #stock #stockSummary .stock-kpi.card.stock-kpi-bad strong {color:#ffc7b6}
+ .app #stock :is(.stock-list-head,.stock-form-head) .section-title {
+  background:transparent;
+  color:#412f24;
+  font:500 1.25rem/1.3 var(--ae-title-font);
+  padding:0;
+ }
+ .app #stock .stock-list-head>div {display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap}
+ .app #stock .stock-list-card .ae-stock-compact-controls {margin-block:8px}
+ .app #stock .stock-list-card .ae-stock-action-tabs {padding:0;border:0;background:transparent;align-items:stretch}
+ .app #stock .stock-list-card .ae-stock-action-tabs button,
+ .app #stock .stock-list-card .stock-table .stock-actions .btn:not(.danger) {
+  background:#fffaf4;color:#633f2c;border:1px solid #d6c3b0;font-weight:600;box-shadow:none;
+ }
+ .app #stock .stock-list-card .ae-stock-action-tabs button[aria-expanded=true] {background:#773f28;border-color:#773f28;color:#fffaf3}
+ .app #stock .stock-list-card .stock-name-cell-v1771 strong {color:#412f24;font-weight:650}
+ .app #stock .stock-list-card .stock-table th {text-transform:none;letter-spacing:normal;font-weight:650}
+ .app #stock .stock-list-card .stock-table tbody td:nth-child(2) strong {color:#1d483c;font-variant-numeric:tabular-nums}
+ @container inventory (min-width:68rem) {
+  .app #stock .stock-hero.card {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:stretch}
+  .app #stock .stock-hero.card .stock-tools {grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)!important}
+ }
+ @container inventory (max-width:45rem) {
+  .app #stock #stockSummary.stock-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #stock #stockSummary .stock-kpi.card {
+   flex-flow:row wrap;
+   align-content:start;
+   align-items:baseline;
+   justify-content:space-between;
+   padding:8px 10px;
+  }
+  .app #stock #stockSummary .stock-kpi.card small {flex-basis:100%}
+  .app #stock #stockSummary .stock-kpi.card:nth-child(3) {border-inline-start:0}
+  .app #stock #stockSummary .stock-kpi.card:nth-child(n+3) {border-top:1px solid #ffffff47}
+ }
+ @container (max-width:1120px) {
+  .app #stock .stock-list-card .stock-tablewrap {background:transparent;border:0;border-radius:0}
+  .app #stock .stock-list-card .stock-table tbody td {border-top:0!important}
+  .app #stock .stock-list-card .stock-table tbody tr td:first-child {border-bottom:1px solid #e4d8c8;padding-bottom:8px}
+  .app #stock .stock-list-card .stock-table tbody td::before {color:#674f3e;font-weight:600}
+ }
+}

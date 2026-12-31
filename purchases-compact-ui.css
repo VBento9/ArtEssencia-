@@ -92,3 +92,132 @@
   .app #purchases .purchase-tools{grid-template-columns:minmax(0,1fr)!important}
  }
 }
+
+/* Compras. Agrupar os indicadores do mês sem separar o valor da sua legenda. */
+@media screen {
+ .app #purchases {container:procurement / inline-size}
+ .app #purchases :is(.purchase-hero,.purchase-list-card).card {
+  border:1px solid #e4d8c8;
+  border-radius:16px;
+  background:#fffdf9;
+  padding:12px;
+  gap:10px;
+  box-shadow:none;
+ }
+ /* A barra superior já identifica o módulo. Conservar a orientação e os filtros. */
+ .app #purchases .purchase-hero .section-title {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+ .app #purchases :is(.purchase-form-head,.purchase-list-head) .section-title {
+  background:transparent;
+  color:#412f24;
+  font:500 1.25rem/1.3 var(--ae-title-font);
+  padding:0;
+  border:0;
+ }
+ .app #purchases .purchase-hero .purchase-tools {gap:8px}
+ .app #purchases .purchase-hero .purchase-tools>:is(input,select),
+ .app #purchases .purchase-list-card .ae-purchases-pages select {
+  color:#412f24;
+  background:#fff;
+  border:1px solid #d5c7b5;
+  border-radius:10px;
+  padding:8px;
+ }
+ .app #purchases #purchaseSummary {
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:0;
+  border-radius:16px;
+  background:linear-gradient(112deg,#183d32,#285e4c);
+ }
+ .app #purchases #purchaseSummary .purchase-kpi {
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  padding:12px 16px;
+  gap:2px 6px;
+ }
+ .app #purchases #purchaseSummary .purchase-kpi+.purchase-kpi {border-inline-start:1px solid #ffffff47}
+ .app #purchases #purchaseSummary .purchase-kpi :is(span,small) {color:#e7f2eb;line-height:1.35}
+ .app #purchases #purchaseSummary .purchase-kpi span {text-transform:none;letter-spacing:normal;font-weight:600}
+ .app #purchases #purchaseSummary .purchase-kpi strong {
+  font-size:clamp(1.125rem,2.1cqi,1.5rem);
+  color:#fffaf0;
+  font-weight:650;
+ }
+ .app #purchases #purchaseSummary .purchase-kpi:nth-child(3) strong {color:#ffedc5}
+ .app #purchases #aePurchasesToolbar {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  align-items:stretch;
+  padding:0;
+  background:transparent;
+  border:0;
+  gap:8px;
+ }
+ .app #purchases #aePurchasesToolbar button {min-width:0;padding:8px 6px;white-space:normal;overflow-wrap:anywhere}
+ .app #purchases #aePurchasesToolbar button:not([aria-expanded]),
+ .app #purchases #aePurchasesToolbar button[aria-controls="purchasePlannerV1"][aria-expanded=false],
+ .app #purchases .purchase-list-card .purchase-actions .btn:not(.primary,.danger),
+ .app #purchases .purchase-list-card .ae-purchases-pages button {
+  background:#fffaf4;color:#633f2c;border:1px solid #d6c3b0;box-shadow:none;
+ }
+ .app #purchases .purchase-list-head>div {display:flex;align-items:baseline;gap:2px 12px;flex-wrap:wrap}
+ .app #purchases.ae-purchases-compact .purchase-list-card .ae-purchases-pages {
+  gap:6px;
+  border:0;
+  padding:0;
+  background:transparent;
+  margin:8px 0;
+ }
+ .app #purchases .purchase-list-card .ae-purchases-pages button {padding:8px;min-height:44px}
+ .app #purchases .purchase-list-card .ae-purchases-pages span {min-width:0;color:#594637}
+ .app #purchases .purchase-list-card .ae-purchases-pages label {text-transform:none;letter-spacing:normal}
+ .app #purchases .purchase-list-card .purchase-table th {text-transform:none;letter-spacing:normal;font-size:var(--ae-note-size);font-weight:650;white-space:normal}
+ .app #purchases .purchase-list-card #purchasesBody td:nth-child(5) strong {color:#1d483c}
+ .app #purchases .purchase-list-card #purchasesBody td:nth-child(3):not([colspan]) {font-size:var(--ae-label-size);color:#412f24;font-weight:600}
+ @container procurement (min-width:45rem) {
+  .app #purchases .purchase-hero .purchase-tools {grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)!important}
+  .app #purchases .purchase-hero .purchase-tools>input {grid-column:auto}
+ }
+ @container procurement (min-width:66rem) {
+  .app #purchases .purchase-hero.card {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.25fr);align-items:center}
+ }
+ @container procurement (max-width:52rem) {
+  .app #purchases #purchaseSummary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #purchases #purchaseSummary .purchase-kpi {
+   flex-flow:row wrap;
+   align-content:start;
+   align-items:baseline;
+   justify-content:space-between;
+   padding:8px 10px;
+  }
+  .app #purchases #purchaseSummary .purchase-kpi small {flex-basis:100%}
+  .app #purchases #purchaseSummary .purchase-kpi:nth-child(3) {grid-column:1/-1}
+  .app #purchases #purchaseSummary .purchase-kpi:is(:nth-child(3),:nth-child(4)) {border-inline-start:0}
+  .app #purchases #purchaseSummary .purchase-kpi:nth-child(n+3) {border-top:1px solid #ffffff47}
+  .app #purchases #purchaseSummary .purchase-kpi:nth-child(3) strong {font-size:1.375rem}
+ }
+ @container procurement (max-width:30rem) {
+  .app #purchases .purchase-hero .purchase-tools {grid-template-columns:minmax(0,1fr)!important}
+ }
+ @container (max-width:1220px) {
+  .app #purchases .purchase-list-card #purchasesBody td:not(:nth-child(3),:nth-child(9)) {border-top:0!important}
+  .app #purchases .purchase-list-card #purchasesBody td::before {color:#674f3e;font-weight:600}
+  .app #purchases .purchase-list-card #purchasesBody td:nth-child(5) {grid-column:auto}
+ }
+ @container (min-width:480px) and (max-width:1220px) {
+  .app #purchases .purchase-list-card #purchasesBody tr {grid-template-columns:repeat(6,minmax(0,1fr))}
+  .app #purchases .purchase-list-card #purchasesBody td:is(:nth-child(1),:nth-child(2),:nth-child(7),:nth-child(8)):not([colspan]) {grid-column:span 3}
+  .app #purchases .purchase-list-card #purchasesBody td:is(:nth-child(4),:nth-child(5),:nth-child(6)) {grid-column:span 2}
+ }
+ @container (max-width:36rem) {
+  .app #purchases.ae-purchases-compact .purchase-list-card .ae-purchases-pages {
+   display:grid;
+   grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);
+   align-items:center;
+  }
+  .app #purchases .purchase-list-card .ae-purchases-pages label {grid-column:1/-1;justify-content:center;margin:0}
+  .app #purchases .purchase-list-card .ae-purchases-pages button {padding-inline:3px;white-space:normal;overflow-wrap:anywhere}
+ }
+}

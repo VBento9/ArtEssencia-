@@ -1329,6 +1329,11 @@
   .app #products .products-hero .products-filter-group-v1853 {
     grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
   }
+  @container (min-width:30rem) and (max-width:47rem) {
+    .app #products .products-hero .products-filter-group-v1853 {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+  }
   .app #products .products-hero .products-search-v1853 label,
   .app #products .products-filter-title-v1853,
   .app #products .products-filter-field-v1101 > span,
@@ -2224,5 +2229,40 @@
     font-size: var(--ae-note-size);
     line-height: 1.45;
     overflow-wrap: anywhere;
+  }
+
+  /* Ações, listas e formulários mantêm a fonte do sistema. Os títulos de
+     abertura usam a mesma família tipográfica da ficha de encomenda. */
+  .app .main .screen :is(.clients-hero,.costs-hero,.products-hero,.sale-hero-v1727,
+    .quantity-pricing-hero-v1750,.commercial-hero-v1850,.publication-hero-v1812,
+    .special-hero,.homepage-hero,.visual-catalog-hero,.catalog-dashboard,.legal-hero-v1286,
+    .delivery-hero,.backup-pro-hero,.cloud-pro-hero,.settings-hero-v1732,.catalog-center-hero,
+    #digitalStats .reports-hero) > div:first-child > :is(.section-title,h2),
+  .app .main #email > .card > .row h2,
+  .app .main #campaigns #aePromoPanel > h2 {
+    font: 500 clamp(1.375rem, 2.2vw, 1.75rem)/1.18 var(--ae-title-font);
+    letter-spacing: -.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .app .main :is(#sale .sale-section-head-v1727,#quotes .quotes-section-head-v1730,
+    #catalogContactInboxSectionV1,#clients .clients-list-head,#costs .costs-card-head,
+    #products .products-list-head) .section-title,
+  .app #taskPlanning #aeTaskManagerV2 .ae-tm-heading strong,
+  .app #quantityPricing .quantity-pricing-section-v1750 strong {
+    font: 500 1.2rem/1.28 var(--ae-title-font);
+    letter-spacing: -.01em;
+    overflow-wrap: anywhere;
+  }
+  .app #taskPlanning #aeTaskManagerV2 .ae-tm-heading small,
+  .app #taskPlanning #aeTaskManagerV2 .btn {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+  }
+  @media (max-width:650px) {
+    .app .main .topbar .page-heading #pageTitle {
+      font-size: clamp(1.25rem,5.6vw,1.45rem) !important;
+      letter-spacing: -.018em !important;
+    }
   }
 }
