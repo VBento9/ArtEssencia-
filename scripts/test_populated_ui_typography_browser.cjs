@@ -126,6 +126,82 @@ async function checkHistoryPanels(p,width,goScreen){
  }
 }
 
+async function checkEntryPanels(p,width,goScreen){
+ const panels=[
+  ['clients','.clients-form-card','#aeClientsToolbar',4],
+  ['purchases','.purchase-form-card','#aePurchasesToolbar',9],
+  ['cash','.cash-form-card','#aeCashToolbar',5],
+  ['stock','#aeStockMovementPanel','button[aria-controls="aeStockMovementPanel"]',4],
+  ['stock','#aeStockCreatePanel','button[aria-controls="aeStockCreatePanel"]',5]
+ ];
+ const snapshot=()=>p.evaluate(()=>JSON.stringify(db));
+ const before=await snapshot();
+ for(const [screen,selector,trigger,minFields] of panels){
+  await goScreen(screen);
+  const form=p.locator(selector),open=screen==='stock'?p.locator(trigger):
+    p.locator(trigger).getByRole('button',{name:/^(Abrir|Ocultar) formulário$/});
+  assert.equal(await form.isVisible(),false,selector);
+  await open.click({timeout:5000});
+  assert.equal(await open.getAttribute('aria-expanded'),'true',selector);
+  assert.ok(await form.isVisible(),selector);
+  const inspect=async()=>{
+   for(const scale of [100,125]){
+    const style=await p.addStyleTag({content:'html:root {font-size:'+scale+'% !important;}'});
+    const result=await form.evaluate((panel,compact)=>{
+     const rect=e=>e.getBoundingClientRect(),box=rect(panel);
+     const visible=e=>e.getClientRects().length&&e.offsetHeight&&(!e.closest('details:not([open])')||e.matches('summary'));
+     const all=s=>[...panel.querySelectorAll(s)].filter(visible);
+     const fields=all('input:not([type=hidden],[type=file]),select,textarea'),buttons=all('button,summary');
+     const name=e=>e.id||e.className||e.tagName;
+     const font=e=>parseFloat(getComputedStyle(e).fontSize);
+     const problems=[];
+     for(const e of [panel,...all('.field,label,.section-title,input,textarea,select,button,summary,details,.purchase-preview-item,.stock-auto-item-v1736')]){
+      const b=rect(e);
+      if(b.left<box.left-2||b.right>box.right+2||(!e.matches('input,textarea,select')&&e.scrollWidth>e.clientWidth+2))problems.push('limites '+name(e));
+     }
+     for(const e of fields)if(font(e)<16||rect(e).height<44)problems.push('campo '+name(e));
+     for(const e of buttons)if(font(e)<14||rect(e).height<44)problems.push('botão '+name(e)+' '+e.textContent.trim());
+     for(const e of all('[hidden],.hidden'))problems.push('visível '+name(e));
+     if(compact)for(const [a,b] of [['cashDate','cashType'],['cashMethod','cashValue'],['moveStockType','moveStockQty']]){
+      const first=panel.querySelector('#'+a);
+      if(!first)continue;
+      const left=rect(first),right=rect(panel.querySelector('#'+b));
+      if(left.right>right.left||Math.abs(left.top-right.top)>2)problems.push('par '+a+' / '+b);
+     }
+     return {fields:fields.length,buttons:buttons.length,problems};
+    },width===390&&scale===100);
+    await style.evaluate(e=>e.remove());
+    const label=JSON.stringify({selector,width,scale,...result});
+    assert.ok(result.fields>=minFields&&result.buttons>=2,label);
+    assert.deepEqual(result.problems,[],label);
+   }
+  };
+  await inspect();
+  if(screen==='purchases'){
+   const forecast=form.locator('#purchaseForecastV1');
+   assert.equal(await forecast.isVisible(),false);
+   await form.locator('#purchaseItem').selectOption({index:1});
+   await form.locator('#purchaseStatus').selectOption('ordered');
+   assert.ok(await forecast.isVisible()&&await forecast.isEnabled());
+   await inspect();
+   await form.locator('#purchaseStatus').selectOption('received');
+   assert.ok(!await forecast.isVisible()&&await forecast.isDisabled());
+  }
+  if(selector==='#aeStockCreatePanel'){
+   const toggle=form.locator('.stock-advanced-v1736 > summary');
+   await toggle.click({timeout:5000});
+   assert.ok(await form.locator('#stockMinPurchaseV1736').isVisible());
+   assert.ok(await form.locator('#stockTargetPurchaseV1736').isVisible());
+   await inspect();
+   await toggle.click({timeout:5000});
+  }
+  await form.getByRole('button',{name:/^Voltar/}).click({timeout:5000});
+  assert.equal(await open.getAttribute('aria-expanded'),'false',selector);
+  assert.equal(await form.isVisible(),false,selector);
+ }
+ assert.ok(await snapshot()===before,'A navegação entre formulários alterou os dados de ensaio');
+}
+
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.AE_TEST_CHROMIUM?{executablePath:process.env.AE_TEST_CHROMIUM,args:['--no-sandbox','--disable-dev-shm-usage']}: {})});
  try{
@@ -181,6 +257,7 @@ async function checkHistoryPanels(p,width,goScreen){
     if(id==='orders'){const state=await p.evaluate(()=>{showOrder('ENSAIO-E001');return {unlocked,available:orderEditorAvailableV2(),open:orderDialog.open,order:!!dashboardUniqueOrderV1('ENSAIO-E001'),detail:orderDetail.innerHTML.length}});assert.ok(state.open&&state.detail>0,JSON.stringify(state));await p.locator('#orderDetail').waitFor({timeout:3000});await fit('orderDetail');}
    }
    await checkHistoryPanels(p,width,goScreen);
+   await checkEntryPanels(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});
