@@ -214,6 +214,7 @@ test('O foco de teclado é visível nos menus e nas janelas de detalhe', () => {
   assert(focus.includes('dialog.ae-ux-module-panel'));
   assert(focus.includes('#clientDetailDialog'));
   assert.match(focus, /outline:\s*2px solid/);
+  assert.match(css, /\.ae-palette-result\.is-current:focus-visible,[\s\S]*?outline-color:\s*#ffdcad/);
   assert.match(css, /@media \(forced-colors: active\)\s*\{[^}]*outline-color:\s*Highlight/);
 });
 

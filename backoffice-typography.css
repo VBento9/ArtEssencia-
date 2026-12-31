@@ -1869,8 +1869,18 @@
     outline: 2px solid #0b7285 !important;
     outline-offset: -3px;
   }
+  /* O menu escuro e as opções selecionadas precisam de um foco claro. */
+  .app .sidebar #nav :is(button[data-page],summary):focus-visible,
+  .ae-module-palette #aeModulePaletteResults .ae-palette-result.is-current:focus-visible,
+  dialog.ae-ux-module-panel .ae-ux-module-list button[aria-current="page"]:focus-visible,
+  :is(#clientDetailDialog,#clientCommunicationDialogV172,#emailDetailDialogV177) button.primary:focus-visible {
+    outline-color: #ffdcad !important;
+  }
   @media (forced-colors: active) {
     .app .sidebar #nav :is(button[data-page],summary):focus-visible,
+    .ae-module-palette #aeModulePaletteResults .ae-palette-result.is-current:focus-visible,
+    dialog.ae-ux-module-panel .ae-ux-module-list button[aria-current="page"]:focus-visible,
+    :is(#clientDetailDialog,#clientCommunicationDialogV172,#emailDetailDialogV177) button.primary:focus-visible,
     .app .sidebar .ae-ux-quickbar button:focus-visible,
     .ae-module-palette :is(button,input):focus-visible,
     dialog.ae-ux-module-panel :is(button,input):focus-visible,
