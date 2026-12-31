@@ -2679,3 +2679,70 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   }
  }
 }
+
+/* 1.9.356 · Relatórios. Os montantes e as contagens acompanham cada rubrica. */
+@media screen {
+ html:not(.business-account) .app #reports {
+  @container (width > 960px) {
+   & .reports-stack-v1725 {grid-template-rows:auto auto 1fr}
+   & .reports-section-v1725:has(> #reportFinancial) {grid-row:span 3}
+  }
+  & :is(.reports-section-v1725,.reports-export-card) {
+   container:report-card / inline-size;
+   padding:clamp(10px,2cqi,16px);border:1px solid #e0d1bf;border-radius:14px;background:#fffdf9;box-shadow:none;
+   & .section-title {color:#204b3c;font:500 1.28rem/1.2 var(--ae-title-font)}
+   & small {color:#665044;font:400 var(--ae-note-size)/1.45 var(--ae-ui-font)}
+  }
+  & .reports-section-head-v1725 {display:grid;gap:4px;margin-bottom:9px}
+  & .reports-section-v1725 :is(.report-line,.report-activity) {
+   display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 9px;
+   padding:7px 0;border-color:#ebe0d2;
+   & span {flex:1 1 8rem;min-width:0;color:#583f2f;font:450 var(--ae-label-size)/1.4 var(--ae-ui-font);overflow-wrap:anywhere}
+   & strong {margin-left:auto;text-align:right}
+  }
+  & .reports-section-v1725 :is(.report-product,.report-line,.report-activity) > strong:last-child {
+   min-width:0;max-width:100%;font:650 var(--ae-value-size)/1.35 var(--ae-ui-font);
+   font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:#204b3c;
+  }
+  & #reportFinancial .report-line {
+   padding:6px 8px;border:0;
+   &:nth-child(odd) {background:#f8f2e9;border-radius:7px}
+   & strong {color:#443326}
+  }
+  & #reportMethods .report-line {padding:8px 2px}
+  & #reportProducts .report-product {
+   display:grid;grid-template-columns:1.55rem minmax(0,1fr) fit-content(40%);gap:4px 8px;
+   align-items:baseline;padding:9px 0;border-color:#e8dbcc;
+   & > div {display:contents}
+   & > div strong {color:#432e1f;font:650 var(--ae-label-size)/1.4 var(--ae-ui-font)}
+   & small {grid-area:2/2/3/-1}
+   & .report-rank {width:1.55rem;height:1.55rem;border-radius:8px;color:#60412d;background:#f4e9dc;font-weight:650}
+   & > strong:last-child {grid-area:1/3;justify-self:end;text-align:right}
+  }
+  & #reportActivity {
+   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:5px;
+   & .report-activity {background:#f6f0e7;border:0;border-radius:8px;padding:6px 9px}
+   & .report-activity strong {font-size:1.1rem}
+  }
+  & .reports-export-card {
+   & > small {display:block}
+   & .btnrow {display:grid;gap:7px}
+   & .btnrow > .btn {
+    margin:0;padding:7px 6px;border-radius:10px;
+    background:#e9f1eb;border:1px solid #bbd2c2;color:#204b3c;
+    font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);min-height:44px;text-wrap:balance;
+   }
+   & .btnrow > .btn:hover {background:#d7e8da}
+  }
+  @container report-card (min-width:19rem) {
+   & .reports-export-card .btnrow {grid-template-columns:1.32fr 1.05fr .85fr}
+  }
+  @container report-card (width < 18rem) {
+   & #reportProducts .report-product {
+    grid-template-columns:1.55rem minmax(0,1fr);
+    & > strong:last-child {grid-area:3/2;justify-self:end}
+   }
+   & #reportFinancial .report-line {padding-inline:5px}
+  }
+ }
+}
