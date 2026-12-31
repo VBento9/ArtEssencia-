@@ -246,3 +246,11 @@ test('Atalhos operacionais e resumos permanecem ligados aos controlos existentes
   assert.match(css,/#aePurchasesToolbar[\s\S]*?\.orders-flow-clear,[\s\S]*?#emailComposeToggleV1715\s*\{[^}]*min-height:\s*44px/);
   assert.match(css,/\.sale-totalbox-v1727 \.mini strong,[\s\S]*?\.quotes-totalbox-v1730 \.mini strong\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
 });
+
+test('Indicadores e avisos de configuração, edições e catálogos mantêm os controlos originais', () => {
+  const page=read('index.html');
+  for(const id of ['operatingModeBadgeV1420','aprecoImportBadgeV1753','aprecoImportSummaryV1753','specialEditionsSummary'])assert(page.includes('id="'+id+'"'));
+  for(const a of ['importAprecoDataV1753()','organizeAprecoProductsV1761(true)','loadSpecialEditionsAdmin(true)','previewMenuPDF()','previewThemedBoxesPDF()'])assert(page.includes('onclick="'+a+'"'));
+  assert.match(css,/\.apreco-import-note-v1753,[\s\S]*?\.catalog-document-card p\)\s*\{[^}]*font-size:\s*var\(--ae-note-size\)/);
+  assert.match(css,/\.apreco-import-summary-v1753 strong,[\s\S]*?\.special-kpi strong\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+});
