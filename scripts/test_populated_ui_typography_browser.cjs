@@ -217,6 +217,71 @@ async function checkPlanningAndStock(p,width,goScreen){
  assert.ok(await snapshot()===before,'A navegação ou a simulação de reposição alterou os dados de ensaio');
 }
 
+async function checkSeasonalForms(p,width,goScreen){
+ const inspect=(selectors,values)=>inspectFormLayout(p,width,selectors,values);
+ const snapshot=()=>p.evaluate(()=>JSON.stringify(db));
+ const before=await snapshot();
+ await goScreen('publication');
+ const search=p.locator('#publicationSearchV1812');
+ const first='#publicationBodyV1812 article:first-child';
+ await p.locator('.publication-filter-drawer-v1925 summary').click();
+ await p.locator('#publication [data-filter="hidden"]').click();
+ assert.equal(await p.locator('#publicationBodyV1812 article').count(),1);
+ assert.equal(await p.locator('#publication [data-filter="hidden"]').getAttribute('aria-pressed'),'true');
+ await p.locator('#publication [data-filter="all"]').click();
+ await search.fill('ENSAIO-P01');
+ await p.locator(first+' summary').click();
+ await inspect(['#publicationKpisV1812','.publication-search-card-v1925',first],{
+  '#publicationCountV1812':'1–1 de 1 produtos',[first+' .publication-item-quick-v1925 > div:last-child strong']:'7,50 €'
+ });
+ await search.fill('');
+ assert.equal(await p.locator('#publicationBodyV1812 article').count(),8);
+ await goScreen('campaigns');
+ const title='Novos aromas para o inverno',body='Conhece as velas de soja e as ceras perfumadas da coleção de inverno.';
+ await p.locator('#campaignTitleV12626').fill(title);
+ await p.locator('#campaignBodyV12626').fill(body);
+ const destination=p.locator('#campaignDestinationV12626'),product=p.locator('#campaignProductFieldV214');
+ await destination.selectOption('product');
+ assert.ok(await product.isVisible());
+ await inspect(['#campaigns .campaign-grid']);
+ await destination.selectOption('collection');
+ assert.equal(await product.isVisible(),false);
+ await inspect(['#campaigns .campaign-grid','#campaigns .campaign-links-v1856'],{
+  '#campaignPreviewTitleV12626':title,'#campaignPreviewBodyV12626':body
+ });
+ assert.ok(before===await snapshot(),'A consulta de publicação ou a pré-visualização alterou os dados');
+ // Duas edições locais. Os filtros e a abertura da ficha não guardam alterações.
+ await goScreen('commercialCalendar');
+ const editions=await p.evaluate(()=>{
+  db.products.forEach((product,i)=>Object.assign(product,{_rid:'ens-'+i,shopVisible:true}));
+  specialEditionsAdmin=[
+   {id:'ensaio-ed1',name:'Jardim de primavera',active:true,starts_at:'2027-03-01T10:00:00Z',ends_at:'2027-03-27T18:00:00Z',
+    data:{catalogEnabled:false,products:[{id:'ens-0',exclusive:true},{id:'ens-1',exclusive:false},{id:'ens-4',exclusive:false}]}},
+   {id:'ensaio-ed2',name:'Inverno à luz das velas',active:true,starts_at:'2026-12-01T10:00:00Z',ends_at:'2027-01-02T18:00:00Z',
+    data:{catalogEnabled:true,products:[{id:'ens-5',exclusive:true}]}}
+  ];
+  renderCommercialCalendarV1850();
+  return specialEditionsAdmin;
+ });
+ const loaded=await snapshot();
+ await inspect(['#commercialKpisV1850','.commercial-tools-v1850','#commercialListV1850']);
+ await p.locator('#commercialFilterV1850').selectOption('planned');
+ assert.equal(await p.locator('#commercialListV1850 article').count(),1);
+ assert.match(await p.locator('#commercialListV1850').innerText(),/Jardim de primavera/);
+ await goScreen('specialEditions');
+ await p.evaluate(rows=>{specialEditionsAdmin=rows;renderSpecialEditionsAdmin()},editions);
+ await inspect(['.special-saved-filters-v1964','#specialEditionsGrid .special-pro-card']);
+ await p.locator('#specialEditionsGrid .special-pro-foot .btn').first().click();
+ await inspect(['.special-compact-tabs-v1962','#specialEditions .special-form-section-v1816:first-child']);
+ await p.locator('#specialEditions [data-step=produtos]').click();
+ await inspect(['.special-picker-tools-v1962','#specialEditionProducts .special-product-option']);
+ await p.locator('#specialPickerOnlySelectedV1962').click();
+ assert.equal(await p.locator('#specialEditionProducts .special-product-option:visible').count(),3);
+ assert.equal(await p.locator('#specialEditionProducts input[data-role=exclusive]:checked').count(),1);
+ assert.deepEqual(await p.evaluate(()=>specialEditionsAdmin),editions);
+ assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
+}
+
 async function checkOrderAndCostForms(p,width,goScreen){
  const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.productRecipes,db.orders,db.quotes,db.cash]));
  const before=await snapshot();
@@ -390,6 +455,7 @@ async function checkEntryPanels(p,width,goScreen){
    await checkEntryPanels(p,width,goScreen);
    await checkOrderAndCostForms(p,width,goScreen);
    await checkPlanningAndStock(p,width,goScreen);
+   await checkSeasonalForms(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});
