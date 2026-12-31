@@ -180,3 +180,148 @@
   outline:3px solid #79512d;outline-offset:2px;
  }
 }
+
+/* 1.9.356 · Consulta de saldos e movimentos no Backoffice. A Conta ArtEssencia mantém a sua própria grelha. */
+@media screen {
+ html:not(.business-account) .app #cash.ae-cash-compact {
+  & #receivablesOverviewV19223 {
+   container-name:receber;
+   & #receivablesHeadingV19223 + small {display:block;margin:4px 0;color:#68503e}
+   & #receivablesTotalsV19223 {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+    & .card {display:flex;flex-direction:column;justify-content:space-between;gap:6px;padding:10px;background:#faf5ec;border:1px solid #e6d9c8;border-radius:11px;box-shadow:none}
+    & small {color:#624631;font-weight:550;line-height:1.35}
+    & .card > div {color:#442f22;font:650 1.15rem/1.2 var(--ae-ui-font)!important;font-variant-numeric:tabular-nums}
+    & .card:last-child {background:#e5f0e7;border-color:#c1dac9}
+    & .card:last-child :is(small,div) {color:#204b3c}
+   }
+   & .receivables-filters-v19223 {
+    gap:8px;align-items:end;
+    & .field {gap:4px;margin:0}
+    & label {font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);color:#583f2f}
+    & :is(input,select) {border-radius:10px;padding:8px;font:400 var(--ae-value-size)/1.35 var(--ae-ui-font)}
+   }
+   & #receivablesNoteV19223 {margin:10px 0;background:#f8f2e9;color:#57402f;border-radius:9px;padding:8px 10px}
+   & #receivablesRowsV19223 {
+    & td {font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);font-variant-numeric:tabular-nums}
+    & td:nth-child(2) {color:#422e22;font-weight:650}
+    & td:nth-child(7) {color:#204b3c}
+    & .btn {padding:7px 8px;min-height:44px;border-radius:10px;overflow-wrap:anywhere;line-height:1.35}
+    & [data-receivable-order] {background:#204b3c;color:#fffaf0;border:1px solid #204b3c}
+    & [data-receivable-order]:hover {background:#285e4c}
+    & [data-statement-order] {background:#fffaf2;color:#583d2b;border:1px solid #d6c6b6}
+    & [data-statement-order]:hover {background:#f5ebdf;border-color:#967454}
+   }
+  }
+  @container receber (min-width:40rem) {
+   & #receivablesOverviewV19223 #receivablesTotalsV19223 {grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @container receber (width < 17rem) {
+   & #receivablesOverviewV19223 #receivablesTotalsV19223 {
+    grid-template-columns:minmax(0,1fr);gap:5px;
+    & .card {display:grid;grid-template-columns:1fr auto;align-items:center;padding:7px 9px}
+    & .card > div {max-width:9ch}
+   }
+  }
+  @container receber (max-width:860px) {
+   & #receivablesOverviewV19223 {
+    & .tablewrap {border:0;background:none;box-shadow:none}
+    & #receivablesRowsV19223 tr {gap:5px 8px;padding:10px 12px;border:1px solid #dfcfbe;background:#fffdfa;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+    & #receivablesRowsV19223 td:nth-child(n) {border:0;border-top:0!important;line-height:1.35}
+    & #receivablesRowsV19223 td:first-child:not([colspan]) {color:#71533e;font-weight:600}
+    & #receivablesRowsV19223 td:nth-child(2) {text-align:right;font-size:var(--ae-value-size)}
+    & #receivablesRowsV19223 td:nth-child(3) {align-self:start;justify-self:start;background:#f4ede3;padding:3px 7px;border-radius:7px;color:#614633;font-size:var(--ae-note-size);font-weight:600}
+    & #receivablesRowsV19223 td:nth-child(4) {display:flex;flex-wrap:wrap;justify-content:end;align-items:baseline;gap:0 5px;text-align:right;align-self:center}
+    & #receivablesRowsV19223 td::before {color:#694a34;font:500 var(--ae-note-size)/1.35 var(--ae-ui-font)}
+    & #receivablesRowsV19223 td:nth-child(5) {margin-top:3px;padding-top:7px;border-top:1px solid #e7dccc!important}
+    & #receivablesRowsV19223 td:is(:nth-child(5),:nth-child(6),:nth-child(7)) {align-items:baseline;flex-wrap:wrap;row-gap:2px}
+    & #receivablesRowsV19223 td:nth-child(7) {background:#e7f1e9;padding:5px 8px;border-radius:7px;margin:0 -8px}
+    & #receivablesRowsV19223 td:nth-child(7)::before {color:#204b3c;font-weight:650}
+    & #receivablesRowsV19223 td:nth-child(8) {gap:7px;padding-top:3px}
+    & #receivablesRowsV19223 td:nth-child(8) button {flex:1 1 7rem}
+   }
+  }
+  @container receber (min-width:30rem) and (max-width:860px) {
+   & #receivablesOverviewV19223 #receivablesRowsV19223 {
+    & tr {grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+    & td:nth-child(2) {grid-column:span 2}
+    & td:nth-child(4) {grid-column:span 2}
+    & td:is(:nth-child(5),:nth-child(6),:nth-child(7)) {
+     grid-column:auto;display:flex;flex-direction:column;justify-content:space-between;
+     align-self:stretch;gap:4px;margin:2px 0;padding:7px;border:0;border-top:0!important;border-radius:8px;
+    }
+    & td:is(:nth-child(5),:nth-child(6)) {background:#f8f2e9}
+   }
+  }
+  @container receber (width > 860px) {
+   & #receivablesOverviewV19223 table {
+    table-layout:fixed;width:100%;
+    & :is(td,th) {padding:8px 6px;vertical-align:middle;white-space:normal!important;overflow-wrap:anywhere}
+    & th {background:#f7f1e8;color:#5a402e;letter-spacing:normal;text-transform:none}
+    & th:first-child {width:12%}
+    & th:nth-child(3) {width:10%}
+    & th:nth-child(4) {width:6.5rem}
+    & th:is(:nth-child(5),:nth-child(6),:nth-child(7)) {width:10%}
+    & th:last-child {width:20%}
+    & td:nth-child(7) {background:#eef6ef}
+    & td .btn {width:100%;display:flex;justify-content:center;align-items:center}
+    & td .btn + .btn {margin-top:5px}
+   }
+  }
+  & .cash-list-card {
+   container-name:movimentos;
+   & .ae-cash-pages {
+    display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+    padding:8px;gap:6px;border-radius:11px;background:#f7f1e8;
+    & span {min-width:0;color:#5a402d;line-height:1.35;font-variant-numeric:tabular-nums}
+    & label {grid-column:1/-1;width:100%;margin:0;justify-content:center;font-size:var(--ae-label-size)}
+    & select {min-width:4rem;padding:6px 8px;border:1px solid #cdbba9;border-radius:9px;background:white}
+    & .btn {min-width:0;padding:7px 9px;border-radius:10px;font-size:var(--ae-label-size);background:#204b3c;color:#fffaf0;border:1px solid #204b3c}
+    & .btn:disabled {background:#ede5da;border-color:#dccbbb;color:#6b5746;opacity:1}
+   }
+   & .cash-table {
+    & th {background:#f7f1e8;color:#5a402e;letter-spacing:normal;text-transform:none}
+    & td:nth-child(3) strong {font-weight:600;line-height:1.4;color:#442f22}
+    & .cash-value-in {color:#204b3c}
+    & .cash-value-out {color:#913c24}
+    & .cash-locked {font-size:var(--ae-note-size);color:#68513e}
+   }
+  }
+  @container movimentos (min-width:40rem) {
+   & .cash-list-card .ae-cash-pages {
+    display:flex;justify-content:flex-start;gap:10px;
+    & label {margin-left:auto;width:auto}
+   }
+  }
+  @container movimentos (width < 18rem) {
+   & .cash-list-card .ae-cash-pages {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    & span {grid-row:1;grid-column:1/-1}
+   }
+  }
+  @container movimentos (max-width:1060px) {
+   & .cash-list-card .cash-table {
+    & tbody {gap:8px}
+    & tr:not([hidden]) {padding:10px 12px;gap:6px 9px;background:#fffdfa}
+    & td {border:0;border-top:0!important}
+    & td::before {display:none}
+    & td:nth-child(3) {padding:0;border:0}
+    & .badge {padding:4px 7px;border-radius:8px;font-weight:600}
+   }
+  }
+  @container movimentos (max-width:700px) {
+   & .cash-list-card .cash-table {
+    & tr:not([hidden]) {grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+    & td:nth-child(n) {grid-area:auto;min-width:0}
+    & td:nth-child(1) {color:#694f3b}
+    & td:nth-child(2), & td:nth-child(5) {text-align:right}
+    & td:nth-child(3), & td[colspan] {grid-column:1/-1}
+    & td:nth-child(3) strong {font-size:var(--ae-value-size)}
+    & td:nth-child(4) {color:#70513e}
+    & td:nth-child(6) {text-align:left}
+    & td:nth-child(7) {grid-column:auto;border:0;padding:0;text-align:right}
+    & td:nth-child(7):has(.cash-actions) {grid-column:1/-1;border-top:1px solid #eadfd1!important;padding-top:8px}
+   }
+  }
+ }
+}

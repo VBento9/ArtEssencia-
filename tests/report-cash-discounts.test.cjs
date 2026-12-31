@@ -5,7 +5,9 @@ const cash=(source,value,type='Entrada')=>({source,value,type,date:'2026-01-02',
 const order={id:'Demo',_rid:'demo',status:'Entregue',created:'2026-01-02',promoCode:'TEST',discountTotal:7,items:[{name:'Peça',qty:1,price:50,cost:10},{type:'quote_discount',qty:1,price:-3}]};
 const db={orders:[order,{...order,status:'Confirmada'}],purchases:[],cash:[cash('order_payment',40),cash('quote_payment',5),cash('manual',8),cash('order_payment_correction',2,'Saída'),cash('purchase',10,'Saída'),cash('gateway_fee',1,'Saída'),cash('manual',3,'Saída')]};
 const elements={reportFinancial:{},reportKpis:{}};
-const ctx=vm.createContext({db,Blob,document:{getElementById:id=>elements[id]},completed:o=>o.status!=='Cancelado'&&!o.voidedAt,knownLineCostV20261202:()=>true,dashboardOrderCostComponentsV1769:()=>({total:10,materialVariance:null}),euro:v=>v.toFixed(2)+' €',pct:v=>String(v*100)+'%',reportPeriodV1927:()=>({matchDate:()=>true,start:'2026-01-01',end:'2026-01-31'}),initCloudClient:()=>({from(){return this},select(){return this},in(k,v){if(k==='state'){assert.equal(v.join(','),'used,reserved');return this}return {data:[{state:'used',code:'OPEN',redemption_order_id:'pending',kind:'percent',amount:'2.25'},{state:'reserved',code:'V',redemption_order_id:'pending2',kind:'voucher',amount:'4'},{state:'used',code:'TEST',redemption_order_id:'demo',kind:'voucher',amount:'5'}]}}})});
+const ctx=vm.createContext({db,Blob,document:{getElementById:id=>elements[id]},completed:o=>o.status!=='Cancelado'&&!o.voidedAt,knownLineCostV20261202:()=>true,dashboardOrderCostComponentsV1769:()=>({total:10,materialVariance:null}),euro:v=>v.toFixed(2)+' €',pct:v=>String(v*100)+'%',initCloudClient:()=>({from(){return this},select(){return this},in(k,v){if(k==='state'){assert.equal(v.join(','),'used,reserved');return this}return {data:[{state:'used',code:'OPEN',redemption_order_id:'pending',kind:'percent',amount:'2.25'},{state:'reserved',code:'V',redemption_order_id:'pending2',kind:'voucher',amount:'4'},{state:'used',code:'TEST',redemption_order_id:'demo',kind:'voucher',amount:'5'}]}}})});
+vm.runInContext(part('function dashboardOrderPeriodDateV1831(','\n}')+'\n}\n'+part('function buildReportPeriodV1927(','function readReportPeriodFieldsV1927('),ctx);
+ctx.reportPeriodV1927=()=>ctx.buildReportPeriodV1927('month','2026-01');
 vm.runInContext(part('function calcOrder(o){','\n}')+'\n}\n'+part('function reportOrderFinanceV20261202','async function exportManagementPDF')+part('function renderReports(','function ensureQuotePaymentModel'),ctx);
 require('node:test')('cash, stacked voucher, quote, open orders, offline and refund-only period',async()=>{
  const data=ctx.reportPeriodData;
@@ -32,7 +34,6 @@ require('node:test')('manual withdrawals reduce the selected fund and cash once'
  {...cash('manual',16,'Despesa'),fundsDepartmentV1929:'materials'},
  {...cash('manual',4,'Saída'),fundsDepartmentV1929:'profit'},
  {...cash('order_payment',12),orderId:'Demo'}];
- ctx.reportPeriodV1927=()=>({start:'2026-01-01',end:'2026-01-31',matchDate:d=>d.startsWith('2026-01')});
  db.orders=db.orders.slice(0,1);
  const r=ctx.reportPeriodData();
  assert.deepEqual([r.cashIn,r.cashOut,r.cashNet,r.manualOut,r.purchaseCashTotal],[12,20,-8,20,0]);

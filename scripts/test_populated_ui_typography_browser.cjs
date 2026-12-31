@@ -282,6 +282,46 @@ async function checkSeasonalForms(p,width,goScreen){
  assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
 }
 
+async function checkFinancialViews(p,width,goScreen){
+ const inspect=(selectors,values)=>inspectFormLayout(p,width,selectors,values);
+ const snapshot=()=>p.evaluate(()=>JSON.stringify(db));
+ const before=await snapshot();
+ await goScreen('cash');
+ const page=p.locator('#cash .ae-cash-pages').first();
+ await inspect(['#receivablesTotalsV19223','.receivables-filters-v19223','#receivablesRowsV19223','#cashBody','#cash .ae-cash-pages'],{
+  '#receivablesRowsV19223 tr:first-child td:nth-child(7) strong':'57,70 €'
+ });
+ await p.locator('#receivablesGroupV19223').selectOption('ready');
+ assert.equal(await p.locator('#receivablesRowsV19223 tr').count(),3);
+ await p.locator('#receivablesGroupV19223').selectOption('');
+ await page.locator('button').last().click();
+ assert.equal(await p.locator('#cashBody tr:visible').count(),4);
+ await page.locator('button').first().click();
+ assert.equal(await p.locator('#cashBody tr:visible').count(),10);
+ await p.locator('#aeOpenFinance').click();
+ await inspect(['#aeFinance .fn-head','#aeFinance .fn-metrics','#aeFinance .fn-split','#aeFinance .fn-net'],{
+  '#aeFinance [data-fn-open=profit] strong':'35,96 €','#aeFinance .fn-due > strong':'413,90 €'
+ });
+ for(const key of ['profit','goals','due']){
+  await p.locator('#aeFinance [data-fn-open='+key+']').click();
+  await inspect(['#aeFinanceDialog']);
+  if(key==='due')assert.equal(await p.locator('#aeFinanceDialog [data-fn-order]').count(),9);
+  await p.locator('[data-fn-close]').click();
+ }
+ await goScreen('funds');
+ await p.locator('#fundsCoverage').waitFor();
+ await inspect(['#fundsCoverage','#fundsTableBodyV1929','#fundsMovementBodyV1929'],{
+  '#fundsTableBodyV1929 .funds-total-v1929 td:last-child strong':'-140,60 €'
+ });
+ await goScreen('reports');
+ await inspect(['#reportMethods','#reportActivity','#reportProducts','#reportFinancial','#reports .reports-export-card'],{
+  '#reportFinancial .report-line:first-child strong':'62,00 €','#reportMethods .report-line:first-child strong':'396,40 €'
+ });
+ assert.equal(await p.locator('#reportProducts .report-product').count(),2);
+ assert.equal(await p.locator('#reportActivity .report-activity').count(),6);
+ assert.ok(before===await snapshot(),'A consulta financeira alterou os dados de ensaio');
+}
+
 async function checkOrderAndCostForms(p,width,goScreen){
  const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.productRecipes,db.orders,db.quotes,db.cash]));
  const before=await snapshot();
@@ -451,6 +491,7 @@ async function checkEntryPanels(p,width,goScreen){
     await goScreen(id);await fit(id);await checkModuleLayout(p,id,width);
     if(id==='orders'){const state=await p.evaluate(()=>{showOrder('ENSAIO-E001');return {unlocked,available:orderEditorAvailableV2(),open:orderDialog.open,order:!!dashboardUniqueOrderV1('ENSAIO-E001'),detail:orderDetail.innerHTML.length}});assert.ok(state.open&&state.detail>0,JSON.stringify(state));await p.locator('#orderDetail').waitFor({timeout:3000});await fit('orderDetail');}
    }
+   await checkFinancialViews(p,width,goScreen);
    await checkHistoryPanels(p,width,goScreen);
    await checkEntryPanels(p,width,goScreen);
    await checkOrderAndCostForms(p,width,goScreen);
