@@ -126,10 +126,7 @@ async function checkHistoryPanels(p,width,goScreen){
  }
 }
 
-async function checkOrderAndCostForms(p,width,goScreen){
- const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.productRecipes,db.orders,db.quotes,db.cash]));
- const before=await snapshot();
- const inspect=async(selectors,values={})=>{
+async function inspectFormLayout(p,width,selectors,values={}){
   for(const scale of [100,125]){
    const style=await p.addStyleTag({content:'html:root {font-size:'+scale+'% !important;}'});
    const issues=await p.evaluate(({selectors,values})=>{
@@ -154,7 +151,76 @@ async function checkOrderAndCostForms(p,width,goScreen){
    await style.evaluate(e=>e.remove());
    assert.deepEqual(issues,[],JSON.stringify({width,scale,selectors,issues}));
   }
- };
+}
+
+async function checkPlanningAndStock(p,width,goScreen){
+ const inspect=(selectors,values)=>inspectFormLayout(p,width,selectors,values);
+ await p.evaluate(()=>{
+  db.stockMoves=[{date:'2026-12-30',type:'production',item:db.stock[0].name,qty:180,note:'Produção de ensaio',orderIds:['ENSAIO-E001']}];
+  db.settings.readyShopsV1=[{id:'oficina',name:'Oficina de ensaio',items:[],consignment:false}];
+ });
+ const snapshot=()=>p.evaluate(()=>JSON.stringify(db));
+ const before=await snapshot();
+ await goScreen('taskPlanning');
+ await p.waitForFunction(()=>typeof aeTaskCapacityV1==='function'&&document.querySelector('.ae-tm-head-actions'));
+ // O módulo de tarefas usa uma leitura separada. Apenas este cliente local fornece a amostra.
+ await p.evaluate(async()=>{
+  const previous=cloudClient;
+  const data=[
+   {id:'t1',kind:'task',title:'Preparar etiquetas para as velas de lavanda',status:'pendente',due_date:'2026-12-31',estimate_min:25,priority:'normal',category:'Produção'},
+   ...['ae-routine-daily-comms-v2','ae-routine-daily-priorities-v2'].map(id=>({id,kind:'recurring_rule',frequency:'daily',active:false,anchor_date:'2026-12-31'}))
+  ].map(data=>({record_id:data.id,data}));
+  const query={select(){return this},eq(){return this},is(){return this},order(){return this},async range(){return {data}}};
+  try{
+   cloudClient={auth:{async getSession(){return {data:{session:{user:{id:'ensaio'}}}}}},from(){return query}};
+   document.querySelector('.ae-tm-head-actions button:last-child').click();
+   for(let i=0;i<60&&!document.querySelector('.ae-tm-task');i++)await new Promise(r=>setTimeout(r,25));
+  }finally{cloudClient=previous}
+ });
+ await p.locator('.ae-tm-task').first().waitFor({timeout:5000});
+ await p.locator('.ae-tm-head-actions button.primary').click();
+ await inspect(['.ae-tm-tabs','.ae-tm-form']);
+ await p.locator('.ae-tm-form .ae-tm-actions button').first().click();
+ await p.locator('.ae-tm-tab').nth(1).click();
+ await inspect(['.ae-tm-week-select']);
+ await goScreen('production');
+ await p.evaluate(()=>{prodDate.value='2027-01-02';renderProduction()});
+ for(const index of [1,2,3]){
+  await p.locator('#aeProductionTabs button').nth(index).click();
+  await inspect(['#production .production-section-v1729:not([hidden])']);
+ }
+ await goScreen('purchases');
+ await p.locator('button[aria-controls="purchasePlannerV1"]').click();
+ const planner=p.locator('#purchasePlannerV1');
+ await inspect(['#purchasePlannerV1 .rp-controls','#purchasePlannerV1 .rp-supplier'],{'#purchasePlannerV1 .rp-total':'Na lista visível · 1 artigo · Estimativa 7,38 €'});
+ await planner.locator('.rp-edit input').first().fill('10');
+ await inspect(['#purchasePlannerV1 .rp-item'],{'#purchasePlannerV1 .rp-total':'Na lista visível · 2 artigos · Estimativa 12,88 €'});
+ await planner.locator('.rp-controls button').click();
+ await goScreen('stock');
+ await p.evaluate(()=>showStockHistory(0));
+ await inspect(['#stockDialog'],{'#stockHistoryDetail tbody td:nth-child(3)':'180 g'});
+ assert.match(await p.locator('#stockHistoryDetail tbody').innerText(),/ENSAIO-E001/);
+ await p.locator('#stockDialog .btn').click();
+ await p.evaluate(()=>openReadyStock(true));
+ await p.locator('#readyFilter').fill('ENSAIO-P01');
+ await p.locator('#readyList summary').click();
+ await inspect(['#readyStockDialog'],{'#readyList .ready-balances':'Físico 4 · Reservado 0 · Livre 4 no inventário'});
+ await p.locator('#readyRegisterTab').click();
+ await p.locator('#readyProduct').selectOption('ENSAIO-P01');
+ await p.locator('#readyMode').selectOption('damage');
+ await inspect(['#readyForm']);
+ assert.ok(await p.locator('#readyReason').isVisible()&&await p.locator('#readySubmit').isDisabled());
+ await p.locator('#rsTab').click();
+ await p.locator('#rsTransfer summary').click();
+ await inspect(['#readyShops','#rsTransfer']);
+ await p.locator('#readyClose').click();
+ assert.ok(await snapshot()===before,'A navegação ou a simulação de reposição alterou os dados de ensaio');
+}
+
+async function checkOrderAndCostForms(p,width,goScreen){
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.productRecipes,db.orders,db.quotes,db.cash]));
+ const before=await snapshot();
+ const inspect=(selectors,values)=>inspectFormLayout(p,width,selectors,values);
  await goScreen('sale');
  await p.evaluate(()=>{renderPicker();renderCart()});
  await inspect(['.sale-customer-card-v1727','.sale-cart-side-v1754'],{'#saleFinalTotalV1813':'35,30 €'});
@@ -323,6 +389,7 @@ async function checkEntryPanels(p,width,goScreen){
    await checkHistoryPanels(p,width,goScreen);
    await checkEntryPanels(p,width,goScreen);
    await checkOrderAndCostForms(p,width,goScreen);
+   await checkPlanningAndStock(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});

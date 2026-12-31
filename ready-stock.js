@@ -760,7 +760,17 @@
    const img=visualProductImageV192(p);
    if(img){const photo=new Image();photo.src=img;photo.alt='';photo.loading='lazy';summary.append(photo)}
    const name=document.createElement('strong');name.textContent=label;
-   summary.append(name,document.createTextNode(' · Físico '+(x.physical??x.available)+' · Reservado '+(x.reserved||0)+' · Livre '+x.available+' no inventário'));
+   const balance=document.createElement('span');
+   balance.className='ready-balances';
+   for(const [caption,amount] of [['Físico',x.physical??x.available],['Reservado',x.reserved||0],['Livre',x.available]]){
+    const metric=document.createElement('span'),value=document.createElement('b');
+    value.textContent=String(amount);
+    metric.append(caption+' ',value);
+    if(balance.childElementCount)balance.append(' · ');
+    balance.append(metric);
+   }
+   balance.append(' no inventário');
+   summary.append(name,' ',balance);
    const stats=document.createElement('small');stats.textContent='Produzidas '+x.made+' un. · Vendidas '+x.sold+' un. · Devolvidas sem reposição '+(x.damagedReturns||0)+' un. · Ajustes '+(x.adjusted||0)+' un. · Última produção '+(last||'—');
    summary.append(stats);details.append(summary);
    if(notes?.has(code)){

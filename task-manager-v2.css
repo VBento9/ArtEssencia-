@@ -144,3 +144,127 @@
 .ae-task-screen-v19165 .ae-task-screen-intro-v19165 p{font-size:13px;color:#756451;margin:0}
 #dashboard .ae-task-shortcut-v19165{margin:2px 0 14px;min-height:40px;border-radius:10px;background:#f8f2ea;color:#654d3b;border:1px solid #d9cabb;font-weight:700}
 @media(max-width:600px){.ae-task-screen-v19165 .ae-task-screen-intro-v19165{align-items:stretch}.ae-task-screen-v19165 .ae-task-screen-intro-v19165 h2{font-size:21px}}
+/* 1.9.354 · O espaço do gestor varia com o menu lateral e a largura da janela. */
+@media screen {
+ .app #taskPlanning #aeTaskManagerV2 {
+  container:agenda / inline-size;
+  --tm-line:#dfcfbe;
+  --tm-paper:#fffdf9;
+  --tm-sub:#675143;
+  & :is(.ae-tm-tab,.ae-tm-week-choice,button.btn) {
+   padding:8px 10px;min-height:44px;min-width:0;border-radius:10px;
+   font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);white-space:normal;overflow-wrap:anywhere;
+  }
+  & .ae-tm-tabs {gap:5px;padding:7px;background:#f6eee3}
+  & .ae-tm-tab {padding-inline:6px;border:1px solid transparent;background:none;color:#594433}
+  & :is(.ae-tm-week-choice,.ae-tm-tab,.ae-tm-day):hover {background:#fffaf0;color:#204b3c;border-color:#c5af97}
+  & :is(.ae-tm-tab[aria-selected=true],.ae-tm-week-choice[aria-pressed=true],.ae-tm-day.selected) {
+   color:#fffaf0;background:#204b3c;border-color:#204b3c;
+  }
+  & .btn.primary {color:#fffaf0;background:#204b3c!important;border-color:#204b3c!important}
+  & .btn.primary:enabled:hover {background:#285e4c!important}
+  & .ae-tm-actions button[type=button] {color:#5d4434;background:#fffdf9;border:1px solid #c8b7a4}
+  & :is(.ae-tm-main h3,.ae-tm-form > strong) {
+   font:500 clamp(1.25rem,2.5cqi,1.5rem)/1.22 var(--ae-title-font);
+   letter-spacing:normal;color:#1d483b;overflow-wrap:anywhere;
+  }
+  & :is(.ae-tm-subtext,.ae-tm-empty,.ae-tm-replan-suggestion,.ae-tm-detail-notes > strong,.ae-season-type,.ae-season-notice) {
+   font-size:var(--ae-note-size);line-height:1.45;overflow-wrap:anywhere;
+  }
+  & .ae-tm-subtext + .ae-tm-subtext {
+   background:#f6f0e5;border-inline-start:3px solid #ba9561;border-radius:5px;padding:8px 10px;color:#584536;
+  }
+  & :is(.ae-tm-form,.ae-tm-detail) {
+   border:1px solid var(--tm-line);border-radius:14px;background:#faf5ec;padding:10px;gap:12px;
+  }
+  & .ae-tm-form-grid {align-items:end;grid-template-columns:minmax(0,1fr);gap:10px}
+  & .ae-tm-field {font:620 var(--ae-label-size)/1.35 var(--ae-ui-font);color:#563e2e;gap:5px}
+  & :is(.ae-tm-field input,.ae-tm-field select,.ae-tm-search) {
+   border-radius:10px;border-color:#c8b7a4;padding:8px;
+   font:400 var(--ae-value-size)/1.35 var(--ae-ui-font);font-variant-numeric:tabular-nums;
+  }
+  & .ae-tm-field input[type=date] {padding-inline:5px}
+  & :is(.ae-tm-actions,.ae-tm-rule-actions) {display:flex;flex-wrap:wrap;gap:7px}
+  & :is(.ae-tm-footer,.ae-tm-edition-planning) summary {
+   min-height:44px;padding:12px 0;font:600 var(--ae-label-size)/1.4 var(--ae-ui-font);overflow-wrap:anywhere;
+  }
+  & :is(.ae-tm-task,.ae-tm-rule) {padding:10px;border-radius:12px;border-color:#e4d8c8;gap:8px}
+  & :is(.ae-tm-task-content,.ae-tm-rule-info) strong {font:620 var(--ae-value-size)/1.35 var(--ae-ui-font)}
+  & .ae-tm-task:not(.done) .ae-tm-task-content strong {color:#423126}
+  & .ae-tm-task-buttons {flex-wrap:wrap;max-width:100%}
+  & .ae-tm-task-buttons .ae-tm-view {color:#1d483b;border-color:#bdd4c5;background:#edf5ee}
+  & .ae-tm-more > summary {display:grid;place-items:center;padding:0;min-width:44px;min-height:44px}
+  & .ae-tm-more-menu {width:min(14rem,80cqi);min-width:0}
+  & .ae-tm-more-menu .btn {width:100%}
+  & .ae-tm-detail-head {flex-wrap:wrap}
+  & .ae-tm-detail-heading {flex:1 1 11rem}
+  & .ae-tm-detail-head .btn {flex:none;margin-left:auto}
+  & .ae-tm-detail-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  & .ae-tm-detail-field {align-content:space-between}
+  & .ae-tm-detail-field:last-child:nth-child(odd) {grid-column:1/-1}
+  & .ae-tm-detail-field strong {font:620 var(--ae-value-size)/1.35 var(--ae-ui-font);color:#204b3c}
+  & .ae-tm-detail-notes {background:#fffdf9}
+  & .ae-tm-replan-suggestion {margin:0;border-color:#c8daca;background:#eef5ed;color:#264e3e}
+  & .ae-tm-week-select {grid-template-columns:minmax(0,1fr);gap:7px}
+  & .ae-tm-week-choice {font-size:var(--ae-note-size);font-variant-numeric:tabular-nums;text-wrap:balance;padding:7px 8px}
+  & .ae-tm-calendar-top {display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:5px}
+  & .ae-tm-calendar-top .btn {min-width:44px}
+  & .ae-tm-calendar-top strong {font-size:var(--ae-label-size);text-align:center;overflow-wrap:anywhere}
+  & .ae-tm-day {padding-inline:1px}
+  & .ae-tm-day.outside:not(.selected) {opacity:1;color:#746554;background:#f6f1e9}
+  & .ae-tm-day.outside.selected {opacity:1}
+  & .ae-tm-day.today {border:2px solid #987049}
+  & .ae-tm-day.today.selected {border-color:#204b3c}
+  @container agenda (max-width:48rem) {
+   & .ae-tm-task {display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+   & .ae-tm-task-buttons {width:100%;justify-content:end}
+   & .ae-tm-priority {margin-right:auto}
+   & .ae-tm-detail-actions .btn {flex:1 1 auto}
+   & .ae-tm-edition {flex-wrap:wrap}
+  }
+  @container agenda (max-width:24rem) {
+   & :is(.ae-tm-actions,.ae-tm-rule-actions) .btn {flex:1 1 auto}
+   & .ae-tm-task-buttons .btn {padding-inline:6px}
+   & .ae-tm-replan > .btn {width:100%}
+   & .ae-tm-rule {flex-direction:column;align-items:stretch}
+  }
+  @container agenda (max-width:21.5rem) {
+   & .ae-tm-task {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px 5px}
+   & .ae-tm-task-content {grid-column:1/3}
+   & .ae-tm-task-buttons {display:contents}
+   & .ae-tm-priority {margin:0;justify-self:end}
+   & .ae-tm-more {justify-self:end}
+   & .ae-tm-done-mark {align-self:center;text-align:center}
+  }
+  @container agenda (min-width:20.5rem) {
+   & .ae-tm-week-select {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @container agenda (min-width:22.5rem) {
+   & .ae-tm-form-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .ae-tm-form-grid > .ae-tm-field:first-child, & .ae-tm-form-grid:has(> :nth-child(9)) > :nth-child(n+8) {grid-column:1/-1}
+   & .ae-tm-form-grid:has(> :nth-child(6):last-child) > :last-child {grid-column:1/-1}
+  }
+  @container agenda (min-width:36rem) {
+   & .ae-tm-form-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+   & .ae-tm-form-grid > .ae-tm-field:first-child,
+   & .ae-tm-form-grid:has(> :nth-child(6):last-child) > :last-child {grid-column:auto}
+   & .ae-tm-form-grid > :nth-child(8):not(:last-child) {grid-column:span 2}
+   & .ae-tm-detail-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+   & .ae-tm-detail-field:nth-child(7):last-child {grid-column:span 2}
+   & .ae-tm-rule {flex-wrap:nowrap}
+   & .ae-tm-rule-actions {width:auto;flex-shrink:0}
+  }
+  @container agenda (min-width:42rem) {
+   & .ae-tm-week-select {grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+  @container agenda (min-width:25rem) {
+   & .ae-tm-task-buttons > :is(button:not(.ae-tm-view),.ae-tm-done-mark) {min-width:7rem;text-align:center}
+  }
+  @container agenda (min-width:58rem) {
+   & .ae-tm-form-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+   & .ae-tm-form-grid > .ae-tm-field:first-child,
+   & .ae-tm-form-grid:has(> :nth-child(6):last-child) > :nth-child(4),
+   & .ae-tm-form-grid:has(> :nth-child(9)) > :nth-child(n+8) {grid-column:span 2}
+  }
+ }
+}

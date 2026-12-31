@@ -19,3 +19,36 @@
 #aeTaskManagerV2 .ae-cap-suggestions>strong{font-size:13px}
 #aeTaskManagerV2 .ae-cap-proposal{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid #e8ded5;border-radius:8px;padding:8px 10px;font-size:11px}
 @media(max-width:650px){#aeTaskManagerV2 .ae-cap-config{grid-template-columns:repeat(2,minmax(0,1fr))}#aeTaskManagerV2 .ae-cap-days{grid-template-columns:1fr}#aeTaskManagerV2 .ae-cap-proposal{flex-wrap:wrap}#aeTaskManagerV2 .ae-cap-proposal .btn{margin-left:auto}}
+
+/* 1.9.354 · Minutos de trabalho e disponibilidade no Planeamento. */
+@media screen {
+ .app #taskPlanning #aeTaskManagerV2 {
+  & .ae-cap-config {
+   grid-template-columns:minmax(0,1fr);align-items:end;background:#faf5ec;border:1px solid var(--tm-line);
+   border-radius:14px;padding:10px;gap:8px;
+  }
+  & .ae-cap-field {grid-template-columns:minmax(0,1fr) 5rem;align-items:center;color:#563e2e;font-weight:600;gap:8px}
+  & .ae-cap-field input {font:500 var(--ae-value-size)/1.35 var(--ae-ui-font);border-radius:10px;border-color:#c8b7a4;text-align:right}
+  & .ae-cap-config .btn {width:100%}
+  & .ae-cap-days {grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr))}
+  & :is(.ae-cap-day,.ae-cap-proposal) {border-radius:12px;padding:10px}
+  & .ae-cap-day-head strong {font-size:var(--ae-label-size);text-transform:none}
+  & .ae-cap-day-head strong::first-letter {text-transform:uppercase}
+  & .ae-cap-day-head small {font-weight:550;color:#584536}
+  & .ae-cap-day:not(.overloaded) .ae-cap-fill {background:#285e4c}
+  & :is(.ae-cap-field input,.ae-cap-day-head,.ae-tm-capacity-summary) {font-variant-numeric:tabular-nums}
+  & .ae-cap-suggestions > strong {font-size:var(--ae-value-size);color:#204b3c}
+  & .ae-cap-proposal {font-size:var(--ae-label-size);line-height:1.4;overflow-wrap:anywhere;flex-wrap:wrap}
+  & .ae-cap-proposal span {flex:1 1 15rem}
+  @container agenda (min-width:34rem) {
+   & .ae-cap-config {grid-template-columns:repeat(3,minmax(0,1fr))}
+   & .ae-cap-field {grid-template-columns:minmax(0,1fr)}
+   & .ae-cap-field input {text-align:start}
+   & .ae-cap-config .btn {width:auto}
+  }
+  @container agenda (min-width:57rem) {
+   & .ae-cap-config {grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+   & .ae-cap-config .btn {grid-column:auto}
+  }
+ }
+}
