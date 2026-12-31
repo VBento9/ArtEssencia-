@@ -31,7 +31,15 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.equal(await rows.first().locator('td').first().getAttribute('data-purchase-label'),'Data');
  }
 
- await page.getByLabel('Estado da compra',{exact:true}).selectOption('received');assert.equal(await rows.count(),1);await page.getByLabel('Estado da compra',{exact:true}).selectOption('ordered');await page.getByLabel('Compras por página',{exact:true}).selectOption('20');assert.equal(await rows.count(),20);await page.locator('#purchaseMethodFilter').selectOption('Cartão');assert.match(await page.locator('#purchasesBody').innerText(),/Sem compras/);await page.locator('#purchaseMethodFilter').selectOption('all');await page.locator('#purchaseSearch').fill('supplier 24');assert.equal(await rows.count(),1);
+ await page.getByLabel('Estado da compra',{exact:true}).selectOption('received');assert.equal(await rows.count(),1);await page.getByLabel('Estado da compra',{exact:true}).selectOption('ordered');await page.getByLabel('Compras por página',{exact:true}).selectOption('20');assert.equal(await rows.count(),20);
+ // Uma lista filtrada sem resultados mantém o histórico disponível.
+ await page.locator('#purchaseMethodFilter').selectOption('Cartão');
+ assert.equal(await page.locator('#purchasesBody td.empty').innerText(),'Nenhuma compra corresponde aos filtros.');
+ assert.equal(await page.locator('#purchasesBody tr:not(:has(td.empty))').count(),0);
+ assert.equal(await page.evaluate(()=>db.purchases.length),25);
+ await page.locator('#purchaseMethodFilter').selectOption('all');
+ assert.equal(await rows.count(),20);
+ await page.locator('#purchaseSearch').fill('supplier 24');assert.equal(await rows.count(),1);
  // Exercise actual cross-module Stock → Compras preselection and reveal.
  await page.evaluate(()=>{go('stock');stockGoPurchase(0)});await page.waitForFunction(()=>document.getElementById('purchaseItem').value==='Fixture item'&&!document.querySelector('.purchase-form-card').hidden);assert.equal(await page.locator('#purchaseItem').isVisible(),true);
  await context.close();
