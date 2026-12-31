@@ -2053,4 +2053,77 @@
   .app #settings .apreco-import-card-v1753 .settings-card-head { flex-wrap: wrap; }
   .app #specialEditions .special-hero > *,
   .app #settings :is(.settings-card-head,.pricing-settings-head-v1748) > * { min-width: 0; }
+
+  /* Entregas: notas de segurança e simulação, sem modificar zonas ou cotações. */
+  .app #delivery .delivery-v33-card > :is(p.soft-note,small),
+  .app #delivery .delivery-estimate-row .delivery-estimate-result,
+  .app #delivery .delivery-quickclose small,
+  .app #delivery .delivery-quickclose-week span,
+  .app #products #productAdvancedToolsV1854 > summary :is(small,.badge),
+  .app #quantityPricing .quantity-pricing-hero-v1750 small,
+  .app #costs #recipeSaveStateV143 small,
+  .app #cloud #pushStatusV12625,
+  .app #legal .legal-section-head-v1286 .badge,
+  .app #catalogDigital :is(.catalog-center-section-head-v1733,.catalog-live-preview) .badge,
+  .app #catalogDigital #catalogBackgroundPreviewV1864 .badge {
+    font-size: var(--ae-note-size) !important;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    letter-spacing: normal;
+  }
+  .app #delivery .delivery-v33-card > :is(p.soft-note,small),
+  .app #delivery .delivery-quickclose :is(small,.delivery-quickclose-week span),
+  .app #products #productAdvancedToolsV1854 > summary small,
+  .app #quantityPricing .quantity-pricing-hero-v1750 small,
+  .app #costs #recipeSaveStateV143 small {
+    color: var(--ae-modern-muted, #6d5a4d) !important;
+    opacity: 1;
+  }
+  .app #delivery .delivery-estimate-row > strong,
+  .app #delivery .delivery-quickclose-head strong,
+  .app #delivery .delivery-quickclose-nav b,
+  .app #products #productAdvancedToolsV1854 > summary strong,
+  .app #costs #recipeSaveStateV143 strong {
+    font-size: var(--ae-label-size) !important;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .app #delivery .delivery-estimate-row > * { min-width: 0; max-width: 100%; }
+  .app #delivery .delivery-quickclose :is(.delivery-quickclose-nav,.delivery-quickclose-actions) .btn {
+    font-size: var(--ae-label-size) !important;
+    min-height: 44px !important;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #delivery .delivery-quickclose-nav b { min-width: 0; flex: 1 1 100px; }
+  .app #delivery .delivery-quickclose-nav .btn { min-width: 44px; }
+  .app #delivery .delivery-quickclose :is(.delivery-quickclose-week,.delivery-quickclose-days) {
+    grid-template-columns: repeat(7,minmax(0,1fr));
+    gap: 3px;
+  }
+  .app #delivery .delivery-quickclose-day {
+    min-height: 44px;
+    min-width: 0;
+    font-size: var(--ae-label-size) !important;
+    font-variant-numeric: tabular-nums;
+    padding-inline: 1px;
+  }
+  .app #delivery .delivery-quickclose-day.closed::after {
+    font-size: .6875rem;
+    line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .app #products #productAdvancedToolsV1854 > summary {
+    min-height: 44px;
+    flex-wrap: wrap;
+  }
+  .app #products #productAdvancedToolsV1854 > summary > div { flex: 1 1 160px; min-width: 0; }
+  .app #quantityPricing .quantity-pricing-hero-v1750,
+  .app #legal .legal-section-head-v1286 { flex-wrap: wrap; }
+  .app #catalogDigital .catalog-center-section-head-v1733 .badge,
+  .app #cloud #pushStatusV12625,
+  .app #legal .legal-section-head-v1286 .badge { max-width: 100%; }
 }

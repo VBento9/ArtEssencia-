@@ -254,3 +254,12 @@ test('Indicadores e avisos de configuração, edições e catálogos mantêm os 
   assert.match(css,/\.apreco-import-note-v1753,[\s\S]*?\.catalog-document-card p\)\s*\{[^}]*font-size:\s*var\(--ae-note-size\)/);
   assert.match(css,/\.apreco-import-summary-v1753 strong,[\s\S]*?\.special-kpi strong\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
 });
+
+test('Avisos operacionais e calendário de encerramento preservam seleção e ações explícitas', () => {
+  const page=read('index.html');
+  for(const name of ['toggleDeliveryClosureDate','applyDeliveryClosureSelection','clearDeliveryClosureSelection','calculateDeliveryEstimateV1911'])assert(page.includes(name+'('));
+  for(const id of ['deliveryQuickClosureBox','deliveryEstimateRowsV1911','productAdvancedToolsV1854','recipeSaveStateV143','pushStatusV12625'])assert(page.includes(id));
+  assert.match(css,/\.delivery-quickclose-week,\.delivery-quickclose-days\)\s*\{[^}]*repeat\(7,minmax\(0,1fr\)\)/);
+  assert.match(css,/\.delivery-quickclose-day\s*\{[^}]*min-height:\s*44px/);
+  assert.match(css,/\.delivery-quickclose-day\.closed::after\s*\{[^}]*white-space:\s*normal/);
+});
