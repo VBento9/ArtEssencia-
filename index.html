@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.348">
+<meta name="artessencia-version" content="1.9.349">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4034,9 +4034,9 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field"><label for="quoteEmail">Email</label><input id="quoteEmail" type="email" placeholder="cliente@email.pt"></div>
         <div class="field"><label for="quoteEventDate">Data do evento</label><input id="quoteEventDate" type="date"></div>
         <div class="field"><label for="quoteValidUntil">Validade</label><input id="quoteValidUntil" type="date"></div>
-        <div class="field"><label for="quotePaymentTerms">Condição de pagamento</label><select id="quotePaymentTerms" onchange="syncQuotePaymentFields()"><option value="50_50">50% sinal + 50% antes do evento</option><option value="100_upfront">100% antecipado</option><option value="custom">Personalizado</option></select></div>
+        <div class="field"><label for="quotePaymentTerms">Condição de pagamento</label><select id="quotePaymentTerms" aria-describedby="quoteBalanceDaysLabel" onchange="syncQuotePaymentFields()"><option value="50_50">50% de sinal + 50%</option><option value="100_upfront">100% antecipado</option><option value="custom">Personalizado</option></select></div>
         <div class="field"><label for="quoteDepositPct">Sinal inicial (%)</label><input id="quoteDepositPct" type="number" min="0" max="100" step="1" value="50" oninput="renderQuoteCart()"></div>
-        <div class="field"><label for="quoteBalanceDays">Saldo até (dias antes)</label><input id="quoteBalanceDays" type="number" min="0" step="1" value="3"></div>
+        <div class="field"><label for="quoteBalanceDays" id="quoteBalanceDaysLabel">Saldo (dias antes do evento)</label><input id="quoteBalanceDays" type="number" min="0" step="1" value="3"></div>
         <div class="field"><label for="quotePaymentMethod">Meio de pagamento</label><select id="quotePaymentMethod"><option>MB Way</option><option>Transferência</option><option>Dinheiro</option><option>Outro</option></select></div>
         <div class="field"><label for="quoteBox">Embalagem</label><select id="quoteBox"></select></div>
         <div class="field"><label for="quoteBoxes">N.º embalagens</label><input id="quoteBoxes" type="number" min="1" value="1"></div>
@@ -4055,7 +4055,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         </div>
       </div>
       <div class="form-grid quotes-custom-grid-v1730">
-        <div class="field quotes-free-desc-v1730"><label for="quoteFreeDesc">Descrição</label><input id="quoteFreeDesc" placeholder="Ex.: Personalização tema, entrega, embalagem individual"></div>
+        <div class="field quotes-free-desc-v1730"><label for="quoteFreeDesc">Descrição</label><input id="quoteFreeDesc" placeholder="Ex. personalização" aria-description="Por exemplo, personalização do tema, entrega ou embalagem individual."></div>
         <div class="field"><label for="quoteFreeQty">Quantidade</label><input id="quoteFreeQty" type="number" min="1" value="1"></div>
         <div class="field"><label for="quoteFreePrice">Preço/un. €</label><input id="quoteFreePrice" type="number" min="0" step="0.01"></div>
         <div class="field"><label for="quoteFreeCost">Custo estimado/un. €</label><input id="quoteFreeCost" type="number" min="0" step="0.01" placeholder="Opcional"></div>
@@ -4083,7 +4083,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         </div>
       </div>
       <div class="form-grid quotes-summary-grid-v1730">
-        <div class="field quotes-notes-v1730"><label for="quoteNotes">Observações</label><input id="quoteNotes" placeholder="Tema, cores, condições, levantamento/entrega..."></div>
+        <div class="field quotes-notes-v1730"><label for="quoteNotes">Observações</label><input id="quoteNotes" placeholder="Tema, cores, entrega" aria-description="Indica o tema, as cores, as condições e os detalhes de levantamento ou entrega."></div>
         <div class="field"><label for="quoteDiscountType">Tipo de desconto</label><select id="quoteDiscountType" onchange="renderQuoteCart()"><option value="none">Sem desconto</option><option value="percent">Percentagem (%)</option><option value="fixed">Valor (€)</option></select></div>
         <div class="field"><label for="quoteDiscount">Desconto</label><input id="quoteDiscount" type="number" min="0" step="0.01" value="0" oninput="renderQuoteCart()"></div>
       </div>
@@ -5799,7 +5799,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <button class="btn" type="button" id="aeOpenClientList" hidden>Consultar histórico e saldos</button>
       </div>
       <div class="clients-tools">
-        <input id="clientSearch" aria-label="Pesquisar clientes por nome, contacto, referência ou encomenda" placeholder="Nome, contacto ou encomenda…" oninput="renderClients()">
+        <input id="clientSearch" aria-label="Pesquisar clientes por nome, contacto, referência ou encomenda" placeholder="Pesquisar clientes…" oninput="renderClients()">
         <select id="clientOrderFilter" aria-label="Filtrar clientes por encomendas" onchange="renderClients()">
           <option value="all">Todos os clientes</option>
           <option value="with">Com encomendas</option>
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.348';
+const APP_VERSION='1.9.349';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12405,10 +12405,20 @@ async function sendClientCommunicationV172(){
   logClientCommunicationV171(c,'Email',st.kind,message,st.orderId);closeClientCommunicationV172();renderClients();toast('Email enviado pela ArtEssencia');
  }catch(e){console.error('ArtEssencia email',e);const detail=supabaseDetailedError(e)||String(e?.message||e||'Erro desconhecido');toast('Email não enviado: '+detail.slice(0,220));if(btn){btn.disabled=false;btn.textContent=previous}}
 }
+// Tabelas de consulta. O mesmo cabeçalho identifica cada valor na vista estreita.
+function detailHistoryTableV1(title,columns,rows,empty){
+ const head=columns.map(label=>`<th scope="col" role="columnheader">${escapeHtml(label)}</th>`).join('');
+ const body=rows.length?rows.map(row=>{
+  const cells=columns.map((label,i)=>`<td role="cell" data-label="${escapeAttr(label)}"><span>${escapeHtml(row[i])}</span></td>`).join('');
+  return `<tr role="row">${cells}</tr>`;
+ }).join(''):`<tr role="row"><td role="cell" colspan="${columns.length}" class="empty">${escapeHtml(empty)}</td></tr>`;
+ return `<div class="tablewrap ae-detail-history"><table role="table" aria-label="${escapeAttr(title)}"><thead role="rowgroup"><tr role="row">${head}</tr></thead><tbody role="rowgroup">${body}</tbody></table></div>`;
+}
 function clientCommunicationHistoryV171(c){
  const h=Array.isArray(c.communications)?c.communications:[];
  if(!h.length)return '<div class="empty">Ainda não existem contactos registados a partir da ficha do cliente.</div>';
- return `<div class="tablewrap"><table><thead><tr><th>Data</th><th>Canal</th><th>Tipo</th><th>Registo</th></tr></thead><tbody>${h.slice(0,30).map(x=>`<tr><td>${escapeHtml(String(x.date||'').slice(0,16).replace('T',' '))}</td><td>${escapeHtml(x.channel||'—')}</td><td>${escapeHtml(x.kind||'—')}</td><td>${escapeHtml(x.message||'—')}</td></tr>`).join('')}</tbody></table></div>`;
+ return detailHistoryTableV1('Comunicações',['Data','Canal','Tipo','Registo'],
+  h.slice(0,30).map(x=>[String(x.date||'').slice(0,16).replace('T',' '),x.channel||'—',x.kind||'—',x.message||'—']));
 }
 function showClientDetail(id){
  const found=clientRecordsV1()?.stats.filter(x=>x.c.id===id);
@@ -12448,12 +12458,15 @@ function showClientDetail(id){
   <div class="card" style="margin-top:10px;padding:11px"><strong>${escapeHtml(c.name||'Sem nome')}</strong><div style="margin-top:5px;font-size:9px;line-height:1.6">Telefone: ${escapeHtml(c.phone||'—')} · Email: ${escapeHtml(c.email||'—')}<br>Notas: ${escapeHtml(c.note||c.notes||'—')}</div><div class="btnrow" style="margin-top:8px"><button class="btn primary" onclick="clientDetailDialog.close();startOrderForClient('${c.id}')">Nova encomenda</button><button class="btn" onclick="clientDetailDialog.close();editClient('${c.id}')">Editar cliente</button>${c.phone?`<button class="btn" onclick="clientCommunicationV171('${c.id}','whatsapp')">WhatsApp</button><button class="btn" onclick="clientCommunicationV171('${c.id}','phone')">Telefonar</button>`:''}${c.email?`<button class="btn" onclick="clientCommunicationV171('${c.id}','email')">Email</button>`:''}</div></div>
   <div class="client-detail-section" style="margin-top:10px"><h3>Comunicações</h3>${clientCommunicationHistoryV171(c)}</div>
   <div class="client-detail-columns">
-   <div class="client-detail-section"><h3>Encomendas</h3><div class="tablewrap"><table><thead><tr><th>N.º</th><th>Data</th><th>Estado</th><th>Total</th><th>Recebido</th></tr></thead><tbody>${lines.length?lines.map(({order:o,date,total,paid})=>`<tr><td>${escapeHtml(o.id||'—')}</td><td>${escapeHtml(date||'—')}</td><td>${escapeHtml(label(o))}</td><td>${amount(o,total)}</td><td>${receipt(o,paid)}</td></tr>`).join(''):'<tr><td colspan="5" class="empty">Sem encomendas.</td></tr>'}</tbody></table></div></div>
-   <div class="client-detail-section"><h3>Orçamentos</h3><div class="tablewrap"><table><thead><tr><th>N.º</th><th>Evento</th><th>Estado</th><th>Total</th></tr></thead><tbody>${quotes.length?quotes.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(q=>`<tr><td>${escapeHtml(q.id||'—')}</td><td>${escapeHtml(q.eventDate||'—')}</td><td>${escapeHtml(q.orderId?'Convertido':(q.status||'Rascunho'))}</td><td>${euro(quoteCalc(q).total)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Sem orçamentos.</td></tr>'}</tbody></table></div></div>
+   <div class="client-detail-section"><h3>Encomendas</h3>${detailHistoryTableV1('Encomendas',['N.º','Data','Estado','Total','Recebido'],
+    lines.map(({order:o,date,total,paid})=>[o.id||'—',date||'—',label(o),amount(o,total),receipt(o,paid)]),'Sem encomendas.')}</div>
+   <div class="client-detail-section"><h3>Orçamentos</h3>${detailHistoryTableV1('Orçamentos',['N.º','Evento','Estado','Total'],
+    quotes.slice().sort((a,b)=>String(b.created||'').localeCompare(String(a.created||''))).map(q=>[q.id||'—',q.eventDate||'—',q.orderId?'Convertido':(q.status||'Rascunho'),euro(quoteCalc(q).total)]),'Sem orçamentos.')}</div>
   </div>
   <div class="client-detail-columns">
    <div class="client-detail-section"><h3>Produtos comprados</h3><div class="client-product-list">${products.size?[...products.values()].sort((a,b)=>b.qty-a.qty).map(p=>`<div class="client-product-row"><strong>${escapeHtml(p.name)}</strong><span>${p.qty.toLocaleString('pt-PT')} un.</span><span>${euro(p.value)}</span></div>`).join(''):'<div class="empty">Ainda não existem produtos entregues.</div>'}</div></div>
-   <div class="client-detail-section"><h3>Histórico relevante</h3><div class="tablewrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Registo</th><th>Detalhe</th></tr></thead><tbody>${history.length?history.map(x=>`<tr><td>${escapeHtml(String(x.date||'').slice(0,16).replace('T',' '))}</td><td>${escapeHtml(x.type)}</td><td>${escapeHtml(x.ref)}</td><td>${escapeHtml(x.detail)}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Sem atividade.</td></tr>'}</tbody></table></div></div>
+   <div class="client-detail-section"><h3>Histórico relevante</h3>${detailHistoryTableV1('Histórico relevante',['Data','Tipo','Registo','Detalhe'],
+    history.map(x=>[String(x.date||'').slice(0,16).replace('T',' '),x.type,x.ref,x.detail]),'Sem atividade.')}</div>
   </div>`;
  document.getElementById('clientDetailDialog').showModal()
 }
@@ -19069,9 +19082,10 @@ function showQuoteHistory(id){
  const payRows=(q.paymentHistory||[]).map(x=>({date:x.date||'',type:'Pagamento',detail:euro(Number(x.amount)||0)+' · '+(x.method||q.paymentMethod||'—'),note:''}));
  if(q.convertedAt&&q.orderId&&!statusRows.some(x=>x.detail==='Convertido'))statusRows.push({date:q.convertedAt,type:'Estado',detail:'Convertido',note:'Encomenda: '+q.orderId});
  const rows=statusRows.concat(payRows).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
- const fmt=d=>{if(!d)return'—';const dt=new Date(d);return Number.isNaN(dt.getTime())?escapeHtml(String(d)):dt.toLocaleString('pt-PT')};
+ const fmt=d=>{if(!d)return'—';const dt=new Date(d);return Number.isNaN(dt.getTime())?String(d):dt.toLocaleString('pt-PT')};
  quoteHistoryTitle.textContent='Histórico · '+q.id;
- quoteHistoryDetail.innerHTML=`<div class="totalbox"><div class="mini"><span>Cliente</span><strong>${escapeHtml(q.client||'—')}</strong></div><div class="mini"><span>Total</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${quoteAmountTextV1(quoteReceivedV1(q))}</strong></div><div class="mini"><span>Estado</span><strong>${escapeHtml(q.orderId?'Convertido':(q.status||'Rascunho'))}</strong></div></div>${q.eventLeadDecision?`<div class="card" style="margin-top:12px;background:${q.eventLeadDecision.action==='exception_accepted'?'#fff8e8':'#eefbf8'}"><strong>Antecedência do evento</strong><div style="margin-top:6px">Disponível: ${escapeHtml(String(q.eventLeadDecision.available??'—'))} dias · Mínimo aplicável: ${escapeHtml(String(q.eventLeadDecision.required??'—'))} dias<br>${q.eventLeadDecision.action==='exception_accepted'?`Exceção aceite: ${escapeHtml(q.eventLeadDecision.reason||'—')}`:'Regra cumprida'}</div></div>`:''}${q.allowDifferentEventQty&&q.eventQtyDifferenceReason?`<div class="card" style="margin-top:12px;background:#fff8e8"><strong>Diferença de quantidade confirmada</strong><div style="margin-top:6px">Pedido: ${Math.max(0,Number(q.eventRequestedQty)||0)} · Orçamentado: ${quoteCountedQtyForSavedV1282(q)}<br>${escapeHtml(q.eventQtyDifferenceReason)}</div></div>`:''}${q.refusalReason?`<div class="card" style="margin-top:12px;background:#fff8f6"><strong>Motivo da recusa</strong><div style="margin-top:6px">${escapeHtml(q.refusalReason)}</div></div>`:''}<div class="tablewrap" style="margin-top:12px"><table><thead><tr><th>Data/hora</th><th>Tipo</th><th>Registo</th><th>Nota</th></tr></thead><tbody>${rows.length?rows.map(r=>`<tr><td>${fmt(r.date)}</td><td>${escapeHtml(r.type)}</td><td>${escapeHtml(r.detail)}</td><td>${escapeHtml(r.note||'—')}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">Ainda não existem movimentos neste orçamento.</td></tr>'}</tbody></table></div>`;
+ quoteHistoryDetail.innerHTML=`<div class="totalbox"><div class="mini"><span>Cliente</span><strong>${escapeHtml(q.client||'—')}</strong></div><div class="mini"><span>Total</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${quoteAmountTextV1(quoteReceivedV1(q))}</strong></div><div class="mini"><span>Estado</span><strong>${escapeHtml(q.orderId?'Convertido':(q.status||'Rascunho'))}</strong></div></div>${q.eventLeadDecision?`<div class="card" style="margin-top:12px;background:${q.eventLeadDecision.action==='exception_accepted'?'#fff8e8':'#eefbf8'}"><strong>Antecedência do evento</strong><div style="margin-top:6px">Disponível: ${escapeHtml(String(q.eventLeadDecision.available??'—'))} dias · Mínimo aplicável: ${escapeHtml(String(q.eventLeadDecision.required??'—'))} dias<br>${q.eventLeadDecision.action==='exception_accepted'?`Exceção aceite: ${escapeHtml(q.eventLeadDecision.reason||'—')}`:'Regra cumprida'}</div></div>`:''}${q.allowDifferentEventQty&&q.eventQtyDifferenceReason?`<div class="card" style="margin-top:12px;background:#fff8e8"><strong>Diferença de quantidade confirmada</strong><div style="margin-top:6px">Pedido: ${Math.max(0,Number(q.eventRequestedQty)||0)} · Orçamentado: ${quoteCountedQtyForSavedV1282(q)}<br>${escapeHtml(q.eventQtyDifferenceReason)}</div></div>`:''}${q.refusalReason?`<div class="card" style="margin-top:12px;background:#fff8f6"><strong>Motivo da recusa</strong><div style="margin-top:6px">${escapeHtml(q.refusalReason)}</div></div>`:''}${detailHistoryTableV1('Histórico do orçamento',['Data/hora','Tipo','Registo','Nota'],
+  rows.map(r=>[fmt(r.date),r.type,r.detail,r.note||'—']),'Ainda não existem movimentos neste orçamento.')}`;
  quoteHistoryDialog.showModal()
 }
 

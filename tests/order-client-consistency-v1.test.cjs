@@ -14,7 +14,7 @@ const extract=name=>{
 const declarations=('euro escapeHtml escapeAttr calcOrder catalogReplacesBoxV1 knownLineCostV20261202 quoteCalc '+
  'normalizePhone customerPhoneKey validCustomerPhone validCustomerEmail normText orderQueryV1 materialQueryV1 normalizeOrderSearchV1928 '+
  'receivablesPositionV19223 renderReceivablesOverviewV19223 orderFilterDateV1882 orderPageRowsV1928 setOrdersView orderStatusClass '+
- 'orderDeliverySortKeyV1940 isOrderHistoryV1882 isOrderProduced renderOrders showClientDetail clientCommunicationHistoryV171 '+
+ 'orderDeliverySortKeyV1940 isOrderHistoryV1882 isOrderProduced renderOrders detailHistoryTableV1 showClientDetail clientCommunicationHistoryV171 '+
  'clientOrdersForCommunicationV172 clientRecordsV1 clientAmountV1 renderClients').split(/\s+/).map(extract);
 const shared=[...declarations,range('const clientLinksBeforeAutoV1=', 'function ensureClientsFromOrders()'),
  range('function orderPaymentPositionV19164(', 'function renderOrders(){'),
@@ -111,4 +111,26 @@ test('Extratos · uma referência atribuída automaticamente pelo nome não auto
  const code=read('client-statement.js');
  const dir=vm.runInContext(code.slice(code.indexOf(' const clean='),code.indexOf(' function snapshot('))+'\ndirectory()',ctx);
  assert.equal(dir.resolve(row),null);assert.equal(dir.resolve(linked),person);unchanged();
+});
+test('Fichas · cada valor mantém a coluna correspondente e o estado vazio ocupa a tabela',()=>{
+ const {ctx}=setup([]);
+ const columns=['Data','Nota "extra"'];
+ const row=ctx.detailHistoryTableV1('Ensaios & notas',columns,[[0,'<teste> & "texto"']]);
+ assert.match(row,/aria-label="Ensaios &amp; notas"/);
+ assert.match(row,/<th scope="col" role="columnheader">Nota &quot;extra&quot;<\/th>/);
+ assert.match(row,/data-label="Data"><span>0<\/span>/);
+ assert.match(row,/data-label="Nota &quot;extra&quot;"><span>&lt;teste&gt; &amp; &quot;texto&quot;<\/span>/);
+ const empty=ctx.detailHistoryTableV1('Histórico',columns,[],'Sem <registos>');
+ assert.match(empty,/colspan="2" class="empty">Sem &lt;registos&gt;<\/td>/);
+ assert.doesNotMatch(empty,/data-label/);
+});
+test('Comunicações · a ficha conserva a ordem dos 30 contactos mais recentes e o texto original',()=>{
+ const {ctx}=setup([]);
+ const communications=Array.from({length:31},(_,i)=>({message:'Nota <'+i+'> & resposta'}));
+ const before=structuredClone(communications);
+ const result=ctx.clientCommunicationHistoryV171({communications});
+ assert.equal((result.match(/data-label="Registo"/g)||[]).length,30);
+ assert.match(result,/Nota &lt;0&gt; &amp; resposta.*Nota &lt;29&gt; &amp; resposta/);
+ assert.doesNotMatch(result,/Nota &lt;30&gt;/);
+ assert.deepEqual(communications,before);
 });
