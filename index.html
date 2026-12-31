@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.357">
+<meta name="artessencia-version" content="1.9.358">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.357';
+const APP_VERSION='1.9.358';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -17752,7 +17752,7 @@ function renderTechnicalCategoriesV1863(){
  if(document.activeElement&&host.contains(document.activeElement))return;
  const arr=technicalCategoriesV1863(),counts=new Map();(db.products||[]).forEach(p=>{const n=String(p?.category||'').trim();counts.set(n,(counts.get(n)||0)+1)});
  const baseTypeLabels={wax_mold:'Vela em molde',wax_container:'Vela em recipiente',wax_melt:'Wax melt',soap:'Sabonete',resin:'Resina / Jesmonite',assembly:'Montagem / personalização',laser:'Gravação a laser'};
- host.innerHTML=arr.map((x,i)=>{const typeLabels={...baseTypeLabels,other:String(x.name||'Outro processo')};return '<div class="card" style="padding:12px;margin:8px 0;background:#fff"><div class="form-grid"><div class="field span2"><label>Nome da categoria</label><input id="technicalCategoryNameV1863_'+i+'" maxlength="45" value="'+escapeAttr(x.name)+'"></div><div class="field"><label>Tipo de produção</label><select id="technicalCategoryTypeV1863_'+i+'">'+Object.entries(typeLabels).map(([v,l])=>'<option value="'+v+'" '+(x.type===v?'selected':'')+'>'+escapeHtml(l)+'</option>').join('')+'</select></div><div class="field"><label>Produtos</label><div style="padding:10px 0"><b>'+(counts.get(x.name)||0)+'</b> produto(s)</div></div></div><div class="btnrow"><button class="btn primary" type="button" onclick="renameTechnicalCategoryV1863('+i+')">Guardar alterações</button></div></div>'}).join('');
+ host.innerHTML=arr.map((x,i)=>{const typeLabels={...baseTypeLabels,other:String(x.name||'Outro processo')};return '<div class="card" style="padding:12px;margin:8px 0;background:#fff"><div class="form-grid"><div class="field span2"><label>Nome da categoria</label><input id="technicalCategoryNameV1863_'+i+'" maxlength="45" value="'+escapeAttr(x.name)+'"></div><div class="field"><label>Tipo de produção</label><select id="technicalCategoryTypeV1863_'+i+'">'+Object.entries(typeLabels).map(([v,l])=>'<option value="'+v+'" '+(x.type===v?'selected':'')+'>'+escapeHtml(l)+'</option>').join('')+'</select></div><div class="field"><label>Produtos</label><div style="padding:10px 0"><b>'+(counts.get(x.name)||0)+'</b> '+(counts.get(x.name)===1?'produto':'produtos')+'</div></div></div><div class="btnrow"><button class="btn primary" type="button" onclick="renameTechnicalCategoryV1863('+i+')">Guardar alterações</button></div></div>'}).join('');
  const st=document.getElementById('technicalCategoriesStatusV1863');if(st){st.textContent=arr.length+' categoria(s)';st.className='badge ok'}
  refreshTechnicalCategorySelectsV1863()
 }
@@ -17853,7 +17853,7 @@ function renderCatalogFamiliesV1823(){
     '<div class="field"><label>Ordem</label><input data-family-field-v242="sort_order" type="number" min="0" max="1000" step="1" value="'+(Number(f.sort_order)||0)+'" onchange="updateCatalogFamilyV1843(\''+id+'\',\'sort_order\',this.value)"></div>'+
    '</div>'+
    '<div style="margin-top:8px"><b style="font-size:13px">Categorias incluídas</b><div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:7px">'+
-    cats.map(cat=>'<label class="chip" style="cursor:pointer"><input type="checkbox" data-family-category-v242="'+escapeAttr(cat)+'" '+(selected.has(cat)?'checked':'')+' onchange="toggleCatalogFamilyCategoryV1843(\''+id+'\','+JSON.stringify(cat)+',this.checked)"> '+escapeHtml(cat)+'</label>').join('')+
+    cats.map(cat=>'<label class="chip" style="cursor:pointer"><input type="checkbox" data-family-category-v242="'+escapeAttr(cat)+'" '+(selected.has(cat)?'checked':'')+' onchange="toggleCatalogFamilyCategoryV1843(this.closest(\'[data-catalog-family-id-v242]\').dataset.catalogFamilyIdV242,this.dataset.familyCategoryV242,this.checked)"> '+escapeHtml(cat)+'</label>').join('')+
    '</div></div>'+
    '<div class="btnrow" style="margin-top:10px"><span class="muted">ID: '+escapeHtml(String(f.id||''))+'</span>'+(protectedBase?'':'<button class="btn danger" type="button" onclick="removeCatalogFamilyV1843(\''+id+'\')">Apagar família</button>')+'</div>'+
   '</div>'
