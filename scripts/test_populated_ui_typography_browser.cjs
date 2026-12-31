@@ -282,6 +282,58 @@ async function checkSeasonalForms(p,width,goScreen){
  assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
 }
 
+async function checkCatalogEditors(p,width,goScreen){
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.stock,db.orders,db.cash,db.productionRuns]));
+ const before=await snapshot();
+ await goScreen('catalogDigital');
+ await p.evaluate(()=>{
+  catalogFamiliesAdminV1823=[{id:'candles',label:'Velas de ensaio',enabled:true,sort_order:10,categories:['Velas em molde']}];
+  renderCatalogFamiliesV1823(); renderTechnicalCategoriesV1863();
+  fillCatalogAppearanceV1864({catalogBackgroundPreset:'primavera'});
+ });
+ await inspectFormLayout(p,width,['#catalogAppearanceCardV1864','#technicalCategoriesCardV1863','#catalogFamiliesCardV1823']);
+ const chip=p.locator('#catalogFamiliesListV1843 label.chip:has(input:not(:checked))').first();
+ const name=await chip.locator('input').getAttribute('data-family-category-v242');
+ const field=p.locator('[data-family-category-v242="'+name+'"]').first();
+ assert.ok(await chip.evaluate(e=>e.getBoundingClientRect().height>=44));
+ const hasCategory=()=>p.evaluate(n=>catalogFamiliesAdminV1823[0].categories.includes(n),name);
+ assert.equal(await hasCategory(),false);
+ await chip.click();
+ assert.ok(await field.isChecked()&&await hasCategory());
+ await field.press('Space');
+ assert.ok(!await field.isChecked()&&!await hasCategory());
+ await p.locator('[data-catalog-preset="natal"]').click();
+ assert.equal(await p.locator('[data-catalog-preset][aria-pressed=true]').getAttribute('data-catalog-preset'),'natal');
+
+ await goScreen('homepage');
+ await p.evaluate(()=>fillHomepageFormV12637({
+  title:'Ensaio',featuredCategories:[{name:'Peças em resina',text:'Coleção de ensaio'}],
+  featuredProductIds:db.products.slice(0,3).map(p=>p.code)
+ }));
+ await inspectFormLayout(p,width,['#homeFeaturedProductsV1906','#homepage .homepage-category-card','#homepage .homepage-benefits-v12649']);
+ if(width===1440)assert.ok(await p.locator('#homeFeaturedProductV1906_0').evaluate(e=>e.offsetWidth>350));
+
+ await p.evaluate(()=>{
+  db.visualCatalogsV1935={legacyImports:[],rows:[{id:'ensaio-a4',title:'Velas e corações de demonstração',format:'A4',showPrice:true,productIds:db.products.slice(0,3).map(visualProductIdV192),updatedAt:'2026-12-30'}]};
+ });
+ await goScreen('visualCatalogs');
+ await p.evaluate(()=>editVisualCatalogV192('ensaio-a4'));
+ await inspectFormLayout(p,width,['#visualCatalogEditorV192 > .form-grid','#visualCatalogOrderV192','#visualCatalogListV192']);
+ await p.evaluate(()=>{
+  db.themedBoxes=[{id:'CX-TESTE',name:'Caixa de inverno com pétalas e lavanda',description:'Duas velas de soja',capacity:2,price:24.50,active:true}];
+ });
+ await goScreen('catalogs');
+ await p.evaluate(()=>aeBoxesShowTabV1('pdf'));
+ await inspectFormLayout(p,width,['#catalogs .catalog-documents-stack-v1731']);
+ await p.evaluate(()=>{aeBoxesShowTabV1('ready');editThemedBox('CX-TESTE');document.getElementById('catalogSavedBoxes').open=true});
+ await inspectFormLayout(p,width,['#catalogs #catalogBoxEditor .catalog-editor-grid-v1731','#catalogs #themedBoxesGrid .catalog-pro-card']);
+ for(const [selector,min] of [['.catalog-pro-metrics small',13],['.catalog-pro-metrics>div:nth-child(-n+2) strong',16],['.catalog-pro-metrics>div:last-child strong',14]]){
+  assert.ok(await p.locator('#catalogs '+selector).evaluateAll((els,n)=>els.length>0&&els.every(e=>parseFloat(getComputedStyle(e).fontSize)>=n),min));
+ }
+ assert.equal(await snapshot(),before,'A consulta dos catálogos alterou os registos '+width);
+}
+
+
 async function checkFinancialViews(p,width,goScreen){
  const inspect=(selectors,values)=>inspectFormLayout(p,width,selectors,values);
  const snapshot=()=>p.evaluate(()=>JSON.stringify(db));
@@ -497,6 +549,7 @@ async function checkEntryPanels(p,width,goScreen){
    await checkOrderAndCostForms(p,width,goScreen);
    await checkPlanningAndStock(p,width,goScreen);
    await checkSeasonalForms(p,width,goScreen);
+   await checkCatalogEditors(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});
