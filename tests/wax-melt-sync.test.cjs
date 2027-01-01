@@ -676,3 +676,123 @@ test('A ordem da primeira dose de cada aroma não obriga a ler as outras encomen
  assert.equal(await choice.choose('local'),true);
  confirmed(b,expected);assert.deepEqual(remote.row.data,expected);
 });
+
+// A decisão confirma só esta encomenda. Os avisos seguintes não devem provocar
+// um envio geral nem apagar um pedido ainda por confirmar.
+async function nextDistribution(side='remote',prepare=()=>{}){
+ const {a,b,remote}=await pair();
+ b.c.setCloudMeta({remoteRevision:remote.operational.revision,verified:true});
+ prepare(b);
+ a.edit(2);b.edit(3);
+ assert.equal(await a.push(),true);
+ assert.equal(await b.push(),false);
+ const r=await review(b);
+ let calls=0;
+ b.c.scheduleCloudPushV1860=b.c.scheduleRelationalSync=()=>calls++;
+ await r.choose(side);
+ const before=clone(remote.row);
+ if(side==='local')assert.equal(a.c.mergeRemoteRelationalRow('orders',clone(remote.row)),true);
+ a.edit(4);
+ assert.equal(await a.push(),true);
+ const row=clone(remote.row);
+ const {c}=b;
+ Object.assign(c,{cloudChannel:null,CLOUD_TABLE:'operacional',pendingProductEditsV19102:()=>({})});
+ let dispatch;
+ c.cloudClient.channel=()=>({
+  on(type,options,cb){
+   if(options.table==='orders'){
+    assert.equal(options.filter,'user_id=eq.'+owner);
+    dispatch=(next,eventType='UPDATE')=>cb({eventType,new:next,old:next});
+   }
+   return this;
+  },
+  subscribe(){return this}
+ });
+ vm.runInContext(source('subscribeCloud'),c);
+ await c.subscribeCloud();
+ assert.equal(typeof dispatch,'function');
+ assert.equal(calls,0);
+ return {b,remote,row,before,dispatch,calls:()=>calls};
+}
+for(const side of ['remote','local'])test('Receber uma redistribuição posterior sem enviar outras pendências · '+side,async()=>{
+ const {b,remote,row,before,dispatch,calls}=await nextDistribution(side);
+ const {c}=b;
+ const dirty=b.storage.get('dirty');
+ assert.equal(dirty,'1');
+ dispatch(before);
+ confirmed(b,before.data);
+ dispatch(row);
+ confirmed(b,remote.row.data);
+ dispatch(before);
+ confirmed(b,remote.row.data);
+ assert.equal(c.cloudMeta().dirty,true);
+ assert.equal(c.cloudMeta().verified,false);
+ assert.equal(b.storage.get('dirty'),dirty);
+ assert.equal(calls(),0);
+});
+test('Receção após revisão limitada à distribuição da mesma encomenda',async()=>{
+ const {b,row,before,dispatch,calls}=await nextDistribution();
+ const saved=snapshot(b);
+ for(const change of [
+  r=>r.user_id='outra-conta',r=>r.id='outra-linha',r=>r.data.id='outro-pedido',
+  r=>r.data._rid='outra-linha',r=>r.status=r.data.status='Pedido',r=>r.total=50,
+  r=>r.data.total=50,r=>r.data.notes='outra edição',r=>r.data.paid=10,
+  r=>r.data.items[1].fragranceSelectionV1[0].qty++,
+  r=>r.data.thematicBoxes[0].waxMeltDosesV1[0].qty++,
+  r=>r.updated_at=before.updated_at,r=>r.updated_at='inválido'
+ ]){
+  const next=clone(row);change(next);dispatch(next);assert.deepEqual(snapshot(b),saved);
+ }
+ for(const type of ['INSERT','DELETE']){dispatch(row,type);assert.deepEqual(snapshot(b),saved)}
+ assert.equal(calls(),0);
+});
+test('Sem exceção de receção se a edição começou com outras pendências',async()=>{
+ const {b,row,dispatch,calls}=await nextDistribution('remote',d=>d.c.setCloudMeta({dirty:true}));
+ const saved=snapshot(b);
+ dispatch(row);
+ assert.deepEqual(snapshot(b),saved);
+ assert.equal(calls(),0);
+});
+test('Outra sessão, revisão, alteração local ou fila pendente preserva a cópia anterior',async()=>{
+ for(const change of [
+  c=>c.cloudUser={id:owner},c=>c.cloudClient={...c.cloudClient},c=>c.lockRevisionV1++,
+  c=>c.setCloudMeta({baseRevision:2}),c=>c.setCloudMeta({remoteRevision:2}),
+  c=>c.setCloudMeta({pendingOwnerV1:'outra-conta'}),c=>c.setCloudMeta({localChangedAt:'2090-10-10'}),
+  c=>c.cloudBusy=true,c=>c.cloudPushPending=true,c=>c.cloudConflict={},
+  c=>c.hasRestorePendingV12645=()=>true,c=>c.hasPendingProductEditsV19102=()=>true,
+  (c,b)=>b.storage.set('pending','["id:OUTRA-2090"]'),(c,b)=>b.storage.set('shadow','{}'),
+  (c,b)=>b.storage.set('local',JSON.stringify({...b.local(),cash:[{amount:10}]})),
+  (c,b)=>{c.db.stock[0].qty++;b.storage.set('local',JSON.stringify(c.db))},
+  (c,b)=>{c.db.products[0].name='Ficha diferente';b.storage.set('local',JSON.stringify(c.db))}
+ ]){
+  const {b,row,dispatch,calls}=await nextDistribution();
+  change(b.c,b);
+  const saved=snapshot(b);
+  dispatch(row);
+  assert.deepEqual(snapshot(b),saved);
+  assert.equal(calls(),0);
+ }
+});
+test('Não antecipar a receção sem prova da edição inicial',async()=>{
+ for(const prepare of [
+  d=>d.c.setCloudMeta({verified:false}),
+  d=>d.c.setCloudMeta({remoteRevision:2})
+ ]){
+  const {b,row,dispatch,calls}=await nextDistribution('remote',prepare);
+  const saved=snapshot(b);
+  dispatch(row);
+  assert.deepEqual(snapshot(b),saved);
+  assert.equal(calls(),0);
+ }
+});
+
+test('A edição continua a chegar com um arquivo local grande sem alterar os outros dados',async()=>{
+ const archive='x'.repeat(530000);
+ const {b,remote,row,dispatch,calls}=await nextDistribution('remote',d=>{
+  d.c.db.archive=archive;d.storage.set('local',JSON.stringify(d.c.db));
+ });
+ dispatch(row);
+ confirmed(b,remote.row.data);
+ assert.equal(b.local().archive,archive);
+ assert.equal(calls(),0);
+});

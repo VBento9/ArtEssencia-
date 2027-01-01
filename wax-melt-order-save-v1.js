@@ -1,6 +1,46 @@
 /* A edição altera apenas a encomenda. Não recria o cliente nem o recebimento. */
 (function(root){
  'use strict';
+ // A escolha não confirma a sincronização geral. Aceitar apenas nova distribuição
+ // do mesmo pedido, na sessão da revisão e sem qualquer outra edição local.
+ const reviewGate=new WeakMap();
+ function otherData(order){
+  // Uma única referência em memória por ligação, sem duplicar ficheiros no dispositivo.
+  // Se o conteúdo divergir de outro separador, manter a receção adiada.
+  const raw=localStorage.getItem(KEY);
+  if(!raw||JSON.stringify(db)!==raw)return null;
+  const stored=JSON.parse(raw);
+  const target=stored.orders.find(o=>o.id===order.id&&o._rid===order._rid);
+  delete target.thematicBoxes;
+  // A ordem das chaves do pedido pode mudar na passagem pela coluna JSONB.
+  stored.orders[stored.orders.indexOf(target)]=stableStringify(target);
+  return JSON.stringify(stored);
+ }
+ function receiveReviewed(row){
+  try{
+   const proof=reviewGate.get(cloudClient),m=cloudMeta();
+   if(!proof?.confirmed)return false;
+   if(proof.lock!==lockRevisionV1||proof.user!==cloudUser||cloudUser?.id!==proof.owner||
+      localOwnerV1(m)!==proof.owner||m.localChangedAt!==proof.at||m.baseRevision!==proof.revision||
+      m.remoteRevision!==proof.revision||!m.dirty){
+    reviewGate.delete(cloudClient);return false;
+   }
+   if(row.user_id!==proof.owner||row.id!==proof.rid||
+      row.data._rid!==proof.rid||row.data.id!==proof.id||row.status!==row.data.status||
+      m.conflict||cloudConflict||cloudBusy||cloudHydrating||cloudPushRunning||
+      cloudApplying||cloudPushPending||orderWritesV1||hasRestorePendingV12645()||hasPendingProductEditsV19102()||
+      localStorage.getItem(REL_DIRTY)!=='1'||localStorage.getItem(REL_ORDER_PENDING)!=='[]')return false;
+   const o=dashboardUniqueOrderV1(proof.id),stamp=mergeRemoteRelationalRow.receivedWax?.get(o);
+   if(!Number.isFinite(stamp)||!(Date.parse(row.updated_at)>stamp)||o._rid!==proof.rid||
+      relOrderShadowMap()['rid:'+proof.rid]!==relOrderFingerprint(o)||otherData(o)!==proof.other||
+      row.total!=null&&Number(row.total)!==Number(o.total))return false;
+   const code=o.waxMeltProductCodeV1;
+   waxOrderWithDosesV1(o,code,waxOrderBoxesV1(o),'check');
+   const next=waxOrderWithDosesV1(o,code,waxOrderBoxesV1(row.data),'edit');
+   return stableStringify({...row.data,thematicBoxes:o.thematicBoxes})===stableStringify(o)&&
+     stableStringify(relClone(next))===stableStringify(row.data);
+  }catch{return false}
+ }
  function begin(order,readOnly=false){
   const editor=orderDialog.aeOrderEditor,owner=cloudUser?.id,lock=lockRevisionV1;
   // O JSON relacional pode devolver as mesmas chaves noutra ordem.
@@ -54,6 +94,13 @@
    if(stableStringify(revised)===stableStringify(order)){committed=true;return true}
 
    // A cópia da encomenda é a última escrita. Repor apenas os marcadores desta tentativa.
+   let single=false;
+   try{
+    const m=cloudMeta();
+    single=!!order._rid&&!!order.waxMeltProductCodeV1&&m.verified&&!m.dirty&&!m.conflict&&m.baseRevision>0&&m.remoteRevision===m.baseRevision&&
+     localOwnerV1(m)===owner&&!cloudPushPending&&!hasRestorePendingV12645()&&!hasPendingProductEditsV19102()&&
+     localStorage.getItem(REL_DIRTY)!=='1'&&[null,'[]'].includes(localStorage.getItem(REL_ORDER_PENDING));
+   }catch{}
    const undo=[];
    function prepare(key,write){
     const prior=localStorage.getItem(key);
@@ -83,6 +130,12 @@
    }
    committed=true;
    Object.assign(order,revised);
+   if(typeof cloudClient!=='undefined')reviewGate.delete(cloudClient);
+   if(single)try{
+    const m=cloudMeta(),other=otherData(order);
+    if(other)reviewGate.set(cloudClient,{owner,lock,user:cloudUser,id:order.id,rid:order._rid,
+     at:m.localChangedAt,revision:m.baseRevision,other});
+   }catch{}
    try{scheduleRelationalSync();refreshOperationalViewsV1413('wax_melt_distribution')}
    catch{operationWarning('Distribuição guardada neste dispositivo. Verifica a sincronização antes de continuar.')}
    return true;
@@ -202,6 +255,10 @@
    db.orders[db.orders.indexOf(order)]=next;
    (mergeRemoteRelationalRow.receivedWax??=new WeakMap()).set(next,Date.parse(confirmed.updated_at));
    if(sendFailureV1===waxOrderConflictV1(order).message)sendFailureV1='';
+   const proof=reviewGate.get(client);
+   if(proof&&proof.id===id&&proof.rid===rid&&proof.user===user&&proof.revision===revision&&
+      pending.every(k=>keys.includes(k)))
+    proof.confirmed=true;
    // O estado geral, os outros clientes e a Caixa pertencem ao ciclo de sincronização habitual.
    return true;
   }
@@ -249,5 +306,5 @@
     throw Object.assign(Error('As caixas da encomenda '+copy.id+' mudaram noutro separador. Atualiza a ficha antes de guardar.'),{productTabConflict:true});
   }
  }
- root.WaxMeltOrderSave=Object.freeze({begin,review,hasPending,beforeReplace,checkStoredBoxes});
+ root.WaxMeltOrderSave=Object.freeze({begin,review,hasPending,beforeReplace,checkStoredBoxes,receiveReviewed});
 })(window);

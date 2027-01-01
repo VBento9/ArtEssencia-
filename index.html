@@ -20559,7 +20559,8 @@ async function subscribeCloud(){
          !Object.prototype.hasOwnProperty.call(pendingByCodeV19105,codeV19105)&&
          (!existingV19105||(!Object.prototype.hasOwnProperty.call(pendingByCodeV19105,String(existingV19105.code||''))&&
           !!existingV19105._rid&&String(existingV19105._rid)===String(rid)));
-       if(!independentV19105){
+       const reviewed=k==='orders'&&eventType==='UPDATE'&&globalThis.WaxMeltOrderSave?.receiveReviewed?.(row);
+       if(!independentV19105&&!reviewed){
          cloudLogMsg('Atualização relacional remota adiada enquanto existem alterações locais pendentes · '+k+(rid?' · '+rid.slice(0,8):''));
          return;
        }

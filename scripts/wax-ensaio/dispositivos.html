@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-PT"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src SDK_SOURCE SDK_HASHES; connect-src ISOLATED_HTTP ISOLATED_WS; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArtEssencia · Ensaio em dois aparelhos</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:42rem;padding:1.1rem;background:#f6f1e9;color:#3b2b23;font:1rem/1.5 system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;border-bottom:1px solid #d5c6b6;padding-bottom:.9rem}
+header b,h1,h2{font:normal 1.5rem/1.15 Georgia,serif}h1{font-size:clamp(1.9rem,6vw,2.4rem);margin:.9rem 0 .4rem}h2{font-size:1.35rem}
+section,form{padding:1rem;border:1px solid #e0d4c7;border-radius:1rem;background:#fffcf8;margin:1rem 0}section>:first-child,form>:first-child{margin-top:0}
+p{margin:.5rem 0 .85rem}small,footer{font-size:.92rem;color:#6b594b}header span,#state{color:#224c3d;background:#e4eee6;border-radius:.7rem;padding:.45rem .8rem}
+#state[data-warn="1"]{color:#852d1c;background:#f9e6d9}label{display:block;margin:.8rem 0}input,button{display:block;font:inherit;width:100%;margin:.45rem 0;min-height:46px;padding:.65rem .85rem;border:1px solid #a48a74;border-radius:.65rem;background:white;color:inherit}
+button{cursor:pointer}button.primary{background:#5e392b;color:white}button:disabled{opacity:.55;cursor:default}
+strong#token{display:block;font-size:1.65rem;letter-spacing:.13em;text-align:center;padding:.5rem 0}
+output{display:block;white-space:pre-line}li{margin-bottom:.55rem}ol{padding-left:1.3rem}summary{cursor:pointer;padding:.6rem 0}details{margin-top:.7rem}footer{margin-top:1.5rem}
+[hidden]{display:none!important}:focus-visible{outline:3px solid #9a552e;outline-offset:3px}
+</style></head>
+<body>
+<header><b>ArtEssencia</b><span>Ensaio isolado · #437</span></header>
+<h1>Caixas em dois aparelhos</h1>
+<p>Usa a mesma conta de testes nos dois aparelhos. Mantém ambos os ecrãs ligados, com esta página aberta e visível. Não atualizes a página.</p>
+<p id="state" role="status" aria-live="polite">A verificar a página protegida…</p>
+<form id="login" hidden autocomplete="off">
+<h2>Supabase de testes</h2>
+<p>Usa apenas a conta autorizada para o ensaio. A sessão fica em memória neste separador.</p>
+<label>Email de teste<input type="email" id="email" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+<label>Palavra-passe de teste<input type="password" id="pass" required autocomplete="off"></label>
+<button class="primary" id="enter">Iniciar sessão</button></form>
+<section id="roles" hidden>
+<h2>Escolhe o aparelho</h2>
+<button class="primary" id="create">A · Obter referência de ensaio</button>
+<label>Referência apresentada em A<input id="ref" maxlength="14" placeholder="0000 0000 0000" inputmode="numeric" autocomplete="off"></label>
+<button id="join">B · Aguardar o pedido de A</button>
+<details><summary>Recuperar uma limpeza interrompida</summary>
+<p>Usa a referência acima para procurar apenas o pedido fictício desta prova.</p><button id="recover">Procurar pedido de ensaio</button></details>
+</section>
+<section id="test" hidden>
+<h2 id="role"></h2>
+<strong id="token"></strong>
+<p>Guarda a referência até à limpeza. Esta prova usa apenas um pedido fictício de 20 €, com dez doses e duas caixas.</p>
+<output id="boxes"></output>
+<p id="next"></p>
+<button class="primary" id="action" disabled>À espera da ligação</button>
+<ol id="events"></ol>
+<button id="clean" hidden>Verificar e remover só o pedido fictício</button>
+<button id="confirm" hidden>Confirmar remoção deste ensaio</button>
+</section>
+<button id="exit" hidden>Terminar sessão neste aparelho</button>
+<footer>Encomendas · Teste de entrega automática em primeiro plano. Não envia emails nem altera stock, clientes ou pagamentos. Guarda o resultado dos dois aparelhos sem incluir dados de acesso.</footer>
+<script src="SDK_SOURCE" integrity="sha384-OMZvx3Vy2g+m2/bV7wq4vKCSjS3P2+OVcOXSaqWaoK3ZoSAHaje1LSM9FK4MNk2J"></script>
+<!--app-->
+</body></html>
