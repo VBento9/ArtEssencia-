@@ -166,3 +166,66 @@
  .app #dashboard #aeFundsDay .mf-brief .mf-line{font-size:13px}
  .app #dashboard #aeFundsDay .mf-title{gap:4px}
 }
+
+/* 1.9.364 · Mapa de fundos. Colunas e movimentos proporcionais à largura disponível. */
+@media screen {
+ .app #dashboard #aeFundsDay {
+  font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  font-variant-numeric:tabular-nums;
+  & h3 {font:500 clamp(1.35rem,2.4cqi,1.8rem)/1.2 var(--ae-title-font)}
+  & h4 {font:500 clamp(1.2rem,2.2cqi,1.42rem)/1.2 var(--ae-title-font);color:#204b3c}
+  & h5 {font:650 var(--ae-value-size)/1.35 var(--ae-ui-font);color:var(--green)}
+  & :is(button,.mf-month b,.mf-goal .mf-line span,.mf-lines summary,.mf-brief .mf-line) {font-size:var(--ae-label-size)}
+  & :is(.mf-split,.mf-more,.mf-goal small,.mf-goal strong),& .mf-search input::placeholder {font-size:var(--ae-note-size)}
+  & :is(.mf-fund strong,.mf-goal .mf-line b,.mf-em) {font-size:var(--ae-value-size)}
+  & .mf-header {gap:7px 10px;margin-bottom:10px}
+  & .mf-month b {width:auto;flex:1;padding-inline:5px}
+  & .mf-grid {display:grid;grid-template-columns:1.04fr 1fr;gap:11px}
+  & .mf-stack {display:grid;gap:11px}
+  & .mf-card {padding:12px clamp(11px,1.6cqi,17px);border-radius:14px}
+  & .mf-top {flex-wrap:wrap;gap:3px 8px}
+  & .mf-link {margin-right:0;padding:5px;color:var(--green)}
+  & .mf-hero {padding:13px 15px;border-radius:14px}
+  & .mf-split b,& .mf-pending b {flex-shrink:0;max-width:48%}
+  & .mf-pending {text-align:left}
+  & .mf-list {grid-template-rows:auto;padding-bottom:5px}
+  & .mf-fund {gap:8px;min-height:58px;padding-block:8px}
+  & .mf-fund strong {max-width:44%}
+  & .mf-line {flex-wrap:wrap;align-items:baseline;gap:3px 7px}
+  & .mf-line b:last-child {margin-left:auto}
+  & .mf-goal {gap:5px;padding:8px 0 11px}
+  & .mf-aim>small {margin-top:5px}
+  & dialog {width:min(35rem,94vw);padding:0 14px 14px!important;border-radius:16px;scroll-padding-top:7rem}
+  & .mf-title {margin:0 -14px 12px;padding:10px 14px;background:#1a4437}
+  & .mf-title h4 {color:#fffaf0}
+  & .mf-title small {color:#d8e9df}
+  & .mf-search input {text-overflow:ellipsis}
+  & .mf-search label svg {top:50%;transform:translateY(-50%)}
+  & .mf-lines summary>b {flex-shrink:0}
+  @container (width < 44rem) {
+   & .mf-grid {display:flex;flex-direction:column;gap:10px}
+   & .mf-stack {display:contents}
+   & .mf-hero {order:1}
+   & .mf-aim {order:2}
+   & .mf-list {order:3}
+   & .mf-flow {order:4}
+  }
+  @container (width < 27rem) {
+   & .mf-month {flex:1 0 100%;order:3;margin:0}
+   & .mf-header:has(.mf-current:enabled) h3 {flex:1}
+   & .mf-goal {grid-template-columns:1fr}
+  }
+  @container (width < 21rem) {
+   & .mf-pending {display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px}
+   & .mf-pending b {grid-column:2;margin:0;max-width:none}
+   & .mf-pending svg:last-child {grid-area:1/3/3}
+   & .mf-fund {display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px}
+   & .mf-fund strong {grid-column:2;max-width:none;text-align:left}
+   & .mf-fund>svg {grid-area:1/3/3}
+   & .mf-glyph {align-self:start;grid-row:1/3}
+   & .mf-lines summary {display:grid;grid-template-columns:1fr auto;gap:3px 8px}
+   & .mf-lines summary>b {max-width:none;text-align:left}
+   & .mf-lines summary svg {grid-area:1/2/3}
+  }
+ }
+}
