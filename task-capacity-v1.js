@@ -16,6 +16,8 @@ window.aeTaskCapacityV1=function(ctx){
  const record=rows.find(r=>r.record_id===SETTINGS_ID)?.data||null;
  const defaults={'0':240,'1':240,'2':30,'3':30,'4':30,'5':30,'6':30};
  const minutes={...defaults,...(record?.minutes||{})};
+ // O rascunho é apenas para o formulário. O plano continua a usar os minutos guardados.
+ const attempt=ctx.availabilityAttempt,shown=attempt?.minutes||minutes;
  const budget=d=>Math.max(0,Number(minutes[String(dt(d).getUTCDay())])||0);
  const outstanding=tasks.filter(t=>t.status!=='concluida');
  const dayTasks=date=>outstanding.filter(t=>modeDate(t)===date);
@@ -29,13 +31,15 @@ window.aeTaskCapacityV1=function(ctx){
  for(const [key,label] of opts){
   const wrap=node('label','ae-cap-field');wrap.append(node('span','',label+' (minutos disponíveis)'));
   const input=node('input');input.type='number';input.step='15';input.min='0';input.max='900';input.required=true;
-  input.value=String(key==='other'?minutes['2']:minutes[key]);
+  input.value=String(key==='other'?shown['2']:shown[key]);
+  input.disabled=!!attempt?.confirmed;
   wrap.append(input);form.append(wrap);inputs.push([key,input]);
  }
  const save=node('button','btn primary','Guardar disponibilidade');save.type='submit';
+ save.disabled=!!attempt?.confirmed;
  form.append(save);
  form.onsubmit=event=>{
-  event.preventDefault();if(!form.isConnected)return;
+  event.preventDefault();if(!form.isConnected||save.disabled)return;
   const updated={...minutes};
   for(const [key,input] of inputs){
    const v=input.valueAsNumber;
@@ -46,12 +50,22 @@ window.aeTaskCapacityV1=function(ctx){
    if(key==='other')for(let d=2;d<=6;d++)updated[String(d)]=v;
    else updated[key]=v;
   }
-  mutate(user=>saveAvailability(user,{
+  const settings={
    ...record,id:SETTINGS_ID,kind:'planning_settings',minutes:updated,
    createdAt:record?.createdAt||new Date().toISOString()
-  }));
+  };
+  if(ctx.submitAvailability)ctx.submitAvailability(settings);
+  else mutate(user=>saveAvailability(user,settings));
  };
  body.append(form);
+ if(attempt?.confirmed){
+  body.append(node('p','ae-tm-subtext','Minutos guardados. Usa Atualizar para voltar a consultar a capacidade e as sugestões.'));
+  return;
+ }
+ if(attempt&&!ctx.busy){
+  body.append(node('p','ae-tm-subtext','Estes minutos estão por confirmar. Podes voltar a guardar ou descartar as alterações. O plano mantém os valores anteriores.'));
+  body.append(button('Descartar alterações',ctx.discardAvailability));
+ }
  if(!record)body.append(node('p','ae-tm-subtext','Disponibilidade inicial de referência: 4 horas no domingo e segunda-feira; 30 minutos nos restantes dias. Ajusta estes valores antes de confiar no planeamento.'));
  const days=Array.from({length:14},(_,i)=>shift(current,i));
  const total=days.reduce((sum,date)=>sum+load(date),0);

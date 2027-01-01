@@ -185,3 +185,135 @@ test('Calendário · o contador só inclui pendentes e a lista do dia identifica
  assert.equal(detail.querySelectorAll('article').length,2);
  assert.equal(detail.querySelectorAll('article.done').length,1);
 });
+
+// O adaptador continua a guardar apenas em memória. Permite distinguir uma
+// escrita recusada de uma leitura falhada depois de recebida a confirmação.
+async function availability(t,existing=false){
+ const ctx=await setup(t,existing?[task('x'),remote]:[task('x')]);
+ const {w,d,click}=ctx,client=w.cloudClient;
+ const state={writes:[],reject:false,failReadAfterWrite:false,changedUser:false};
+ w.cloudClient={
+  auth:{getSession:async()=>state.changedUser?{data:{session:{user:{id:'outro-ensaio'}}}}:client.auth.getSession()},
+  from(name){
+   const query=client.from(name),range=query.range;
+   for(const method of ['upsert','update']){
+    const write=query[method];
+    query[method]=function(payload,...args){
+     if(payload.data?.id===settings&&payload.device_id){
+      state.writes.push(method);
+      if(state.reject)throw Error('Escrita recusada no ensaio');
+     }
+     return write.call(this,payload,...args);
+    };
+   }
+   query.range=async function(...args){
+    if(state.failReadAfterWrite&&state.writes.length){
+     state.failReadAfterWrite=false;
+     throw Error('Falha simulada ao reler a disponibilidade');
+    }
+    return range.apply(this,args);
+   };
+   return query;
+  }
+ };
+ const form=()=>d.querySelector('.ae-cap-config');
+ const values=()=>[...form().querySelectorAll('input')].map(el=>el.valueAsNumber);
+ const discard=()=>[...d.querySelectorAll('button')].find(b=>b.textContent.trim()==='Descartar alterações');
+ const retry=async()=>{click('Guardar disponibilidade',form());await wait()};
+ return {...ctx,state,form,values,discard,retry};
+}
+
+for(const existing of [false,true])test('Capacidade · repetir a '+(existing?'edição':'primeira gravação')+' sem perder os minutos nem antecipar a nova carga',async t=>{
+ const {save,read,state,values,discard,retry,summary,proposals}=await availability(t,existing);
+ const before=await read(),initial=summary(),suggestions=proposals();
+ const submitted=existing?[90,0,60]:[0,90,60],method=existing?'update':'upsert';
+ assert.equal(suggestions.length,1);
+ state.reject=true;
+ await save(submitted);
+ state.reject=false;
+ assert.deepEqual(state.writes,[method]);
+ assert.deepEqual(await read(),before);
+ assert.deepEqual(values(),submitted);
+ assert.ok(discard());
+ assert.equal(summary(),initial);
+ assert.deepEqual(proposals(),suggestions);
+ await retry();
+ assert.deepEqual(state.writes,[method,method]);
+ const result=await read(),saved=result.filter(row=>row.record_id===settings);
+ assert.equal(saved.length,1);
+ assert.deepEqual(saved[0].data.minutes,{0:submitted[0],1:submitted[1],2:60,3:60,4:60,5:60,6:60});
+ assert.deepEqual(result.filter(row=>row.record_id!==settings),before.filter(row=>row.record_id!==settings));
+ assert.deepEqual(values(),submitted);
+ assert.ok(!discard());
+ assert.match(summary(),/^45 de 780 minutos/);
+ assert.deepEqual(proposals(),[]);
+});
+
+test('Capacidade · descartar a edição recusada repõe os três valores guardados sem reenviar',async t=>{
+ const {save,read,state,values,discard,click}=await availability(t,true);
+ const before=await read();
+ state.reject=true;
+ await save([75,60,0]);
+ state.reject=false;
+ assert.deepEqual(values(),[75,60,0]);
+ click('Descartar alterações');await wait();
+ assert.deepEqual(values(),[120,180,15]);
+ assert.ok(!discard());
+ assert.deepEqual(state.writes,['update']);
+ assert.deepEqual(await read(),before);
+});
+
+test('Capacidade · um conflito ao repetir descarta a edição local e mostra a revisão entretanto guardada',async t=>{
+ const {save,read,state,values,discard,retry,set,click}=await availability(t,true);
+ state.reject=true;
+ await save([0,90,60]);
+ state.reject=false;
+ await set({...remote,minutes:{...remote.minutes,0:300,1:0}});
+ const latest=await read();
+ await retry();
+ assert.deepEqual(state.writes,['update','update']);
+ assert.deepEqual(await read(),latest);
+ assert.deepEqual(values(),[300,0,15]);
+ assert.ok(!discard());
+ click('Atualizar');await wait();
+ assert.deepEqual(values(),[300,0,15]);
+ assert.ok(!discard());
+});
+
+test('Capacidade · uma gravação confirmada seguida de erro de leitura não permite repetir antes de Atualizar',async t=>{
+ const {save,read,state,form,values,discard,feedback,click}=await availability(t,true);
+ const submitted=[0,90,60];
+ state.failReadAfterWrite=true;
+ await save(submitted);
+ assert.match(feedback(),/Gravação confirmada/i);
+ const latest=await read();
+ assert.deepEqual(latest.find(row=>row.record_id===settings).data.minutes,{0:0,1:90,2:60,3:60,4:60,5:60,6:60});
+ assert.deepEqual(values(),submitted);
+ assert.ok(!discard());
+ form().requestSubmit();await wait();
+ assert.deepEqual(state.writes,['update']);
+ assert.deepEqual(await read(),latest);
+ click('Atualizar');await wait();
+ assert.deepEqual(values(),submitted);
+ assert.ok(!discard());
+ assert.equal(form().querySelector('button[type="submit"]').disabled,false);
+ assert.deepEqual(state.writes,['update']);
+});
+
+test('Capacidade · a troca de conta impede reenviar e elimina os minutos em rascunho',async t=>{
+ const {save,read,state,values,discard,retry,click}=await availability(t,true);
+ const before=await read();
+ state.reject=true;
+ await save([0,90,60]);
+ state.reject=false;
+ assert.ok(discard());
+ state.changedUser=true;
+ await retry();
+ assert.ok(!discard());
+ state.changedUser=false;
+ click('Atualizar');await wait();
+ assert.deepEqual(values(),[120,180,15]);
+ assert.ok(!discard());
+ assert.deepEqual(state.writes,['update']);
+ assert.deepEqual(await read(),before);
+});

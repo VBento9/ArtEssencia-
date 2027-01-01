@@ -47,6 +47,8 @@ function taskOrigin(task){
 }
 function resetTaskPages(){groupPages.clear()}
 let replanDraft=null;
+// Só em memória, enquanto a conta e a versão da disponibilidade forem as mesmas.
+let availabilityAttempt=null;
 let loaded=false,busy=false,refreshing=null,message='',filterText='',editor=null,owner=null,detailTaskId=null,weekSelected=null;
 let editions=[],fetchEditions=false,root=null,body=null,toolbar=null;
 function client(){if(typeof cloudClient==='undefined'||!cloudClient?.from)throw Error('É necessária uma sessão Cloud no Backoffice.');return cloudClient}
@@ -119,6 +121,7 @@ function atelierAvailability(records){
  };
 }
 function suggestedAtelierDate(task){
+ if(availabilityAttempt?.confirmed)return null;
  const fits=atelierAvailability(rows),current=today();
  for(let i=0;i<28;i++){
   const date=shift(current,i);
@@ -139,12 +142,29 @@ function applySuggestion(task,date){
   await upsert(user,{...task,planned_date:date});
  });
 }
+function availabilityVersion(){
+ const row=rows.find(r=>r.record_id==='ae-capacity-settings-v1');
+ return row?JSON.stringify([row.client_updated_at,row.data?.minutes]):null;
+}
+function submitAvailability(settings){
+ if(busy||refreshing||!loaded||!owner||availabilityAttempt?.confirmed)return;
+ // mutate volta a desenhar o painel antes de consultar a sessão.
+ availabilityAttempt={version:availabilityVersion(),minutes:settings.minutes,confirmed:false};
+ return mutate(user=>saveAvailability(user,settings));
+}
+function discardAvailability(){
+ if(!availabilityAttempt||availabilityAttempt.confirmed||busy||refreshing)return;
+ availabilityAttempt=null;message='Alterações à disponibilidade descartadas.';render();
+}
 async function saveAvailability(user,settings){
- if(rows.some(r=>r.record_id===settings.id))return upsert(user,settings);
+ if(rows.some(r=>r.record_id===settings.id))await upsert(user,settings);
  // A primeira gravação não substitui uma configuração entretanto criada.
- if(await upsert(user,settings,true))return;
- await refresh();
- throw Error('A disponibilidade já foi definida. Revê os minutos antes de guardar.');
+ else if(!await upsert(user,settings,true)){
+  await refresh();
+  throw Error('A disponibilidade já foi definida. Revê os minutos antes de guardar.');
+ }
+ // Uma falha de leitura posterior não justifica repetir uma escrita confirmada.
+ if(availabilityAttempt)availabilityAttempt.confirmed=true;
 }
 function occurrences(rule){return tasks().filter(t=>t.origin_rule_id===rule.id).sort((a,b)=>String(b.occurrence_date||b.due_date||'').localeCompare(String(a.occurrence_date||a.due_date||'')))}
 function nextOccurrence(anchor,freq,after){
@@ -185,6 +205,7 @@ async function upsert(user,record,unique=false,opened=null){
   if(error)throw error;
   if(!Array.isArray(data)||data.length!==1){
    await refresh();
+   if(record.kind==='planning_settings')throw Error('A disponibilidade mudou. Atualiza e revê os minutos antes de guardar.');
    throw Error('Esta tarefa foi alterada noutro dispositivo. A lista foi atualizada; revê a alteração antes de guardar.');
   }
   return;
@@ -252,6 +273,7 @@ async function generate(user){
  return changed;
 }
 function clearAccount(){
+ availabilityAttempt=null;
  owner=null;rows=[];loaded=false;replanDraft=null;editor=null;detailTaskId=null;editions=[];filterText='';resetTaskPages();
 }
 function syncBusy(){
@@ -269,9 +291,11 @@ async function refresh(){
    try{user=await session()}catch(e){if(!e.sessionExpired)throw e;clearAccount();throw e}
    if(owner&&owner!==user){clearAccount();render()}
    rows=await getAll(user);owner=user;
+   const changed=availabilityAttempt&&!availabilityAttempt.confirmed&&availabilityAttempt.version!==availabilityVersion();
+   if(changed||availabilityAttempt?.confirmed)availabilityAttempt=null;
    if(await seedDaily(user))rows=await getAll(user);
    if(await generate(user))rows=await getAll(user);
-   loaded=true;message='';render();return true;
+   loaded=true;message=changed?'A disponibilidade mudou. Revê os minutos atuais antes de guardar.':'';render();return true;
   }catch(e){message='Cloud: '+String(e.message||e);render();return false;}
   finally{refreshing=null;syncBusy()}
  })();
@@ -598,7 +622,8 @@ function currentView(){
  else if(screen==='editions'&&typeof window.aeSeasonalCalendarV1==='function')window.aeSeasonalCalendarV1({body,editions,tasks:tasks(),today,shift,pretty,node,button,createEditionPlan,updateEditions,renderEditionPlanning,render});
  else if(screen==='editions')body.append(node('p','ae-tm-empty','A carregar o calendário das edições…'));
  else if(screen==='rules')renderRules();
- else if(typeof window.aeTaskCapacityV1==='function')window.aeTaskCapacityV1({body,tasks:tasks(),rows,upsert,valid,saveAvailability,mutate,today,dt,shift,pretty,node,button,canSuggest:atelierAvailability(rows),applySuggestion});
+ else if(typeof window.aeTaskCapacityV1==='function')window.aeTaskCapacityV1({body,tasks:tasks(),rows,upsert,valid,saveAvailability,mutate,today,dt,shift,pretty,node,button,canSuggest:atelierAvailability(rows),applySuggestion,
+  submitAvailability,discardAvailability,availabilityAttempt,busy});
  else body.append(node('p','ae-tm-empty','O painel de capacidade não está disponível.'));
 }
 function renderCalendar(){
