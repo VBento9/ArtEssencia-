@@ -90,5 +90,164 @@
   check();
   return Object.freeze({check,commit});
  }
- root.WaxMeltOrderSave=Object.freeze({begin});
+ // Só a composição da mesma linha pode ser escolhida. Não conciliar dados financeiros
+ // nem usar aqui o restauro global do dispositivo.
+ async function review(order,open=()=>true){
+  const guard=begin(order),client=cloudClient,user=cloudUser,owner=user.id;
+  const code=order.waxMeltProductCodeV1,rid=order._rid,id=order.id;
+  const keys=['rid:'+rid,'id:'+id];
+  const changed=()=>{throw Error('A encomenda mudou. Volta a comparar as caixas antes de escolher.')};
+  const signature=() => keys.map(k=>relOrderShadowMap()[k]||'').join('|');
+  const base=signature(),revision=cloudMeta().baseRevision;
+  if(!code||!rid||!base.replace('|','')||order.campaignPromo||!client)
+   throw Error('Confirma primeiro a referência e a sincronização da encomenda.');
+  function check(){
+   guard.check();
+   if(!open()||!navigator.onLine||!cloudStartupDone||client!==cloudClient||
+      localOwnerV1(cloudMeta())!==owner||hasRestorePendingV12645()||!relIsOrderPending(order)||
+      cloudMeta().baseRevision!==revision||base!==signature()||root.hasOrderDraftV2?.())changed();
+  }
+  const input=data=>stableStringify([data.stock,data.productionRuns,data.packaging,data.productRecipes,
+   data.settings?.manualFragranceLibraryV1]);
+  const stock=input(db);
+  async function read(){
+   check();
+   const state=await fetchCloudRowAuthoritative(user);
+   check();
+   if(!state?.data||state.user_id&&state.user_id!==owner||!Number.isSafeInteger(revision)||revision<1||
+      state.revision!==revision||stock!==input(state.data)||stock!==input(db))
+    throw Error('O stock ou as fichas mudaram. Confirma os dados antes de escolher a distribuição.');
+   const row=await bindOrderRidFromCloud(order,user,true);
+   check();
+   if(!row||row.user_id!==owner||row.id!==rid||!Number.isFinite(Date.parse(row.updated_at))||
+      row.data?.id!==id||row.data._rid!==rid||row.status!==row.data.status||row.status!==order.status)
+    throw Error('A referência ou o estado da encomenda mudou. A edição local continua pendente.');
+   return relClone(row);
+  }
+  function validate(row){
+   // Recriar as duas alternativas com a mesma encomenda e as mesmas reservas.
+   // Assim, nem uma mudança de preço nem uma nota nova podem passar por uma troca de doses.
+   const local=root.WaxMeltCard.validate(order),remote=root.WaxMeltCard.validate(row.data);
+   waxOrderWithDosesV1(order,code,waxOrderBoxesV1(order),'check');
+   const next=waxOrderWithDosesV1(order,code,waxOrderBoxesV1(row.data),'edit');
+   if(stableStringify(relClone(next))!==stableStringify(row.data))
+    throw Error('Há diferenças fora da distribuição das caixas. Revê os restantes dados da encomenda.');
+   return {local:local.groups,remote:remote.groups};
+  }
+  const reviewed=await read(),views=validate(reviewed);
+  const same=stableStringify(reviewed.data)===stableStringify(relClone(order));
+  let used=false;
+  async function choose(choice){
+   if(used||!['local','remote'].includes(choice))throw Error('Escolhe uma versão para continuar.');
+   used=true;
+   const current=await read();
+   if(stableStringify(current)!==stableStringify(reviewed))changed();
+   validate(current);
+   let confirmed=current;
+   if(choice==='local'&&!same){
+    // Mudar as reservas exige conferir também as outras encomendas ativas.
+    // A ordem da primeira dose de cada aroma pode mudar sem alterar as reservas.
+    const allocation=o=>{
+     const list=o.items.find(i=>i.code===code).fragranceSelectionV1;
+     return stableStringify([o.box,o.boxes,list.map(s=>stableStringify(s)).sort()]);
+    };
+    if(allocation(order)!==allocation(current.data)){
+     const rows=await relFetchAll(REL_TABLES.orders,'id,user_id,status,data');
+     check();
+     requireDistinctOrderRowsV1(rows);
+     const held=list=>list.filter(o=>o.id!==id&&['Confirmada','Em produção','Produção'].includes(o.status))
+      .map(o=>stableStringify(relClone(o))).sort();
+     const orders=rows.map(r=>{
+      if(!r.data?.id||r.data.status!==r.status||r.data._rid&&r.data._rid!==r.id)changed();
+      return {...r.data,_rid:r.id};
+     });
+     if(stableStringify(held(orders))!==stableStringify(held(db.orders)))changed();
+    }
+    check();
+    const row={id:rid,user_id:owner,data:relClone(order),updated_at:new Date().toISOString()};
+    const result=await writeWaxOrderV1(row,current,reviewed);
+    check();
+    if(result.error)throw Error('A gravação ainda não foi confirmada. Volta a comparar as caixas.');
+    // Uma resposta tardia não confirma uma terceira edição.
+    confirmed=await read();
+    if(stableStringify(confirmed.data)!==stableStringify(row.data))changed();
+   }
+   check();
+   // Preservar todas as outras pendências. Uma falha de armazenamento nunca
+   // pode transformar uma edição antiga numa autorização para a reenviar.
+   const next=confirmed.data;
+   const pending=JSON.parse(localStorage.getItem(REL_ORDER_PENDING)||'null');
+   const shadow=JSON.parse(localStorage.getItem(REL_ORDER_SHADOW)||'null');
+   if(!Array.isArray(pending)||pending.some(k=>typeof k!=='string')||
+      !shadow||typeof shadow!=='object'||Array.isArray(shadow))changed();
+   const fp=relOrderFingerprint(next);
+   for(const k of keys)shadow[k]=fp;
+   const undo=[];
+   function write(key,fn){
+    const prior=localStorage.getItem(key);
+    fn();
+    undo.push([key,prior,localStorage.getItem(key)]);
+   }
+   try{
+    const previous=storedOrderV1(order,JSON.parse(localStorage.getItem(KEY)));
+    write(KEY,()=>persistOrderConfirmationV1(order,next,JSON.stringify(previous)));
+    write(REL_ORDER_SHADOW,()=>localStorage.setItem(REL_ORDER_SHADOW,JSON.stringify(shadow)));
+    write(REL_ORDER_PENDING,()=>relSaveOrderPending(new Set(pending.filter(k=>!keys.includes(k))),true));
+   }catch(error){
+    for(const [key,prior,written] of undo.reverse()){
+     if(localStorage.getItem(key)===written)localStorage.setItem(key,prior);
+    }
+    throw error;
+   }
+   db.orders[db.orders.indexOf(order)]=next;
+   (mergeRemoteRelationalRow.receivedWax??=new WeakMap()).set(next,Date.parse(confirmed.updated_at));
+   if(sendFailureV1===waxOrderConflictV1(order).message)sendFailureV1='';
+   // O estado geral, os outros clientes e a Caixa pertencem ao ciclo de sincronização habitual.
+   return true;
+  }
+  return Object.freeze({...views,same,choose});
+ }
+ // A receção forçada não deve começar por aplicar o estado operacional
+ // para só depois descobrir que uma distribuição está em conflito.
+ function hasPending(){
+  const pending=relOrderPendingSet();
+  return pending.size>0&&db.orders.some(o=>o.waxMeltProductCodeV1&&relIsOrderPending(o,pending));
+ }
+ async function beforeReplace(){
+  const user=cloudUser,client=cloudClient;
+  try{
+   if(!user?.id||!client||!navigator.onLine||localAccountMismatchV1(user)||productionBlockedV1926()||
+      hasRestorePendingV12645()||cloudBusy||cloudPushRunning||cloudHydrating||orderWritesV1)
+    throw Error('Confirma a sessão, a ligação e as operações pendentes antes de receber as encomendas.');
+   const pending=relOrderPendingSet();
+   for(const order of db.orders.filter(o=>o.waxMeltProductCodeV1&&relIsOrderPending(o,pending))){
+    checkWaxLocalOrdersV1();
+    const before=stableStringify(order);
+    const remote=await bindOrderRidFromCloud(order,user,true);
+    if(client!==cloudClient||localAccountMismatchV1(user)||!db.orders.includes(order)||before!==stableStringify(order)||
+       remote&&(remote.user_id!==user.id||!remote.data||remote.status!==remote.data.status))throw waxOrderConflictV1(order);
+    checkWaxLocalOrdersV1();
+    checkWaxOrderBaseV1(order,remote?.data);
+   }
+   return true;
+  }catch(error){
+   if(user?.id===cloudUser?.id){
+    if(error.code==='WAX_ORDER_CONFLICT')sendFailureV1=error.message;
+    toast(error.message||'Confirma primeiro as encomendas com caixas pendentes.');
+    renderCloudUI();
+   }
+   return false;
+  }
+ }
+ function checkStoredBoxes(shared){
+  const stored=shared?.orders?.filter(o=>o.waxMeltProductCodeV1);
+  if(!stored?.length)return;
+  const byId=new Map(db.orders.map(o=>[o.id,o]));
+  for(const copy of stored){
+   const current=byId.get(copy.id);
+   if(current&&current._rid===copy._rid&&stableStringify(current.thematicBoxes)!==stableStringify(copy.thematicBoxes))
+    throw Object.assign(Error('As caixas da encomenda '+copy.id+' mudaram noutro separador. Atualiza a ficha antes de guardar.'),{productTabConflict:true});
+  }
+ }
+ root.WaxMeltOrderSave=Object.freeze({begin,review,hasPending,beforeReplace,checkStoredBoxes});
 })(window);

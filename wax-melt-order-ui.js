@@ -66,7 +66,7 @@
   const top=node('div',null,'wm-top'),intro=node('div'),heading=node('h2',title);
   heading.id='wm-heading';dlg.setAttribute('aria-labelledby',heading.id);
   intro.append(node('p',detail),heading);
-  const dismiss=()=>{if(!session.dirty||root.confirm('Descartar as alterações às caixas?'))close()};
+  const dismiss=()=>{if(session.busy)return;if(!session.dirty||root.confirm('Descartar as alterações às caixas?'))close()};
   const x=button('Fechar','wm-close',dismiss);top.append(intro,x);
   dlg.addEventListener('cancel',e=>{e.preventDefault();dismiss()});
   dlg.addEventListener('close',()=>{if(active===session)close()});
@@ -282,11 +282,87 @@
   panel.append(button(boxes?'Editar caixas':'Distribuir por caixas','wax-cart',()=>editCart(line)));
   row.append(panel);
  }
+ async function compare(order){
+  const s=shell('Comparar caixas','Encomenda '+order.id);
+  const current=()=>active===s&&s.dlg.open;
+  const fail=error=>{
+   if(!current())return;
+   s.busy=false;s.dlg.querySelector('[data-wm-close]').disabled=false;
+   s.body.replaceChildren(node('p','Antes de confirmar, volta a abrir a comparação na ficha da encomenda.'));
+   s.bottom.replaceChildren(s.status);s.status.classList.add('wm-error');
+   s.status.textContent=error.message||'Não foi possível confirmar a distribuição.';
+  };
+  s.status.textContent='A verificar a encomenda e as reservas…';
+  s.dlg.showModal();
+  try{
+   const review=await root.WaxMeltOrderSave.review(order,current);
+   if(!current())return;
+   const grid=node('div',null,'wm-versions');
+   const radios=[];
+   let selected=review.same?'remote':'';
+   const save=button(review.same?'Confirmar sincronização':'Confirmar escolha','wm-resolve',async()=>{
+    if(!current()||!selected||s.busy)return;
+    const choice=selected;
+    s.busy=true;save.disabled=true;
+    s.dlg.querySelector('[data-wm-close]').disabled=true;
+    for(const input of radios)input.disabled=true;
+    s.status.textContent='A confirmar a distribuição…';
+    try{await review.choose(choice)}catch(error){fail(error);return}
+    if(!current())return;
+    close();
+    try{
+     refreshOperationalViewsV1413('wax_melt_review');
+     showOrder(order.id);renderCloudUI();
+     toast(review.same?'Distribuição confirmada.':choice==='local'?'Distribuição deste dispositivo guardada na Cloud.':'Distribuição da Cloud recebida neste dispositivo.');
+    }catch{operationWarning('Distribuição confirmada. Reabre a ficha da encomenda.')}
+   },'wm-primary');
+   save.disabled=!selected;
+   for(const [key,title] of [['local','Neste dispositivo'],['remote','Na Cloud']]){
+    if(review.same&&key==='local')continue;
+    const panel=node('label',null,'wm-version');
+    panel.dataset.wmVersion=key;
+    const header=node('span',null,'wm-version-title');
+    if(!review.same){
+     const input=node('input');input.type='radio';input.name='wm-choice';input.value=key;
+     input.dataset.wmChoice=key;input.setAttribute('aria-label',title);
+     input.onchange=()=>{
+      if(!input.checked||s.busy)return;
+      selected=key;save.disabled=false;
+      s.status.textContent=key==='local'?'A distribuição deste dispositivo vai substituir a da Cloud.':
+       'A distribuição da Cloud vai substituir a edição pendente neste dispositivo.';
+     };
+     radios.push(input);header.append(input);
+    }
+    header.append(node('strong',review.same?'Distribuição já guardada':title));
+    const boxes=node('span',null,'wm-compare-boxes');
+    panel.append(header,node('span',review[key][0].name,'wm-box-pack'),boxes);
+    review[key].forEach((group,i)=>{
+     const box=node('span');
+     box.append(node('strong','Caixa '+(i+1)+' · '+group.total+(group.total===1?' dose':' doses'),'wm-box-title'));
+     for(const scent of group.scents){
+      const line=node('span',null,'wm-count-line');
+      line.append(node('span',scent.name),node('b',String(scent.qty)));box.append(line);
+     }
+     boxes.append(box);
+    });
+    grid.append(panel);
+   }
+   s.body.append(node('p',review.same?'As duas versões coincidem. Podes retirar esta encomenda da fila sem repetir o envio.':
+    'Escolhe a distribuição a manter. Se fechares sem confirmar, a edição fica pendente.'));
+   if(review.same)grid.classList.add('wm-same');
+   s.body.append(grid);
+   s.status.textContent=review.same?'A Cloud já tem esta distribuição.':'Ainda não escolheste uma versão.';
+   s.bottom.append(save);
+  }catch(error){fail(error)}
+ }
  function mountOrder(host,order,produced){
   if(!host||order.voidedAt||order.status==='Cancelado'||order.promoReconciliationPending||
      ['online_store','direct_sale'].includes(order.source))return;
   const code=order.waxMeltProductCodeV1;
   host.classList.add('wm-actions');
+  if(code&&order._rid&&!produced&&!order.productionStartedAt&&['Pedido','Confirmada'].includes(order.status)&&
+     root.relIsOrderPending?.(order))
+   host.append(button('Comparar caixas','wax-compare',()=>compare(order)));
   if(!produced&&!order.statusHistory?.some(s=>['Em produção','Produção'].includes(s?.to))&&!order.productionStartedAt&&!order.readyAt&&!order.deliveredAt&&!order.catalogExtrasV1&&
     !order.items.some(i=>i.fulfillment==='ready')&&(code?['Pedido','Confirmada'].includes(order.status):
     order.status==='Pedido'&&!order.box&&!order.boxes&&!order.thematicBoxes?.length)){

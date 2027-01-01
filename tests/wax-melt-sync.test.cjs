@@ -33,7 +33,7 @@ const code=new vm.Script([
   'checkWaxLocalOrdersV1','usesWaxOrderSyncV1','waxOrderConflictV1','checkWaxOrderBaseV1','writeWaxOrderV1',
   'syncSingleOrderToCloud','cloudLocalChangedMsV1739','finalizeCloudCleanV1739',
   'operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858','operationalCloudPushStateV1858',
-  'validateCloudRevisionBeforePushV1860','cloudPushNow'
+  'validateCloudRevisionBeforePushV1860','cloudPushNow','cloudPullNow','cloudResolveConflict','revalidateCloudConflictV19106'
  ].map(source),
  ...['fragrance-ledger.js','wax-melt-boxes-v1.js','wax-melt-card-v1.js','wax-melt-order-save-v1.js'].map(read)
 ].join('\n'),{filename:'Encomendas-caixas-sync.js'});
@@ -49,22 +49,30 @@ function jsonb(o){
  return o&&typeof o==='object'?Object.fromEntries(Object.keys(o).sort().map(k=>[k,jsonb(o[k])])):o;
 }
 function server(){
- const state={writes:0};
+ const state={writes:0,updates:[]};
  function from(table){
   assert.ok(['orders','clients','quotes'].includes(table));
-  const tests=[];
+  const tests=[],filters={};
   let mode='read',input,columns='*',single=false;
   async function run(){
    if(table!=='orders')return {data:[],count:0,error:null};
    const write=mode!=='read';
+   if(!write&&state.fail==='read')return {error:Error('Leitura interrompida')};
    if(write&&state.beforeWrite){const f=state.beforeWrite;delete state.beforeWrite;await f()}
    if(write&&state.fail==='before')return {error:Error('Sem ligação')};
-   let rows=state.row&&tests.every(fn=>fn(state.row))?[state.row]:[];
+   let rows=[state.row,...(state.others||[])].filter(row=>row&&tests.every(fn=>fn(row)));
    if(write&&(mode!=='update'||rows.length)){
     const row=clone(Array.isArray(input)?input[0]:input);
-    assert.equal(row.user_id,owner);assert.equal(row.id,rid);
+    if(mode==='update'){
+     state.updates.push({filters:clone(filters),body:row});
+     assert.equal(filters.user_id,owner);assert.equal(filters.id,rid);
+     assert.equal(filters['data->>id'],orderId);assert.equal(filters.updated_at,state.row.updated_at);
+    }
+    if(mode!=='update'||'user_id' in row)assert.equal(row.user_id,owner);
+    if(mode!=='update'||'id' in row)assert.equal(row.id,rid);
     if(mode==='insert'&&state.row)return {error:{code:'23505',message:'Referência repetida'}};
     state.row=jsonb({...state.row,...row,updated_at:'2090-03-01T10:00:0'+(++state.writes)+'Z'});
+    if(state.afterWrite){const f=state.afterWrite;delete state.afterWrite;await f()}
     if(state.fail==='after')return {error:Error('Resposta perdida')};
     rows=[state.reply??state.row];
    }
@@ -77,11 +85,13 @@ function server(){
     }
     return data;
    });
+   if(!write&&state.afterRead){const f=state.afterRead;delete state.afterRead;await f()}
    return {data:single?data[0]??null:data,count:data.length,error:null};
   }
   return {
    select(c){columns=c;return this},
    eq(k,v){
+    filters[k]=v;
     tests.push(row=>(k==='data->>id'?row.data.id:row[k])===v);
     return this;
    },
@@ -385,4 +395,284 @@ test('Não retroceder com a ordem dos eventos trocada',async()=>{
  assert.equal(b.c.mergeRemoteRelationalRow('orders',newer),true);
  b.c.mergeRemoteRelationalRow('orders',earlier);
  assert.deepEqual(b.local().orders,[remote.row.data]);
+});
+
+// Duas distribuições válidas com os mesmos totais por fragrância.
+// A primeira já foi enviada. A segunda ainda está na fila do outro dispositivo.
+async function conflict(){
+ const f=await pair(),{a,b,remote}=f;
+ a.edit(2);b.edit(3);
+ assert.equal(await a.push(),true);
+ assert.equal(await b.push(),false);
+ assert.equal(remote.writes,2);
+ assert.ok(b.c.relIsOrderPending(b.order()));
+ return f;
+}
+function review(d){
+ const {c}=d,order=d.order();
+ c.orderDialog={open:true,aeOrderEditor:{order,valid:id=>id===order.id}};
+ return c.WaxMeltOrderSave.review(order);
+}
+const pending=d=>[...d.c.relOrderPendingSet()].sort();
+function snapshot(d){
+ return {local:d.local(),memory:clone(d.c.db.orders),pending:pending(d),shadow:d.storage.get('shadow')};
+}
+async function refused(fn){
+ await assert.rejects(async()=>fn(),err=>{
+  assert.ok(!['TypeError','ReferenceError','AssertionError'].includes(err.name),err.stack);
+  return true;
+ });
+}
+function confirmed(d,expected){
+ const {c}=d;
+ assert.deepEqual(d.local().orders[0],expected);
+ assert.deepEqual(clone(d.order()),expected);
+ assert.equal(c.relIsOrderPending(d.order()),false);
+ assert.equal(c.relOrderShadowMap()['rid:'+rid],c.relOrderFingerprint(expected));
+ assert.equal(c.relOrderShadowMap()['id:'+orderId],c.relOrderFingerprint(expected));
+ assert.equal(c.calcOrder(d.order()).total,22);
+ assert.equal(c.calcOrder(d.order()).boxCost,1.5);
+ assert.equal(c.orderWritesV1,0);
+ c.WaxMeltCard.validate(d.order());
+}
+for(const side of ['local','remote'])test('Rever e escolher a distribuição · '+side,async()=>{
+ const {a,b,remote}=await conflict();
+ const local=b.local(),cloud=clone(remote.row),expected=side==='local'?local.orders[0]:cloud.data;
+ const r=await review(b);
+ assert.equal(r.same,false);
+ assert.deepEqual(clone(r.local),clone(b.c.WaxMeltCard.validate(local.orders[0]).groups));
+ assert.deepEqual(clone(r.remote),clone(b.c.WaxMeltCard.validate(cloud.data).groups));
+ assert.equal(await r.choose(side),true);
+ confirmed(b,expected);confirmed(device(remote,b.storage),expected);
+ assert.deepEqual(b.local(),{...local,orders:[expected]});
+ assert.deepEqual(remote.row.data,expected);
+ assert.equal(remote.writes,side==='local'?3:2);
+ if(side==='local'){
+  const {body,filters}=remote.updates.at(-1);
+  assert.deepEqual(Object.keys(body).sort(),['data','updated_at']);
+  assert.equal(filters.updated_at,cloud.updated_at);
+  assert.ok(Date.parse(body.updated_at)>Date.parse(cloud.updated_at));
+ }else assert.deepEqual(remote.row,cloud);
+ await refused(()=>r.choose(side==='local'?'remote':'local'));
+ assert.equal(await a.pull(),true);
+ assert.deepEqual(a.local().orders,[expected]);
+ assert.equal(await b.push(),true,b.log.join(' '));
+ assert.equal(remote.writes,side==='local'?3:2);
+});
+test('Rever e fechar sem escolher conserva os dados locais e a versão remota',async()=>{
+ const {b,remote}=await conflict();
+ const before=snapshot(b),cloud=clone(remote.row),r=await review(b);
+ b.c.orderDialog.open=false;
+ assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,cloud);
+ await refused(()=>r.choose('local'));
+ assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,cloud);
+ const reopened=await review(device(remote,b.storage));
+ assert.deepEqual(clone(reopened.local),clone(r.local));
+ assert.deepEqual(clone(reopened.remote),clone(r.remote));
+});
+test('Um valor de escolha desconhecido não seleciona nenhuma cópia',async()=>{
+ const {b,remote}=await conflict();
+ const before=snapshot(b),cloud=clone(remote.row),r=await review(b);
+ await refused(()=>r.choose('ambas'));
+ assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,cloud);
+});
+test('Dois toques na confirmação não duplicam o envio',async()=>{
+ const {b,remote}=await conflict(),r=await review(b),expected=b.local().orders[0];
+ const results=await Promise.allSettled([r.choose('local'),r.choose('local')]);
+ assert.equal(results.filter(x=>x.status==='fulfilled'&&x.value===true).length,1);
+ assert.equal(remote.writes,3);confirmed(b,expected);
+});
+for(const phase of ['before','after'])test('Recuperar uma escolha após falha · '+phase,async()=>{
+ const {b,remote}=await conflict(),r=await review(b),before=snapshot(b),expected=b.local().orders[0];
+ remote.fail=phase;
+ await refused(()=>r.choose('local'));
+ assert.deepEqual(snapshot(b),before);assert.equal(b.c.orderWritesV1,0);
+ assert.equal(remote.writes,phase==='after'?3:2);
+ delete remote.fail;
+ const restart=device(remote,b.storage),retry=await review(restart);
+ assert.equal(retry.same,phase==='after');
+ assert.equal(await retry.choose('local'),true);
+ assert.equal(remote.writes,3);confirmed(restart,expected);
+});
+for(const side of ['local','remote'])test('A escolha mantém a fila e os dados de outra encomenda · '+side,async()=>{
+ const {b,remote}=await conflict(),{c}=b;
+ const other={id:'OUTRA',_rid:'R1',items:[],status:'Pedido',notes:'Outro pedido de ensaio'};
+ c.db.orders.push(other);b.storage.set('local',JSON.stringify(c.db));
+ c.relMarkOrderPending(other,true);c.relShadowRememberOrder(other);
+ const previous=c.relOrderShadowMap()['rid:R1'];
+ const r=await review(b);
+ assert.equal(await r.choose(side),true);
+ assert.deepEqual(pending(b),['rid:R1']);
+ assert.equal(c.relOrderShadowMap()['rid:R1'],previous);
+ assert.deepEqual(b.local().orders[1],other);
+ assert.deepEqual(clone(c.db.orders[1]),other);
+ assert.equal(b.storage.get('dirty'),'1');assert.equal(c.cloudMeta().dirty,true);
+});
+for(const [name,change] of [
+ ['sem ligação',({b})=>b.c.navigator.onLine=false],
+ ['leitura interrompida',({remote})=>remote.fail='read'],
+ ['outra conta',({b})=>b.c.cloudUser={id:'outra'}],
+ ['titular remoto diferente',({remote})=>remote.row.user_id='outra'],
+ ['identificador da tabela diferente',({remote})=>remote.row.id='OUTRA'],
+ ['identificador interno diferente',({remote})=>remote.row.data._rid='OUTRA'],
+ ['referência pública diferente',({remote})=>remote.row.data.id='OUTRA'],
+ ['pedido removido',({remote})=>delete remote.row],
+ ['estado da tabela incoerente',({remote})=>remote.row.status='Pronta'],
+ ['produção iniciada',({remote})=>remote.row.status=remote.row.data.status='Em produção'],
+ ['pagamento entretanto recebido',({remote})=>remote.row.data.paid=5],
+ ['preço do outro artigo alterado',({remote})=>remote.row.data.items[0].price++],
+ ['custo guardado da caixa alterado',({remote})=>remote.row.data.boxCostSnapshot++],
+ ['custo do artigo alterado',({remote})=>remote.row.data.items[1].cost++],
+ ['composição remota incompleta',({remote})=>remote.row.data.thematicBoxes[0].waxMeltDosesV1.pop()]
+])test('Impedir revisão insegura · '+name,async()=>{
+ const f=await conflict(),{b,remote}=f;
+ change(f);
+ const before=snapshot(b),cloud=structuredClone(remote.row);
+ await refused(()=>review(b));
+ assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,cloud);
+ assert.equal(remote.writes,2);
+});
+for(const [name,change] of [
+ ['sem ligação',({b})=>b.c.navigator.onLine=false],
+ ['conta alterada',({b})=>b.c.cloudUser={id:'outra'}],
+ ['ficha substituída',({b})=>b.c.orderDialog.aeOrderEditor={...b.c.orderDialog.aeOrderEditor}],
+ ['alteração na memória',({b})=>b.order().paid++],
+ ['nova edição noutro separador',({b,remote})=>device(remote,b.storage).edit(4)],
+ ['remoção remota',({remote})=>delete remote.row],
+ ['outro pagamento',({remote})=>remote.row.data.paid=1],
+ ['início da produção',({remote})=>remote.row.status=remote.row.data.status='Em produção'],
+ ['terceira distribuição',async({a})=>{a.edit(4);assert.equal(await a.push(),true)}],
+ ['estado operacional mais recente',({remote})=>remote.operational.revision++],
+ ['embalagens insuficientes',({remote})=>remote.operational.data.stock[1].qty=1],
+ ['capacidade reduzida',({remote})=>remote.operational.data.packaging[0].capacity=4],
+ ['cera insuficiente',({remote})=>remote.operational.data.stock[3].qty=69],
+ ['saldo de aroma insuficiente',({remote})=>remote.operational.data.settings.manualFragranceLibraryV1[0].movements[0].delta=2499]
+])test('Mudança entre a leitura e a escolha · '+name,async()=>{
+ for(const side of ['local','remote']){
+  const f=await conflict(),{b,remote}=f,r=await review(b);
+  await change(f);
+  const before=snapshot(b),cloud=structuredClone(remote.row);
+  await refused(()=>r.choose(side));
+  assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,cloud);
+ }
+});
+test('O estado operacional não permite escolher uma versão acima da capacidade ou do saldo',async()=>{
+ for(const change of [db=>db.packaging[0].capacity=4,db=>db.stock[1].qty=1,db=>db.stock[3].qty=69,
+  db=>db.settings.manualFragranceLibraryV1[0].movements[0].delta=2499]){
+  const {b,remote}=await conflict();
+  change(b.c.db);change(remote.operational.data);b.storage.set('local',JSON.stringify(b.c.db));
+  const before=snapshot(b),cloud=clone(remote.row);
+  await refused(async()=>{const r=await review(b);await r.choose('local')});
+  assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,cloud);
+ }
+});
+test('A escrita condicional não substitui uma terceira distribuição após a releitura',async()=>{
+ const {a,b,remote}=await conflict(),r=await review(b),before=snapshot(b);
+ remote.beforeWrite=async()=>{a.edit(4);assert.equal(await a.push(),true)};
+ await refused(()=>r.choose('local'));
+ assert.equal(remote.writes,3);assert.deepEqual([remote.row.data],a.local().orders);
+ assert.deepEqual(snapshot(b),before);
+});
+test('Uma edição noutro separador durante o envio continua pendente',async()=>{
+ const {b,remote}=await conflict(),r=await review(b),sent=b.local().orders[0];
+ const other=device(remote,b.storage);
+ remote.afterWrite=()=>other.edit(4);
+ await refused(()=>r.choose('local'));
+ assert.deepEqual(remote.row.data,sent);assert.equal(remote.writes,3);
+ assert.deepEqual(clone(other.c.waxOrderBoxesV1(other.local().orders[0])),boxes(4));
+ assert.ok(other.c.relIsOrderPending(other.order()));
+});
+test('Uma resposta tardia não confirma a composição depois de uma terceira edição',async()=>{
+ const {a,b,remote}=await conflict(),r=await review(b),before=snapshot(b);
+ remote.afterWrite=async()=>{
+  assert.equal(await a.pull(),true);
+  a.edit(4);assert.equal(await a.push(),true);
+ };
+ await refused(()=>r.choose('local'));
+ assert.deepEqual([remote.row.data],a.local().orders);assert.equal(remote.writes,4);
+ assert.deepEqual(snapshot(b),before);
+});
+test('Uma mudança de conta enquanto a primeira leitura decorre mantém a fila original',async()=>{
+ const {b,remote}=await conflict(),before=snapshot(b);
+ remote.afterRead=()=>b.c.cloudUser={id:'outra'};
+ await refused(()=>review(b));
+ assert.equal(remote.writes,2);assert.deepEqual(snapshot(b),before);
+});
+test('Uma atribuição diferente por aroma atualiza a reserva sem descontar stock físico',async()=>{
+ const {a,b,remote}=await conflict();
+ const revised=boxes(3);revised[1].doses=doses(4,1);
+ b.edit(revised);
+ const expected=b.local().orders[0],stock=b.local().stock;
+ const r=await review(b);
+ assert.equal(await r.choose('local'),true);
+ assert.equal(await a.pull(),true);confirmed(b,expected);
+ assert.deepEqual(a.local().orders,[expected]);
+ assert.deepEqual(a.local().stock,stock);
+ assert.deepEqual(clone([...a.c.FragranceLedger.fragranceCommitments(a.c.db,a.c.db.orders)]),[['a',3500],['b',1500]]);
+ assert.equal(remote.writes,3);
+});
+test('Uma nova reserva noutro dispositivo impede alterar os totais por aroma sem revisão',async()=>{
+ const {b,remote}=await conflict();
+ const revised=boxes(3);revised[1].doses=doses(4,1);
+ b.edit(revised);
+ const r=await review(b),before=snapshot(b),other=clone(remote.row);
+ other.id=other.data._rid='00000000-0000-4000-8000-000000000022';
+ other.data.id='OUTRA-2090';
+ remote.others=[other];
+ await refused(()=>r.choose('local'));
+ assert.equal(remote.writes,2);assert.deepEqual(snapshot(b),before);
+});
+for(const key of ['local','pending','shadow'])test('Falha ao guardar a versão escolhida · '+key,async()=>{
+ for(const side of ['local','remote']){
+  const {b,remote}=await conflict(),r=await review(b),before=snapshot(b);
+  const write=b.c.localStorage.setItem;
+  b.c.localStorage.setItem=(k,v)=>{if(k===key)throw Error('Espaço esgotado');write(k,v)};
+  await refused(()=>r.choose(side));
+  assert.deepEqual(snapshot(b),before);
+  const restart=device(remote,b.storage),retry=await review(restart);
+  assert.equal(await retry.choose(side),true);
+  confirmed(restart,remote.row.data);
+  assert.equal(remote.writes,side==='local'?3:2);
+ }
+});
+for(const [action,run] of [
+ ['receção forçada',c=>c.cloudPullNow(true)],
+ ['revalidar conflito',c=>c.revalidateCloudConflictV19106()],
+ ['manter o dispositivo inteiro',c=>c.cloudResolveConflict('local')],
+ ['substituir pela Cloud',c=>c.cloudResolveConflict('remote')]
+])test('Não começar outra operação antes de rever as duas composições · '+action,async()=>{
+ const {b,remote}=await conflict();
+ const before=snapshot(b),saved=clone(remote.row),notices=[];
+ b.c.toast=message=>notices.push(message);
+ b.c.pullOperationalCloudStateV139=b.c.pushOperationalCloudStateV139=()=>assert.fail('O estado operacional deve ser preservado');
+ assert.equal(await run(b.c),false);
+ assert.match(notices.join(' '),/Comparar caixas/);
+ assert.deepEqual(snapshot(b),before);assert.deepEqual(remote.row,saved);
+ assert.equal(remote.writes,2);
+});
+test('Uma gravação geral noutro separador não pode desfazer a escolha da Cloud',async()=>{
+ const {b,remote}=await conflict(),other=device(remote,b.storage);
+ const reviewNow=await review(b);
+ await reviewNow.choose('remote');
+ assert.throws(()=>other.c.WaxMeltOrderSave.checkStoredBoxes(other.local()),/noutro separador/);
+ assert.doesNotThrow(()=>b.c.WaxMeltOrderSave.checkStoredBoxes(b.local()));
+ assert.deepEqual(other.local().orders,[remote.row.data]);
+ assert.equal(b.c.WaxMeltOrderSave.hasPending(),false);
+});
+test('A entrega tardia do evento anterior não desfaz a escolha local',async()=>{
+ const {b,remote}=await conflict(),old=clone(remote.row);
+ await (await review(b)).choose('local');
+ assert.equal(b.c.mergeRemoteRelationalRow('orders',old),false);
+ confirmed(b,remote.row.data);
+});
+test('A ordem da primeira dose de cada aroma não obriga a ler as outras encomendas',async()=>{
+ const {b,remote}=await conflict();
+ const inverse=['b','a'].map(id=>({box:pack,capacity:5,doses:[{id,qty:5}]}));
+ b.edit(inverse);
+ const expected=b.local().orders[0];
+ assert.deepEqual(expected.items[1].fragranceSelectionV1.map(d=>d.id),['b','a']);
+ b.c.relFetchAll=()=>assert.fail('O total reservado por aroma não mudou');
+ const choice=await review(b);
+ assert.equal(await choice.choose('local'),true);
+ confirmed(b,expected);assert.deepEqual(remote.row.data,expected);
 });

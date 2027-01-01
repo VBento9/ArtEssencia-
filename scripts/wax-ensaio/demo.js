@@ -13,7 +13,7 @@ const db={orders:[],productionRuns:[],products:[product],productRecipes:{[produc
 const money=v=>v.toLocaleString('pt-PT',{style:'currency',currency:'EUR'}),num=v=>v.toLocaleString('pt-PT',{maximumFractionDigits:2});
 const memory=new Map(),KEY='ensaio',CLOUD_META='estado',REL_ORDER_PENDING='pendentes',REL_DIRTY='alterada';
 const demoMemory={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
-const cloudUser={id:'ensaio'},cloudMeta=()=>({}),relMarkOrderPending=()=>{},upsertClientFromOrder=()=>'FICTICIO';
+const cloudUser={id:'ensaio'},cloudMeta=()=>parseLocal(CLOUD_META)||{baseRevision:1},upsertClientFromOrder=()=>'FICTICIO';
 db.settings.manualFragranceLibraryV1=library;
 db.clients=[];db.cash=[];
 const extra={code:'EXTRA-01',name:'Artigo de ensaio',qty:1,price:3,cost:1};
@@ -26,9 +26,42 @@ db.stock.push({name:'Caixa pequena',unit:'un',qty:2,unitCost:.32});
 const cloudApplying=false,cloudHydrating=false,cloudPushRunning=false,cloudBusy=false,cloudConflict=false;
 const manualOrderSessionV1=1,lockRevisionV1=1,savingManualOrderV19244=false,orderWritesV1=0;
 const orderDialog={open:false},orderDraftV2=()=>[],orderEditorAvailableV2=()=>true;
-const localAccountMismatchV1=()=>false,productionBlockedV1926=()=>false,isOrderProduced=()=>false;
+const productionBlockedV1926=()=>false,isOrderProduced=()=>false;
 const dashboardUniqueOrderV1=id=>db.orders.find(o=>o.id===id);
-const scheduleRelationalSync=()=>{},refreshOperationalViewsV1413=()=>{},renderPicker=()=>{};
+const refreshOperationalViewsV1413=()=>{},renderPicker=()=>{},renderCloudUI=()=>{};
+// A segunda cópia é fictícia. A fila, a comparação e a escolha usam o código de Encomendas.
+const REL_ORDER_SHADOW='versoes',REL_TABLES={orders:'outra-copia'};
+const cloudStartupDone=true,hasRestorePendingV12645=()=>false,mergeRemoteRelationalRow={};
+let sendFailureV1='';
+const state={user_id:cloudUser.id,revision:1,data:relClone(db)};
+const fetchCloudRowAuthoritative=()=>relClone(state);
+const relFetchAll=()=>[relClone(memory.get(REL_TABLES.orders))];
+function demoRow(order){
+ return {user_id:cloudUser.id,id:order._rid,status:order.status,data:relClone(order),updated_at:new Date().toISOString()};
+}
+function scheduleRelationalSync(){
+ const order=db.orders[0];
+ memory.set(REL_TABLES.orders,demoRow(order));
+ relShadowRememberOrder(order);relClearOrderPending(order);
+}
+// Transporte de uma única encomenda. Uma escrita exige que todos os filtros coincidam.
+const cloudClient={online:true,from(table){
+ if(table!==REL_TABLES.orders)throw Error('Apenas a encomenda de ensaio está disponível.');
+ const filters=new Map();
+ let patch;
+ function run(){
+  const row=memory.get(table);
+  for(const [key,value] of filters)if((key==='data->>id'?row.data.id:row[key])!==value)return {data:[]};
+  if(patch)memory.set(table,{...row,...relClone(patch)});
+  return {data:relFetchAll()};
+ }
+ return {
+  eq(key,value){filters.set(key,value);return this},
+  or(){return this},limit:run,
+  update(value){patch=value;return this},
+  select(){return patch?run():this}
+ };
+}};
 const productUsableV1803=p=>p.active!==false,productProductionTypeV130=p=>p.productionType;
 const initial=[[2,1,1,1,0],[1,1,0,1,2]].map(row=>({box,capacity:10,
  doses:row.map((qty,i)=>({id:library[i].id,qty})).filter(d=>d.qty)}));
@@ -38,6 +71,10 @@ const unitCost=techCostV2([],tech(1)).total;
 const cart=[{...extra},WaxMeltBoxes.cartLine({...product,qty:10,price:1.2,cost:unitCost},
  {orderId:'ENSAIO-01',product,library,recipe,boxes:initial,totalDoses:10,state:db})];
 let record=null,plan=null;
+const simulate=node('button','Simular conflito');
+simulate.type='button';simulate.id='simulate-conflict';simulate.hidden=true;
+el('reload').after(simulate);
+el('state').append(' A Cloud simulada existe apenas na memória desta página.');
 function toast(message){
  el('notice').className='';el('notice').textContent=message;
 }
@@ -75,6 +112,9 @@ function renderCart(){
  el('heading').textContent=saved?'Encomenda de ensaio':'Artigos do pedido';
  el('keep').hidden=saved;el('reload').hidden=!saved;
  el('reserve').hidden=record?.status!=='Pedido';el('cancel').hidden=!saved||cancelled;
+ const pending=relIsOrderPending(record);
+ simulate.hidden=cancelled||record?.boxes!==2||pending;
+ el('reserve').disabled=el('cancel').disabled=pending;
  el('price').disabled=saved;el('render').hidden=saved;
  for(const id of ['boxes','items','actions','breakdown','summary'])el(id).replaceChildren();
  el('actions').hidden=true;
@@ -86,6 +126,11 @@ function renderCart(){
   el('items').append(entry);
  }
  if(saved)WaxMeltOrderUI.mountOrder(el('actions'),record,false);
+ if(pending){
+  const edit=el('actions').querySelector('[data-wax-edit]');
+  if(edit)edit.disabled=true;
+  toast('Conflito fictício. Escolhe «Comparar caixas» para decidir que distribuição manter.');
+ }
  el('keep').disabled=el('render').disabled=true;
  try{
   const order=record||draft();
@@ -116,15 +161,27 @@ function action(id,fn){
  el(id).onclick=async()=>{try{await fn()}catch(error){operationWarning(error.message)}};
 }
 function replaceRecord(next,message){
- persistOrderConfirmationV1(record,next,JSON.stringify(record));showOrder(next.id);toast(message);
+ persistOrderConfirmationV1(record,next,JSON.stringify(record));showOrder(next.id);scheduleRelationalSync();toast(message);
 }
 action('keep',()=>{
  if(record||!plan)return;
  const order=draft();
+ order._rid='00000000-0000-4000-8000-000000000001';
  if(!persistManualOrderV1(order))throw Error('Falha ao guardar o pedido de ensaio.');
+ scheduleRelationalSync();
  showOrder(order.id);toast('Pedido guardado no ensaio. Ainda não há reservas.');
 });
-action('reload',()=>{showOrder(record.id);toast('Pedido reaberto com a distribuição guardada.')});
+action('reload',()=>{showOrder(record.id);if(!relIsOrderPending(record))toast('Pedido reaberto com a distribuição guardada.')});
+action('simulate-conflict',()=>{
+ if(simulate.hidden)return;
+ const other=waxOrderWithDosesV1(record,product.code,waxOrderBoxesV1(record).reverse(),'edit');
+ if(stableStringify(other.thematicBoxes)===stableStringify(record.thematicBoxes))
+  throw Error('Para simular um conflito, usa duas caixas com distribuições diferentes.');
+ memory.set(REL_TABLES.orders,demoRow(other));
+ relMarkOrderPending(record,true);
+ showOrder(record.id);
+ el('actions').querySelector('[data-wax-compare]').focus();
+});
 action('reserve',()=>{
  if(record?.status!=='Pedido')return;
  const next=waxOrderWithDosesV1(record,product.code,waxOrderBoxesV1(record),'check');

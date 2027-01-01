@@ -122,3 +122,52 @@ test('A revisão do pedido é verificada de novo depois de preparar o cartão',a
  await ui.card({id:'ENSAIO-1'},()=>{if(++n>1)throw Error('Composição alterada')});
  assert(!one('[data-wm-download]'));assert.match(one('.wm-state').textContent,/alterada/);
 });
+
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+function comparison(t,{same=false,fail=false}={}){
+ const env=simulate(t),{ui,w,one,config}=env;
+ const calls=[],order={id:'TESTE-1',_rid:'FICTICIO',status:'Confirmada',items:[config.line],waxMeltProductCodeV1:'WM-1'};
+ const groups=n=>[{name:'Embalagem & papel',total:3,scents:[{name:'Flor <rosa>',qty:n},{name:'B, C e D',qty:3-n}]}];
+ Object.assign(w,{relIsOrderPending:o=>o===order,showOrder:id=>calls.push(id),refreshOperationalViewsV1413:()=>{},
+  renderCloudUI:()=>{},toast:()=>{},WaxMeltOrderSave:{review:async()=>({
+   local:groups(1),remote:groups(same?1:2),same,
+   async choose(choice){calls.push(choice);if(fail)throw Error('Composição alterada durante a escolha.');return true}
+  })}});
+ ui.mountOrder(one('#actions'),order,false);
+ one('[data-wax-compare]').click();
+ return {...env,calls};
+}
+test('Comparar não escolhe uma versão e fechar não altera a encomenda',async t=>{
+ const {one,all,calls}=comparison(t);
+ await tick();
+ assert.equal(all('[data-wm-version]').length,2);
+ assert.equal(all('[data-wm-choice]:checked').length,0);
+ assert(one('[data-wm-resolve]').disabled);
+ assert.match(one('[data-wm-version="remote"]').textContent,/Flor <rosa>/);
+ assert(!one('rosa'));
+ one('[data-wm-choice="remote"]').click();
+ one('[data-wm-close]').click();
+ assert(!one('dialog'));assert.deepEqual(calls,[]);
+});
+for(const choice of ['local','remote'])test('Só a última escolha explícita se aplica uma vez · '+choice,async t=>{
+ const {one,calls}=comparison(t);await tick();
+ one('[data-wm-choice="'+(choice==='remote'?'local':'remote')+'"]').click();
+ one('[data-wm-choice="'+choice+'"]').click();
+ const apply=one('[data-wm-resolve]');
+ assert.equal(apply.disabled,false);
+ assert.match(one('.wm-state').textContent,choice==='remote'?/substituir a edição pendente/:/substituir a da Cloud/);
+ apply.click();apply.click();await tick();
+ assert.deepEqual(calls,[choice,'TESTE-1']);assert(!one('dialog'));
+});
+test('A resposta perdida usa a opção de confirmação sem repetir o envio',async t=>{
+ const {one,calls}=comparison(t,{same:true});await tick();
+ assert(!one('[data-wm-choice]'));assert.match(one('.wm-body').textContent,/coincidem/);
+ one('[data-wm-resolve]').click();await tick();assert.deepEqual(calls,['remote','TESTE-1']);
+});
+test('Uma terceira edição obriga a ler de novo sem confirmar a versão vista anteriormente',async t=>{
+ const {one,calls}=comparison(t,{fail:true});await tick();
+ one('[data-wm-choice="local"]').click();one('[data-wm-resolve]').click();await tick();
+ assert.match(one('.wm-error').textContent,/alterada/);
+ assert(!one('[data-wm-resolve]'));assert(!one('[data-wm-close]').disabled);
+ assert.deepEqual(calls,['local']);
+});
