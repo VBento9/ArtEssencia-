@@ -91,6 +91,13 @@ if (offersBranch) {
   require('./ofertas-ensaio/build.cjs')();
   return;
 }
+// Até à instalação autorizada de pending_requests_v1.sql, não montar
+// os atalhos que consultam a nova tabela. As reservas normais mantêm-se.
+if (process.env.VERCEL_ENV === 'production' || process.env.VERCEL_TARGET_ENV === 'production') {
+  const pendingRequestsTag = '<script src="pending-requests-v1.js" defer></script>';
+  if (html.split(pendingRequestsTag).length !== 2) throw Error('Verificar o acesso aos pedidos por confirmar.');
+  html = html.replace(pendingRequestsTag, '');
+}
 // A proposta da migração é manual. O editor existente permanece por omissão.
 const useOffersV1 = process.env.VERCEL_ENV === 'production' &&
   process.env.VERCEL_GIT_COMMIT_REF === 'main' && process.env.AE_CATALOG_OFFERS_V1 === '1';
