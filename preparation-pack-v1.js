@@ -375,7 +375,7 @@ function attachChecks(row,checks,host,listBox,progress,fromDetail){
  const inputs=[];
  function paint(){
   const n=record.checked.size,confirmed=record.ready&&!record.busy;
-  progress.textContent=confirmed?n+' / '+checks.length+' conferidos':record.busy?'A sincronizar…':'Por confirmar';
+  progress.textContent=confirmed?n+' / '+checks.length+(checks.length===1?' conferido':' conferidos'):record.busy?'A sincronizar…':'Por confirmar';
   progress.classList.toggle('pp-done',confirmed&&n===checks.length&&n>0);
   message.textContent=record.message;retry.disabled=!!record.busy;
   note.classList.toggle('pp-unconfirmed',!record.busy&&(!record.ready||record.local||record.message!=='Vistos sincronizados'));
@@ -443,7 +443,7 @@ function outputControls(rows,resolve,fromDetail){
  }
  addPdf('labels','PDF de preparação');addPdf('wicks','PDF de pavio');
  if(!values.labels)return null;
- area.append(controls,node('small','Uma etiqueta interna por unidade. No PDF de pavio só entram as velas com fragrância identificada. Até 24 etiquetas por folha.','pp-note'),status);
+ area.append(controls,node('small','Uma etiqueta por unidade, até 24 por folha. Pavio apenas para velas com fragrância identificada.','pp-note'),status);
  return area;
 }
 function orderPanel(row,resolve,fromDetail){
@@ -482,7 +482,7 @@ function show(host,resolve,detail=false){
   }
   host.append(header);
  }
- host.append(node('p','Confere os artigos e as embalagens. Os vistos sincronizados ficam disponíveis nos teus dispositivos sem alterar a encomenda nem o stock.','pp-note'));
+ host.append(node('p','Os vistos sincronizados aparecem nos teus dispositivos. Não alteram a encomenda nem o stock.','pp-note'));
  if(rows.length>1){
   const controls=outputControls(rows,resolve,false);
   if(controls)host.append(controls);
@@ -514,7 +514,11 @@ function init(){
    const sections=[...section.parentElement.querySelectorAll(':scope > .production-section-v1729')];
    document.querySelectorAll('#aeProductionTabs button')[sections.indexOf(section)]?.click();
   }
-  render();refreshPanels(host,true);host.focus({preventScroll:true});host.scrollIntoView({block:'start'});
+  render();refreshPanels(host,true);
+  const bar=document.querySelector('.app .topbar');
+  const fixed=bar&&['fixed','sticky'].includes(getComputedStyle(bar).position);
+  host.style.scrollMarginTop=(fixed?bar.offsetHeight+6:0)+'px';
+  host.focus({preventScroll:true});host.scrollIntoView({block:'start'});
  });
  jump.id='ppOpenV1';
  root.querySelector('.prod-head-main > div:first-child')?.append(jump);
