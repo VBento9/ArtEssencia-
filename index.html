@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.373">
+<meta name="artessencia-version" content="1.9.374">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.373';
+const APP_VERSION='1.9.374';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -13807,15 +13807,17 @@ function receivePurchaseV135(id){
  const owner=cloudUser?.id,lock=lockRevisionV1;
  const dialog=document.createElement('dialog');dialog.id='purchaseReceiptV1';
  dialog.className='ae-edit-dialog';dialog.setAttribute('aria-labelledby','receiptTitleV1');
- dialog.innerHTML='<form><h2 id="receiptTitleV1">Receber materiais</h2><p></p><label for="receiptQtyV1"></label><input id="receiptQtyV1" type="number" required><label for="receiptMoneyV1">Pagamento na Caixa</label><select required id="receiptMoneyV1"></select><p role="status" aria-live="polite"></p><div class="ae-edit-actions"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn primary">Confirmar receção</button></div></form>';
+ dialog.innerHTML='<form><h2 id="receiptTitleV1">Receber materiais</h2><p></p><label for="receiptQtyV1"></label><input id="receiptQtyV1" type="number" required><label for="receiptMoneyV1">Pagamento na Caixa</label><select required id="receiptMoneyV1" aria-describedby="receiptChoiceV1"></select><p id="receiptChoiceV1" hidden></p><p role="status" aria-live="polite"></p><div class="ae-edit-actions"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn primary">Confirmar receção</button></div></form>';
  const form=dialog.querySelector('form'),amount=form.querySelector('input'),money=form.querySelector('select');
  const status=form.querySelector('[role=status]'),submit=form.querySelector('[type=submit]');
+ const choice=form.querySelector('#receiptChoiceV1');
  form.querySelector('p').textContent=r.item+' · Por receber '+displayQuantityV1(r.qty,st.unit)+' · '+euro(r.total);
  form.querySelector('label').textContent='Quantidade recebida ('+st.unit+')';
  amount.max=String(r.qty);amount.min=st.unit==='un'?'1':'0';amount.step=st.unit==='un'?'1':'any';amount.value=String(r.qty);
  const label=c=>[c.date,c.desc,c.method,euro(c.value)].filter(Boolean).join(' · ');
  function preview(){
   const selected=money.value;money.replaceChildren();submit.disabled=true;
+  choice.hidden=true;choice.textContent='';
   try{
    const {left,cents,batch}=receiptAmountsV1(r,amount.valueAsNumber,st.unit);
    const add=(name,key)=>{const o=document.createElement('option');o.textContent=name;o.value=key;money.append(o)};
@@ -13824,10 +13826,15 @@ function receivePurchaseV135(id){
    else if(!batch)add('Sem nova saída','new');
    else{
     const options=receiptManualCashV1(db,[batch,cents]);
-    add('Escolher como registar…','');
+    add('Escolher registo…','');
     for(const c of options)add('Usar saída existente · '+label(c),c.id);
-    add('Registar nova saída de '+euro(batch/100),'new');
+    add('Nova saída · '+euro(batch/100),'new');
     if(selected&&[...money.options].some(o=>o.value===selected))money.value=selected;
+   }
+   // Mostrar a identificação completa mesmo quando o seletor nativo corta o texto.
+   if(money.value&&money.value!=='new'){
+    choice.textContent=money.selectedOptions[0].textContent;
+    choice.hidden=false;
    }
    status.textContent=(left?'Fica por receber '+displayQuantityV1(left,st.unit)+'. ':'Receção completa. ')+
     (money.value==='new'&&batch?'Nova despesa de '+euro(batch/100)+'.':money.value?'Sem nova saída de Caixa.':'Se já pagaste e a saída não aparece, cancela e confere a Caixa.');
