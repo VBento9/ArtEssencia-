@@ -18,7 +18,8 @@
   if(!safeDate(day))throw new RangeError('Data de entrega inválida');
   const all=Array.isArray(db.orders)?db.orders:[];
   const done=orderAlreadyProducedIds(),pending=all.filter(o=>isPending(o,done));
-  const orders=pending.filter(o=>aggregate?(day==='9999-12-31'||(safeDate(o.delivery)&&o.delivery<=day)):o.delivery===day).sort(byTime);
+  const included=pending.filter(o=>aggregate?(day==='9999-12-31'||(safeDate(o.delivery)&&o.delivery<=day)):o.delivery===day);
+  const orders=[...included].sort(byTime);
   const sources=new Map();
   const hits=new Map(),jobs=[],issues=[],needs=new Map(),bags=new Set(),mismatched=new Set();
   for(const o of all){const id=String(o?.id??'');hits.set(id,(hits.get(id)||0)+1)}
@@ -84,7 +85,8 @@
    const reservedBags=aggregate?(bagOnly?part:catalogBagNeedsV1(o)):null;
    for(const [name,n] of Object.entries(part)){
     if(!Number.isFinite(n)||n<=0){block(o.id+' · '+name+' · Quantidade por confirmar.');continue}
-    needs.set(name,clean((needs.get(name)||0)+n));
+    const total=(needs.get(name)||0)+n;
+    needs.set(name,aggregate?clean(total):total);
     if(aggregate){
      if(!sources.has(name))sources.set(name,[]);
      sources.get(name).push({id:String(o.id),day:o.delivery,qty:n,bagOnly,bagQty:reservedBags[name]||0});
@@ -92,7 +94,8 @@
     }
    }
   }
-  for(const o of orders)add(o,productionOrderNeedsV12632(o));
+  // A soma diária segue a ordem da Produção, independentemente da hora dos cartões.
+  for(const o of aggregate?orders:included)add(o,productionOrderNeedsV12632(o));
   // Os sacos ficam reservados desde a confirmação, mesmo fora do prazo selecionado.
   const selected=new Set(orders),uncertainBags=new Set();
   for(const o of pending){
@@ -125,7 +128,7 @@
   const materials=[];
   for(const [name,need] of needs){
    const entries=(db.stock||[]).filter(item=>item.name===name),item=entries[0];
-   const unit=units(item?.unit),prior=clean(Object.hasOwn(reserved,name)?reserved[name]:0);
+   const unit=units(item?.unit),prior=Number(Object.hasOwn(reserved,name)?reserved[name]:0);
    const stock=Number(item?.qty);
    // A Produção verifica o artigo do saco antes de normalizar a unidade ou a quantidade.
    const invalidBag=bags.has(name)&&(!Number.isFinite(item?.qty)||
@@ -135,8 +138,11 @@
    const known=!invalid&&!doubtful&&!uncertainBags.has(name);
    if(invalid)issues.push(name+' · Confirma o registo, a quantidade e a unidade no stock.');
    if(uncertainBags.has(name))issues.push(name+' · Confirma as encomendas com sacos reservados.');
-   const free=known?clean(Math.max(0,stock-prior)):null;
-   const short=known?clean(Math.max(0,need-free)):null;
+   // Como na Produção, comparar o saldo sem arredondar. Só a disponibilidade
+   // tem mínimo zero. A falta inclui a parte das reservas ainda por cobrir.
+   const balance=stock-prior;
+   const free=known?Math.max(0,balance):null;
+   const short=known?(balance+1e-9>=need?0:Number((need-balance).toFixed(9))):null;
    materials.push({name,kind:kind(name),unit:invalid?'':unit,stock,prior,need,free,short,known});
   }
   const rank=m=>!m.known?0:m.short?1:m.kind==='wax'?2:m.kind==='scent'?3:4;
@@ -147,7 +153,7 @@
  if(typeof module==='object'&&module.exports){module.exports={plan,totals};return}
  root.aeWorkshopTotalsV1=totals;
  const esc=v=>escapeHtml(String(v??''));
- const fmt=n=>Number(n).toLocaleString('pt-PT',{maximumFractionDigits:6});
+ const fmt=n=>n>0&&n<1e-9?'menos de 0,000000001':Number(n.toFixed(9)).toLocaleString('pt-PT',{maximumFractionDigits:9});
  const amount=(n,u)=>fmt(n)+'\u00a0'+(u==='un'?'un.':u);
  const dateLabel=d=>d.slice(8)+'/'+d.slice(5,7);
  const count=(n,a,b)=>fmt(n)+' '+(n===1?a:b);
@@ -172,7 +178,8 @@
   return Array.from(totals,([u,n])=>amount(n,u)).join(' + ')||'—';
  }
  function tile(i,v,caption){
-  return '<div class="ws-tile ws-'+i+'">'+icon(i)+'<div><strong>'+esc(v)+'</strong><span>'+esc(caption)+'</span></div></div>';
+  const wide=/[0-9,\u00a0]{8}/.test(v);
+  return '<div class="ws-tile ws-'+i+(wide?' ws-long':'')+'">'+icon(i)+'<div><strong>'+esc(v)+'</strong><span>'+esc(caption)+'</span></div></div>';
  }
  function jobCard(job){
   const {o,id,unique,lines,ready,pack}=job;
@@ -193,12 +200,14 @@
  function materialRow(m,marks,offline){
   const invalid=!m.known||offline,locked=invalid||m.short>0;
   let cap=invalid?'Disponibilidade por confirmar':amount(m.free,m.unit)+' disponíveis';
-  if(!invalid&&m.prior>0)cap=amount(m.stock,m.unit)+' em stock − '+amount(m.prior,m.unit)+' reservados = '+amount(m.free,m.unit)+' disponíveis';
+  const uncovered=!invalid&&m.prior>m.stock;
+  if(uncovered)cap=amount(m.stock,m.unit)+' em stock · '+amount(m.prior,m.unit)+' reservados · '+cap;
+  else if(!invalid&&m.prior>0)cap=amount(m.stock,m.unit)+' em stock − '+amount(m.prior,m.unit)+' reservados = '+cap;
   return '<label class="ws-material" data-ws-material="'+esc(m.name)+'"'+(locked?' data-ws-issue':'')+'>'+
    '<input type="checkbox" data-ws-check aria-label="Separar '+esc(m.name)+'"'+(locked?' disabled':marks.has(m.name)?' checked':'')+'>'+
    '<span class="ws-matter"><strong>'+esc(m.name)+'</strong><small>'+esc(cap)+'</small></span>'+
-   '<span class="ws-need"><strong>'+esc(m.unit?amount(m.need,m.unit):'A rever')+'</strong>'+
-   (!invalid&&m.short?'<small>Faltam '+esc(amount(m.short,m.unit))+'</small>':'')+'</span></label>';
+   '<span class="ws-need"><strong>'+esc(m.unit?amount(m.need,m.unit):'A rever')+(uncovered?' para esta data':'')+'</strong>'+
+   (!invalid&&m.short?'<small>Faltam '+esc(amount(m.short,m.unit))+(uncovered?' no total':'')+'</small>':'')+'</span></label>';
  }
  root.aeMountWorkshopV1=function(anchor,switcher,dateISO){
   const panel=document.createElement('section'),tab=document.createElement('button');

@@ -117,13 +117,15 @@ function* pages(rows,kind){
  }
  if(page.length)yield page;
 }
-function checklist(row){
+function checklist(row,forKeys=false){
  const lines=[];
  for(const product of row.products)lines.push({
   title:product.qty+' × '+product.name,kind:product.stage,
   detail:[product.code,product.gift?'Oferta':'',product.detail].filter(Boolean).join(' · ')});
  for(const pack of [...row.packs,...row.materials]){
-  const quantity=pack.qty.toLocaleString('pt-PT',{maximumFractionDigits:4});
+  // O título com quatro casas faz parte da identidade dos vistos já sincronizados.
+  const quantity=forKeys?pack.qty.toLocaleString('pt-PT',{maximumFractionDigits:4}):
+   pack.qty>0&&pack.qty<1e-9?'menos de 0,000000001':Number(pack.qty.toFixed(9)).toLocaleString('pt-PT',{maximumFractionDigits:9});
   lines.push({kind:pack.kind,title:quantity+(pack.unit?' '+pack.unit+' · ':' × ')+pack.name,detail:pack.detail||''});
  }
  return lines;
@@ -256,7 +258,8 @@ function snapshot(o){
  for(const k of orderFields)if(o[k]!=null)expected[k]=o[k];
  return {rid:o._rid,id:String(o.id),expected};
 }
-async function taskKeys(row,checks,rid){
+async function taskKeys(row,rid){
+ const checks=checklist(row,true);
  const seen=new Map(),encoder=new TextEncoder();
  return Promise.all(checks.map(async(line,i)=>{
   const raw=row.products[i]||[...row.packs,...row.materials][i-row.products.length];
@@ -317,7 +320,7 @@ async function transfer(records,writing=false){
  const client=lastClient,owner=lastOwner;
  try{
   await Promise.all(batch.map(async rec=>{
-   if(!rec.keys)rec.keys=await taskKeys(rec.row,rec.checks,rec.input.rid);
+   if(!rec.keys)rec.keys=await taskKeys(rec.row,rec.input.rid);
   }));
   const selected=batch.filter(rec=>{
    if(!current(rec))return false;
@@ -363,7 +366,7 @@ function attachChecks(row,checks,host,listBox,progress,fromDetail){
  let record=marks.get(row.id);
  if(!record||record.identity!==identity||record.stamp!==stamp){
   const local=!lastClient||!owner||!uuid.test(input?.rid||'');
-  record={owner,id:row.id,row,checks,input:JSON.parse(stamp),stamp,identity,local,ready:local,checked:new Set(),
+  record={owner,id:row.id,row,input:JSON.parse(stamp),stamp,identity,local,ready:local,checked:new Set(),
    message:local?'Vistos temporários neste separador. Confirma a encomenda na Cloud para partilhar.':''};
   marks.set(row.id,record);
  }
