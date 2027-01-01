@@ -300,6 +300,7 @@
    & .prod-stock-missing {background:#fff5ee;border-color:#e6c6b7}
    & .prod-stock-missing .prod-stock-right strong {color:#8e3223}
    & .badge.bad {color:#812318;background:#f6ddd5}
+   & .prod-stock-issue {grid-column:1/-1;color:#812318;font-size:var(--ae-note-size);line-height:1.4;overflow-wrap:anywhere}
    @container (min-width:21rem) {
     & .prod-stock-line {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}
     & .prod-stock-name {grid-area:1/1/2/-1;padding-right:4rem}
