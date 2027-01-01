@@ -3,7 +3,6 @@
  'use strict';
  const safeDate=s=>typeof s==='string'&&s>='0001-01-01'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00Z'))&&new Date(s+'T12:00Z').toISOString().slice(0,10)===s;
  const shift=(day,n)=>{const d=new Date(day+'T12:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
- const clean=n=>Math.round(Number(n)*1e9)/1e9;
  const validNumber=x=>['number','string'].includes(typeof x)&&String(x).trim()!==''&&Number.isFinite(Number(x));
  const units=u=>['un','un.','uni','unidade','unidades'].includes(String(u||'').trim().toLowerCase())?'un':String(u||'').trim().toLowerCase();
  const byTime=(a,b)=>String(a.deliveryTime||'99:99').localeCompare(String(b.deliveryTime||'99:99'))||String(a.id).localeCompare(String(b.id),'pt-PT',{numeric:true});
@@ -85,8 +84,7 @@
    const reservedBags=aggregate?(bagOnly?part:catalogBagNeedsV1(o)):null;
    for(const [name,n] of Object.entries(part)){
     if(!Number.isFinite(n)||n<=0){block(o.id+' · '+name+' · Quantidade por confirmar.');continue}
-    const total=(needs.get(name)||0)+n;
-    needs.set(name,aggregate?clean(total):total);
+    needs.set(name,(needs.get(name)||0)+n);
     if(aggregate){
      if(!sources.has(name))sources.set(name,[]);
      sources.get(name).push({id:String(o.id),day:o.delivery,qty:n,bagOnly,bagQty:reservedBags[name]||0});
@@ -94,8 +92,8 @@
     }
    }
   }
-  // A soma diária segue a ordem da Produção, independentemente da hora dos cartões.
-  for(const o of aggregate?orders:included)add(o,productionOrderNeedsV12632(o));
+  // Nos dois planos, somar sem arredondar e pela ordem da Produção.
+  for(const o of included)add(o,productionOrderNeedsV12632(o));
   // Os sacos ficam reservados desde a confirmação, mesmo fora do prazo selecionado.
   const selected=new Set(orders),uncertainBags=new Set();
   for(const o of pending){

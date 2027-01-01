@@ -4,7 +4,9 @@
  const valid=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>='0001-01-01'&&
   Number.isFinite(Date.parse(d+'T12:00Z'))&&new Date(d+'T12:00Z').toISOString().slice(0,10)===d;
  const week=t=>{const d=new Date(t+'T12:00Z');d.setUTCDate(d.getUTCDate()+6);return d.toISOString().slice(0,10)};
- const clean=n=>Math.round(Number(n)*1e9)/1e9;
+ const clean=n=>Number(n.toFixed(9));
+ const insufficient=(stock,need)=>stock+1e-9<need;
+ const due=source=>valid(source.day)?source.day:'';
  const number=x=>['number','string'].includes(typeof x)&&String(x).trim()!==''&&Number.isFinite(Number(x));
  const norm=u=>['un','un.','uni','unidade','unidades'].includes(String(u||'').trim().toLowerCase())?'un':String(u||'').trim().toLowerCase();
  const byName=(a,b)=>a.name.localeCompare(b.name,'pt-PT',{numeric:true});
@@ -21,7 +23,7 @@
   }
   const purchaseCounts=new Map();
   for(const p of db.purchases||[]){
-   const key=String(p?.id??'');purchaseCounts.set(key,(purchaseCounts.get(key)||0)+1);
+   const key=String(p?.id??'').trim();purchaseCounts.set(key,(purchaseCounts.get(key)||0)+1);
   }
   for(const p of db.purchases||[]){
    if(purchaseStatusV135(p)!=='ordered'||purchaseIsTestVoidedV1770(p))continue;
@@ -33,36 +35,43 @@
    const entries=items.get(name)||[],x=entries[0]||{},unit=norm(x.unit);
    const stock=Number(x.qty),need=scope.needs?.get(name)||0;
    const minimum=Number(x.min||0),target=stockTargetValueV135(x),saved=Number(x.target)>0;
-   const sources=(scope.sources?.get(name)||[]).sort((a,b)=>String(a.day||'9999').localeCompare(String(b.day||'9999')));
+   // Em Todos, reservar primeiro o consumo sem prazo, tal como no Plano de reposição.
+   const sources=(scope.sources?.get(name)||[]).sort((a,b)=>due(a).localeCompare(due(b)));
    const warnings=[];
    if(entries.length!==1)warnings.push(entries.length?'Artigo repetido no stock':'Material sem registo de stock');
    if(!unit||scope.mismatched?.has(name)||scope.bags?.has(name)&&!['un','unidade','unidades','uni'].includes(String(x.unit).trim().toLowerCase()))warnings.push('Confirma a unidade');
    if(!number(x.qty)||scope.bags?.has(name)&&!Number.isFinite(x.qty)||stock<0||!Number.isFinite(need)||need<0)warnings.push('Confirma a quantidade');
    if(!Number.isFinite(minimum)||minimum<0||x.target!=null&&x.target!==''&&(!number(x.target)||Number(x.target)<0)||saved&&target<minimum)warnings.push('Confirma o mínimo e o objetivo');
-   const lines=[];
+   const lines=[],short=insufficient(stock,need);
    // Os sacos já reservados reduzem o saldo disponível para o primeiro prazo,
    // mesmo quando a entrega da encomenda que os reservou ainda não tem data.
    let incoming=0,used=sources.reduce((sum,a)=>sum+(a.bagQty||0),0),firstGap='';
-   for(const a of sources){
-    used=clean(used+a.qty-(a.bagQty||0));
-    if(used>stock&&valid(a.day)){firstGap=a.day;break}
+   if(short)for(const a of sources){
+    used+=a.qty-(a.bagQty||0);
+    if(valid(a.day)&&insufficient(stock,used)){firstGap=a.day;break}
    }
    for(const p of receipts.get(name)||[]){
-    const id=String(p.id??'');
-    if(!id.trim()||purchaseCounts.get(id)!==1){
+    const id=String(p.id??'').trim();
+    if(!id||purchaseCounts.get(id)!==1){
      if(!warnings.includes('Confirma a referência da compra'))warnings.push('Confirma a referência da compra');
      continue;
     }
     if(!number(p.qty)||Number(p.qty)<=0||norm(p.baseUnit)!==unit){warnings.push('Confirma a quantidade e a unidade da compra');continue}
     const qty=Number(p.qty),d=p.expectedReceiptV1;
     const day=valid(d)&&valid(p.date)&&d>=p.date?d:'';
-    const when=!day?'Sem previsão válida':day<today?'Em atraso desde':firstGap&&day>firstGap?'Após a primeira falta · Chegada prevista a':'Chegada prevista a';
-    lines.push({day,qty,when});incoming=clean(incoming+qty);
+    const when=!day?'Sem previsão válida':day<today?'Em atraso desde':
+     day===firstGap?'No dia da primeira falta · Chegada prevista a':
+     firstGap&&day>firstGap?'Após a primeira falta · Chegada prevista a':'Chegada prevista a';
+    lines.push({day,qty,when});incoming+=qty;
    }
    const invalid=!!warnings.length;
    const known=!scope.blocked&&!invalid;
-   const balance=known?clean(stock-need):null;
-   const gap=known?clean(Math.max(0,-balance)):0;
+   // Aplicar a tolerância da Produção antes de apresentar o saldo ou sugerir compras.
+   const gap=known&&short?clean(need-stock):0;
+   // Distinguir um saldo positivo muito pequeno do resíduo de 0,1 + 0,2 − 0,3.
+   const free=stock-need>Number.EPSILON*stock*4?stock-need:0;
+   const balance=known?(gap?-gap:free):null;
+   if(!gap)firstGap='';
    const low=known&&stockMatchesLevelV1({...x,qty:balance},'replenish');
    const topUp=low?clean(Math.max(0,target-Math.max(0,balance))):0;
    // Uma encomenda ao fornecedor fica separada do stock até ser recebida.
@@ -79,7 +88,7 @@
  if(typeof module==='object'&&module.exports){module.exports={forecast};return}
  const esc=s=>escapeHtml(String(s??''));
  const pt=d=>valid(d)?d.split('-').reverse().join('/'):'Sem data';
- const fmt=(n,u)=>Number(n).toLocaleString('pt-PT',{maximumFractionDigits:9})+'\u00a0'+(u==='un'?'un.':u);
+ const fmt=(n,u)=>(n>0&&n<1e-9?'menos de 0,000000001':clean(n).toLocaleString('pt-PT',{maximumFractionDigits:9}))+'\u00a0'+(u==='un'?'un.':u);
  const amount=(row,n)=>esc(fmt(n,row.unit));
  const quantity=(n,one,many)=>n+' '+(n===1?one:many);
  const icon=k=>'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="'+({
@@ -103,7 +112,7 @@
    if(r.low&&r.topUp)summary.push('<span>Reposição adicional <b>'+amount(r,r.topUp)+'</b></span>');
   }
   const refs=r.known?r.sources.map(a=>'<li><span>'+esc(a.id)+' · '+pt(a.day)+(a.bagOnly?' · Saco reservado':'')+'</span><b>'+amount(r,a.qty)+'</b></li>').join(''):'';
-  const lines=r.lines.map(a=>'<li><span>'+a.when+(a.day?' · '+pt(a.day):'')+'</span><b>'+amount(r,a.qty)+'</b></li>').join('');
+  const lines=r.lines.map(a=>'<li><span>'+a.when+(a.day?' '+pt(a.day):'')+'</span><b>'+amount(r,a.qty)+'</b></li>').join('');
   return '<div class="sp-detail">'+(r.warnings.length?'<p>'+esc(r.warnings.join(' · '))+'</p>':'')+
    (summary.length?'<div class="sp-meta">'+summary.join('')+'</div>':'')+
    (refs?'<h5>Necessidades por encomenda</h5><ul>'+refs+'</ul>':'')+
@@ -112,13 +121,14 @@
  }
  function rowHtml(r,isOpen){
   const value=r.known?amount(r,r.need):'—';
-  const actual=!r.invalid&&Number.isFinite(r.stock)?amount(r,r.stock):'A rever';
+  const actual=r.known&&Number.isFinite(r.stock)?amount(r,r.stock):'A rever';
   const state=r.state==='invalid'?'A rever':r.gap?(r.gap===1?'Falta ':'Faltam ')+amount(r,r.gap):r.incoming?amount(r,r.incoming)+' a caminho':
    r.low?r.topUp?'A repor':r.balance===0?'Sem stock':'No mínimo':'Disponível';
   const left=r.known?amount(r,Math.max(0,r.balance)):'—';
   const bar=r.known&&r.stock>0?Math.max(0,Math.min(100,Math.round(100*r.balance/r.stock))):0;
   const name=esc(r.name);
-  return '<article data-sp-row="'+name+'" data-supply="'+r.state+'"><button type="button" class="sp-line" data-sp-detail="'+name+'" aria-expanded="'+isOpen+'">'+
+  const wide=[actual,value,left,state].some(s=>/[0-9,\u00a0]{7}/.test(s));
+  return '<article data-sp-row="'+name+'" data-supply="'+r.state+'"'+(wide?' data-sp-wide':'')+'><button type="button" class="sp-line" data-sp-detail="'+name+'" aria-expanded="'+isOpen+'">'+
    '<strong class="sp-name">'+name+(r.supplier?'<small>'+esc(r.supplier)+'</small>':'')+(r.gap&&r.incoming?'<small>'+amount(r,r.incoming)+' a caminho</small>':'')+'</strong>'+
    '<span class="sp-val"><small>Em stock</small>'+actual+'</span><span class="sp-val"><small>Necessário</small>'+value+'</span>'+
    '<span class="sp-val sp-left"><small>Saldo livre</small>'+left+'<i><i style="width:'+bar+'%"></i></i></span>'+
@@ -167,7 +177,7 @@
   const read=document.getElementById('dashboardReadV1');
   const select=(key,value)=>{for(const b of panel.querySelectorAll('[data-sp-'+key+']'))b.setAttribute('aria-pressed',String(b.getAttribute('data-sp-'+key)===value))};
   const page=24,marks=new Set();
-  let range='today',filter='all',mode='gap',active='',today='',size=page,model,offline=true,stamp='',list=[];
+  let range='today',selectedFilter='all',mode='gap',active='',today='',size=page,model,offline=true,stamp='',list=[];
   const locked=()=>offline||model.blocked;
   const markKey=(r,n)=>JSON.stringify([r.name,r.unit,n]);
   function updateChecks(){
@@ -198,12 +208,19 @@
   }
   const normalized=v=>normalizeOrderSearchV1928(v);
   function paint(){
+   // Mostrar os materiais sem atribuir um estado enquanto a leitura decorre.
+   const filter=offline?'all':selectedFilter;
    select('range',range);select('filter',filter);
    const terms=normalized(field.value).split(/\s+/).filter(Boolean);
    const matchMaterial=materialQueryV1(field.value);
    const result=model.rows.filter(r=>matches(r,filter)&&matchMaterial(r.name,r.supplier,r.unit));
    el('.sp-dates').textContent=period(range,today)+' · '+quantity(model.orders,'encomenda','encomendas');
-   for(const b of panel.querySelectorAll('[data-sp-filter]'))b.querySelector('b').textContent=model.rows.filter(r=>matches(r,b.dataset.spFilter)).length;
+   for(const b of panel.querySelectorAll('[data-sp-filter]')){
+    const key=b.dataset.spFilter;
+    b.disabled=offline&&key!=='all';
+    b.querySelector('b').textContent=b.disabled?'—':model.rows.filter(r=>matches(r,key)).length;
+    if(key==='all')b.querySelector('small').textContent=model.rows.length===1?'Material':'Materiais';
+   }
    el('[data-sp-list]').disabled=locked();
    el('[data-sp-reset]').hidden=!field.value&&filter==='all';
    const warns=model.issues.slice();
@@ -221,9 +238,13 @@
    }
    el('[data-sp-more]').hidden=result.length<=size;
   }
+  function awaitingStock(){
+   try{return read?.dataset.confirmed!=='true'||!!root.aeStockReadPendingV1?.()||!!root.stockReadActiveV1?.()}
+   catch{return true}
+  }
   function refresh(){
    if(panel.hidden)return;
-   today=dateISO();offline=read?.dataset.confirmed!=='true';
+   today=dateISO();offline=awaitingStock();
    const cutoff=range==='week'?week(today):range==='all'?'9999-12-31':today;
    try{model=forecast(cutoff,today)}
    catch(_){model={issues:['O cálculo ficou suspenso. Confirma os dados de stock e as fichas técnicas.'],rows:[],orders:0,blocked:true}}
@@ -233,7 +254,7 @@
    if(stamp!==fingerprint){marks.clear();stamp=fingerprint;if(dialog.open)dialog.close()}
    paint();
   }
-  const reset=()=>{filter='all';field.value='';size=page;active='';paint()};
+  const reset=()=>{selectedFilter='all';field.value='';size=page;active='';paint()};
   field.addEventListener('input',()=>{active='';size=page;paint()});
   dialog.addEventListener('change',e=>{
    const box=e.target.closest('[data-sp-check]');if(!box)return;
@@ -245,7 +266,7 @@
    if(!b||b.disabled)return;
    const d=b.dataset;
    if(d.spRange){range=d.spRange;active='';size=page;refresh()}
-   else if(d.spFilter){filter=d.spFilter;active='';size=page;paint()}
+   else if(d.spFilter){selectedFilter=d.spFilter;active='';size=page;paint()}
    else if(d.spReset!=null){reset();field.focus({preventScroll:true})}
    else if(d.spDetail!=null){active=active===d.spDetail?'':d.spDetail;paint()}
    else if(d.spMore!=null){
@@ -257,8 +278,11 @@
    else if(d.spClear!=null){for(const {key} of list)marks.delete(key);showList();el('[data-sp-check]')?.focus()}
    else if(d.spClose!=null)dialog.close();
   });
+  root.addEventListener?.('ae-stock-read-change',refresh);
   if(read&&typeof MutationObserver==='function'){
-   new MutationObserver(records=>{if(records.some(x=>x.oldValue!==read.dataset.confirmed))refresh()})
+   new MutationObserver(records=>{
+    if(!panel.hidden&&(offline!==awaitingStock()||records.some(x=>x.oldValue!==read.dataset.confirmed)))refresh();
+   })
     .observe(read,{attributes:true,attributeFilter:['data-confirmed'],attributeOldValue:true});
   }
   const shortcut=document.getElementById('aeOpenSupplies');

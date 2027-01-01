@@ -195,3 +195,25 @@
   }
  }
 }
+
+/* Dar espaço aos saldos com frações, sem dividir os algarismos entre linhas. */
+@media screen {
+ .app #dashboard #aeSupplies .sp-grid:has([data-sp-wide]) :is(.sp-labels,.sp-line) {
+  grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(9rem,1fr)) minmax(10rem,1.2fr) 21px;
+ }
+ @container (max-width:60rem) {
+  .app #dashboard #aeSupplies .sp-grid:has([data-sp-wide]) {
+   border:0;background:none;overflow:visible;
+   & .sp-labels {display:none}
+   & .sp-rows {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:9px;align-items:start}
+   & [data-sp-row] {border:1px solid var(--sp-border);border-radius:13px;overflow:hidden;background:#fffdf9}
+   & .sp-line {grid-template-columns:minmax(0,1fr) 20px;gap:6px;padding:12px}
+   & .sp-line svg {grid-area:1/2;width:18px}
+   & .sp-name {grid-area:1/1}
+   & .sp-val {grid-area:auto/1/auto/-1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 8px}
+   & .sp-val small {display:block;margin:0}
+   & .sp-left>i {flex-basis:100%;margin-top:3px}
+   & .sp-state {grid-area:auto/1/auto/-1;justify-self:start;text-align:left}
+  }
+ }
+}
