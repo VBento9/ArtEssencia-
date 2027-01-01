@@ -22,7 +22,7 @@
 .app #dashboard #aeSales .vs-head>div{flex:1}
 .app #dashboard #aeSales .vs-head b{font-size:16px;white-space:nowrap}
 .app #dashboard #aeSales .vs-photo{display:grid;place-items:center;position:relative;width:52px;height:52px;border-radius:12px;background:#f4ebdf;color:var(--vs-wood);overflow:hidden}
-.app #dashboard #aeSales .vs-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.app #dashboard #aeSales .vs-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#f4ebdf}
 .app #dashboard #aeSales .vs-balance{margin:12px 0 5px;padding-top:10px;border-top:1px solid var(--vs-rule)}
 .app #dashboard #aeSales .vs-row{padding-bottom:4px}
 .app #dashboard #aeSales .vs-row b{white-space:nowrap}

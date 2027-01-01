@@ -304,7 +304,19 @@
    return;
   }
   for(const p of products){
-   const b=document.createElement('button');b.type='button';b.className='btn';const ready=inventory?.get(p.code);const image=visualProductImageV192(p);if(image){const photo=new Image();photo.src=image;photo.alt='';photo.loading='lazy';b.append(photo)}b.classList.add('pos-product');const title=document.createElement('strong'),sub=document.createElement('small'),price=document.createElement('b');title.textContent=p.name;sub.textContent=stockPending()?'Disponibilidade por confirmar':(ready?ready.available+(ready.available===1?' pronta':' prontas'):p.category||'Sem registo de peças prontas');price.textContent=euro(Number(p.price));b.append(title,sub,price);b.onclick=()=>{const existing=lines.find(l=>l.code===p.code);if(ready&&ready.available<=(existing?.qty||0))return toast('Sem peças prontas suficientes. Registe a produção.');if(existing)existing.qty++;else lines.push({code:p.code,name:p.name,category:p.category||'',qty:1,price:Number(p.price)});renderLines()};get('posProducts').append(b);
+   const b=document.createElement('button');b.type='button';b.className='btn';const ready=inventory?.get(p.code);const image=visualProductImageV192(p);
+   if(image){
+    const photo=new Image();
+    photo.alt='';photo.loading='lazy';photo.decoding='async';
+    photo.onerror=()=>photo.remove();
+    photo.src=image;b.append(photo);
+   }
+   b.classList.add('pos-product');
+   const title=document.createElement('strong'),sub=document.createElement('small'),price=document.createElement('b');title.textContent=p.name;sub.textContent=stockPending()?'Disponibilidade por confirmar':(ready?ready.available+(ready.available===1?' pronta':' prontas'):p.category||'Sem registo de peças prontas');price.textContent=euro(Number(p.price));
+   const meta=document.createElement('span');
+   meta.className='pos-product-meta';meta.append(sub,price);
+   b.append(title,meta);
+   b.onclick=()=>{const existing=lines.find(l=>l.code===p.code);if(ready&&ready.available<=(existing?.qty||0))return toast('Sem peças prontas suficientes. Registe a produção.');if(existing)existing.qty++;else lines.push({code:p.code,name:p.name,category:p.category||'',qty:1,price:Number(p.price)});renderLines()};get('posProducts').append(b);
   }
   if(!products.length)get('posProducts').textContent='Nenhum produto encontrado.';
  }
@@ -592,6 +604,18 @@
    if(currentEditor(editor))renderLines();
   }
  }
+ function saleItemList(items,byCode){
+  const list=document.createElement('ul');
+  list.className='pos-record-items';
+  for(const item of items){
+   const li=document.createElement('li');
+   li.textContent=item.qty+' × '+item.name;
+   list.append(li);
+   // Só associar a saída quando o código identifica uma única linha.
+   if(byCode&&item.code)byCode.set(item.code,byCode.has(item.code)?null:li);
+  }
+  return list;
+ }
  function viewHistory(id){
   dialog.querySelector('[data-pos-entry]').hidden=true;
   const token=editor;
@@ -602,13 +626,20 @@
   for(const o of orders){
    const row=document.createElement('article');row.className='pos-record';
    row.dataset.status=o.status;
-   row.innerHTML='<strong>'+h(String(o.created||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1'))+' · '+euro(calcOrder(o).total)+' · '+h(o.status==='Cancelado'?'Anulada':'Paga')+'</strong><small>'+h(o.id)+' · '+h(o.payment)+'</small><p>'+h(o.items.map(i=>i.qty+' × '+i.name).join(' · '))+'</p>';
+   const date=String(o.created||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
+   const summary=document.createElement('strong'),reference=document.createElement('small');
+   summary.textContent=euro(calcOrder(o).total)+' · '+(o.status==='Cancelado'?'Anulada':'Paga');
+   reference.textContent=[date,o.id,o.payment].filter(Boolean).join(' · ');
+   row.append(summary,reference);
+   const byCode=new Map(),list=saleItemList(o.items,byCode);
+   row.append(list);
    const sources=o.readyLocationV1||o.promoPOSRequest?.readyLocationV1;
    if(Array.isArray(sources))for(const source of sources){
-    const note=document.createElement('small');
-    note.textContent='Saída · '+source.name+' · '+source.qty+' un. de '+(o.items.find(i=>i.code===source.code)?.name||source.code)+
+    const note=document.createElement('small'),line=byCode.get(source.code);
+    note.textContent='Saída · '+source.name+' · '+source.qty+' un.'+
+     (line?'':' de '+(o.items.find(i=>i.code===source.code)?.name||source.code))+
      (o.status==='Cancelado'?(o.readyRestocked?' · reposição na origem':' · sem reposição'):'');
-    row.append(note);
+    (line||row).append(note);
    }
    if(o.items.some(i=>i.saleEstimateV1)){
     const c=calcOrder(o),note=document.createElement('small');
@@ -638,8 +669,8 @@
     };
     btn.onclick=()=>{
      if(!valid())return;
-     const items=o.items.map(i=>i.qty+' × '+i.name).join(' · ');
      if(!tracked){
+      const items=o.items.map(i=>i.qty+' × '+i.name).join(' · ');
       if(confirm('Anular '+o.id+' · '+items+'\nSaída da Caixa · '+euro(o.paid)+'\nConfirma que devolveu integralmente o pagamento ao cliente?'))register(false);
       return;
      }
@@ -648,7 +679,10 @@
      box.innerHTML='<h3>Registar devolução integral</h3><p></p><label>Destino das peças<select><option value="">Escolher destino</option><option value="yes">Repor no stock disponível</option><option value="no">Não repor as peças</option></select></label><p role="status"></p><label class="pos-confirm"><input type="checkbox"> Confirmei a devolução integral ao cliente.</label><div><button type="button" class="btn pos-cancel">Cancelar</button><button type="button" class="btn danger" disabled>Registar devolução</button></div>';
      const select=box.querySelector('select'),check=box.querySelector('input'),[cancel,accept]=box.querySelectorAll('button');
      const effect=box.querySelector('[role=status]');
-     box.querySelector('p').textContent=items+' · Saída da Caixa de '+euro(o.paid)+' · '+o.payment;
+     const refundSummary=box.querySelector('p');
+     refundSummary.className='pos-refund-summary';
+     refundSummary.textContent='Saída da Caixa de '+euro(o.paid)+' · '+o.payment;
+     refundSummary.after(saleItemList(o.items));
      const where=Array.isArray(sources)?sources.map(x=>x.qty+' un. de '+x.code+' → '+(db.settings?.readyShopsV1?.find(s=>s.id===x.id)?.name||x.name)).join('\n'):'Confirma a distribuição por loja depois de repor.';
      select.onchange=check.onchange=()=>{
       effect.textContent=select.value==='yes'?'Reposição no stock acabado\n'+where:select.value==='no'?'O stock acabado mantém-se.':'';
