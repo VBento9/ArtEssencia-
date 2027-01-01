@@ -282,6 +282,77 @@ async function checkSeasonalForms(p,width,goScreen){
  assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
 }
 
+async function checkAdministration(p,width,goScreen){
+ await goScreen('settings');
+ await p.evaluate(()=>{
+  db.settings.personalizationLibraryV1791={fragrances:['Rosa de ensaio'],fragranceCategories:['Florais de demonstração'],colors:[],colorCategories:[]};
+  renderPersonalizationLibraryV1791();
+ });
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.orders,db.cash,db.stock,db.clients,db.settings]));
+ const initial=await snapshot();
+ await inspectFormLayout(p,width,['#settings .apreco-config-grid-v1744','#settings .apreco-fixed-costs-v1744',
+  '#settings .settings-card:has(#packName)','#personalizationLibraryCardV1791','#settings .settings-card:has(#businessNameInput)']);
+ const actions=p.locator('#fragranceCategoryListV1792 button');
+ assert.ok(await actions.evaluateAll(btns=>btns.length>=2&&btns.every(b=>b.offsetWidth>=44&&b.offsetHeight>=44)),'Ações das categorias '+width);
+ const auto=p.locator('#cfgAutoPriceFromCostsV1802');
+ assert.ok(await auto.evaluate(e=>e.parentElement.offsetHeight>=44),'Área de seleção do PVP '+width);
+ const fields=await p.locator('#settings .apreco-config-grid-v1744').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length);
+ if(width===1440)assert.equal(fields,3);
+ if(width<=390)assert.equal(fields,1);
+ const mode=p.locator('#cfgPricingLaborModeV1745');
+ for(const value of ['hourly','salary']){
+  await mode.selectOption(value);
+  assert.equal(await p.locator('#cfgPricingHourlyRateV1745').isVisible(),value==='hourly');
+  assert.equal(await p.locator('#cfgPricingSalaryV1744').isVisible(),value==='salary');
+ }
+
+ await goScreen('cloud');
+ const info=await p.evaluate(()=>{
+  const cfg=cloudCfg,meta=cloudMeta;
+  try{
+   cloudCfg=()=>({email:'oficina@exemplo.invalid'});
+   cloudMeta=()=>({lastSync:'2026-12-31T11:42:00Z'});
+   renderCloudUICore({cls:'warn',label:'Por confirmar'});
+   return ['cloudUserInfo','cloudLastSync'].map(id=>document.getElementById(id).textContent);
+  }finally{cloudCfg=cfg;cloudMeta=meta;renderCloudUI()}
+ });
+ assert.equal(info[0],'oficina@exemplo.invalid');
+ assert.match(info[1],/^31[./]12[./]2026.*11:42/);
+ const status=p.locator('#pushStatusV12625');
+ await status.evaluate(e=>{e.textContent='Desativadas'});
+ await inspectFormLayout(p,width,['#cloud .cloud-pro-grid','#cloud .cloud-safety-card','#cloud .cloud-activity-card']);
+ assert.ok(await status.evaluate(e=>{
+  const r=document.createRange();r.selectNodeContents(e);
+  return r.getClientRects().length===1&&e.scrollWidth<=e.clientWidth+1;
+ }),'Estado das notificações partido '+width);
+ assert.ok(await p.locator('#cloud .cloud-safety-note').isVisible());
+
+ await goScreen('backup');
+ const file=p.locator('#backupFile');
+ const check=async(schema,valid)=>{
+  const data={orders:[],products:[],stock:[]};
+  await file.setInputFiles({name:'ensaio.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema,data}))});
+  await p.locator('#backupPreview strong').filter({hasText:valid?'Backup válido':'Ficheiro inválido'}).waitFor();
+  assert.equal(await file.getAttribute('data-valid'),valid?'1':'');
+  await inspectFormLayout(p,width,['#backupProSummary','#backup .backup-pro-grid','#backup .backup-history-card']);
+  assert.ok(await p.locator('#backup .backup-safety-note').isVisible());
+ };
+ const stable=await p.addStyleTag({content:'#backup .backup-actions .btn {transition:none!important}'});
+ const restoreColor=()=>p.locator('#backup .backup-pro-card:has(#backupFile) .btn.primary').evaluate(e=>getComputedStyle(e).backgroundColor);
+ const neutral=await restoreColor();
+ await check(7,true);
+ assert.notEqual(await restoreColor(),neutral);
+ await check(8,false);
+ assert.equal(await restoreColor(),neutral);
+ await check(7,true);
+ await file.setInputFiles([]);
+ assert.equal(await restoreColor(),neutral);
+ assert.equal(await p.locator('#backupPreview strong').count(),0);
+ await stable.evaluate(e=>e.remove());
+ assert.equal(await snapshot(),initial,'A consulta de Definições, Cloud e Backup alterou os dados de ensaio');
+}
+
+
 async function checkServiceScreens(p,width,goScreen){
  const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.orders,db.cash,db.stock,db.clients]));
  const initial=await snapshot();
@@ -303,7 +374,12 @@ async function checkServiceScreens(p,width,goScreen){
   if(document.getElementById('emailComposeBodyV1715').classList.contains('hidden'))toggleEmailComposeV1715();
  });
  const pick=p.locator('#email .email1715-select').first();
- assert.ok(await pick.evaluate(e=>e.offsetWidth>=44&&e.offsetHeight>=44),'Seleção de email '+width);
+ // A consulta agendada pode redesenhar a lista. Procurar e medir o controlo na mesma chamada.
+ const size=await p.evaluate(()=>{
+  const e=document.querySelector('#email .email1715-select');
+  return e&&[e.offsetWidth,e.offsetHeight];
+ });
+ assert.ok(size&&size[0]>=44&&size[1]>=44,'Seleção de email '+width+' px, dimensões '+JSON.stringify(size));
  await pick.click();
  await inspectFormLayout(p,width,['#email .email1715-compose','#email .email177-toolbar','#emailBulkToolbarV1715','#emailListV177']);
  assert.equal(await p.locator('#email .email1715-row-shell.selected').count(),1);
@@ -611,6 +687,7 @@ async function checkEntryPanels(p,width,goScreen){
    await checkPlanningAndStock(p,width,goScreen);
    await checkSeasonalForms(p,width,goScreen);
    await checkCatalogEditors(p,width,goScreen);
+   await checkAdministration(p,width,goScreen);
    await checkServiceScreens(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));

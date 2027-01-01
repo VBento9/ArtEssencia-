@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.359">
+<meta name="artessencia-version" content="1.9.360">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6546,8 +6546,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="card cloud-pro-card">
         <div class="cloud-pro-card-head"><div><div class="section-title" style="margin:0">Ligação à Cloud</div><small>Dados do projeto Supabase e conta ArtEssencia.</small></div></div>
         <div class="form-grid">
-          <div class="field span2"><label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
-          <div class="field span2"><label for="cloudKey">Publishable / anon key</label><input id="cloudKey" type="password" placeholder="sb_publishable_... ou anon key" autocomplete="off"></div>
+          <div class="field span2"><label for="cloudUrl">Endereço do projeto Supabase</label><input id="cloudUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
+          <div class="field span2"><label for="cloudKey">Chave pública do projeto</label><input id="cloudKey" type="password" placeholder="sb_publishable_... ou anon key" autocomplete="off"></div>
           <div class="field span2"><label for="cloudEmail">Email da conta ArtEssencia</label><input id="cloudEmail" type="email" placeholder="email@exemplo.pt" autocomplete="username"></div>
           <div class="field span2"><label for="cloudPassword">Palavra-passe</label><input id="cloudPassword" type="password" placeholder="Palavra-passe da conta Supabase" autocomplete="current-password"></div>
         </div>
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.359';
+const APP_VERSION='1.9.360';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -19536,8 +19536,8 @@ function renderCloudUICore(state){
   if(m.productLastConfirmedV19104)info.push('Produtos confirmados na Cloud em '+new Date(m.productLastConfirmedV19104).toLocaleString('pt-PT'));
   box.textContent=info.filter(Boolean).join(' · ');
  }
- const ls=document.getElementById('cloudLastSync');if(ls)ls.textContent='Última sincronização V10: '+(m.lastSync?new Date(m.lastSync).toLocaleString('pt-PT'):'—');
- const ui=document.getElementById('cloudUserInfo');if(ui)ui.textContent='Conta: '+(cloudUser?.email||cfg.email||'—');
+ const ls=document.getElementById('cloudLastSync');if(ls)ls.textContent=m.lastSync?new Date(m.lastSync).toLocaleString('pt-PT'):'—';
+ const ui=document.getElementById('cloudUserInfo');if(ui)ui.textContent=cloudUser?.email||cfg.email||'—';
  const log=document.getElementById('cloudLog');if(log){const a=cloudLogData();log.innerHTML=a.length?a.map(x=>'<div>'+escapeHtml(x)+'</div>').join(''):'Sem atividade de sincronização.'}
 }
 function renderCloudUI(){

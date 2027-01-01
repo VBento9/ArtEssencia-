@@ -3700,3 +3700,224 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   }
  }
 }
+
+/* 1.9.360 · Definições. Dimensionar os formulários pelo painel e as listas pela coluna da biblioteca. */
+@media screen {
+ html:not(.business-account) .app #settings {
+  & .settings-card-head {align-items:center; gap:9px 14px; padding-bottom:10px; border-bottom:1px solid #e8dfd3}
+  & .settings-card-head .section-title {
+   font:500 1.28rem/1.22 var(--ae-title-font); color:#204b3c;
+   padding:0; border:0; text-wrap:balance; overflow-wrap:anywhere;
+  }
+  & .settings-card-head small {display:block; margin-top:4px; color:#695246}
+  & .settings-card .btn {font:650 var(--ae-label-size)/1.35 var(--ae-ui-font) !important; min-height:44px; margin:0}
+  & .settings-form-grid-v1732 {
+   grid-template-columns:minmax(0,1fr) !important; gap:10px; align-items:start;
+   & .field {grid-column:1/-1; gap:5px}
+   & .field:has(> button) label {display:none}
+   & .btn {width:100%}
+  }
+  @container (min-width:16rem) {
+   & .settings-card .settings-form-grid-v1732 {grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+   & .settings-form-grid-v1732 .field:has(:is(#packCapacity,#packCost)) {grid-column:auto}
+  }
+  @container (min-width:20.5rem) {
+   & .settings-form-grid-v1732:has(#businessNameInput) .field:has(:is(button,#businessPostalCodeV140,#businessLocationV140)) {grid-column:auto}
+  }
+  @container (20.5rem <= width < 28rem) {
+   & .settings-form-grid-v1732:has(#businessNameInput) {grid-template-columns:minmax(0,2fr) minmax(0,3fr) !important}
+  }
+  @container (min-width:34rem) {
+   & .settings-form-grid-v1732:has(#businessNameInput) .field:not(:has(#paymentNote,#businessIban)) {grid-column:auto}
+   & .settings-form-grid-v1732:has(#packName) {grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) !important}
+   & .settings-form-grid-v1732 .field:has(#packName) {grid-column:auto}
+  }
+  & .settings-pack-row {grid-template-columns:minmax(0,1fr) auto auto; overflow-wrap:anywhere}
+  & .settings-pack-row > strong {color:#204b3c; font-size:var(--ae-value-size) !important; font-variant-numeric:tabular-nums}
+  @container (width < 20rem) {
+   & .settings-pack-row {grid-template-columns:minmax(0,1fr) auto}
+   & .settings-pack-row > div {grid-column:1/-1}
+  }
+
+  & .pricing-settings-card-v1748 {grid-column:1/-1}
+  & .apreco-config-grid-v1744 {
+   display:grid; grid-template-columns:minmax(0,1fr) !important;
+   & > .field {padding:8px; gap:5px; align-content:start}
+   & .cost-input-suffix-v110 span {font-size:var(--ae-note-size); color:#604938}
+   & .product-shop-toggle {min-height:44px !important; cursor:pointer; line-height:1.4 !important}
+   & .product-shop-toggle input[type=checkbox] {
+    flex:none; width:20px !important; height:20px !important; min-height:20px !important;
+    padding:0 !important; margin:0; accent-color:#204b3c;
+   }
+  }
+  & .pricing-settings-section-title-v1748 > span {font-size:var(--ae-note-size); background:#204b3c}
+  & .apreco-fixed-head-v1744 {display:flex; gap:10px; justify-content:space-between; flex-wrap:wrap}
+  & .pricing-fixed-remove-v1746 {background:#fff5f1; color:#9a3f2f; border:1px solid #e1cfc3; font-size:1.15rem !important}
+  @container (width < 29rem) {
+   & .pricing-fixed-columns-v1746 {display:none !important}
+   & .pricing-fixed-row-v1744 {grid-template-columns:minmax(0,1fr) 44px !important}
+   & .pricing-fixed-row-v1744 > input {grid-column:1/-1}
+  }
+  & .pricing-fixed-columns-v1746 span {text-transform:none !important; letter-spacing:normal !important; color:#624f41 !important}
+  & .apreco-config-summary-v1744 {
+   display:grid;
+   & > div {display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px; border-radius:11px; background:#f7f2eb; min-height:44px !important}
+   & > .highlight {background:#e8f1ea; color:#204b3c}
+  }
+  @container (min-width:29rem) {
+   & .apreco-config-grid-v1744 {grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+  }
+  @container (29rem <= width < 55rem) {
+   & .apreco-config-grid-v1744 > .field:has(#cfgPricingLaborModeV1745) {grid-column:1/-1}
+  }
+  @container (min-width:37rem) {
+   & .apreco-config-summary-v1744 {grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @container (min-width:55rem) {
+   & .apreco-config-grid-v1744 {grid-template-columns:repeat(3,minmax(0,1fr)) !important}
+  }
+
+  & .personalization-library-v1791 {grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr))}
+  & .personalization-library-box-v1791 {
+   container-type:inline-size; min-width:0;
+   & :is(input,select) {min-height:44px; min-width:0; font-size:var(--ae-value-size)}
+   & .personalization-option-v1791 {
+    display:grid; grid-template-columns:minmax(0,1fr) 44px 44px;
+    max-width:100%; gap:4px; padding:2px 2px 2px 10px; border-radius:12px;
+    font-size:var(--ae-label-size); overflow-wrap:anywhere; cursor:default;
+   }
+   & .personalization-master-list-v1793 {grid-template-columns:minmax(0,1fr)}
+   & .personalization-master-row-v1793 {grid-template-columns:minmax(0,1fr) 44px; gap:7px; font-size:var(--ae-label-size)}
+   & .personalization-master-row-v1793.color {grid-template-columns:22px minmax(0,1fr) 44px}
+   & .personalization-master-row-v1793 select {grid-column:1/-2}
+   & .personalization-master-name-v1793 {grid-column:1/-1}
+   & .color .personalization-master-name-v1793 {grid-column:2/-1}
+   & button:not(.btn) {width:44px; height:44px; padding:0; border-radius:9px; font-size:1.15rem; background:#f4eee5}
+   & button:is([title="Eliminar"],[title="Remover"]) {background:#fff5f1; color:#9a3f2f}
+   & .personalization-add-v1791 {grid-template-columns:minmax(0,1fr)}
+   & .personalization-color-add-v1791 {grid-template-columns:minmax(0,1fr) 48px}
+   & .personalization-color-add-v1791 > :is(.field:nth-of-type(2),button) {grid-column:1/-1}
+   @container (min-width:29rem) {
+    & .personalization-add-v1791 {grid-template-columns:minmax(0,1fr) auto}
+    & .personalization-add-v1791:has(#masterFragranceV1791) {grid-template-columns:minmax(0,1fr) 11rem auto}
+    & .personalization-color-add-v1791 {grid-template-columns:minmax(0,1fr) 48px 11rem auto}
+    & .personalization-color-add-v1791 > :is(.field:nth-of-type(2),button), & .personalization-master-row-v1793 .personalization-master-name-v1793, & .personalization-master-row-v1793 select {grid-column:auto}
+    & .personalization-master-row-v1793 {grid-template-columns:minmax(0,1fr) 12rem 44px}
+    & .personalization-master-row-v1793.color {grid-template-columns:22px minmax(0,1fr) 12rem 44px}
+   }
+  }
+ }
+}
+
+/* 1.9.360 · Cloud. A indicação das notificações mantém a palavra inteira em ecrãs estreitos. */
+@media screen {
+ html:not(.business-account) .app #cloud {
+  & .cloud-pro-card-head .section-title {
+   font:500 1.28rem/1.22 var(--ae-title-font); color:#204b3c;
+   padding:0; border:0; text-wrap:balance; overflow-wrap:anywhere;
+  }
+  & .cloud-pro-card-head small {display:block; margin-top:4px}
+  & .btn {font:650 var(--ae-label-size)/1.35 var(--ae-ui-font); min-height:44px; margin:0; padding:9px}
+  & .form-grid {gap:10px; align-items:end}
+  & .field {gap:4px}
+  & .field input {margin:0; font-size:var(--ae-value-size); line-height:1.4}
+  & .field input::placeholder {color:#766559; opacity:1}
+  & .security-note {
+   margin:10px 0 0; color:#64441e; background:#fff5e3; border-radius:9px;
+   padding:9px 10px; font-size:var(--ae-note-size); line-height:1.45; overflow-wrap:anywhere;
+  }
+  & .cloud-state-pro {font-weight:600; background:#faf7f1; border-color:#e3d8c8; color:#4f392e}
+  & .cloud-info-grid {gap:8px; margin-top:8px}
+  & .cloud-info-item {
+   background:#fffdf9; font-variant-numeric:tabular-nums; min-width:0;
+   & small {font-weight:600}
+   & strong {color:#204b3c; font-weight:600; overflow:visible}
+   & #cloudReadAtV1 {margin-top:3px; font-size:var(--ae-note-size); color:#654e40}
+  }
+  & .cloud-primary-actions > .btn {flex-basis:11rem}
+  & .cloud-primary-actions > .btn.primary {flex-basis:7.5rem}
+  & .cloud-sync-actions {display:grid; grid-template-columns:minmax(0,1fr)}
+  @container (min-width:18rem) {
+   & .cloud-sync-actions {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+  }
+  & .push-card-v12625 {background:#faf7f1; padding:11px; border-radius:12px}
+  & .push-head-v12625 {
+   flex-wrap:wrap; align-items:center; gap:6px 10px;
+   & > div {display:contents}
+   & strong {color:#204b3c; font-size:var(--ae-value-size)}
+   & small {order:1; flex-basis:100%; margin:0; color:#644e40; font-size:var(--ae-note-size); line-height:1.45}
+   & .push-status-v12625 {flex:none; max-width:100%; font-size:var(--ae-note-size); font-weight:650; line-height:1.35}
+  }
+  & .push-note-v12625 {color:#654e40}
+  & .cloud-safety-actions > .btn {flex-basis:16rem}
+  & #productSyncV19107 {
+   background:#faf7f1; border:1px solid #e8dfd3; border-radius:12px; padding:11px;
+   font:400 var(--ae-label-size)/1.45 var(--ae-ui-font); font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+   & > p {margin:0 0 8px}
+   & > p:first-child {font-weight:600}
+   & > .btn {margin-bottom:8px}
+   & > small {display:block; font-size:var(--ae-note-size); color:#654e40}
+   & details {min-width:0; margin-bottom:8px}
+   & summary {cursor:pointer; padding-block:10px; min-height:44px; font-weight:650}
+   & select {width:100%; min-width:0; min-height:44px; font-size:var(--ae-value-size)}
+  }
+  & .cloud-log {
+   font-variant-numeric:tabular-nums; max-height:15rem; background:#faf7f1; padding:10px 12px;
+   & > div + div {border-top:1px solid #e3d8c8; padding-top:7px; margin-top:7px}
+  }
+ }
+}
+
+/* 1.9.360 · Backup. O resultado da verificação mantém-se junto ao ficheiro escolhido. */
+@media screen {
+ html:not(.business-account) .app #backup {
+  & #backupProSummary .backup-kpi {padding:9px 10px; font-variant-numeric:tabular-nums}
+  @container (min-width:55rem) {
+   & #backupProSummary .backup-kpi {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:2px 6px;
+   }
+   & .backup-kpi strong {grid-area:1/2/3/3; color:#204b3c}
+  }
+  & .backup-card-head .section-title {
+   font:500 1.25rem/1.22 var(--ae-title-font); color:#204b3c; padding:0; border:0;
+  }
+  & .backup-card-head small {display:block; color:#624e41; margin-top:4px}
+  & .backup-main-action {background:#faf7f1; border-color:#e4d8c8}
+  & .backup-action-icon {background:#e4eee6; color:#204b3c; flex:none}
+  & .backup-actions .btn {flex:1 1 9.5rem; margin:0; text-wrap:balance}
+  & .backup-actions .btn:not(.primary) {background:#fffaf4; color:#573c2b; border:1px solid #bba58e}
+  & .backup-actions .btn:not(.primary):hover {background:#f5eadd}
+  /* Só destacar a reposição quando a verificação do ficheiro atual for positiva. */
+  & .backup-pro-card:has(#backupFile):not(:has(#backupFile[data-valid="1"]):has(#backupPreview strong)) .backup-actions .btn.primary {
+   background:#f7f2eb !important; color:#624e41 !important; border:1px solid #bba58e !important;
+   &:hover {background:#f1e7db !important}
+  }
+  & .backup-file-picker {font-size:var(--ae-label-size); color:#553827; border-color:#957961; background:#fffaf4}
+  & .backup-preview {font-variant-numeric:tabular-nums}
+  & .backup-pro-card:has(#backupFile[data-valid="1"]) .backup-preview:has(> strong) {
+   color:#204b3c; background:#edf5ee; border-color:#a6c4ac;
+  }
+  & .backup-pro-card:has(#backupFile[data-valid=""]) .backup-preview:has(> strong) {
+   color:#722e24; background:#fff3ef; border-color:#d6a79b;
+  }
+  & .backup-info-line:has(.backup-warning), & .backup-safety-note {
+   padding:8px 10px; color:#6c471a; border-left:3px solid #c49249; background:#fff6e6;
+  }
+  & .backup-warning {color:inherit}
+  & #storageInfo {font-size:var(--ae-note-size); color:#624e41}
+  & .backup-history-row {
+   background:#faf7f1; grid-template-columns:minmax(0,1fr) repeat(2,clamp(4rem,14%,9rem));
+   gap:5px 8px; font-variant-numeric:tabular-nums;
+  }
+  & .backup-history-row > div {grid-column:1}
+  & .backup-history-row span {text-align:right; color:#4b4036; font-weight:600}
+  @container (min-width:35rem) {
+   & .backup-history-row > div {flex-direction:row; align-items:baseline; gap:12px}
+  }
+  @container (width < 18rem) {
+   & .backup-history-row {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .backup-history-row > div {grid-column:1/-1}
+   & .backup-history-row span {text-align:left}
+  }
+ }
+}
