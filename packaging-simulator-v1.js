@@ -247,7 +247,9 @@
   }
   function stockText(inv) {
     if(inv.issue) return inv.issue;
-    return decimal(inv.qty)+' em stock · '+decimal(inv.reserved)+' reservadas · '+decimal(Math.max(0,inv.free))+' livres';
+    const free=Math.max(0,inv.free);
+    return decimal(inv.qty)+' em stock · '+decimal(inv.reserved)+(inv.reserved===1?' un. reservada':' un. reservadas')+
+      ' · '+decimal(free)+(free===1?' livre':' livres');
   }
   function projected(root,inv,required) {
     if(inv.issue||inv.free==null)return;
@@ -256,7 +258,7 @@
     const minimum=inv.minimum;
     const warning=left===0||(minimum!=null&&left<=minimum);
     const note=left===0?' · Esgotado':warning?' · Repor stock':'';
-    root.append(node('p','Após esta encomenda · '+decimal(left)+' un. livres'+
+    root.append(node('p','Após esta encomenda · '+decimal(left)+(left===1?' un. livre':' un. livres')+
       (minimum>0?' · Mínimo '+decimal(minimum):'')+note,warning?'ps-warn':'ps-ok'));
   }
   function value(root,term,amount,negative=false) {
@@ -336,7 +338,10 @@
       const shortage=row.stock.free!=null && row.stock.free<row.qty;
       base.append(node('p',row.name+' · '+row.qty+(row.qty===1?' necessária':' necessárias')+' · '+stockText(row.stock),
         row.stock.issue?'ps-warn':shortage?'ps-error':''));
-      if(shortage) base.append(node('p','Faltam '+decimal(row.qty-Math.max(0,row.stock.free))+' un. para preparar a encomenda.','ps-error'));
+      if(shortage) {
+        const missing=row.qty-Math.max(0,row.stock.free);
+        base.append(node('p',(missing===1?'Falta ':'Faltam ')+decimal(missing)+' un. para preparar a encomenda.','ps-error'));
+      }
       projected(base,row.stock,row.qty);
     }
     const values=node('div',null,'ps-values');

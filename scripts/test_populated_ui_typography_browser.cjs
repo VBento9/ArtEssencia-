@@ -282,6 +282,69 @@ async function checkSeasonalForms(p,width,goScreen){
  assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
 }
 
+async function checkProductLookup(p,width,goScreen){
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.orders,db.cash,db.stock,db.productionRuns,db.quotes]));
+ const initial=await snapshot();
+ await goScreen('products');
+ await p.locator('#aeProductsListNav1997').click();
+ await inspectFormLayout(p,width,['#products .products-classification-v1101','#productsCards .product-card']);
+ await p.locator('#aeProductsReviewNav1997').click();
+ const review=p.locator('#aeReviewRows1995 .ae-review-clickable').first();
+ await review.waitFor();
+ await inspectFormLayout(p,width,['#aeReviewWorkflow1995 .ae-review-pagination']);
+ assert.ok(await p.locator('#aeReviewWorkflow1995 .ae-review-pagination button').evaluateAll(bs=>
+  bs.length===2&&bs.every(b=>b.offsetWidth>=44)),'Paginação da revisão '+width);
+ assert.ok(await review.locator('.btn').evaluateAll(bs=>bs.length&&bs.every(b=>
+  b.offsetHeight>=44&&parseFloat(getComputedStyle(b).fontSize)>=14)),'Ações de revisão '+width);
+ await p.locator('#aeProductsListNav1997').click();
+
+ await goScreen('technicalLibrary');
+ await p.evaluate(()=>{
+  db.settings.manualFragranceLibraryV1=[{
+   id:'fl-local',name:'Gardénia de ensaio',family:'Floral',capacityUnits:100000,
+   movements:[{id:'fl-ajuste',type:'correction',date:'2026-12-29',delta:76500}]
+  }];
+  aeFragrancesV1.clearFilters();
+  aeFragrancesV1.setView('cards');
+ });
+ const search=p.locator('#aeFlSearchV1');
+ await search.fill('gardenia');
+ const card=p.locator('#aeFlCardsV1 article');
+ assert.equal(await card.count(),1);
+ const ref='Nível do frasco · 76,5% de 100 ml';
+ assert.equal(await card.locator('.fl-tank').getAttribute('aria-label'),ref);
+ await inspectFormLayout(p,width,['#technicalLibrary .fl-library-controls','#aeFlCardsV1 article'],{'.fl-tank-reference':ref});
+ await p.locator('#technicalLibrary [data-view="list"]').first().click();
+ await card.locator('.fl-card-more summary').click();
+ await inspectFormLayout(p,width,['#aeFlCardsV1 article .fl-card-secondary']);
+ await search.fill('inexistente');
+ assert.equal(await card.count(),0);
+ await p.locator('#technicalLibrary .fl-clear-filters').click();
+ assert.equal(await card.count(),1);
+
+ await goScreen('catalogDigital');
+ await p.evaluate(()=>packagingSimulatorV1.open({
+  products:[{name:'Flor de cera de ensaio',code:'F',price:5.5,cost:2.1}],
+  config:{bag_boxes:[{name:'Caixa de ensaio',id:'A',stock_ref:'Caixa',refs:['F'],w:90,d:90,h:100,g:200}],
+   options:[{id:'M',name:'Kraft M',stock_ref:'M',price_cents:70,active:true,max_qty:10,cost_cents:25,
+    bag:{style:'Kraft',size:'M',w:200,d:100,h:110,g:550,boxes:['A']}}]},
+  reserved:{M:1},boxReserved:{Caixa:1},stock:['Caixa','M'].map(name=>({name,unit:'un',qty:5,unitCost:.25,min:2}))
+ }));
+ const dlg=p.locator('#packagingSimulatorV1');
+ await dlg.locator('.ps-entry input').fill('2');
+ await dlg.locator('.ps-primary').click();
+ const plans=dlg.locator('.ps-plans .ps-card');
+ assert.equal(await plans.count(),2);
+ for(const [i,total] of ['11,70','12,40'].entries())assert.ok((await plans.nth(i).innerText()).includes(total));
+ await plans.first().locator('summary').click();
+ await dlg.locator('figure').first().waitFor();
+ assert.equal(await dlg.locator('.ps-floor span').count(),2);
+ await inspectFormLayout(p,width,['#packagingSimulatorV1 .ps-setup','#packagingSimulatorV1 .ps-report']);
+ await dlg.getByRole('button',{name:'Fechar'}).click();
+ assert.equal(await snapshot(),initial,'A consulta ou simulação alterou os registos de ensaio');
+}
+
+
 async function checkAdministration(p,width,goScreen){
  await goScreen('settings');
  await p.evaluate(()=>{
@@ -689,6 +752,7 @@ async function checkEntryPanels(p,width,goScreen){
    await checkCatalogEditors(p,width,goScreen);
    await checkAdministration(p,width,goScreen);
    await checkServiceScreens(p,width,goScreen);
+   await checkProductLookup(p,width,goScreen);
    assert.deepEqual(errors,[],'Erros JavaScript durante a passagem '+width);
    const counts=await p.evaluate(()=>Object.fromEntries(['products','stock','clients','orders','quotes','purchases','cash','productionRuns'].map(k=>[k,db[k].length])));
    assert.deepEqual(counts,{products:8,stock:8,clients:8,orders:16,quotes:8,purchases:8,cash:14,productionRuns:6});

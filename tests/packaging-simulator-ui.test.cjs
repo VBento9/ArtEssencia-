@@ -81,6 +81,17 @@ test('A lista vazia e a quantidade inválida impedem selecionar por engano',t=>{
   assert.equal(get('.ps-product'),null);
 });
 
+test('A indicação das reservas, das faltas e do saldo previsto distingue uma unidade de várias',t=>{
+  const {get,action,fill}=setup(t,c=>{c.stock[0].qty=2;c.stock[1].qty=3;});
+  fill(get('.ps-entry input'),'2');action('Adicionar');
+  const paragraphs=selector=>Array.from(get(selector).querySelectorAll('p'),p=>p.textContent).join('\n');
+  const boxes=paragraphs('.ps-boxes');
+  assert.match(boxes,/2 em stock · 1 un\. reservada · 1 livre\b/);
+  assert.match(boxes,/Falta 1 un\. para preparar a encomenda/);
+  fill(get('.ps-product input'),'1');
+  assert.match(paragraphs('.ps-plans'),/Após esta encomenda · 1 un\. livre\b/);
+});
+
 test('O saldo previsto desconta a reserva e as unidades do cenário sem tocar no stock',t=>{
   const {get,action,fill}=setup(t,c=>{c.stock[0].min=2;c.stock[1].min=2;});
   fill(get('.ps-entry input'),'2');action('Adicionar');
