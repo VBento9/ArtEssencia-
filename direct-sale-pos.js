@@ -304,7 +304,7 @@
    return;
   }
   for(const p of products){
-   const b=document.createElement('button');b.type='button';b.className='btn';const ready=inventory?.get(p.code);const image=visualProductImageV192(p);if(image){const photo=new Image();photo.src=image;photo.alt='';photo.loading='lazy';b.append(photo)}b.classList.add('pos-product');const title=document.createElement('strong'),sub=document.createElement('small'),price=document.createElement('b');title.textContent=p.name;sub.textContent=stockPending()?'Disponibilidade por confirmar':(ready?ready.available+' prontas':p.category||'Sem registo de peças prontas');price.textContent=euro(Number(p.price));b.append(title,sub,price);b.onclick=()=>{const existing=lines.find(l=>l.code===p.code);if(ready&&ready.available<=(existing?.qty||0))return toast('Sem peças prontas suficientes. Registe a produção.');if(existing)existing.qty++;else lines.push({code:p.code,name:p.name,category:p.category||'',qty:1,price:Number(p.price)});renderLines()};get('posProducts').append(b);
+   const b=document.createElement('button');b.type='button';b.className='btn';const ready=inventory?.get(p.code);const image=visualProductImageV192(p);if(image){const photo=new Image();photo.src=image;photo.alt='';photo.loading='lazy';b.append(photo)}b.classList.add('pos-product');const title=document.createElement('strong'),sub=document.createElement('small'),price=document.createElement('b');title.textContent=p.name;sub.textContent=stockPending()?'Disponibilidade por confirmar':(ready?ready.available+(ready.available===1?' pronta':' prontas'):p.category||'Sem registo de peças prontas');price.textContent=euro(Number(p.price));b.append(title,sub,price);b.onclick=()=>{const existing=lines.find(l=>l.code===p.code);if(ready&&ready.available<=(existing?.qty||0))return toast('Sem peças prontas suficientes. Registe a produção.');if(existing)existing.qty++;else lines.push({code:p.code,name:p.name,category:p.category||'',qty:1,price:Number(p.price)});renderLines()};get('posProducts').append(b);
   }
   if(!products.length)get('posProducts').textContent='Nenhum produto encontrado.';
  }
@@ -601,6 +601,7 @@
   if(!orders.length)host.textContent='Sem vendas diretas.';
   for(const o of orders){
    const row=document.createElement('article');row.className='pos-record';
+   row.dataset.status=o.status;
    row.innerHTML='<strong>'+h(String(o.created||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1'))+' · '+euro(calcOrder(o).total)+' · '+h(o.status==='Cancelado'?'Anulada':'Paga')+'</strong><small>'+h(o.id)+' · '+h(o.payment)+'</small><p>'+h(o.items.map(i=>i.qty+' × '+i.name).join(' · '))+'</p>';
    const sources=o.readyLocationV1||o.promoPOSRequest?.readyLocationV1;
    if(Array.isArray(sources))for(const source of sources){

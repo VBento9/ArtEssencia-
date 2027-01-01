@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.361">
+<meta name="artessencia-version" content="1.9.362">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.361';
+const APP_VERSION='1.9.362';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12229,6 +12229,9 @@ function clientAmountV1(cents,partial){
  if(partial&&!cents)return 'A confirmar';
  return euro(cents/100)+(partial?' · parcial':'');
 }
+function recordDateLabelPT(value){
+ return String(value||'—').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
+}
 function renderClients(){
  const records=clientRecordsV1(),note=document.getElementById('clientsSummaryNote');
  if(!records){
@@ -12294,7 +12297,7 @@ function renderClients(){
        </div>
      </div>
      <div class="client-card-foot">
-       <span>${last?`Última encomenda: ${escapeHtml(last.delivery||last.created||'—')}`:'Sem encomendas'}${relatedQuotes.length?` · ${relatedQuotes.length} orçamento(s) no histórico`:''}</span>
+       <span>${last?`${last.delivery?'Entrega da última encomenda':'Última encomenda'} · ${escapeHtml(recordDateLabelPT(last.delivery||last.created))}`:'Sem encomendas'}${relatedQuotes.length?` · ${relatedQuotes.length} ${relatedQuotes.length===1?'orçamento':'orçamentos'} no histórico`:''}</span>
        <div class="client-actions">
          <button class="btn primary" onclick="showClientDetail('${c.id}')">Ver ficha</button>
          <button type="button" class="btn" data-statement-client="${escapeAttr(c.id)}">Enviar extrato de conta</button>
@@ -12455,7 +12458,7 @@ function showClientDetail(id){
    <div class="mini"><span>Comprado / entregue</span><strong>${clientAmountV1(bought,checkBought)}</strong></div>
    <div class="mini"><span>Recebido</span><strong>${clientAmountV1(received,checkPaid)}</strong></div>
    <div class="mini"><span>Por receber</span><strong>${clientAmountV1(due,pending)}</strong></div>
-   <div class="mini"><span>Última encomenda</span><strong>${escapeHtml(last||'—')}</strong></div>
+   <div class="mini"><span>Última encomenda</span><strong>${escapeHtml(recordDateLabelPT(last))}</strong></div>
   </div>
   <div class="card" style="margin-top:10px;padding:11px"><strong>${escapeHtml(c.name||'Sem nome')}</strong><div style="margin-top:5px;font-size:9px;line-height:1.6">Telefone: ${escapeHtml(c.phone||'—')} · Email: ${escapeHtml(c.email||'—')}<br>Notas: ${escapeHtml(c.note||c.notes||'—')}</div><div class="btnrow" style="margin-top:8px"><button class="btn primary" onclick="clientDetailDialog.close();startOrderForClient('${c.id}')">Nova encomenda</button><button class="btn" onclick="clientDetailDialog.close();editClient('${c.id}')">Editar cliente</button>${c.phone?`<button class="btn" onclick="clientCommunicationV171('${c.id}','whatsapp')">WhatsApp</button><button class="btn" onclick="clientCommunicationV171('${c.id}','phone')">Telefonar</button>`:''}${c.email?`<button class="btn" onclick="clientCommunicationV171('${c.id}','email')">Email</button>`:''}</div></div>
   <div class="client-detail-section" style="margin-top:10px"><h3>Comunicações</h3>${clientCommunicationHistoryV171(c)}</div>
@@ -13618,7 +13621,7 @@ function purchaseForecastNoteV1(rec,today){
   return (expected<today?'Em atraso desde ':expected===today?'Prevista hoje · ':'Prevista para ')+pt(expected);
  }
  const received=purchaseForecastDayV1(rec.receivedDate);
- return expected?'Prevista para '+pt(expected)+(received?' · Recebida em '+pt(received):''):'';
+ return expected?'Data prevista · '+pt(expected)+(received?' · Recebida em '+pt(received):''):'';
 }
 function purchaseStatusV135(rec){return rec?.status==='ordered'?'ordered':'received'}
 function purchaseIsTestVoidedV1770(rec){return !!rec?.testVoidedV1770}
@@ -13888,7 +13891,7 @@ function renderPurchases(){
 
  const forecastToday=productionLisbonTodayV1();
  purchasesBody.innerHTML=rows.length?rows.map(x=>`<tr>
-   <td>${escapeHtml(x.date||'—')}<small class="purchase-forecast-note">${escapeHtml(purchaseForecastNoteV1(x,forecastToday))}</small></td>
+   <td>${escapeHtml(recordDateLabelPT(x.date))}<small class="purchase-forecast-note">${escapeHtml(purchaseForecastNoteV1(x,forecastToday))}</small></td>
    <td><strong>${escapeHtml(x.supplier||'—')}</strong></td>
    <td>${escapeHtml(x.item||'—')}</td>
    <td>${x.purchaseQtyEntered!=null?`${escapeHtml(displayQuantityV1(x.purchaseQtyEntered,x.purchaseUnit))}<br><small>${escapeHtml(displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit))} no stock</small>`:escapeHtml(displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit))}</td>

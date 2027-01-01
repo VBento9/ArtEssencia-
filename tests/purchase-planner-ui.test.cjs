@@ -97,7 +97,7 @@ function installPurchaseForm(w){
   'convertToBaseV120','fillPurchaseUnitSelectV120','syncPurchaseUnitV120','updatePurchasePreview','refreshStockSelectors',
   'purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
   'savePurchase','purchaseProofV1','receiptManualCashV1','receiptAmountsV1','receiptChangesV1',
-  'receivePurchaseV135','renderPurchases','escapeHtml','relClone','operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858'];
+  'receivePurchaseV135','recordDateLabelPT','renderPurchases','escapeHtml','relClone','operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858'];
  const source=use.map(name=>{
   const start=html.indexOf('function '+name+'('),first=html.indexOf('\n',start);
   assert.ok(start>=0,name);
@@ -158,11 +158,13 @@ test('Previsão facultativa em Compras, validação antes de substituir, cópia 
  assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-30');assert.equal(db.purchases[0].receivedDate,'2090-04-24');
  assert.equal(db.stock[0].qty,700);assert.equal(db.cash.length,1);
  assert.match(get('#purchasesBody').textContent,/Recebida em 24\/04\/2090/);
+ assert.match(get('#purchasesBody').textContent,/Data prevista · 30\/04\/2090/);
 });
 test('Editar compra antiga sem data, limpar a previsão e receber pelo seletor de estado',async t=>{
  const {w,get,db}=await setup(t);installPurchaseForm(w);
  db.purchases.push({id:'ANT-1',item:'Cera',qty:25,total:1,baseUnit:'g',date:'2090-04-05',status:'ordered'});
  w.renderPurchases();assert.match(get('#purchasesBody').textContent,/Sem previsão/);
+ assert.match(get('#purchasesBody').textContent,/05\/04\/2090/);
  w.editPurchase('ANT-1');get('#purchaseForecastV1').value='2090-04-18';w.savePurchase();
  w.editPurchase('ANT-1');get('#purchaseForecastV1').value='';w.savePurchase();
  assert.equal(db.purchases[0].expectedReceiptV1,undefined);
