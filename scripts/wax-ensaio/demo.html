@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>ArtEssencia · Caixas de experimentação · Ensaio local</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#332a23;background:#f6f1e9;font:1rem/1.5 system-ui,sans-serif}
+main,header{width:min(97%,1040px);margin:auto;padding:1rem}header,.line,.row,.pair,.step,nav{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+header{border-bottom:1px solid #d5c6b6}header strong,h1,h2{font-family:Georgia,serif;font-weight:400}header strong{font-size:1.55rem;color:#663c2d}
+small,summary,.note{color:#67584d;font-size:.925rem}h1{font-size:clamp(1.9rem,5vw,2.7rem);line-height:1.15;margin:.25rem 0 .45rem}p{margin:.5rem 0 1rem}
+h2{font-size:1.5rem;margin:.25rem 0}.paper,article,details{background:#fffcf7;border:1px solid #e1d6c6;border-radius:1rem;padding:clamp(.8rem,2.2vw,1.4rem);margin:.85rem 0}
+input,select,button,a{font:inherit;border:1px solid #bba99b;background:white;color:inherit;border-radius:.65rem;min-height:44px;padding:.5rem .85rem}
+label{display:grid;gap:.35rem;font-size:.95rem;flex:1 1 11rem}input,select{width:100%;min-width:0;font-size:1rem}button,summary,a{cursor:pointer}a,button.primary{display:inline-block;background:#285143;color:white;border:1px solid #285143;text-decoration:none}
+button:disabled{opacity:.42;cursor:default}:focus-visible{outline:3px solid #945c36;outline-offset:3px}
+#boxes,#pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,395px),1fr));gap:1rem}
+article{margin:0}.row{padding:.75rem 0;border-bottom:1px solid #eae1d6}.row:last-child{border:0;padding-bottom:0}
+.row span{flex:1 1 10rem}.step{gap:.4rem;flex-wrap:nowrap}.step button{font-size:1.22rem;width:44px;height:44px;line-height:1;padding:0}.step output{text-align:center;width:2.1rem;font-weight:600}
+.pill{display:inline-block;color:#214b3c;background:#e6eee6;font-size:.9rem;padding:.35rem .7rem;border-radius:1rem}
+#state{font-weight:550;margin:.5rem 0}.warning{color:#972e1c}.good{color:#23543c}button:hover:enabled{box-shadow:0 0 0 2px #caa988}
+canvas{display:block;width:100%;height:auto;border-radius:.35rem;border:1px solid #ddd2c4}
+#pages{margin-top:1rem}#pages:empty{display:none}#pages:not(:empty)+p{display:none}summary{font-weight:bold}.pair{align-items:flex-end}
+[hidden]{display:none!important}.note{margin-bottom:0}#breakdown{margin-top:.7rem}.number{font-variant-numeric:tabular-nums}nav{justify-content:flex-start}
+@media(max-width:450px){.row span{flex-basis:100%}.row{gap:.25rem}.step{width:100%;justify-content:space-between}.step output{flex:1}.line strong{font-size:.9rem}main,header{padding:.7rem}.step button{width:28%}}
+</style></head>
+<body><header><strong>ArtEssencia</strong><span class="pill">Ensaio privado · Dados fictícios</span></header>
+<main><h1>Caixas de experimentação</h1>
+<p>Distribui as doses de wax melts por fragrância. Cada dose é embalada e identificada individualmente.</p>
+<section class="paper"><div class="pair">
+<label>Número de caixas<select id="count"><option value="1">Uma caixa</option><option value="2" selected>Duas caixas</option></select></label>
+<label>Total de doses<input type="number" step="1" min="1" value="10" id="total" required></label>
+<label>Capacidade por caixa<input type="number" step="1" min="1" value="10" id="capacity" required></label>
+</div></section>
+<div id="boxes"></div>
+<section class="paper"><div class="line"><h2>Conferência</h2><strong id="counter"></strong></div>
+<p role="status" id="state"></p><div id="mix"></div>
+<nav><button class="primary" id="render">Pré-visualizar cartão A6</button><button id="restart">Repor exemplo</button>
+<a href="#" download="Cartao_A6_ENSAIO_01.pdf" hidden id="pdf">Guardar PDF</a></nav>
+<div id="pages"></div>
+<p class="note">Um cartão por encomenda, com frente e verso. A etiquetagem de segurança é separada.</p></section>
+<details id="numbers"><summary>Materiais e custos de ensaio</summary>
+<p>Todos os valores são fictícios. A capacidade, o peso, as quantidades e os custos reais ainda precisam de confirmação.</p>
+<div class="pair"><label>Preço total de ensaio (€)<input type="number" step=".01" min=".01" id="price" value="12"></label>
+<label>Margem pretendida (%)<input type="number" step=".1" min="0" max="95" id="margin" value="35"></label></div>
+<div id="breakdown"></div></details>
+<p class="note">A simulação não regista encomendas, não movimenta stock e não comunica com o Backoffice. Os valores desaparecem ao fechar a página. O PDF serve para ensaiar o formato.</p>
+</main><!--demo--></body></html>

@@ -1,0 +1,32 @@
+'use strict';
+// Isolado do build do Backoffice. Não inclui autenticação, rede ou armazenamento persistente.
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'../..');
+const read=f=>fs.readFileSync(path.join(root,f),'utf8');
+const source=read('index.html'),boxes=read('boxes-atelier-ui-v1.js');
+function section(first,end,s=source){
+ const i=s.indexOf(first),j=s.indexOf(end,i+first.length);
+ assert.ok(i>=0&&j>i,first);
+ return s.slice(i,j)+'\n';
+}
+const functions=['stockByName','productManufacturedV130','productionProductForLineV130','productNullableNumberV110','pricingLaborHourlyRateV1745','orderAlreadyProducedIds'];
+const code=functions.map(n=>section('function '+n+'(','\n')).join('')+
+ section('function productionLineIgnoredV148(','function productionUnresolvedLinesV148(')+
+ section('function captureOrderTechnicalSnapshotV1757(','function productionMissingRecipesV1757(')+
+ section('function orderPackagingStockNeedV1757(','function productionNeedsSnapshotV148(')+
+ section('function productionOrderNeedsV12632(','function productionFmtQtyV12632(')+
+ section('function productionStockIssueV1(','function productionOperationalHintV12633(')+
+ section('function productionActiveCommitmentOrdersV136(','function productionOrderInstructionsV136(')+
+ section('function aeSuggestedPriceV1(','function aeMissingProductCostsV1(',boxes)+
+ section('function techCostV2(','let originRequestIdV4=',boxes).replace('window.aeBoxTechDraftV2=techDraftV2;','')+
+ section('async function jpegBlobsToPDF(','function quoteFileName(');
+const logo='data:image/svg+xml;base64,'+Buffer.from(read('brand-artessencia-transparente.svg')).toString('base64');
+const scripts=[code,read('fragrance-ledger.js'),read('wax-melt-boxes-v1.js'),
+ read('wax-melt-card-v1.js').replace('brand-artessencia-transparente.svg',logo),read('scripts/wax-ensaio/demo.js')];
+for(const js of scripts){
+ new vm.Script(js);
+ assert.doesNotMatch(js,/<\/script|localStorage|sessionStorage|supabase|XMLHttpRequest|\bfetch\s*\(/i);
+}
+const page=read('scripts/wax-ensaio/demo.html').replace('<!--demo-->',()=>scripts.map(s=>'<script>'+s+'</script>').join('\n'));
+assert.ok(process.argv[2]&&/\.html$/.test(process.argv[2]),'Indica o ficheiro HTML de ensaio a criar.');
+fs.writeFileSync(process.argv[2],page,{flag:'wx'});
