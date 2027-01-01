@@ -181,6 +181,14 @@
   @container balances (min-width:28rem) {
    & .rp-balances {grid-template-columns:repeat(4,minmax(0,1fr))}
   }
+  /* Manter os algarismos juntos quando o saldo precisa de nove casas decimais. */
+  @container balances (width < 44rem) {
+   & .rp-balances.rp-long {grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @container balances (width < 22rem) {
+   & .rp-balances.rp-long {grid-template-columns:minmax(0,1fr)}
+   & .rp-balances.rp-long span {flex-flow:row wrap;justify-content:space-between}
+  }
   @container restock (18.75rem <= width < 26rem) {
    & .rp-controls > label:not(.rp-check) {grid-template-columns:6rem minmax(0,1fr);align-items:center}
   }
