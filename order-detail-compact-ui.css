@@ -537,6 +537,7 @@
   }
   & .receipt-correction>div {display:flex;align-items:baseline;justify-content:space-between;gap:3px 12px;flex-wrap:wrap}
   & .receipt-correction strong {font-size:var(--ae-value-size);font-weight:700}
+  & .receipt-correction .order-field-error {grid-column:1/-1}
   & .receipt-correction .btn {color:#784124;background:var(--order-paper);border:1px solid #cfb294}
   @container receipts (max-width:12rem) {
    & .order-form-actions {grid-template-columns:minmax(0,1fr)}
