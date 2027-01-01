@@ -268,3 +268,8 @@
   }
  }
 }
+
+/* Planeamento: origens separadas, preservando a capacidade e os totais globais. */
+#aeTaskManagerV2 .ae-tm-origin-group{min-width:0;margin:14px 0;padding-top:10px;border-top:1px solid var(--line,#e3d8cd)}
+#aeTaskManagerV2 .ae-tm-origin-heading{margin:0 0 8px;font-size:1rem;font-weight:800;overflow-wrap:anywhere}
+#aeTaskManagerV2 .ae-tm-origin-group .ae-tm-empty{padding:8px 0;margin:0}

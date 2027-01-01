@@ -25,6 +25,8 @@ function slice(a,b){
 }
 const app=[
  slice('function stableStringify(','function parseLocal('),
+ // A gravação partilhada também protege o histórico de vendas entre separadores.
+ slice('function historyCopyV1(','function relOrderPendingSet('),
  slice('function pendingProductEditsV19102(','function persistManualMovementV1('),
  slice('function save(scope=', 'function saveFromCloud('),
  slice('const CATALOG_FAMILIES_V191=', 'function updateCatalogSubgroupsV191('),
@@ -118,6 +120,8 @@ function scenario({managed=false,initial=before}={}){
    renderCloudUI:noop,renderAll:noop,cloudLogMsg:noop,addEventListener:noop};
   c.window=c;vm.createContext(c);
   vm.runInContext(app,c,{filename:'index.html'});
+  // Reproduzir a inicialização do marcador feita na leitura da cópia Cloud.
+  vm.runInContext('historyCopyV1.seen=historyCopyV1(db)',c);
   for(const name of ['catalog-navigation-v1.js','catalog-navigation-seed-v1.js','catalog-navigation-admin-v1.js','catalog-classification-bulk-v192.js'])
    vm.runInContext(read(name),c,{filename:name});
   vm.runInContext(review,c,{filename:'catalog-review-workflow-v1995.js'});
@@ -410,4 +414,34 @@ test('O recibo de A não apaga uma edição feita em B enquanto o envio estava e
  assert.deepEqual(s.writes.map(p=>p.price),[12,13]);
  assert.equal(s.rows[0].data.name,'Rascunho de A');
  assert.deepEqual(classification(s.rows[0].data),after);
+});
+
+test('Uma gravação geral atrasada não substitui uma venda do Catálogo e recebimento confirmados noutro separador',async()=>{
+ const s=await delayed();
+ const c=s.b.c;
+ const current=s.persisted();
+ current.orders=[{id:'FICT-1',source:'online_store',paymentHistory:[{value:12}]}];
+ current.cash=[{id:'FICT-C1',orderId:'FICT-1',type:'Entrada',value:12}];
+ c.localStorage.setItem(c.KEY,JSON.stringify(current));
+ c.db.notes=['Trabalho ainda não guardado'];
+ assert.equal(c.save('all'),false);
+ assert.match(s.failures.join(' '),/vendas ou os recebimentos mudaram/);
+ assert.deepEqual(s.persisted(),current);
+ assert.deepEqual(c.db.notes,['Trabalho ainda não guardado']);
+ assert.equal(c.hasPendingProductEditsV19102(),false);
+ assert.equal(s.writes.length,0);
+});
+
+test('Uma edição explícita de produto não elimina o histórico comercial confirmado noutro separador',async()=>{
+ const s=await delayed();
+ const c=s.b.c,shared=s.persisted();
+ shared.orders=[{id:'FICT-1',source:'online_store',paymentHistory:[{value:12}]}];
+ shared.cash=[{id:'FICT-C1',orderId:'FICT-1',type:'Entrada',value:12}];
+ c.localStorage.setItem(c.KEY,JSON.stringify(shared));
+ const current=c.db.products[1],opening=copy(current);
+ current.name='Nome fictício revisto';
+ assert.equal(c.save('products',{code:current.code,base:opening}),true);
+ await verify(s,'TEST-2');
+ assert.deepEqual(s.persisted().orders,shared.orders);
+ assert.deepEqual(s.persisted().cash,shared.cash);
 });

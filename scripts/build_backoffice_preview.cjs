@@ -1,5 +1,25 @@
 'use strict';
 const fs = require('node:fs');
+// Ensaio autónomo da agenda. Sem sessão Cloud, SDK, armazenamento ou pedidos externos.
+if(process.env.VERCEL_GIT_COMMIT_REF==='ensaio/planeamento-pedidos-19389'){
+  if(process.env.VERCEL_ENV!=='preview'||process.env.VERCEL_TARGET_ENV==='production')
+    throw Error('O ensaio do Planeamento só pode ser compilado em pré-visualização.');
+  if(process.env.VERCEL==='1'){
+    const run=args=>require('node:child_process').execFileSync(process.execPath,args,
+      {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
+    run(['scripts/check_pwa_release_versions.cjs']);
+    run(['--test','tests/task-dashboard-19165.test.cjs','tests/task-planning-origins-19389.test.cjs',
+      'tests/task-planning-safeguards-19389.test.cjs','tests/task-planning-demo-19389.test.cjs',
+      'tests/catalog-classification-tabs.test.cjs','tests/conta-artessencia.test.cjs']);
+  }
+  const html=require('./planeamento-ensaio/build.cjs')();
+  fs.mkdirSync('public',{recursive:true});
+  if(fs.readdirSync('public').some(file=>!['index.html','version.json'].includes(file)))
+    throw Error('O ensaio requer uma pasta de saída limpa.');
+  fs.writeFileSync('public/index.html',html);
+  fs.copyFileSync('version.json','public/version.json');
+  return;
+}
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
 const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
