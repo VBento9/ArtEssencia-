@@ -18,7 +18,7 @@ if ((waxPreview || todayPreview || modulesPreview) && process.env.VERCEL==='1') 
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
   const tests=[
-    ...(waxPreview?['wax-melt-boxes','wax-melt-card','wax-melt-orders','wax-melt-preparation','fragrance-ledger','fragrance-linked-consumption']:[]),
+    ...(waxPreview?['wax-melt-boxes','wax-melt-card','wax-melt-orders','wax-melt-order-save','wax-melt-order-ui','wax-melt-preparation','fragrance-ledger','fragrance-linked-consumption']:[]),
     'pending-conversion','quote-pdf-pagination',
     'backoffice-typography-v1','stock-products-orders-responsive-contract','financial-responsive-layout',
     'backoffice-phase5-responsive-contract','backoffice-phase6-responsive-contract',
@@ -78,6 +78,8 @@ async function checkQuoteAccess({url,key}) {
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+// O formulário das caixas fica limitado à cópia local e ao ensaio autónomo.
+if(!waxPreview)html=html.replace(/<!-- wax-form-start -->[\s\S]*?<!-- wax-form-end -->\n/,'');
 // Ensaio do painel sem autenticação, pedidos de rede ou dados do projeto.
 if (waxPreview) {
   // O ensaio contém apenas um HTML autónomo com dados fictícios e o cartão A6.
@@ -281,7 +283,7 @@ for (const directory of ['.', 'security', 'promotions']) {
   for (const entry of fs.readdirSync(directory, {withFileTypes:true})) {
     if (!entry.isFile()) continue;
     if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && entry.name !== 'ramo-artessencia.webp') continue;
-    if (directory === '.' && ['index.html','wax-melt-boxes-v1.js','wax-melt-card-v1.js'].includes(entry.name)) continue;
+    if (directory === '.' && ['index.html','wax-melt-boxes-v1.js','wax-melt-card-v1.js','wax-melt-order-ui.css','wax-melt-order-ui.js','wax-melt-order-save-v1.js'].includes(entry.name)) continue;
     if (directory === '.' && entry.name.startsWith('catalog-offers-')) continue;
     if (extrasPreview && entry.name==='catalog-contact-inbox-v1.js') {
       const inbox=fs.readFileSync(path.join(directory,entry.name),'utf8')

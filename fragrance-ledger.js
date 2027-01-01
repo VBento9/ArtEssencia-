@@ -227,7 +227,8 @@ else {
     const line=cart[i];if(!line)continue;
     try{
      if(!line.fragranceGroupsV1&&Array.isArray(line.fragranceSelectionV1))line.fragranceGroupsV1=line.fragranceSelectionV1.map(x=>({id:x.id,qty:x.qty}));
-     mountSelection(row,line,recipeFor(line),library());
+     root.WaxMeltOrderUI?.mountCart(row,line);
+     if(!line.waxMeltDraftV1)mountSelection(row,line,recipeFor(line),library());
     }catch(error){const note=document.createElement('p');note.textContent=error.message;row.append(note)}
    }
    return value;

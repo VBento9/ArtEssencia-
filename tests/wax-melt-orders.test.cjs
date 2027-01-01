@@ -267,3 +267,129 @@ test('Associar as caixas a um pedido já gravado preserva a escolha inicial, o o
  assert.equal(c.setOrderStatus(stored.id,'Confirmada'),true);
  assert.deepEqual([...ledger.fragranceCommitments(db,db.orders)],[['a',4500],['b',2500]]);
 });
+function openMixed(f){
+ const {c,db}=f,order=db.orders[0];
+ Object.assign(c,{
+  window:c,orderDialog:{open:true,aeOrderEditor:{order,valid:id=>id===order.id}},
+  lockRevisionV1:0,orderEditorAvailableV2:()=>true,localAccountMismatchV1:()=>false,orderDraftV2:()=>[],
+  cloudApplying:false,cloudHydrating:false,cloudPushRunning:false,cloudBusy:false,cloudConflict:false,
+  dashboardUniqueOrderV1:id=>db.orders.find(o=>o.id===id)
+ });
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','wax-melt-order-save-v1.js'),'utf8'),c);
+}
+test('Num pedido misto só a linha de doses fica fixa e a ficha congelada acompanha a remoção',async()=>{
+ const f=fixture(),{db,c,save,local,remote}=f;
+ addOther(f);await save();
+ const o=db.orders[0],before=local().orders[0];
+ assert.equal(c.catalogPromoLineLockV1(o),'');
+ assert.equal(c.catalogPromoLineLockV1(o,o.items[0]),'');
+ assert.match(c.catalogPromoLineLockV1(o,o.items[1]),/doses/);
+ c.editOrderQty(o.id,1,7);c.removeOrderItem(o.id,1);
+ assert.deepEqual(structuredClone(o),before);
+ c.setOrderStatus(o.id,'Confirmada');
+ const frozen=structuredClone(o.technicalSnapshotV1757.lines[1]);
+ db.productRecipes[sku][0].qty=2;db.packaging[0].cost=3;c.save();openMixed(f);
+ c.editOrderQty(o.id,0,'3');
+ assert.equal(o.items[0].qty,3);assert.equal(o.items[0].fragranceSelectionV1[0].qty,3);
+ assert.equal(o.items[0].price,5);assert.equal(o.technicalSnapshotV1757.lines[0].qty,3);
+ assert.equal(o.total,27);assert.equal(o.subtotal,27);
+ assert.deepEqual([...ledger.fragranceCommitments(db,db.orders)],[['a',4000],['b',2000]]);
+ c.removeOrderItem(o.id,0);
+ assert.equal(o.total,12);assert.equal(o.subtotal,12);assert.equal(o.boxCostSnapshot,.75);
+ assert.deepEqual(local().orders[0].items,[before.items[1]]);
+ assert.deepEqual(local().orders[0].thematicBoxes,before.thematicBoxes);
+ assert.deepEqual(local().orders[0].technicalSnapshotV1757.lines,[{...frozen,index:0}]);
+ assert.equal(c.productionOrderNeedsV12632(o)['Fragrância'],3);
+ await c.syncSingleOrderToCloud(o);assert.deepEqual(remote[1].data,local().orders[0]);
+ assert.equal(c.setOrderStatus(o.id,'Em produção'),true);
+});
+test('Stock, recebimentos e falha de gravação preservam os outros artigos e a distribuição',async()=>{
+ const f=fixture(),{db,c,save,values,storage,local}=f;
+ values.salePaid='15';addOther(f);await save();
+ const o=db.orders[0];c.setOrderStatus(o.id,'Confirmada');openMixed(f);
+ const original=local().orders[0];
+ c.removeOrderItem(o.id,0);
+ for(const qty of ['',0,-1,'1.5',Infinity,10])c.editOrderQty(o.id,0,qty);
+ assert.deepEqual(structuredClone(o),original);assert.deepEqual(local().orders[0],original);
+ storage.fail='local';c.editOrderQty(o.id,0,'2');
+ assert.deepEqual(structuredClone(o),original);assert.deepEqual(local().orders[0],original);
+ storage.fail=null;c.editOrderQty(o.id,0,'2');assert.equal(o.total,22);
+ assert.equal(o.paid,15);assert.equal(db.cash.length,1);assert.equal(db.cash[0].value,15);
+});
+test('A edição de outra linha não contorna a proteção de estado ou de produção',async()=>{
+ for(const guard of [{status:'Em produção'},{status:'Cancelado'},{productionStartedAt:'2090-02-02'},
+  {promoReconciliationPending:{newOrder:true}},{catalogExtrasV1:{items:[]}},{source:'online_store'}]){
+  const f=fixture();addOther(f);await f.save();
+  const o=f.db.orders[0];Object.assign(o,guard);
+  const original=structuredClone(o);
+  f.c.editOrderQty(o.id,0,'2');f.c.removeOrderItem(o.id,0);
+  assert.deepEqual(structuredClone(o),original);
+ }
+});
+function addDialog(t,f){
+ f.c.save();openMixed(f);
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM('<dialog id="orderDialog" open></dialog>',{runScripts:'outside-only'});
+ t.after(()=>dom.window.close());
+ const w=dom.window,get=s=>w.document.querySelector(s);
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false};
+ w.HTMLElement.prototype.scrollIntoView=noop;
+ for(const name of ['db','calcOrder','catalogPromoLineLockV1','isOrderProduced','toast','relMarkOrderPending',
+  'showOrder','refreshCatalogItemAmountsV1','save','FragranceLedger'])w[name]=f.c[name];
+ w.effectiveProduct=p=>p;
+ w.ensureLineCostSnapshotV134=line=>line;
+ w.ensureLineDetailedCostSnapshotV1769=line=>({...line,costBreakdownSnapshotV1769:snapshot(line.cost)});
+ w.eval(fs.readFileSync(path.join(__dirname,'..','order-add-products-ui.js'),'utf8'));
+ w.openExistingOrderAddProductsV19160(orderId);
+ const pick=get('.ae-order-add-product-v19160');
+ assert.equal(w.document.querySelectorAll('.ae-order-add-product-v19160').length,1);
+ assert.ok(!pick.textContent.includes(sku));pick.click();
+ return {w,get,confirm:()=>get('[data-ae-order-confirm-v19160]').click()};
+}
+test('Adicionar artigos no diálogo preserva as duas caixas e congela só a receita acrescentada',async t=>{
+ const f=fixture(2),{c,db,save,local,storage}=f;
+ await save();
+ const o=db.orders[0];c.setOrderStatus(o.id,'Confirmada');
+ const before=local().orders[0];
+ db.products.push({code:'EXTRA',name:'Artigo adicional',price:5,cost:1});
+ db.productRecipes.EXTRA=[{item:'Fragrância',qty:1,unit:'ml'}];
+ db.productRecipes[sku][0].qty=2;
+ const {get,w,confirm}=addDialog(t,f);
+ confirm();assert.deepEqual(structuredClone(o),before);
+ const qty=get('article input');qty.value='2';qty.dispatchEvent(new w.Event('input'));
+ const scent=get('article fieldset select');scent.value='a';scent.dispatchEvent(new w.Event('change'));
+ storage.fail='local';confirm();assert.deepEqual(structuredClone(o),before);
+ storage.fail=null;confirm();
+ const after=local().orders[0];
+ assert.equal(after.items.length,2,f.warnings.join(' '));
+ assert.deepEqual(after.items[0],before.items[0]);assert.deepEqual(after.thematicBoxes,before.thematicBoxes);
+ assert.deepEqual(after.technicalSnapshotV1757.lines[0],before.technicalSnapshotV1757.lines[0]);
+ assert.equal(after.technicalSnapshotV1757.lines[1].index,1);
+ assert.equal(after.items[1].fragranceSelectionV1[0].qty,2);
+ assert.equal(after.total,34);assert.equal(after.subtotal,34);assert.equal(c.calcOrder(o).cost,9.5);
+ assert.equal(c.productionOrderNeedsV12632(o)['Fragrância'],8);
+});
+test('Adicionar um artigo sem fragrância recusa uma segunda contagem da caixa',async t=>{
+ const f=fixture();await f.save();
+ const o=f.db.orders[0],before=structuredClone(o);
+ f.db.products.push({code:'OUTRO',name:'Outro produto',price:3,cost:1});
+ f.db.productRecipes.OUTRO=[{item:box,qty:1,unit:'un'}];
+ const {confirm}=addDialog(t,f);
+ confirm();assert.deepEqual(structuredClone(o),before);assert.match(f.warnings.at(-1),/mais de uma vez/);
+ f.db.productRecipes.OUTRO=[{item:'Cera',qty:5,unit:'g'}];
+ f.c.save();
+ confirm();assert.equal(o.items.length,2);assert.equal(o.total,15);
+ assert.equal(f.c.productionOrderNeedsV12632(o)[box],1);
+});
+test('Uma edição de artigo recusa dados divergentes noutro separador e uma sincronização pendente',async()=>{
+ const f=fixture();addOther(f);await f.save();openMixed(f);
+ const original=f.local(),other=structuredClone(original);
+ other.orders[0].notes='Outro separador';f.map.set('local',JSON.stringify(other));
+ f.c.editOrderQty(orderId,0,'2');
+ assert.deepEqual(f.local(),other);assert.match(f.warnings.at(-1),/mudou/);
+ f.map.set('local',JSON.stringify(original));f.c.cloudBusy=true;
+ f.c.removeOrderItem(orderId,0);
+ assert.deepEqual(f.local(),original);assert.match(f.warnings.at(-1),/sincronização/);
+ assert.deepEqual(structuredClone(f.db.orders[0]),original.orders[0]);
+});

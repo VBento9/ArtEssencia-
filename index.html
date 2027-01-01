@@ -9619,6 +9619,7 @@ function clearSaleProductFiltersV19165(){
  search?.focus({preventScroll:true});
 }
 function addProductToCartV1745(code){
+ if(cart.some(x=>x.waxMeltDraftV1&&x.code===code))return toast('Altera as doses em «Editar caixas» no carrinho.');
  const p=(db.products||[]).find(x=>String(x.code||'')===String(code||''));if(!p)return toast('Produto não encontrado');if(productArchivedV1803(p))return toast('Este produto está arquivado. Reative-o antes de o adicionar a uma nova encomenda.');
  const ep=effectiveProduct(p),existing=cart.find(x=>String(x.code||'')===String(p.code||'')&&Number(x.price)===Number(p.price));
  if(existing)existing.qty=(Number(existing.qty)||0)+1;else cart.push({code:p.code,name:p.name,category:p.category||'',qty:1,price:Number(p.price)||0,cost:Number(ep.cost)||0});
@@ -9959,8 +9960,8 @@ window.aeManualTabV1=(()=>{
  return {enter,capture,suspend,review,waiting,canPersist,commit,finish,forget,id:()=>live.get(current())?.rid};
 })();
 
-function setDirectOrderLineQtyV19158(i,value){const line=cart[i];if(!line)return;line.qty=Math.max(1,Math.floor(Number(value)||1));renderCart();renderPicker()}
-function renderCart(){const el=document.getElementById('cart');if(!el)return;el.innerHTML=cart.length?cart.map((x,i)=>`<div class="cart-row sale-cart-row-v1754"><div class="sale-cart-product-v1754"><strong>${escapeHtml(x.name||'Produto')}</strong><small>${escapeHtml(x.category||'')}</small></div><label class="sale-cart-mini-field-v1754"><span>Qtd.</span><input type="number" min="1" step="1" value="${Number(x.qty)||1}" onchange="setDirectOrderLineQtyV19158(${i},this.value)"></label><label class="sale-cart-mini-field-v1754"><span>Preço/un.</span><input type="number" min="0" step="0.01" value="${Number(x.price)||0}" onchange="cart[${i}].price=Math.max(0,+this.value||0);renderCart();renderPicker()"></label><strong class="sale-cart-line-total-v1754">${euro((Number(x.qty)||0)*(Number(x.price)||0))}</strong><button type="button" class="btn danger sale-cart-remove-v1754" aria-label="Remover ${escapeAttr(x.name||'produto')}" onclick="cart.splice(${i},1);renderCart();renderPicker()">×</button></div>`).join(''):'<div class="empty">Escolhe um produto à esquerda. O carrinho fica sempre visível nesta área.</div>';const q=cart.reduce((s,x)=>s+(Number(x.qty)||0),0),t=cart.reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.price)||0),0),final=saleFinalTotalV1813(),c=cart.reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.cost)||0),0),p=final-c;$('cartQty').textContent=q;$('cartTotal').textContent=euro(t);$('cartProfit').textContent=euro(p);$('cartMargin').textContent=pct(final?p/final:0);renderSalePromoV1813()}
+function setDirectOrderLineQtyV19158(i,value){const line=cart[i];if(!line)return;if(line.waxMeltDraftV1)return renderCart();line.qty=Math.max(1,Math.floor(Number(value)||1));renderCart();renderPicker()}
+function renderCart(){const el=document.getElementById('cart');if(!el)return;el.innerHTML=cart.length?cart.map((x,i)=>`<div class="cart-row sale-cart-row-v1754"><div class="sale-cart-product-v1754"><strong>${escapeHtml(x.name||'Produto')}</strong><small>${escapeHtml(x.category||'')}</small></div><label class="sale-cart-mini-field-v1754"><span>Qtd.</span><input type="number" min="1" step="1" value="${Number(x.qty)||1}" onchange="setDirectOrderLineQtyV19158(${i},this.value)"></label><label class="sale-cart-mini-field-v1754"><span>Preço/un.</span><input type="number" min="0" step="0.01" value="${Number(x.price)||0}" onchange="cart[${i}].price=Math.max(0,+this.value||0);renderCart();renderPicker()"></label><strong class="sale-cart-line-total-v1754">${euro((Number(x.qty)||0)*(Number(x.price)||0))}</strong><button type="button" class="btn danger sale-cart-remove-v1754" aria-label="Remover ${escapeAttr(x.name||'produto')}" onclick="cart.splice(${i},1);renderCart();renderPicker()">×</button></div>`).join(''):'<div class="empty">Escolhe um produto à esquerda. O carrinho fica sempre visível nesta área.</div>';const q=cart.reduce((s,x)=>s+(Number(x.qty)||0),0),t=cart.reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.price)||0),0),final=saleFinalTotalV1813(),c=cart.reduce((s,x)=>s+(Number(x.qty)||0)*(Number(x.cost)||0)+(x.waxMeltDraftV1?.boxes?.length||0)*(Number(x.waxMeltDraftV1?.boxCost)||0),0),p=final-c;$('cartQty').textContent=q;$('cartTotal').textContent=euro(t);$('cartProfit').textContent=euro(p);$('cartMargin').textContent=pct(final?p/final:0);renderSalePromoV1813()}
 function saleUpdateCartShortcutV19166(totalText){
  const bar=document.getElementById('saleCartShortcutV19166'),label=document.getElementById('saleCartShortcutTextV19166');
  if(!bar)return;
@@ -9999,6 +10000,7 @@ let savingManualOrderV19244=false;
 const manualOrderDraftsV1=new Map();
 let manualOrderSessionV1=0;
 function suspendManualOrderV1(){
+ window.WaxMeltOrderUI?.close();
  window.aeCloseRequestsV1?.();
  window.ReadyOrdersV1?.close();
  window.aeManualTabV1?.suspend();
@@ -10066,10 +10068,19 @@ function waxOrderWithDosesV1(order,code,boxes,mode){
  if(order.technicalSnapshotV1757&&(!saved?.materialsCaptured||saved.code!==code||saved.qty!==line.qty))
   throw Error('A ficha técnica guardada não corresponde à linha da encomenda.');
  const recipe=saved?saved.materials.map(r=>({item:r.item,unit:r.unit,qty:r.qtyPerUnit})):db.productRecipes[code];
+ const options=(product.personalizationV1773||product.personalization)?.fragrance;
+ const compatible=options?.referenceIdsV1;
+ if(product.productionType&&product.productionType!=='wax_melt'||compatible!=null&&!Array.isArray(compatible)||
+    options?.enabled&&!compatible?.length&&options.options?.length||
+    compatible?.length&&boxes.some(b=>b.doses.some(d=>!compatible.includes(d.id))))
+  throw Error('Confirma as fragrâncias compatíveis com a ficha de wax melts.');
+ if(line.directSaleOptionsV19158?.fragrance||orderAlreadyProducedIds().has(order.id))
+  throw Error('Confirma a produção e a escolha de fragrâncias antes de distribuir as doses.');
  const packages=(db.packaging||[]).filter(p=>p.name===boxes?.[0]?.box),pack=packages[0];
+ const changePack=mode==='edit'&&order.status==='Pedido'&&!order.technicalSnapshotV1757;
  if(packages.length!==1||!knownLineCostV20261202(pack.cost)||!Number.isSafeInteger(pack.capacity)||
     !boxes.every(b=>b.capacity===pack.capacity)||stockByName(pack.name)?.unit!=='un'||
-    linked&&(order.box!==pack.name||order.boxes!==boxes.length||!knownLineCostV20261202(order.boxCostSnapshot)))
+    linked&&(!knownLineCostV20261202(order.boxCostSnapshot)||!changePack&&(order.box!==pack.name||order.boxes!==boxes.length)))
   throw Error('Confirma a embalagem, a capacidade e o custo por caixa.');
  if(!globalThis.WaxMeltBoxes)throw Error('O ensaio das caixas não está disponível nesta página.');
  // Excluir apenas a própria encomenda. Os restantes artigos da ficha também comprometem aromas.
@@ -10091,7 +10102,7 @@ function waxOrderWithDosesV1(order,code,boxes,mode){
     Number(pack.cost)!==line.waxMeltDraftV1?.boxCost))
   throw Error('As fragrâncias ou o custo da caixa mudaram. Revê a distribuição.');
  const next={...order,items:order.items.map(i=>i===line?revised:i),waxMeltProductCodeV1:code,
-  box:plan.box,boxes:plan.boxes,boxCostSnapshot:linked?order.boxCostSnapshot:Number(pack.cost),thematicBoxes:plan.thematicBoxes};
+  box:plan.box,boxes:plan.boxes,boxCostSnapshot:linked&&order.box===pack.name?order.boxCostSnapshot:Number(pack.cost),thematicBoxes:plan.thematicBoxes};
  if(mode==='check'&&(!linked||!globalThis.FragranceLedger.sameFragranceSelection(revised.fragranceSelectionV1,line.fragranceSelectionV1)||
     stableStringify(plan.thematicBoxes)!==stableStringify(order.thematicBoxes)))
   throw Error('A distribuição guardada diverge da encomenda. Revê as caixas.');
@@ -13261,6 +13272,7 @@ function orderEditorAvailableV2(){
  return unlocked&&(!gate||gate.classList.contains('hidden'));
 }
 function suspendOrderEditorV2(keep=()=>true){
+ window.WaxMeltOrderUI?.close();
  const editor=orderDialog.aeOrderEditor;
  if(editor&&orderDialog.open){
   const fields=orderDraftV2().filter(keep).map(el=>[el.id,el.value]);
@@ -13502,9 +13514,10 @@ function showOrder(id){
  <div class="section-title">Produtos</div>
  ${o.waxMeltProductCodeV1&&Array.isArray(o.thematicBoxes)?`<div class="soft-note" style="line-height:1.6"><strong>Doses por caixa</strong><br>
  ${o.thematicBoxes.map(b=>escapeHtml(b?.personalization?.message||'Distribuição por confirmar')).join('<br>')}</div>`:''}
+ ${window.WaxMeltOrderUI?'<div data-wax-actions hidden></div>':''}
  ${promoLineLock?`<div class="soft-note">${escapeHtml(promoLineLock)}</div>`:''}
  ${!promoLineLock&&!o.promoReconciliationPending?.newOrder&&!produced&&['Pedido','Confirmada'].includes(String(o.status||'Pedido'))&&o.source!=='online_store'&&!o.voidedAt?`<div class="ae-existing-order-add-entry-v19160"><button type="button" class="btn primary" data-existing-order-add-v19160="${escapeAttr(o.id)}">+ Adicionar artigos</button><small>Antes de iniciar a produção · mantém a encomenda e os pagamentos</small></div>`:''}
- ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" aria-label="Quantidade de ${escapeAttr(i.name||'artigo')}" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
+ ${o.items.map((i,ix)=>(produced||promoLineLock||(o.waxMeltProductCodeV1&&i.code===o.waxMeltProductCodeV1))?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" aria-label="Quantidade de ${escapeAttr(i.name||'artigo')}" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
  <div class="totalbox"><div class="mini"><span>${o.promoReconciliationPending?.newOrder?'Total provisório':'Encomenda'}</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${receivedText}</strong></div><div class="mini"><span>Por receber</span><strong>${dueText}</strong></div><div class="mini"><span>Margem</span><strong>${c.missingCost?'N/D':pct(c.margin)}</strong></div></div>
  <div class="section-title">Pagamentos</div>
  <div class="order-receipts">
@@ -13522,6 +13535,7 @@ function showOrder(id){
  </div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
  <div class="section-title">Anulação / eliminação</div><div class="soft-note">${o.status==='Cancelado'?'Esta encomenda está anulada e não entra nos resultados. ':''}${produced?'Produção já concluída: se anular, o stock consumido é mantido.':'Ainda não existe produção concluída.'}${canDeleteTestOrder(o)?'<br><strong>Modo Testes:</strong> podes limpar esta encomenda WEB mesmo concluída/paga. A app remove o Caixa associado e, se a produção for exclusiva desta encomenda, repõe o stock consumido.':''}</div><div class="btnrow">${o.status!=='Cancelado'?`<button class="btn danger" onclick="voidOrder('${o.id}')">Anular encomenda</button>`:''}${canDeleteTestOrder(o)?`<button class="btn danger test-clean-btn" onclick="deleteTestOrder('${o.id}')">🧪 Eliminar encomenda de teste</button>`:`<button class="btn danger" onclick="deleteOrder('${o.id}')">${canDeleteOrder(o)?'Eliminar':'Eliminar definitivamente'}</button>`}</div>`;
+ window.WaxMeltOrderUI?.mountOrder(orderDetail.querySelector('[data-wax-actions]'),o,produced);
  const pickupUI=window.ArtEssenciaOrderPickupNoticeUI;
  if(pickupUI){
   const getOrder=()=>db.orders.find(x=>x.id===id);
@@ -14344,15 +14358,71 @@ function syncPackagingSelect(){
  if(options.some(option=>option.value===previous))select.value=previous;
 }
 
-function refreshCatalogItemAmountsV1(o){
+function refreshCatalogItemAmountsV1(o,change){
+ if(o.waxMeltProductCodeV1&&change){
+  const {index,qty,added}=change,items=o.items.slice(),line=items[index];
+  const lock=catalogPromoLineLockV1(o,line);
+  if(lock)throw Error(lock);
+  if(isOrderProduced(o.id))throw Error('A produção já foi concluída.');
+  // A alteração dos restantes artigos exige a mesma ficha, sessão e stock da distribuição.
+  if(!globalThis.WaxMeltOrderSave)throw Error('Reabre a ficha para confirmar a distribuição.');
+  globalThis.WaxMeltOrderSave.begin(o);
+  const snapshot=o.technicalSnapshotV1757;
+  let frozen=snapshot?.lines;
+  if(added){
+   items.push(...added);
+   if(snapshot){
+    // Congelar apenas os artigos novos, mantendo as receitas já aceites.
+    const extra=captureOrderTechnicalSnapshotV1757({items:added}).lines;
+    frozen=frozen.concat(extra.map(s=>({...s,index:s.index+o.items.length})));
+   }
+  }else if(!line||!Number.isInteger(index))throw Error('Reabre a encomenda e confirma o artigo.');
+  else if(change.remove){
+   items.splice(index,1);
+   if(snapshot)frozen=frozen.filter(s=>s.index!==index).map(s=>s.index>index?{...s,index:s.index-1}:s);
+  }else{
+   if(!Number.isSafeInteger(qty)||qty<1)throw Error('Usa uma quantidade inteira e positiva.');
+   const revised={...line,qty},selection=line.fragranceSelectionV1;
+   if(selection?.length){
+    if(selection.length!==1||selection[0].qty!==line.qty)
+     throw Error('Revê a distribuição por fragrância deste artigo antes de alterar a quantidade.');
+    revised.fragranceSelectionV1=[{...selection[0],qty}];
+   }
+   items[index]=revised;
+   if(snapshot)frozen=frozen.map(s=>s.index===index?{...s,qty}:s);
+  }
+  // A validação procura a mesma encomenda por identidade. Repor a ficha inteira
+  // se o stock, o pagamento ou a gravação local impedirem a alteração.
+  const previous={items:o.items,subtotal:o.subtotal,total:o.total},write={};
+  if(snapshot)previous.technicalSnapshotV1757=snapshot;
+  try{
+   o.items=items;
+   if(snapshot)o.technicalSnapshotV1757={...snapshot,lines:frozen};
+   waxOrderWithDosesV1(o,o.waxMeltProductCodeV1,waxOrderBoxesV1(o),'check');
+   const c=calcOrder(o),paid=Number(o.paid??0);
+   if(!Number.isFinite(c.total)||!Number.isFinite(paid)||paid<0||Math.round(c.total*100)<Math.round(paid*100))
+    throw Error('Confirma o valor já recebido antes de alterar os artigos.');
+   o.subtotal=Math.round(c.itemsTotal*100)/100;o.total=c.total;
+   if(!save('all',null,write)&&!write.persisted)throw Error('A alteração dos artigos não ficou gravada.');
+  }catch(error){
+   if(!write.persisted)Object.assign(o,previous);
+   throw error;
+  }
+  return;
+ }
  if(!o.catalogExtrasV1)return;
  // A quantidade de sacos foi escolhida à parte. Ao mudar os artigos não a multiplicar.
  const c=calcOrder(o);
  o.subtotal=Math.round(c.itemsTotal*100)/100;
  o.total=c.total;
 }
-function catalogPromoLineLockV1(o){
- if(o?.waxMeltProductCodeV1)return 'A distribuição das doses está ligada à composição das caixas.';
+function catalogPromoLineLockV1(o,line){
+ if(o?.waxMeltProductCodeV1){
+  if(o.waxMeltProductCodeV1===line?.code)return 'A distribuição das doses está ligada à composição das caixas.';
+  if(o.productionStartedAt||o.voidedAt||o.deliveredAt||o.promoReconciliationPending||o.catalogExtrasV1||
+     ['online_store','direct_sale'].includes(o.source)||!['Pedido','Confirmada'].includes(o.status))
+   return 'O estado da encomenda não permite alterar os artigos.';
+ }
  if(o?.items?.some(i=>i.fulfillment==='ready'))return o.status==='Entregue'?'Peças levantadas e descontadas do stock.':o.status==='Cancelado'?'As peças foram libertadas.':'Peças reservadas. Para mudar produtos ou quantidades, anula a reserva e volta a confirmar.';
  if(['joint','individual'].includes(o?.catalogExtrasV1?.bag_choice?.mode))return 'Os sacos foram dimensionados para estes artigos e quantidades. A seleção ficou reservada ao confirmar a encomenda.';
  // A confirmação da reserva fixa as linhas na Cloud. Um código indicado por si só não as fixa.
@@ -14361,15 +14431,24 @@ function catalogPromoLineLockV1(o){
 function editOrderQty(id,ix,val){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
  if(isOrderProduced(id))return toast('Produção já concluída: quantidade bloqueada');
- const qty=Math.max(1,+val||1),lock=catalogPromoLineLockV1(o);
- if(lock){if(qty!==Number(o.items[ix].qty))toast(lock);return}
+ const qty=o.waxMeltProductCodeV1?Number(val):Math.max(1,+val||1),lock=catalogPromoLineLockV1(o,o.items[ix]);
+ if(lock){if(qty!==Number(o.items[ix]?.qty))toast(lock);return}
+ if(o.waxMeltProductCodeV1){
+  if(qty===o.items[ix]?.qty)return;
+  try{refreshCatalogItemAmountsV1(o,{index:ix,qty})}catch(error){toast(error.message)}
+  return showOrder(id);
+ }
  o.items[ix].qty=qty;refreshCatalogItemAmountsV1(o);save();showOrder(id)
 }
 function removeOrderItem(id,ix){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
  if(isOrderProduced(id))return toast('Produção já concluída: produtos bloqueados');
  if(o.items.length<=1)return toast('A encomenda não pode ficar sem produtos');
- const lock=catalogPromoLineLockV1(o);if(lock)return toast(lock);
+ const lock=catalogPromoLineLockV1(o,o.items[ix]);if(lock)return toast(lock);
+ if(o.waxMeltProductCodeV1){
+  try{refreshCatalogItemAmountsV1(o,{index:ix,remove:true})}catch(error){toast(error.message)}
+  return showOrder(id);
+ }
  o.items.splice(ix,1);refreshCatalogItemAmountsV1(o);save();showOrder(id)
 }
 
@@ -23924,6 +24003,13 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script defer src="./quantity-pricing-v2.js"></script>
 <link rel="stylesheet" href="./fragrance-library.css">
 <script defer src="./fragrance-ledger.js"></script>
+<!-- wax-form-start -->
+<link rel="stylesheet" href="./wax-melt-order-ui.css">
+<script defer src="./wax-melt-boxes-v1.js"></script>
+<script defer src="./wax-melt-card-v1.js"></script>
+<script defer src="./wax-melt-order-save-v1.js"></script>
+<script defer src="./wax-melt-order-ui.js"></script>
+<!-- wax-form-end -->
 <script defer src="./fragrance-library.js"></script>
 <script defer src="./purchase-planner-v1.js"></script>
 

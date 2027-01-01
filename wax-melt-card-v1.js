@@ -150,5 +150,5 @@
   const pdf=await root.jpegBlobsToPDF(images,width,height,pageW,pageH);
   return {pages,pdf};
  }
- root.WaxMeltCard=Object.freeze({render});
+ root.WaxMeltCard=Object.freeze({render,validate:composition});
 })(window);

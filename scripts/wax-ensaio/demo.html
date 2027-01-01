@@ -20,35 +20,39 @@ canvas{display:block;width:100%;height:auto;border-radius:.35rem;border:1px soli
 #pages{margin-top:1rem}#pages:empty{display:none}#pages:not(:empty)+p{display:none}summary{font-weight:bold}.pair{align-items:flex-end}
 [hidden]{display:none!important}.note{margin-bottom:0}#breakdown{margin-top:.7rem}#summary{margin:.75rem 0}#notice{margin:.75rem 0 0}button,a{max-width:100%;overflow-wrap:anywhere}input:disabled,select:disabled{opacity:1;color:#594d42;background:#f1ece4}.number{font-variant-numeric:tabular-nums}nav{justify-content:flex-start}
 @media(max-width:450px){.row span{flex-basis:100%}.row{gap:.25rem}.step{width:100%;justify-content:space-between}.step output{flex:1}.line strong{font-size:.9rem}main,header{padding:.7rem}.step button{width:28%}}
+#items strong{color:#23543c}.wm-cart{margin:.5rem 0 0}.wm-cart span{font-size:1rem}
+#notice{font-weight:550;color:#23543c}#notice.warning{color:#972e1c}
+#stages{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}#stages span{color:#685440}
+#boxes article h2{font-size:1.28rem}#boxes article{padding:.95rem 1.15rem}
+#boxes .row{flex-wrap:nowrap}#boxes .row b{white-space:nowrap}#boxes .row span{flex-basis:auto}
+#actions{margin-top:1rem;justify-content:start}#steps{margin-top:.7rem;justify-content:start}
+#cancel{color:#873423}#sale{padding-top:.95rem}#state{color:#67584d;font-weight:400}
+@media(min-width:650px){#items{display:grid;grid-template-columns:1fr 1fr;gap:1rem}}
+/* editor */
 </style></head>
-<body><header><strong>ArtEssencia</strong><span class="pill">Ensaio privado · Dados fictícios</span></header>
-<main><h1>Caixas de experimentação</h1>
-<p>Distribui as doses de wax melts por fragrância. Cada dose é embalada e identificada individualmente.</p>
-<section class="paper"><div class="pair">
-<label>Número de caixas<select id="count"><option value="1">Uma caixa</option><option value="2" selected>Duas caixas</option></select></label>
-<label>Total de doses<input type="number" step="1" min="1" value="10" id="total" required></label>
-<label>Capacidade por caixa<input type="number" step="1" min="1" value="10" id="capacity" required></label>
-</div></section>
+<body><header><strong>ArtEssencia</strong><span class="pill">Ensaio · Dados fictícios</span></header>
+<main>
+<div id="stages"><span>Encomendas</span><span aria-hidden="true">/</span><span id="ref">Carrinho</span></div>
+<h1>Caixas de experimentação</h1>
+<p id="state">Distribui os wax melts por caixa e por fragrância. Cada dose é embalada e identificada individualmente.</p>
+<section class="paper active" id="sale">
+<div class="line"><h2 id="heading">Artigos do pedido</h2><strong id="stage" class="pill">Por guardar</strong></div>
+<div id="items"></div><div id="actions" hidden></div>
+<p id="summary"></p>
+<nav id="steps" aria-label="Ações do pedido">
+<button type="button" class="primary" id="keep">Guardar pedido de ensaio</button>
+<button type="button" id="reserve" hidden>Confirmar no ensaio</button>
+<button type="button" id="reload" hidden>Reabrir pedido</button>
+<button type="button" id="render">Pré-visualizar cartão A6</button>
+<button type="button" id="cancel" hidden>Anular no ensaio</button>
+<button type="button" id="restart">Repor exemplo</button>
+</nav>
+<p id="notice" role="status"></p></section>
 <div id="boxes"></div>
-<section class="paper"><div class="line"><h2>Conferência</h2><strong id="counter"></strong></div>
-<p role="status" id="state"></p><div id="mix"></div>
-<nav><button class="primary" id="render">Pré-visualizar cartão A6</button><button id="restart">Repor exemplo</button>
-<a href="#" download="Cartao_A6_ENSAIO_01.pdf" hidden id="pdf">Guardar PDF</a></nav>
-<div id="pages"></div>
-<p class="note">Um cartão por encomenda, com frente e verso. A etiquetagem de segurança é separada.</p></section>
-<section class="paper" aria-labelledby="exampleTitle">
-<div class="line"><h2 id="exampleTitle">Encomenda de ensaio</h2><strong id="stage" class="pill">Por guardar</strong></div>
-<p class="note">O exemplo inclui um artigo adicional de 3 €. O cartão apresenta apenas os wax melts. Depois de guardar, podes redistribuir as doses sem mudar o preço nem o número de caixas.</p>
-<div id="summary"></div>
-<nav><button class="primary" id="keep">Guardar pedido de ensaio</button>
-<button id="reload" hidden>Reabrir pedido</button><button id="reserve" hidden>Confirmar no ensaio</button>
-<button id="cancel" hidden>Anular no ensaio</button></nav>
-<p role="status" id="notice"></p>
-</section>
 <details id="numbers"><summary>Materiais e custos de ensaio</summary>
-<p>Todos os valores são fictícios. A capacidade, o peso, as quantidades e os custos reais ainda precisam de confirmação.</p>
-<div class="pair"><label>Preço dos melts em conjunto (€)<input type="number" step=".01" min=".01" id="price" value="12"></label>
+<p>Usa valores fictícios. A quantidade de doses é independente do outro artigo.</p>
+<div class="pair"><label>Preço por dose (€)<input type="number" step=".01" min=".01" id="price" value="1.20" required></label>
 <label>Margem pretendida (%)<input type="number" step=".1" min="0" max="95" id="margin" value="35"></label></div>
 <div id="breakdown"></div></details>
-<p class="note">O pedido fica apenas na memória desta página. A simulação não movimenta stock nem comunica com o Backoffice. Os valores desaparecem ao fechar a página. O PDF serve para ensaiar o formato.</p>
+<p class="note">A encomenda fica na memória desta página. Recarregar ou repor o exemplo elimina o ensaio. A simulação utiliza os controlos de Encomendas sem aceder a contas ou a dados reais. O cartão A6 serve para conferir a composição. A rotulagem individual continua a ser necessária.</p>
 </main><!--demo--></body></html>
