@@ -65,3 +65,16 @@ test('atualizar a lista mantém nomes com aspas e impede concluir quando o artig
  const button=review();w.db.stock=[];w.refreshStockSelectors();button.click();
  assert.equal(calls.length,0);assert.equal(w.moveStockQty.value,'20');assert.equal(w.moveStockItem.value,'');
 });
+test('Movimento de stock · o aviso e a revisão mostram o saldo real sem autorizar uma saída excessiva',t=>{
+ const {w,calls,review}=exercise(t);
+ w.db.stock[0].qty=19.9996;
+ assert.equal(review(),null);
+ assert.match(w.moveStockSaveStateV145.textContent,/Disponível: 19,9996 g/);
+ w.moveStockQty.value='19.99959996';const button=review();
+ assert.match(button.closest('dialog').textContent,/Stock atual 19,9996 g → após registo 0,00000004 g/);
+ assert.equal(calls.length,0);
+ button.click();
+ assert.equal(calls.length,1);
+ assert.equal(w.db.stock[0].qty,19.9996-19.99959996);
+ assert.match(w.moveStockSaveStateV145.textContent,/19,9996 → 0,00000004 g/);
+});
