@@ -4349,3 +4349,131 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   & .ae-edit-actions .btn {padding:7px; margin:0}
  }
 }
+
+/* 1.9.363 · Percurso diário. O painel, o gestor de tarefas e a navegação
+   partilham a hierarquia tipográfica sem alterar fontes de dados ou ações. */
+@media screen {
+ .app #dashboard.nv-ready {
+  & #dashboardReadV1 {font:600 var(--ae-note-size)/1.4 var(--ae-ui-font);padding:9px 12px}
+  & #aeNavBar :is(#aeWeekSwitch button:nth-child(n),#aeNavMore) {
+   font:650 var(--ae-note-size)/1.3 var(--ae-ui-font);min-height:44px;min-width:0;
+   white-space:normal;overflow-wrap:anywhere;padding-block:6px
+  }
+  & #aeNextDeadline {padding:clamp(12px,2.4cqi,20px)}
+  & #aeNextDeadline .ae-next-tag {font:650 var(--ae-note-size)/1.35 var(--ae-ui-font);letter-spacing:.025em}
+  & #aeNextDeadline h4 {font:500 clamp(1.25rem,2.5cqi,1.75rem)/1.18 var(--ae-title-font);margin:5px 0}
+  & #aeNextDeadline p {font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+  & #aeNextDeadline .ae-next-open {font:650 var(--ae-label-size)/1.3 var(--ae-ui-font);margin-top:8px;max-width:100%}
+  & .ae-today-board .dashboard-daily-card {
+   padding:9px 11px;min-height:76px;align-items:flex-start;justify-content:center;gap:4px;
+   & b {font:650 clamp(1.25rem,2.5cqi,1.6rem)/1.1 var(--ae-ui-font);margin:0}
+   & small {font:650 var(--ae-label-size)/1.3 var(--ae-ui-font)}
+   & em {font:400 var(--ae-note-size)/1.38 var(--ae-ui-font)}
+  }
+  & #aeWeek {
+   & .aw-calendar {padding:clamp(10px,2cqi,18px)}
+   & .aw-top h3 {font:500 clamp(1.25rem,2.4cqi,1.65rem)/1.2 var(--ae-title-font)}
+   & .aw-interval {font:400 var(--ae-note-size)/1.35 var(--ae-ui-font)}
+   & .aw-days {gap:4px}
+   & .aw-days button {min-height:56px;padding:6px 1px}
+   & .aw-days strong {font:650 clamp(1.125rem,2.3cqi,1.5rem)/1.12 var(--ae-ui-font)}
+   & .aw-days span {font:600 var(--ae-note-size)/1.2 var(--ae-ui-font)}
+   & .aw-filters button {font:650 var(--ae-note-size)/1.3 var(--ae-ui-font);min-height:44px}
+   & .aw-client strong {font:650 var(--ae-label-size)/1.35 var(--ae-ui-font)}
+   & .aw-client :is(small,p),& .aw-state {font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+   & .aw-actions button {font:650 var(--ae-note-size)/1.35 var(--ae-ui-font);min-height:44px}
+   & .aw-group h4 {font:500 1.2rem/1.3 var(--ae-title-font);padding:9px 12px}
+  }
+  & #aeTodayAlerts summary {font-size:var(--ae-note-size);padding:9px 11px}
+  & .dashboard-today-card .dashboard-today-head {
+   flex-wrap:wrap;align-items:baseline;padding:12px 12px 5px;
+   & strong {font:650 var(--ae-value-size)/1.3 var(--ae-ui-font)}
+  }
+  & .dashboard-today-card .ae-delivery-focus-controls button {
+   min-height:44px;font:650 var(--ae-note-size)/1.3 var(--ae-ui-font);overflow-wrap:anywhere
+  }
+  & .ae-delivery-focus-row :is(b,small) {font-size:var(--ae-note-size);line-height:1.35}
+  & .ae-delivery-focus-row b {font-size:var(--ae-label-size)}
+  & .ae-delivery-focus-actions button {min-height:44px;font:650 var(--ae-note-size)/1.35 var(--ae-ui-font);white-space:normal}
+ }
+ @container (max-width:21rem) {
+  .app #dashboard.nv-ready #aeWeek .aw-row {
+   grid-template-columns:minmax(0,1fr);gap:7px;
+   & .aw-state {display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;max-width:none;text-align:left}
+   & .aw-state b {white-space:normal;overflow-wrap:normal}
+  }
+ }
+ @container (max-width:38rem) {
+  .app #dashboard.nv-ready .ae-delivery-focus-row {
+   grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 10px;padding:10px;
+   & .ae-delivery-focus-date {grid-area:1/1}
+   & .ae-delivery-focus-person {grid-area:1/2}
+   & .ae-delivery-focus-detail {grid-area:2/1/3/3}
+   & .ae-delivery-focus-actions {grid-area:3/1/4/3;display:flex;flex-wrap:wrap;gap:5px;justify-content:stretch}
+   & .ae-delivery-focus-actions button {flex:1 1 max(44px,35%);min-width:0;padding:7px}
+  }
+ }
+ .app #taskPlanning .ae-task-screen-intro-v19165 {
+  padding:0;margin-bottom:7px;gap:7px;align-items:center;justify-content:flex-end;background:transparent;border:0;
+  & > div {display:none}
+  & .btn {padding:7px 10px;font:650 var(--ae-note-size)/1.35 var(--ae-ui-font);background:#fffaf2;color:#583b29;border:1px solid #d6c6b5}
+ }
+ .app #taskPlanning #aeTaskManagerV2 {
+  & .ae-tm-header {padding:9px 10px;gap:7px}
+  & .ae-tm-heading strong {display:none}
+  & .ae-tm-heading small {font:600 var(--ae-note-size)/1.35 var(--ae-ui-font);color:#604d3f}
+  & .ae-tm-head-actions {flex-wrap:wrap;gap:6px}
+  & .ae-tm-head-actions .btn {font:650 var(--ae-label-size)/1.3 var(--ae-ui-font);padding:7px 10px}
+  & .ae-tm-kpis {padding:7px;gap:5px}
+  & .ae-tm-kpi {padding:6px 8px;gap:3px;min-height:58px;min-width:0}
+  & .ae-tm-kpi strong {font:650 1.25rem/1.12 var(--ae-ui-font)}
+  & .ae-tm-kpi small {font:500 var(--ae-note-size)/1.3 var(--ae-ui-font);overflow-wrap:anywhere}
+  & .ae-tm-tabs {display:flex;flex-wrap:wrap;gap:4px;padding:6px;overflow:visible}
+  & .ae-tm-tab {flex:1 1 auto;width:auto;margin:0;font:650 var(--ae-note-size)/1.3 var(--ae-ui-font);min-height:44px;min-width:max-content;padding:6px 6px!important;white-space:nowrap;overflow-wrap:normal}
+  & .ae-tm-main {padding:10px}
+  & .ae-tm-task-content :is(small,p) {font:400 var(--ae-note-size)/1.4 var(--ae-ui-font);color:#675143}
+  & .ae-tm-priority {font:650 var(--ae-note-size)/1.25 var(--ae-ui-font);white-space:normal}
+  & .ae-tm-calendar-top {gap:4px}
+  & .ae-tm-day {min-height:44px;font:600 var(--ae-note-size)/1.25 var(--ae-ui-font);padding:3px 1px}
+  & .ae-tm-weekday {font:600 var(--ae-note-size)/1.25 var(--ae-ui-font);overflow-wrap:anywhere}
+  & .ae-tm-footer {font:400 var(--ae-note-size)/1.45 var(--ae-ui-font)}
+  @container agenda (min-width:36rem) {
+   & .ae-tm-tab {flex:1 1 23%}
+  }
+  @container agenda (min-width:57rem) {
+   & .ae-tm-tab {flex:1 1 0}
+  }
+  @container agenda (max-width:23rem) {
+   & .ae-tm-header {flex-wrap:wrap}
+   & .ae-tm-head-actions {flex:1 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .ae-tm-head-actions .btn {min-width:0;width:100%}
+   & .ae-tm-heading {flex:1 1 100%}
+  }
+ }
+ html:not(.business-account) .app .sidebar .brand img {
+  filter:brightness(0) invert(93%) sepia(10%) saturate(508%) hue-rotate(339deg)!important
+ }
+ .app .sidebar #nav {
+  & .ae-ux-nav-search {min-height:44px;font:400 var(--ae-label-size)/1.35 var(--ae-ui-font);border-color:#bba18c}
+  & details.ae-ux-nav-group > summary {padding-block:7px}
+  & button[data-page] {margin-block:1px;gap:8px;width:100%;text-align:left;justify-content:flex-start}
+  & button[data-page][aria-current=page],& button[data-page].active {
+   box-shadow:inset 3px 0 0 #e3c6a8;
+  }
+ }
+ .app .ae-ux-quickbar button {
+  font:650 var(--ae-label-size)/1.3 var(--ae-ui-font);min-height:48px;min-width:0;padding:6px 4px;white-space:normal
+ }
+ .ae-module-palette {
+  min-width:0;box-sizing:border-box;gap:5px;
+  & .ae-module-palette-header strong {font:500 1.4rem/1.2 Georgia,serif;overflow-wrap:anywhere}
+  & :is(.ae-palette-result,.ae-palette-close) {font:650 .875rem/1.35 system-ui,sans-serif;overflow-wrap:anywhere}
+  & .ae-palette-result {padding:8px 12px;min-height:44px;white-space:normal}
+  & .ae-module-palette-results {margin-top:5px;min-height:0}
+  & .ae-module-palette-help {font:400 .8125rem/1.4 system-ui,sans-serif;margin:4px 0 0}
+  & #aeModulePaletteInput {font:400 1rem/1.35 system-ui,sans-serif}
+ }
+ .ae-ux-module-panel:not([hidden]) :is(input,button) {
+  font:600 .875rem/1.35 system-ui,sans-serif;min-height:44px;overflow-wrap:anywhere;white-space:normal
+ }
+}
