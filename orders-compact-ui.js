@@ -263,7 +263,8 @@
     const summary=document.createElement('summary');
     const parts=[...(Array.isArray(opts.colors)?opts.colors:[]).filter(Boolean)];
     if(opts.fragrance)parts.push(opts.fragrance);
-    summary.textContent='Cores e fragrância'+(parts.length?' · '+parts.join(' / '):' · por definir');
+    const caption=line.waxMeltDraftV1?'Cores e notas':'Cores e fragrância';
+    summary.textContent=caption+(parts.length?' · '+parts.join(' / '):' · por definir');
     details.append(summary);
     const content=document.createElement('div');content.className='ae-direct-order-options-content-v19158';
     for(let j=0;j<slots;j++){
@@ -272,10 +273,10 @@
       if(!Array.isArray(o.colors))o.colors=[];
       o.colorLabels=Array.isArray(co.labels)?co.labels.slice(0,3):[];
       o.colors[j]=value;
-      summary.textContent='Cores e fragrância · '+([...(o.colors||[]).filter(Boolean),o.fragrance].filter(Boolean).join(' / ')||'por definir');
+      summary.textContent=caption+' · '+([...(o.colors||[]).filter(Boolean),o.fragrance].filter(Boolean).join(' / ')||'por definir');
      }));
     }
-    content.append(pick('Fragrância (se aplicável)',fragranceValues.concat(['Sem fragrância']),opts.fragrance||'',value=>{
+    if(!line.waxMeltDraftV1)content.append(pick('Fragrância (se aplicável)',fragranceValues.concat(['Sem fragrância']),opts.fragrance||'',value=>{
      const o=line.directSaleOptionsV19158||(line.directSaleOptionsV19158={colors:[],fragrance:'',notes:''});
      o.fragrance=value;
      summary.textContent='Cores e fragrância · '+([...(o.colors||[]).filter(Boolean),o.fragrance].filter(Boolean).join(' / ')||'por definir');
@@ -286,7 +287,7 @@
     note.value=opts.notes||'';
     note.addEventListener('input',()=>{const o=line.directSaleOptionsV19158||(line.directSaleOptionsV19158={colors:[],fragrance:'',notes:''});o.notes=note.value});
     notesLabel.append(noteTitle,note);content.append(notesLabel);
-    if(Number(line.qty)>1){
+    if(!line.waxMeltDraftV1&&Number(line.qty)>1){
      const split=document.createElement('button');split.type='button';split.className='btn ghost';split.textContent='Separar 1 unidade para personalizar de forma diferente';
      split.addEventListener('click',()=>{
       if(Number(line.qty)<=1)return;
@@ -305,6 +306,7 @@
   window.renderCart=function(...args){const result=originalRender.apply(this,args);renderOptions();return result};
   window.setDirectOrderLineQtyV19158=function(index,nextValue){
    const line=cart[index];if(!line)return;
+   if(line.waxMeltDraftV1){renderCart();return}
    const oldQty=Math.max(1,Number(line.qty)||1),nextQty=Math.max(1,Math.floor(Number(nextValue)||1));
    const opt=line.directSaleOptionsV19158||{};
    const chosen=(Array.isArray(opt.colors)&&opt.colors.some(Boolean))||String(opt.fragrance||'').trim()||String(opt.notes||'').trim();

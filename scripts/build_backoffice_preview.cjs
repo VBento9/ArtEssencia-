@@ -1,22 +1,26 @@
 'use strict';
 const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
+const waxPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/caixas-wax-melts-doses';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
 const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
 const modulesPreview = ['ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335','ensaio/backoffice-modulos-19336','ensaio/backoffice-modulos-19337','ensaio/backoffice-modulos-19338','ensaio/backoffice-modulos-19339','ensaio/backoffice-modulos-19340','ensaio/backoffice-modulos-19341','ensaio/backoffice-modulos-19342','ensaio/backoffice-foco-legibilidade-19343','ensaio/backoffice-modulos-19344','ensaio/backoffice-modulos-19345','ensaio/backoffice-modulos-19346','ensaio/backoffice-modulos-19347','ensaio/backoffice-modulos-19348','ensaio/backoffice-modulos-19349','ensaio/backoffice-modulos-19350','ensaio/backoffice-modulos-19351','ensaio/backoffice-modulos-19352','ensaio/backoffice-modulos-19353','ensaio/backoffice-modulos-19354','ensaio/backoffice-modulos-19355','ensaio/backoffice-modulos-19356','ensaio/backoffice-modulos-19357','ensaio/backoffice-modulos-19358','ensaio/backoffice-modulos-19359','ensaio/backoffice-modulos-19360','ensaio/backoffice-modulos-19361','ensaio/backoffice-modulos-19362','ensaio/backoffice-modulos-19363','ensaio/backoffice-modulos-19364','ensaio/backoffice-modulos-19365','ensaio/backoffice-modulos-19366','ensaio/backoffice-modulos-19367','ensaio/backoffice-modulos-19368','ensaio/backoffice-modulos-19369','ensaio/backoffice-modulos-19370','ensaio/backoffice-modulos-19371','ensaio/backoffice-modulos-19372','ensaio/backoffice-modulos-19373','ensaio/backoffice-modulos-19374','ensaio/backoffice-modulos-19375','ensaio/backoffice-modulos-19376','ensaio/backoffice-modulos-19377','ensaio/backoffice-modulos-19378','ensaio/backoffice-modulos-19379','ensaio/backoffice-modulos-19380','ensaio/backoffice-modulos-19381','ensaio/backoffice-modulos-19382','ensaio/backoffice-modulos-19383','ensaio/backoffice-modulos-19384','ensaio/backoffice-modulos-19385','ensaio/backoffice-modulos-19386','ensaio/backoffice-modulos-19387','ensaio/backoffice-modulos-19388'].includes(process.env.VERCEL_GIT_COMMIT_REF);
-const extrasPreview = modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+const extrasPreview = waxPreview || modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('Este ensaio exige um ambiente de pré-visualização.');
+const probePath='public/dispositivos.html';
+if(fs.existsSync(probePath))fs.unlinkSync(probePath);
 // Impedir que uma pasta de saída reutilizada retenha a demonstração de outro build.
 if (!todayPreview && fs.existsSync('public/hoje.html') &&
     fs.readFileSync('public/hoje.html','utf8').includes('name="artessencia-demo" content="hoje-fase1"'))
   fs.unlinkSync('public/hoje.html');
 // Verificar a integração em memória com encomendas fictícias, sem credenciais da aplicação.
-if ((todayPreview || modulesPreview) && process.env.VERCEL==='1') {
+if ((waxPreview || todayPreview || modulesPreview) && process.env.VERCEL==='1') {
   const run = (args)=>require('node:child_process').execFileSync(process.execPath,args,
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
   const tests=[
+    ...(waxPreview?['wax-melt-boxes','wax-melt-card','wax-melt-orders','wax-melt-order-save','wax-melt-order-ui','wax-melt-sync','wax-melt-devices','wax-melt-production','wax-melt-preparation','fragrance-ledger','fragrance-linked-consumption']:[]),
     'pending-conversion','quote-pdf-pagination',
     'backoffice-typography-v1','stock-products-orders-responsive-contract','financial-responsive-layout',
     'backoffice-phase5-responsive-contract','backoffice-phase6-responsive-contract',
@@ -76,7 +80,28 @@ async function checkQuoteAccess({url,key}) {
 // The static preview receives only the public client configuration. Unknown
 // previews get an empty configuration, including on a custom-domain alias.
 let html = fs.readFileSync('index.html', 'utf8');
+// O formulário das caixas fica limitado à cópia local e ao ensaio autónomo.
+if(!waxPreview)html=html.replace(/<!-- wax-form-start -->[\s\S]*?<!-- wax-form-end -->\n/,'');
 // Ensaio do painel sem autenticação, pedidos de rede ou dados do projeto.
+if (waxPreview) {
+  // A demonstração em memória mantém-se separada do ensaio autenticado.
+  fs.mkdirSync('public',{recursive:true});
+  const sdkFile='public/supabase-preview-2.105.0.js';
+  if(fs.existsSync(sdkFile))fs.unlinkSync(sdkFile);
+  if (fs.readdirSync('public').some(file=>file!=='index.html')) throw Error('A pasta de ensaio deve estar isolada.');
+  if (fs.existsSync('public/index.html')) fs.unlinkSync('public/index.html');
+  require('node:child_process').execFileSync(process.execPath,['scripts/wax-ensaio/build.cjs','public/index.html'],
+    {stdio:'inherit',timeout:15000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
+  const probe=require('./wax-ensaio/dispositivos.cjs')(process.env);
+  if(probe){
+    const sdk=loadPreviewSdk();
+    const integrity='sha384-'+require('node:crypto').createHash('sha384').update(sdk).digest('base64');
+    if(!probe.includes('integrity="'+integrity+'"'))throw Error('Verifica a integridade do SDK do ensaio.');
+    fs.writeFileSync(sdkFile,sdk,{flag:'wx'});
+    fs.writeFileSync(probePath,probe,{flag:'wx'});
+  }
+  return;
+}
 if (modulesPreview) {
   fs.mkdirSync('public',{recursive:true});
   require('./hoje-ensaio/build.cjs')();
@@ -270,7 +295,7 @@ for (const directory of ['.', 'security', 'promotions']) {
   for (const entry of fs.readdirSync(directory, {withFileTypes:true})) {
     if (!entry.isFile()) continue;
     if (!/\.(?:html|js|css|svg|png|webmanifest)$/.test(entry.name) && entry.name !== 'version.json' && entry.name !== 'ramo-artessencia.webp') continue;
-    if (directory === '.' && entry.name === 'index.html') continue;
+    if (directory === '.' && ['index.html','wax-melt-boxes-v1.js','wax-melt-card-v1.js','wax-melt-order-ui.css','wax-melt-order-ui.js','wax-melt-order-save-v1.js'].includes(entry.name)) continue;
     if (directory === '.' && entry.name.startsWith('catalog-offers-')) continue;
     if (extrasPreview && entry.name==='catalog-contact-inbox-v1.js') {
       const inbox=fs.readFileSync(path.join(directory,entry.name),'utf8')
@@ -290,6 +315,16 @@ if (useOffersV1) {
 // from the same origin. npm verifies the package integrity during npm pack.
 // Keep the official production artifact and other previews unchanged.
 if ((extrasPreview && process.env.VERCEL==='1') || (process.env.VERCEL_ENV === 'preview' && ['fix/promo-decimal-conflict-20261212','fix/promo-explicit-budget-mode-20261212','feat/instrucoes-fabrico','feat/venda-direta-custo-ficha','feat/relatorio-gestao-completo','feat/extrato-cliente','fix/cloud-egress-foreground-20261208','fix/relatorios-caixa-vouchers-20261215','fix/voucher-nova-encomenda-20261215'].includes(process.env.VERCEL_GIT_COMMIT_REF))) {
+  fs.writeFileSync('public/supabase-preview-2.105.0.js',loadPreviewSdk());
+  const external = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0';
+  if (html.split(external).length !== 2) throw Error('Missing SDK script');
+  html = html.replace(external,'/supabase-preview-2.105.0.js');
+  const worker = fs.readFileSync('public/sw.js','utf8');
+  fs.writeFileSync('public/sw.js',worker.replace('const SUPABASE_SDK="'+external+'";','const SUPABASE_SDK=self.location.origin+"/supabase-preview-2.105.0.js";'));
+  html = html.replace("authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');","authGateShowV1880(!isolatedPreviewConfig?.url||!isolatedPreviewConfig?.key?'Configuração de ensaio indisponível.':!window.supabase?.createClient?'Biblioteca de autenticação não carregada.':'Não foi possível inicializar o cliente Cloud.');");
+}
+function loadPreviewSdk(){
+  const path = require('node:path');
   const {execFileSync} = require('node:child_process');
   const os = require('node:os');
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ae-preview-sdk-'));
@@ -302,13 +337,7 @@ if ((extrasPreview && process.env.VERCEL==='1') || (process.env.VERCEL_ENV === '
     if (typeof entry !== 'string' || path.posix.dirname(entry) !== 'dist/umd' && path.posix.dirname(entry) !== './dist/umd' || !/^[a-zA-Z0-9._-]+[.]js$/.test(path.posix.basename(entry))) throw Error('Unexpected SDK browser entry');
     const sdk = fs.readFileSync(path.join(temp,'package',entry),'utf8');
     if (sdk.length < 10000 || !sdk.includes('createClient')) throw Error('Invalid browser SDK');
-    fs.writeFileSync('public/supabase-preview-2.105.0.js',sdk);
-    const external = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.0';
-    if (html.split(external).length !== 2) throw Error('Missing SDK script');
-    html = html.replace(external,'/supabase-preview-2.105.0.js');
-    const worker = fs.readFileSync('public/sw.js','utf8');
-    fs.writeFileSync('public/sw.js',worker.replace('const SUPABASE_SDK="'+external+'";','const SUPABASE_SDK=self.location.origin+"/supabase-preview-2.105.0.js";'));
-    html = html.replace("authGateShowV1880('A configuração Cloud não está disponível neste dispositivo.');","authGateShowV1880(!isolatedPreviewConfig?.url||!isolatedPreviewConfig?.key?'Configuração de ensaio indisponível.':!window.supabase?.createClient?'Biblioteca de autenticação não carregada.':'Não foi possível inicializar o cliente Cloud.');");
+    return sdk;
   } finally { fs.rmSync(temp,{recursive:true,force:true}); }
 }
 // Serve the matching fund calculator with the report even if the asset request fails.

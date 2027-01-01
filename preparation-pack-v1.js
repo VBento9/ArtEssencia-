@@ -25,14 +25,29 @@ function fragrances(line,qty){
  }
  return valid(chosen)&&!chosen.includes(' / ')?[{name:chosen,qty}]:[];
 }
+// Só os vistos usam referências ordenadas. A lista apresentada e a encomenda
+// continuam na ordem escolhida. A identidade das tarefas comuns não muda.
+const waxTaskDetails=new WeakMap();
+const byDoseId=doses=>doses.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+const validDoses=doses=>list(doses).length>0&&doses.every(d=>clean(d?.id)&&units(d.qty));
+const dosePairs=doses=>doses.map(d=>[d.id,d.qty]);
+function productDetail(line,groups,api){
+ const detail=api.instructions(line).map(clean).filter(Boolean);
+ if(groups.length>1)detail.push(groups.map(g=>g.qty+' × '+g.name).join(' · '));
+ return detail.join(' · ');
+}
 function prepareOrder(o,api){
  if(!active(o))return null;
  const ready=o.status==='Pronta'||api.done.has(o.id);
  const products=[],packs=[],warnings=[],labels=[],wicks=[],materials=new Map();
+ const boxes=list(o.thematicBoxes);
+ const wax=boxes.some(b=>validDoses(b?.waxMeltDosesV1));
  const warning=s=>warnings.push(s);
  const add=(name,qty,kind,detail='')=>{
   if(!clean(name)||!units(qty))return warning('Confirma a quantidade e a descrição da embalagem ou do extra.');
-  packs.push({kind,name:clean(name),qty:units(qty),detail});
+  const task={kind,name:clean(name),qty:units(qty),detail};
+  packs.push(task);
+  return task;
  };
  list(o.items).forEach((line,i)=>{
   if(!line)return;
@@ -45,10 +60,13 @@ function prepareOrder(o,api){
   const known=!!p&&(!code||p.code===code),snapshot=api.snapshot(o,line,i);
   const make=!reserved&&known&&(snapshot?.manufactured??api.manufactured(p));
   const groups=fragrances(line,qty);
-  const detail=api.instructions(line).map(clean).filter(Boolean);
-  if(groups.length>1)detail.push(groups.map(g=>g.qty+' × '+g.name).join(' · '));
   const stage=ready?'Embalar':!known?'Rever ficha':make?'Produzir':'Separar';
-  products.push({qty,name,code,stage,detail:detail.join(' · '),gift:!!line.promoGiftCode});
+  const task={qty,name,code,stage,detail:productDetail(line,groups,api),gift:!!line.promoGiftCode};
+  products.push(task);
+  if(wax&&(o.waxMeltProductCodeV1?line.code===o.waxMeltProductCodeV1:list(o.items).length===1)&&validDoses(line.fragranceSelectionV1)){
+   const doses=byDoseId(line.fragranceSelectionV1),sorted={...line,fragranceSelectionV1:doses};
+   waxTaskDetails.set(task,{...task,detail:productDetail(sorted,fragrances(sorted,qty),api),doses:dosePairs(doses)});
+  }
   if(!known)warning(name+' · Confirma a ficha de produto.');
   // Uma unidade de venda = uma etiqueta interna, mesmo num conjunto.
   for(const g of groups.length?groups:[{name:'',qty}])labels.push({qty:g.qty,name,code,aroma:g.name});
@@ -72,10 +90,18 @@ function prepareOrder(o,api){
   }
  });
  if(!products.length)warning('Sem artigos de produção identificados. Revê a encomenda.');
- const extras=o.catalogExtrasV1,boxes=list(o.thematicBoxes);
- for(const box of boxes){
+ const extras=o.catalogExtrasV1;
+ for(const [index,box] of boxes.entries()){
   const text=api.themes(box).join(' · ');
-  add(clean(box?.box)||clean(box?.name)||'Conjunto temático',box?.qty??1,'Conjunto',text);
+  const task=add(clean(box?.box)||clean(box?.name)||'Conjunto temático',box?.qty??1,'Conjunto',text);
+  if(task&&validDoses(box?.waxMeltDosesV1)){
+   const doses=byDoseId(box.waxMeltDosesV1);
+   const message=rows=>['Caixa '+(index+1),...rows.map(d=>d.qty+' × '+d.name)].join(' · ');
+   // Ordenar apenas o texto gerado pelo plano. Instruções livres continuam a contar.
+   const generated=box.personalization?.message===message(box.waxMeltDosesV1);
+   const detail=generated?api.themes({...box,personalization:{...box.personalization,message:message(doses)}}).join(' · '):text;
+   waxTaskDetails.set(task,{...task,detail,box:index+1,doses:dosePairs(doses)});
+  }
  }
  if(!boxes.length&&o.box&&!api.replaces(o))add(o.box,api.boxes(o),'Embalagem da encomenda');
  if(extras?.bag_choice?.mode==='review')warning('Saco conjunto por avaliar. Confirma a embalagem acordada. Sem saco cobrado ou reservado.');
@@ -259,6 +285,8 @@ function snapshot(o){
  return {rid:o._rid,id:String(o.id),expected};
 }
 async function taskKeys(row,rid){
+ const forKey=task=>waxTaskDetails.get(task)||task;
+ row={...row,products:row.products.map(forKey),packs:row.packs.map(forKey)};
  const checks=checklist(row,true);
  const seen=new Map(),encoder=new TextEncoder();
  return Promise.all(checks.map(async(line,i)=>{

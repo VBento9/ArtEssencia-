@@ -28,6 +28,7 @@
  };
  function canAdd(order){
   if(!order||order.source==='online_store'||order.voidedAt||order.deletedAt||order.deleted||order.clientDeleted)return false;
+  if(order.waxMeltProductCodeV1&&catalogPromoLineLockV1(order))return false;
   if(order.catalogExtrasV1&&order.campaignPromo?.code)return false;
   if(order.promoReconciliationPending?.newOrder||!ALLOWED_STATUS.has(txt(order.status||'Pedido')))return false;
   return !isOrderProduced(order.id);
@@ -62,7 +63,7 @@
  function createDraft(product){
   return {code:String(product.code),article:articleKey(product),price:Number(product.price),qty:1,colors:[],fragrance:'',notes:'',colorLabels:[]};
  }
- function buildLine(product,draft){
+ function buildLine(product,draft,order){
   if(!activeProduct(product))throw new Error('Produto indisponível: '+txt(product?.name||draft.code));
   const qty=Number(draft.qty);
   if(!Number.isSafeInteger(qty)||qty<1||qty>999)throw new Error('A quantidade deve estar entre 1 e 999.');
@@ -78,10 +79,16 @@
     fragrance:txt(draft.fragrance),notes:txt(draft.notes),open:false
    }
   };
+  if(order.waxMeltProductCodeV1){
+   const recipe=FragranceLedger.recipeFragrance(db.productRecipes[product.code]||[],db.stock);
+   if(recipe)raw.fragranceSelectionV1=FragranceLedger.captureSelection(db.settings.manualFragranceLibraryV1,
+    draft.fragranceGroupsV1,qty,recipe);
+   else if(draft.fragranceGroupsV1)throw Error('A ficha técnica mudou. Volta a selecionar o artigo.');
+  }
   return ensureLineDetailedCostSnapshotV1769(
    ensureLineCostSnapshotV134(raw,'order_add_v19160'),'order_add_v19160');
  }
- function renderDraftCard(dialog,draft,index,onDelete,onUpdate){
+ function renderDraftCard(dialog,draft,index,onDelete,onUpdate,order){
   const product=productFor(draft.code);
   const article=create('article','ae-order-add-line-v19160');
   const head=create('div','ae-order-add-line-head-v19160');
@@ -108,7 +115,23 @@
    select.addEventListener('change',()=>{draft.colors[j]=select.value;onUpdate()});
    controls.append(field(label,select));
   }
-  if(fr.enabled!==false){
+  let recipe;
+  if(order.waxMeltProductCodeV1){
+   try{recipe=FragranceLedger.recipeFragrance(db.productRecipes[product.code]||[],db.stock)}
+   catch(error){controls.append(create('p','ae-order-add-warning',error.message))}
+  }
+  if(recipe){
+   const host=create('div','ae-order-add-field-v19160');
+   const refresh=()=>{
+    host.replaceChildren();
+    const n=Number(draft.qty);
+    if(!Number.isSafeInteger(n)||n<1||n>999)return;
+    const line={qty:n,fragranceGroupsV1:draft.fragranceGroupsV1};
+    FragranceLedger.mountSelection(host,line,recipe,db.settings.manualFragranceLibraryV1);
+    draft.fragranceGroupsV1=line.fragranceGroupsV1;
+   };
+   controls.append(host);qty.addEventListener('input',refresh);refresh();
+  }else if(fr.enabled!==false){
    const frList=arr(fr.options).length?fr.options:library.fragrances;
    const select=choices(frList,draft.fragrance,true);
    select.addEventListener('change',()=>{draft.fragrance=select.value;onUpdate()});
@@ -203,7 +226,7 @@
    rows.replaceChildren();
    if(!drafts.length)rows.append(create('p','ae-order-add-empty-v19160','Seleciona um ou mais produtos acima.'));
    drafts.forEach((draft,index)=>rows.append(
-    renderDraftCard(dialog,draft,index,i=>{drafts.splice(i,1);renderDrafts()},updateSummary)));
+    renderDraftCard(dialog,draft,index,i=>{drafts.splice(i,1);renderDrafts()},updateSummary,order)));
    updateSummary();
    renderResults();
   }
@@ -220,7 +243,7 @@
     return 3;
    };
    const matches=arr(db.products).filter(p=>
-    activeProduct(p)&&p.code&&(!query||normal(p.name).includes(query)||normal(p.code).includes(query))
+    activeProduct(p)&&p.code&&p.code!==order.waxMeltProductCodeV1&&(!query||normal(p.name).includes(query)||normal(p.code).includes(query))
    ).sort((a,b)=>rank(a)-rank(b)||txt(a.name).localeCompare(txt(b.name),'pt-PT'));
    const shown=matches.slice(0,visibleLimit);
    const count=create('span','ae-order-add-results-count-v19162',
@@ -255,27 +278,34 @@
     toast('A produção foi iniciada ou o estado da encomenda mudou. Não foram acrescentados artigos.');
     close();return;
    }
+   if(freshOrder.waxMeltProductCodeV1&&drafts.some(d=>d.code===freshOrder.waxMeltProductCodeV1))
+    return toast('Revê a distribuição das doses antes de alterar este artigo.');
    if(!drafts.every(matchesDraft)){renderDrafts();return toast('Os artigos ou preços mudaram. Revê a seleção.')}
    let newLines;
-   try{newLines=drafts.map(d=>buildLine(productFor(d.code),d))}
+   try{newLines=drafts.map(d=>buildLine(productFor(d.code),d,freshOrder))}
    catch(error){toast(error.message||'Confirma os artigos e quantidades.');return}
 
    const oldItems=arr(freshOrder.items),oldSubtotal=freshOrder.subtotal,oldTotal=freshOrder.total;
    submitting=true;confirm.disabled=true;
    try{
-    freshOrder.items=oldItems.concat(newLines);
-    if(freshOrder.catalogExtrasV1)refreshCatalogItemAmountsV1(freshOrder);
+    if(freshOrder.waxMeltProductCodeV1)refreshCatalogItemAmountsV1(freshOrder,{added:newLines});
     else{
-     freshOrder.subtotal=freshOrder.items.reduce((sum,line)=>sum+(Number(line.qty)||0)*(Number(line.price)||0),0);
-     freshOrder.total=calcOrder(freshOrder).total;
+     freshOrder.items=oldItems.concat(newLines);
+     if(freshOrder.catalogExtrasV1)refreshCatalogItemAmountsV1(freshOrder);
+     else{
+      freshOrder.subtotal=freshOrder.items.reduce((sum,line)=>sum+(Number(line.qty)||0)*(Number(line.price)||0),0);
+      freshOrder.total=calcOrder(freshOrder).total;
+     }
+     if(!save())throw new Error('Não foi possível confirmar a gravação local. Os artigos não foram acrescentados.');
     }
-    if(!save())throw new Error('Não foi possível confirmar a gravação local. Os artigos não foram acrescentados.');
     relMarkOrderPending(freshOrder);
     dialog.close();dialog.remove();activeDialog=null;
     showOrder(freshOrder.id);
     toast(newLines.length+' artigo(s) acrescentado(s) à encomenda. Sincronização Cloud pendente de confirmação.');
    }catch(error){
-    freshOrder.items=oldItems;freshOrder.subtotal=oldSubtotal;freshOrder.total=oldTotal;
+    if(!freshOrder.waxMeltProductCodeV1){
+     freshOrder.items=oldItems;freshOrder.subtotal=oldSubtotal;freshOrder.total=oldTotal;
+    }
     toast(error.message||'Não foi possível guardar os artigos.');
    }finally{submitting=false;confirm.disabled=!drafts.length}
   });
