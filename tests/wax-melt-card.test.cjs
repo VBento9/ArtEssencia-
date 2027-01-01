@@ -46,7 +46,7 @@ test('A6 · uma caixa com cinco fragrâncias preserva todos os nomes e quantidad
 });
 test('A6 · recusa nomes e referências em excesso sem exportar uma imagem ou PDF parcial',async()=>{
  const {env,render}=fixture(),long='M'.repeat(100);
- const box=sample();box.waxMeltDosesV1[0].name=long;
+ const box=sample();box.waxMeltDosesV1[0]={id:'b',name:long,qty:1};
  for(const input of [{...order(sample()),id:long},order({...sample(),box:long}),order(sample(),box)])
   await assert.rejects(render(input),/não cabe/);
  assert.equal(env.images,0);
@@ -66,4 +66,97 @@ test('PDF · uma ou mais páginas mantêm A4 por omissão e respeitam dimensões
   assert.match(await (await env.jpegBlobsToPDF(images,4,5,120,180)).text(),/120 0 0 180 0 0 cm/);
   await assert.rejects(env.jpegBlobsToPDF(images,4,5,-1,0),/Dimensões/);
  }
+});
+
+function planned(count=2){
+ const {plan}=require('../wax-melt-boxes-v1.js'),ledger=require('../fragrance-ledger.js');
+ const box='Caixa de ensaio',product={name:'Wax melt de ensaio',code:'WM-ENSAIO'};
+ const recipe=[{item:'Fragrância',qty:0.5,unit:'ml'},{item:'Cera',qty:7,unit:'g'}];
+ const library=['Coco','Limão'].map((name,i)=>ledger.apply({id:String(i),name,movements:[],catalogMinimumUnitsV1:0},
+  {id:'ensaio-'+i,date:'2090-01-01',type:'refill',quantity:'20'}));
+ const boxes=[[3,1],[1,2]].slice(0,count).map(row=>({box,capacity:4,doses:row.map((qty,i)=>({id:String(i),qty}))}));
+ const state={orders:[],productionRuns:[],productRecipes:{[product.code]:recipe},
+  stock:[{name:box,qty:3,unit:'un'},{name:'Fragrância',qty:40,unit:'ml'},{name:'Cera',qty:100,unit:'g'}]};
+ return JSON.parse(JSON.stringify(plan({orderId:'FICT-00'+count,product,library,recipe,boxes,totalDoses:count===1?4:7,state})));
+}
+for(const count of [1,2])test('A6 · encomenda reaberta com '+count+' caixa(s) e outros artigos',async()=>{
+ const input=planned(count),{render,pages}=fixture();
+ input.items[0].fragranceSelectionV1.reverse();
+ input.items.unshift({name:'Suporte',qty:1},{name:'Vela',qty:1,fragranceSelectionV1:[{id:'p',name:'Pinho',qty:1}]});
+ const before=structuredClone(input);
+ await render(input);
+ assert.deepEqual(input,before);
+ for(const side of pages)assert.ok(side.includes('Ref. '+input.id));
+ assert.ok(!pages.flat().includes('Pinho'));
+ assert.deepEqual(pages[0].filter(s=>s==='Coco'||s==='Limão'||/ doses?$/.test(s)),
+  ['4 doses','Coco','3 doses','Limão','1 dose','3 doses','Coco','1 dose','Limão','2 doses'].slice(0,5*count));
+});
+test('A6 · rejeita uma linha agregada divergente ou ambígua antes de criar as páginas',async()=>{
+ const {env,render,pages}=fixture();
+ const input=planned();
+ for(const change of [
+  o=>o.items=null,o=>o.items=[],o=>o.items.push(structuredClone(o.items[0])),
+  (o,line)=>line.name='Outro artigo',(o,line)=>line.qty++,
+  (o,line)=>delete line.fragranceSelectionV1,
+  (o,line,s)=>s[1].id='0',(o,line,s)=>s[0].name='Lima',
+  (o,line,s)=>{s[0].qty++;s[1].qty--}
+ ]){
+  const copy=structuredClone(input);
+  change(copy,copy.items[0],copy.items[0].fragranceSelectionV1);
+  await assert.rejects(render(copy),/encomenda/,String(change));
+ }
+ assert.equal(pages.length,0);assert.equal(env.images,0);
+});
+test('A6 · rejeita divergências de embalagem, capacidade e distribuição por caixa',async()=>{
+ const {env,render,pages}=fixture(),input=planned();
+ for(const change of [
+  o=>o.boxes=1,o=>o.box='Outra caixa',
+  (o,b)=>b.capacity=3,(o,b)=>b.unidades[0].qty--,(o,b)=>b.unidades[0].name='Outro artigo',
+  (o,b)=>b.waxMeltDosesV1[0].name='Outra fragrância',
+  (o,b)=>{b.waxMeltDosesV1[0].qty--;b.waxMeltDosesV1[1].qty++},
+  (o,b,c)=>{b.waxMeltDosesV1[0].qty--;b.waxMeltDosesV1[1].qty++;
+   c.waxMeltDosesV1[0].qty++;c.waxMeltDosesV1[1].qty--}
+ ]){
+  const copy=structuredClone(input);
+  change(copy,...copy.thematicBoxes);
+  await assert.rejects(render(copy),/caixa|encomenda/,String(change));
+ }
+ assert.equal(pages.length,0);assert.equal(env.images,0);
+});
+test('A6 · o código identifica a linha certa entre artigos com a mesma distribuição',async()=>{
+ const input=planned(),{render,pages}=fixture();
+ input.waxMeltProductCodeV1=input.items[0].code;
+ input.items.unshift({...structuredClone(input.items[0]),code:'OUTRO'});
+ await render(input);
+ assert.equal(pages.length,2);
+ input.items[1].qty++;
+ await assert.rejects(render(input),/encomenda/);
+ input.items[1].qty--;
+ input.waxMeltProductCodeV1='INEXISTENTE';
+ await assert.rejects(render(input),/encomenda/);
+ delete input.items;
+ await assert.rejects(render(input),/encomenda/);
+ assert.equal(pages.length,2);
+});
+test('A6 · encomendas anteriores sem código usam uma única linha compatível',async()=>{
+ const input=planned(),{render,pages}=fixture();
+ delete input.waxMeltProductCodeV1;
+ input.items.unshift({name:'Outro',qty:7},{...structuredClone(input.items[0]),code:'OUTRO',qty:1});
+ await render(input);
+ input.items[1].qty=7;
+ await assert.rejects(render(input),/encomenda/);
+ assert.equal(pages.length,2);
+});
+test('A6 · uma encomenda anulada ou com a distribuição guardada incompleta não gera um cartão',async()=>{
+ const {env,render,pages}=fixture(),input=planned();
+ input.waxMeltProductCodeV1=input.items[0].code;
+ for(const change of [
+  o=>o.status='Cancelado',o=>o.voidedAt='2090-01-03T10:00:00Z',o=>delete o.box,o=>delete o.boxes,
+  (o,b)=>delete b.unidades,(o,b)=>delete b.capacity,(o,b)=>delete b.personalization.message
+ ]){
+  const copy=structuredClone(input);
+  change(copy,copy.thematicBoxes[0]);
+  await assert.rejects(render(copy),/encomenda/,String(change));
+ }
+ assert.equal(pages.length,0);assert.equal(env.images,0);
 });

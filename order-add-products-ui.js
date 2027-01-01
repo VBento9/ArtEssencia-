@@ -255,6 +255,8 @@
     toast('A produção foi iniciada ou o estado da encomenda mudou. Não foram acrescentados artigos.');
     close();return;
    }
+   if(freshOrder.waxMeltProductCodeV1&&drafts.some(d=>d.code===freshOrder.waxMeltProductCodeV1))
+    return toast('Revê a distribuição das doses antes de alterar este artigo.');
    if(!drafts.every(matchesDraft)){renderDrafts();return toast('Os artigos ou preços mudaram. Revê a seleção.')}
    let newLines;
    try{newLines=drafts.map(d=>buildLine(productFor(d.code),d))}

@@ -24,17 +24,21 @@
   if(!Array.isArray(recipe)||!recipe.length)throw Error('Falta a ficha técnica.');
   if(Object.hasOwn(state.productRecipes,product.code)){
    const current=state.productRecipes[product.code];
-   if(!Array.isArray(current)||signature(current)!==signature(recipe))
+   if(!Array.isArray(current)||current.some(r=>!Number.isFinite(r?.qty)||r.qty<=0||r.qtyPerUnit!=null&&r.qty!==r.qtyPerUnit)||signature(current)!==signature(recipe))
     throw Error('A ficha técnica mudou. Volta a calcular a distribuição.');
   }
   const stockFor=name=>state.stock.filter(r=>typeof r?.name==='string'&&key(r.name)===key(name));
   if(stockFor(box).length>1)throw Error('Há várias embalagens com a mesma referência.');
+  const physicalBox=stockFor(box)[0];
+  if(physicalBox&&(physicalBox.name!==box||physicalBox.unit!=='un'))
+   throw Error('Confirma a referência exata da embalagem e a unidade no Stock.');
   for(const part of recipe){
    const quantity=part?.qtyPerUnit??part?.qty;
    if(!text(part?.item)||!Number.isFinite(quantity)||quantity<=0)throw Error('Confirma a ficha técnica e as quantidades.');
    if(key(part.item)===key(box))throw Error('A caixa já está incluída na ficha técnica.');
    const matches=stockFor(part.item);
    if(matches.length>1)throw Error('Há várias matérias-primas com a mesma referência.');
+   if(matches.length&&matches[0].name!==part.item)throw Error('Confirma a referência exata da matéria-prima no Stock.');
    if(matches[0]?.unit&&part.unit&&key(matches[0].unit)!==key(part.unit))
     throw Error('A unidade da ficha técnica diverge da unidade em stock.');
    if(/^fragrancias?(?: |$)/.test(key(part.item))&&Number(quantity.toFixed(6))!==quantity)
@@ -43,7 +47,7 @@
   const fragrance=ledger.recipeFragrance(recipe,state.stock);
   if(!fragrance)throw Error('A ficha técnica não identifica a fragrância por dose.');
   if(fragrance.unit!=='ml')throw Error('A conversão de gramas em ml exige densidade confirmada.');
-  const committed=ledger.fragranceCommitments(state,state.orders);
+  const committed=ledger.fragranceCommitments(state,state.orders.filter(o=>!o?.voidedAt));
   if(!committed)throw Error('Não foi possível confirmar as reservas de fragrâncias.');
 
   const groups=new Map(),thematicBoxes=[];
@@ -52,6 +56,7 @@
    if(b?.box!==box)throw Error('Usa uma única referência de embalagem por encomenda.');
    if(!positive(b.capacity)||!Array.isArray(b.doses)||!b.doses.length)
     throw Error('Confirma a capacidade e o conteúdo de cada caixa.');
+   if(b.doses.length>5)throw Error('O cartão admite até cinco fragrâncias distintas por caixa.');
    const seen=new Set(),doses=[];
    let filled=0;
    for(const dose of b.doses){
@@ -90,5 +95,20 @@
   }
   return order;
  }
- return {plan};
+ // A linha de venda já vem do carrinho, com preço e custo por dose. O plano não define preços.
+ function cartLine(line,input){
+  if(line?.code!==input.product?.code||line?.name!==input.product?.name||line.qty!==input.totalDoses||
+     !Number.isFinite(line.price)||line.price<0||line.fulfillment==='ready'||line.fragranceLibraryPolicyV1)
+   throw Error('Confirma o artigo, o preço por dose e a quantidade do carrinho.');
+  const result=plan(input);
+  const packs=(input.state.packaging||[]).filter(p=>p.name===result.box);
+  if(packs.length!==1||!Number.isFinite(packs[0].cost)||packs[0].cost<0||result.thematicBoxes.some(b=>b.capacity!==packs[0].capacity))
+   throw Error('Confirma o custo e a capacidade da embalagem.');
+  const groups=result.items[0].fragranceSelectionV1.map(({id,qty})=>({id,qty}));
+  return {...line,fragranceGroupsV1:groups,fragranceSelectionV1:result.items[0].fragranceSelectionV1,
+   waxMeltDraftV1:{boxCost:packs[0].cost,boxes:result.thematicBoxes.map(b=>({
+    box:b.box,capacity:b.capacity,doses:b.waxMeltDosesV1.map(({id,qty})=>({id,qty}))
+   }))}};
+ }
+ return {plan,cartLine};
 });

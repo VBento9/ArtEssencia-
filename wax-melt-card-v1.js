@@ -6,10 +6,46 @@
  const sans='Arial, sans-serif',serif='Georgia, "Times New Roman", serif';
  const label=value=>typeof value==='string'?value.trim():'';
  const doses=n=>n+(n===1?' dose':' doses');
+ function checkOrder(order,groups,totals,total){
+  const marked=Object.hasOwn(order,'waxMeltProductCodeV1');
+  if(!marked&&!Object.hasOwn(order,'items'))return; // Cartão isolado, sem encomenda.
+  const mismatch=()=>{throw Error('A composição das caixas diverge da encomenda. Revê os artigos e as doses por fragrância.')};
+  if(!Array.isArray(order.items))mismatch();
+  if(marked&&(!label(order.box)||order.boxes!==groups.length||
+   order.thematicBoxes.some(b=>!b.unidades||!Number.isSafeInteger(b.capacity)||!label(b.personalization?.message))))mismatch();
+  const product=order.thematicBoxes.find(b=>b.unidades)?.unidades?.[0]?.name;
+  for(const [i,b] of order.thematicBoxes.entries()){
+   if(product&&b.unidades?.[0]?.name!==product)mismatch();
+   // A Preparação recebe uma cópia da distribuição por caixa. Uma troca de
+   // doses entre caixas pode conservar todos os totais da linha agregada.
+   const message=b.personalization?.message;
+   if(message!==undefined&&message!==['Caixa '+(i+1),...groups[i].scents.map(s=>s.qty+' × '+s.name)].join(' · '))mismatch();
+  }
+  function matches(line){
+   const selected=line?.fragranceSelectionV1;
+   if((product&&line?.name!==product)||line?.qty!==total||!Array.isArray(selected)||selected.length!==totals.size)return false;
+   const pending=new Map(totals);
+   for(const s of selected){
+    const expected=pending.get(s?.id);
+    if(!expected||expected.name!==s.name||expected.qty!==s.qty)return false;
+    pending.delete(s.id);
+   }
+   return pending.size===0;
+  }
+  if(marked){
+   const code=order.waxMeltProductCodeV1;
+   const lines=order.items.filter(line=>line?.code===code);
+   if(!label(code)||label(code)!==code||lines.length!==1||!matches(lines[0]))mismatch();
+  }else if(order.items.filter(matches).length!==1)mismatch();
+ }
  function composition(order){
+  if(order?.voidedAt||order?.status==='Cancelado')throw Error('Esta encomenda foi anulada.');
   const id=label(order?.id),boxes=order?.thematicBoxes;
   if(!id||!Array.isArray(boxes)||boxes.length<1||boxes.length>2)
    throw Error('Confirma a referência e seleciona uma ou duas caixas para o cartão A6.');
+  if(Object.hasOwn(order,'boxes')&&order.boxes!==boxes.length)throw Error('Confirma o número de caixas da encomenda.');
+  const totals=new Map();
+  let sum=0;
   const groups=Array.from(boxes,b=>{
    const name=label(b?.box),entries=b?.waxMeltDosesV1;
    if(!name||b.qty!==1||!Array.isArray(entries)||!entries.length||entries.length>5)
@@ -20,11 +56,22 @@
     const ref=label(s?.id),name=label(s?.name),qty=s?.qty;
     if(!ref||seen.has(ref)||!name||!Number.isSafeInteger(qty)||qty<1||!Number.isSafeInteger(total+qty))
      throw Error('Confirma os nomes e as doses por fragrância em cada caixa.');
-    seen.add(ref);total+=qty;
+    const prior=totals.get(ref);
+    if((prior&&prior.name!==name)||!Number.isSafeInteger(sum+qty))
+     throw Error('Confirma os nomes e o total de doses nas caixas.');
+    seen.add(ref);total+=qty;sum+=qty;
+    totals.set(ref,{name,qty:(prior?.qty??0)+qty});
     return {name,qty};
    });
+   if((Object.hasOwn(order,'box')&&order.box!==name)||
+      (Object.hasOwn(b,'capacity')&&(!Number.isSafeInteger(b.capacity)||b.capacity<total)))
+    throw Error('Confirma a embalagem e a capacidade de cada caixa.');
+   if(Object.hasOwn(b,'unidades')&&(!Array.isArray(b.unidades)||b.unidades.length!==1||
+      !label(b.unidades[0]?.name)||b.unidades[0].qty!==total))
+    throw Error('Confirma o artigo e o total de doses de cada caixa.');
    return {name,scents,total};
   });
+  checkOrder(order,groups,totals,sum);
   return {id,groups};
  }
  function face(logo,id,front,boxCount){

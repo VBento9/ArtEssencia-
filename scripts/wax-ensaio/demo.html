@@ -18,7 +18,7 @@ article{margin:0}.row{padding:.75rem 0;border-bottom:1px solid #eae1d6}.row:last
 #state{font-weight:550;margin:.5rem 0}.warning{color:#972e1c}.good{color:#23543c}button:hover:enabled{box-shadow:0 0 0 2px #caa988}
 canvas{display:block;width:100%;height:auto;border-radius:.35rem;border:1px solid #ddd2c4}
 #pages{margin-top:1rem}#pages:empty{display:none}#pages:not(:empty)+p{display:none}summary{font-weight:bold}.pair{align-items:flex-end}
-[hidden]{display:none!important}.note{margin-bottom:0}#breakdown{margin-top:.7rem}.number{font-variant-numeric:tabular-nums}nav{justify-content:flex-start}
+[hidden]{display:none!important}.note{margin-bottom:0}#breakdown{margin-top:.7rem}#summary{margin:.75rem 0}#notice{margin:.75rem 0 0}button,a{max-width:100%;overflow-wrap:anywhere}input:disabled,select:disabled{opacity:1;color:#594d42;background:#f1ece4}.number{font-variant-numeric:tabular-nums}nav{justify-content:flex-start}
 @media(max-width:450px){.row span{flex-basis:100%}.row{gap:.25rem}.step{width:100%;justify-content:space-between}.step output{flex:1}.line strong{font-size:.9rem}main,header{padding:.7rem}.step button{width:28%}}
 </style></head>
 <body><header><strong>ArtEssencia</strong><span class="pill">Ensaio privado · Dados fictícios</span></header>
@@ -36,10 +36,19 @@ canvas{display:block;width:100%;height:auto;border-radius:.35rem;border:1px soli
 <a href="#" download="Cartao_A6_ENSAIO_01.pdf" hidden id="pdf">Guardar PDF</a></nav>
 <div id="pages"></div>
 <p class="note">Um cartão por encomenda, com frente e verso. A etiquetagem de segurança é separada.</p></section>
+<section class="paper" aria-labelledby="exampleTitle">
+<div class="line"><h2 id="exampleTitle">Encomenda de ensaio</h2><strong id="stage" class="pill">Por guardar</strong></div>
+<p class="note">O exemplo inclui um artigo adicional de 3 €. O cartão apresenta apenas os wax melts. Depois de guardar, podes redistribuir as doses sem mudar o preço nem o número de caixas.</p>
+<div id="summary"></div>
+<nav><button class="primary" id="keep">Guardar pedido de ensaio</button>
+<button id="reload" hidden>Reabrir pedido</button><button id="reserve" hidden>Confirmar no ensaio</button>
+<button id="cancel" hidden>Anular no ensaio</button></nav>
+<p role="status" id="notice"></p>
+</section>
 <details id="numbers"><summary>Materiais e custos de ensaio</summary>
 <p>Todos os valores são fictícios. A capacidade, o peso, as quantidades e os custos reais ainda precisam de confirmação.</p>
-<div class="pair"><label>Preço total de ensaio (€)<input type="number" step=".01" min=".01" id="price" value="12"></label>
+<div class="pair"><label>Preço dos melts em conjunto (€)<input type="number" step=".01" min=".01" id="price" value="12"></label>
 <label>Margem pretendida (%)<input type="number" step=".1" min="0" max="95" id="margin" value="35"></label></div>
 <div id="breakdown"></div></details>
-<p class="note">A simulação não regista encomendas, não movimenta stock e não comunica com o Backoffice. Os valores desaparecem ao fechar a página. O PDF serve para ensaiar o formato.</p>
+<p class="note">O pedido fica apenas na memória desta página. A simulação não movimenta stock nem comunica com o Backoffice. Os valores desaparecem ao fechar a página. O PDF serve para ensaiar o formato.</p>
 </main><!--demo--></body></html>

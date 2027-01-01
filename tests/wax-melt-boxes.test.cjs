@@ -126,3 +126,23 @@ test('não importa marcadores de stock pronto ou linhas extra ao preparar produ�
  Object.assign(x.product,{fulfillment:'ready',type:'quote_extra',qty:99,fragranceSelectionV1:[]});
  assert.deepEqual(plan(x),expected);
 });
+test('O carrinho preserva os valores por dose, isola o rascunho e prepara a seleção nativa',()=>{
+ const {cartLine}=require('../wax-melt-boxes-v1.js'),x=sample();
+ x.state.packaging=[{name:'Caixa ensaio',capacity:6,cost:0.75}];
+ const line={...x.product,qty:11,price:2,cost:.35};
+ const pending=cartLine(line,x);
+ const selected=ledger.lineSelection(pending,ledger.recipeFragrance(x.recipe,x.state.stock),x.library);
+ assert.deepEqual(selected.fragranceSelectionV1,plan(x).items[0].fragranceSelectionV1);
+ assert.equal(selected.qty*selected.price,22);assert.equal(selected.cost,.35);
+ assert.equal(selected.waxMeltDraftV1.boxCost,.75);
+ assert.ok(!('fragranceGroupsV1' in selected));assert.ok(!('waxMeltDraftV1' in line));
+ x.boxes[0].doses[0].qty=99;assert.equal(selected.waxMeltDraftV1.boxes[0].doses[0].qty,2);
+ for(const wrong of [{qty:1},{price:NaN},{fulfillment:'ready'},{code:'outro'}])
+  assert.throws(()=>cartLine({...line,...wrong},x),/carrinho/);
+});
+test('O plano não aceita uma composição que o cartão A6 ainda não consegue imprimir',()=>{
+ const x=sample();
+ x.library=Array.from('abcdef',id=>vial(id,'Aroma '+id));x.totalDoses=6;
+ x.boxes=[{...x.boxes[0],doses:x.library.map(row=>({id:row.id,qty:1}))}];
+ assert.throws(()=>plan(x),/cinco fragrâncias/);
+});

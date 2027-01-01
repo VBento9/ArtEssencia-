@@ -12,7 +12,14 @@ const db={orders:[],productionRuns:[],products:[product],productRecipes:{[produc
  packaging:[{name:box,cost:.45}]};
 const money=v=>v.toLocaleString('pt-PT',{style:'currency',currency:'EUR'}),num=v=>v.toLocaleString('pt-PT',{maximumFractionDigits:2});
 const count=()=>Number(el('count').value),integer=id=>el(id).validity.valid&&Number.isSafeInteger(el(id).valueAsNumber)?el(id).valueAsNumber:0;
-let version=0,url=null,plan=null;
+let version=0,url=null,plan=null,record=null;
+const memory=new Map(),KEY='ensaio',CLOUD_META='estado',REL_ORDER_PENDING='pendentes',REL_DIRTY='alterada';
+const demoMemory={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)};
+const cloudUser=null,cloudMeta=()=>({}),relMarkOrderPending=()=>{},upsertClientFromOrder=()=>'FICTICIO';
+db.settings.manualFragranceLibraryV1=library;
+db.clients=[];db.cash=[];
+const extra={code:'EXTRA-01',name:'Artigo de ensaio',qty:1,price:3,cost:1};
+db.products.push({...extra,manufactured:false});
 const quantities=[[2,1,1,1,0],[1,1,0,1,2]];
 function node(tag,text,cls=''){
  const e=document.createElement(tag);e.className=cls;e.textContent=text;return e;
@@ -38,12 +45,13 @@ function build(){
  update();
 }
 function invalidate(){
- version++;plan=null;el('render').disabled=true;el('pdf').hidden=true;el('pdf').removeAttribute('href');
+ if(!record)el('summary').replaceChildren();
+ version++;plan=null;el('keep').disabled=true;el('reserve').disabled=true;el('notice').textContent='';el('render').disabled=true;el('pdf').hidden=true;el('pdf').removeAttribute('href');
  if(url)URL.revokeObjectURL(url);
  url=null;el('pages').replaceChildren();el('mix').replaceChildren();el('breakdown').replaceChildren();
 }
 function costs(order){
- const needs=productionOrderNeedsV12632(order),committed=productionCommittedNeedsV136();
+ const needs=productionOrderNeedsV12632(order),committed=productionOtherCommitmentsV20261021('',[order]);
  const materials=Object.entries(needs).map(([name,n])=>{
   const item=stockByName(name),reserved=committed[name]??0,problem=productionStockIssueV1(item,reserved);
   if(problem||item.qty-reserved<n)throw Error(problem||'O stock fictício não chega para '+name.toLowerCase()+'.');
@@ -57,11 +65,12 @@ function costs(order){
  const target=el('margin').valueAsNumber,price=el('price').valueAsNumber;
  const total=snapshots.reduce((s,snap)=>s+snap.total,0);
  const info=node('p',materials.join(' · '));
- const lines=['Custo estimado de ensaio · '+money(total)];
+ const lines=['Custo estimado dos melts · '+money(total)];
  if(el('price').validity.valid&&Number.isFinite(price))lines.push('Margem simulada · '+num(aeActualMarginV1(total,price))+' %');
  if(el('margin').validity.valid&&Number.isFinite(target))lines.push('Preço para a margem indicada · '+money(aeSuggestedPriceV1(total,target)));
  el('breakdown').append(info,node('p',lines.join('  /  ')),
   node('p','A ficha fictícia usa 7 g de cera e 0,5 ml de fragrância por dose. Inclui um invólucro por dose, uma caixa por conjunto, mão de obra, energia e outros custos.','note'));
+ return total;
 }
 function update(){
  invalidate();
@@ -84,17 +93,35 @@ function update(){
   if(boxes.some(b=>b.doses.reduce((n,d)=>n+d.qty,0)>capacity))throw Error('Retira as doses em excesso da caixa.');
   if(sum<total)throw Error(total-sum===1?'Falta distribuir uma dose.':'Faltam distribuir '+(total-sum)+' doses.');
   if(sum>total)throw Error('Retira '+(sum-total)+(sum-total===1?' dose.':' doses.'));
-  const order=WaxMeltBoxes.plan({orderId:'ENSAIO-01',product,library,recipe,boxes,totalDoses:total,state:db});
-  captureOrderTechnicalSnapshotV1757(order);
-  const reopened=JSON.parse(JSON.stringify(order));
-  costs(reopened);
-  el('mix').append(node('p',reopened.items[0].fragranceSelectionV1.map(d=>d.qty+' × '+d.name).join(' · ')));
-  state.className='good';state.textContent='Distribuição completa. Confere o cartão antes de imprimir.';
-  plan=reopened;el('render').disabled=false;
+  if(record?.status==='Cancelado')throw Error('Pedido anulado. Repõe o exemplo para começar de novo.');
+  const price=el('price').valueAsNumber;
+  if(!el('price').validity.valid||!Number.isFinite(price))throw Error('Indica o preço de ensaio em euros, até aos cêntimos.');
+  const pack=db.packaging[0];
+  if(!record)pack.capacity=capacity;
+  const draft=record||{id:'ENSAIO-01',client:'Cliente fictício',delivery:'2090-02-01',status:'Pedido',
+   items:[extra,{...product,qty:total,price:price/total,cost:0}],notes:'Demonstração',paymentHistory:[],paid:0,box:'',boxes:0,
+   subtotal:Math.round((price+extra.price)*100)/100,total:Math.round((price+extra.price)*100)/100};
+  if(!record){
+   const line=WaxMeltBoxes.cartLine(draft.items[1],{orderId:draft.id,product,library,recipe,boxes,totalDoses:total,state:db});
+   draft.items[1]=FragranceLedger.lineSelection(line,FragranceLedger.recipeFragrance(recipe,db.stock),library);
+  }
+  const next=waxOrderWithDosesV1(draft,product.code,boxes,record?'edit':'create');
+  const estimated=costs(next);
+  const line=next.items.find(i=>i.code===product.code);
+  if(!record)line.cost=(estimated-next.boxCostSnapshot*next.boxes)/total;
+  const finance=calcOrder(next);
+  if(Math.abs(finance.total-next.total)>.00001||Math.abs(finance.cost-estimated-extra.cost)>.00001)
+   throw Error('A encomenda e a simulação de custos divergem.');
+  el('mix').append(node('p',line.fragranceSelectionV1.map(d=>d.qty+' × '+d.name).join(' · ')));
+  const dirty=record&&stableStringify(record)!==stableStringify(next);
+  el('keep').disabled=!!record&&!dirty;el('reserve').disabled=!!dirty;
+  state.className='good';state.textContent=dirty?'Distribuição completa. Guarda a alteração para atualizar o cartão.':'Distribuição completa. Confere o cartão antes de imprimir.';
+  plan=next;el('render').disabled=!!dirty;
+  if(!record)el('summary').textContent='Total previsto com o outro artigo · '+money(next.total);
  }catch(error){state.className='warning';state.textContent=error.message}
 }
 el('render').onclick=async()=>{
- if(!plan)return;
+ if(!plan||el('render').disabled)return;
  const token=version;el('render').disabled=true;
  try{
   const {pages,pdf}=await WaxMeltCard.render(plan);
@@ -107,6 +134,54 @@ el('render').onclick=async()=>{
   el('state').className='warning';el('state').textContent=error.message;el('render').disabled=false;
  }
 };
+function showRecord(message){
+ const stored=JSON.parse(demoMemory.getItem(KEY));
+ if(!stored||stored.orders.length!==1)throw Error('Pedido de ensaio indisponível.');
+ db.orders=stored.orders;record=db.orders[0];
+ const cancelled=record.status==='Cancelado';
+ el('count').value=String(record.boxes);
+ el('total').value=record.items.find(i=>i.code===product.code).qty;
+ el('capacity').value=record.thematicBoxes[0].capacity;
+ for(const id of ['total','capacity','price','count'])el(id).disabled=true;
+ for(const [b,part] of record.thematicBoxes.entries()){
+  quantities[b]=library.map(f=>part.waxMeltDosesV1.find(d=>d.id===f.id)?.qty||0);
+ }
+ build();
+ el('stage').textContent=record.status;
+ el('keep').textContent='Guardar redistribuição';el('keep').hidden=cancelled;
+ el('reserve').hidden=record.status!=='Pedido';el('cancel').hidden=cancelled;el('reload').hidden=false;
+ const held=productionCommittedNeedsV136();
+ const aromas=FragranceLedger.fragranceCommitments(db,db.orders);
+ const ml=[...aromas.values()].reduce((a,b)=>a+b,0)/1000;
+ el('summary').replaceChildren(node('strong',record.id+' · '+money(calcOrder(record).total)),
+  node('p','Reservas de ensaio · '+(held[box]||0)+' caixa(s) · '+num(held.Cera||0)+' g de cera · '+num(ml)+' ml de fragrância'));
+ for(const b of record.thematicBoxes)el('summary').append(node('p',b.personalization.message));
+ if(cancelled)el('boxes').querySelectorAll('button').forEach(button=>button.disabled=true);
+ el('notice').textContent=message;
+}
+function action(id,fn){
+ el(id).onclick=()=>{try{fn()}catch(error){el('notice').textContent=error.message}};
+}
+function replaceRecord(next,message){
+ persistOrderConfirmationV1(record,next,JSON.stringify(record));showRecord(message);
+}
+action('keep',()=>{
+ if(!plan||el('keep').disabled)return;
+ if(record)return replaceRecord(plan,'Distribuição atualizada. O total mantém-se.');
+ if(!persistManualOrderV1(plan))throw Error('Não foi possível guardar o pedido de ensaio.');
+ showRecord('Pedido de ensaio guardado. Ainda não há reservas.');
+});
+action('reload',()=>showRecord('Pedido reaberto com a última distribuição guardada.'));
+action('reserve',()=>{
+ if(!record||record.status!=='Pedido'||el('reserve').disabled)return;
+ const next=waxOrderWithDosesV1(record,product.code,waxOrderBoxesV1(record),'check');
+ next.status='Confirmada';captureOrderTechnicalSnapshotV1757(next);
+ replaceRecord(next,'Reservas calculadas em memória. O stock físico mantém-se.');
+});
+action('cancel',()=>{
+ if(!record||record.status==='Cancelado')return;
+ replaceRecord({...record,status:'Cancelado',voidedAt:new Date().toISOString()},'Pedido anulado. As reservas do ensaio foram libertadas.');
+});
 el('count').onchange=build;
 for(const id of ['total','capacity','price','margin'])el(id).oninput=update;
 el('restart').onclick=()=>location.reload();

@@ -9,8 +9,15 @@ function section(first,end,s=source){
  assert.ok(i>=0&&j>i,first);
  return s.slice(i,j)+'\n';
 }
-const functions=['stockByName','productManufacturedV130','productionProductForLineV130','productNullableNumberV110','pricingLaborHourlyRateV1745','orderAlreadyProducedIds'];
-const code=functions.map(n=>section('function '+n+'(','\n')).join('')+
+const functions=['stockByName','productManufacturedV130','productionProductForLineV130','productNullableNumberV110','pricingLaborHourlyRateV1745','orderAlreadyProducedIds','knownLineCostV20261202'];
+// Reutilizar o código do formulário. A única cópia de ensaio vive num Map temporário.
+const records=section('function waxOrderWithDosesV1(','async function saveOrder(')+
+ section('function orderNumberConflictV1(','function requireOrderIdentityV1(')+
+ section('function storedOrderV1(','async function syncSingleOrderToCloud(');
+const code=records.replace(/\blocalStorage\b/g,'demoMemory')+
+ section('function calcOrder(o){','function saleProductFilterOptionsV1754(')+
+ section('function stableStringify(','function dataFingerprint(')+
+ functions.map(n=>section('function '+n+'(','\n')).join('')+
  section('function productionLineIgnoredV148(','function productionUnresolvedLinesV148(')+
  section('function captureOrderTechnicalSnapshotV1757(','function productionMissingRecipesV1757(')+
  section('function orderPackagingStockNeedV1757(','function productionNeedsSnapshotV148(')+
