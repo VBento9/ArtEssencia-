@@ -192,9 +192,9 @@ async function checkPlanningAndStock(p,width,goScreen){
  await goScreen('purchases');
  await p.locator('button[aria-controls="purchasePlannerV1"]').click();
  const planner=p.locator('#purchasePlannerV1');
- await inspect(['#purchasePlannerV1 .rp-controls','#purchasePlannerV1 .rp-supplier'],{'#purchasePlannerV1 .rp-total':'Na lista visível · 1 artigo · Estimativa 7,38 €'});
+ await inspect(['#purchasePlannerV1 .rp-controls','#purchasePlannerV1 .rp-supplier'],{'#purchasePlannerV1 .rp-total':'Lista visível · 1 artigo · Estimativa 7,38 €'});
  await planner.locator('.rp-edit input').first().fill('10');
- await inspect(['#purchasePlannerV1 .rp-item'],{'#purchasePlannerV1 .rp-total':'Na lista visível · 2 artigos · Estimativa 12,88 €'});
+ await inspect(['#purchasePlannerV1 .rp-item'],{'#purchasePlannerV1 .rp-total':'Lista visível · 2 artigos · Estimativa 12,88 €'});
  await planner.locator('.rp-controls button').click();
  await goScreen('stock');
  await p.evaluate(()=>showStockHistory(0));
