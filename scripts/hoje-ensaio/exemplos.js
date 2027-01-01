@@ -370,7 +370,7 @@ function installSample(){
  const n=document.createElement('button');n.type='button';n.dataset.page='taskPlanning';n.className='ae-task-nav-v19165';
  n.innerHTML='<span class="nav-icon">📋</span><span class="nav-label">Planeamento de Tarefas</span><span class="nav-active-dot"></span>';
  n.onclick=()=>go('taskPlanning');home.after(n);
- $('today').textContent='Ter., 29 dez. · 09:30';$('runtimeVersion').textContent='1.9.374 · Ensaio';
+ $('today').textContent='Ter., 29 dez. · 09:30';$('runtimeVersion').textContent='1.9.375 · Ensaio';
  $('pageContext').textContent='VISÃO GERAL';
  $('dashYear').value=2026;$('dashMonth').value=12;
  $('readClose').onclick=()=>$('readOnly').close();

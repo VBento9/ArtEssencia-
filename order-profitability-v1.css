@@ -21,3 +21,55 @@
 .ae-opv1 .op-bottom{padding:10px;background:#f6efe5;border-radius:8px;font-weight:700}
 .ae-opv1 .op-note{font-size:13px;color:#655344;line-height:1.45;margin:8px 0}
 @media print{.ae-opv1,.ae-opv1-report{display:none!important}}
+
+/* Relatórios · a ficha individual e a impressão seguem os estilos próprios. */
+@media screen {
+ #reports #orderProfitabilityV1 {
+  container:rentabilidade / inline-size;
+  font-variant-numeric:tabular-nums;
+  & > summary {line-height:1.35;text-wrap:balance;padding-block:6px}
+  & .op-controls {
+   display:grid;grid-template-columns:minmax(0,1.8fr) repeat(2,minmax(0,1fr));
+   max-width:32rem;gap:6px;margin-block:6px;
+  }
+  & .op-controls select {font-size:max(16px,1rem)!important;width:100%;margin:0}
+  & .op-controls .btn {
+   margin:0;padding:7px 5px;line-height:1.3;font-size:var(--ae-label-size);
+   white-space:normal;overflow-wrap:anywhere;min-height:44px;
+   background:#f6f0e7;color:#503b2b;border:1px solid #d6c6b3;
+  }
+  & .op-controls .btn:disabled {background:#faf8f4;color:#766958;border-color:#ebe4d9;opacity:1}
+  & .op-controls .btn:enabled:hover {background:#ebe1d3}
+  & :is(small,.op-note) {font-size:var(--ae-note-size);line-height:1.4}
+  & > [role=status] {margin-block:5px 8px}
+  & .ae-opv1 {margin:0}
+  & .ae-opv1 > summary {
+   position:relative;gap:3px 12px;padding:9px 1.5rem 9px 0;
+   font-size:var(--ae-label-size);line-height:1.4;
+  }
+  & .ae-opv1 > summary::after {
+   content:"";position:absolute;right:.25rem;top:calc(50% - .35rem);
+   width:.45rem;height:.45rem;border:solid #735842;border-width:0 2px 2px 0;
+   transform:rotate(45deg);
+  }
+  & .ae-opv1[open] > summary::after {transform:rotate(225deg);top:calc(50% - .12rem)}
+  & .ae-opv1 > summary > span {flex-basis:14rem}
+  & .op-result {font-size:var(--ae-value-size);font-weight:700;line-height:1.3}
+  & .op-missing {color:#6b594a}
+  & .op-body {
+   display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));
+   gap:7px 1.5rem;padding:0 0 12px;font-size:var(--ae-label-size);line-height:1.4;
+  }
+  & .op-body h4 {margin:2px 0;color:#62472e;font-size:var(--ae-label-size)}
+  & dl > div {grid-template-columns:minmax(0,1fr) fit-content(59%);align-items:baseline;padding:4px 0}
+  & dd {overflow-wrap:anywhere}
+  & .op-total dd {font-weight:700}
+  & .op-body > p {grid-column:1/-1;margin:0}
+  & .op-bottom {padding:8px 10px;text-wrap:balance}
+  @container rentabilidade (width < 24rem) {
+   & .op-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .op-controls select {grid-column:1/-1}
+   & .ae-opv1 > summary > span {flex-basis:100%}
+  }
+ }
+}

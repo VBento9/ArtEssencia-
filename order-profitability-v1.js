@@ -233,6 +233,7 @@ function card(o,result,period){
  const day=period?String(orderDay(o,period)||'').slice(0,10).split('-').reverse().join('/'):'';
  text.append(node('b',period?String(o.id):'Rentabilidade da encomenda'),node('small',(period?day+' · '+o.status+' · ':'')+result.label));
  if(result.profit<0)metrics.classList.add('op-loss');
+ if(period&&result.profit==null)metrics.classList.add('op-missing');
  head.append(text,metrics);box.append(head);
  box.addEventListener('toggle',()=>{
   if(!box.open||box.children.length>1||!available())return;
@@ -245,7 +246,9 @@ function card(o,result,period){
     if(total&&dl.children.length===lines.length)row.className='op-total';
     row.append(node('dt',label),node('dd',amount(n)));dl.append(row);
    }
-   body.append(node('h4',title),dl);
+   const section=period?node('div','','op-group'):body;
+   section.append(node('h4',title),dl);
+   if(period)body.append(section);
   }
   group('Venda',result.sales,['Total da encomenda',result.sale]);
   group('Custos',result.costs,['Custo total',result.cost]);
