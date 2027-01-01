@@ -102,7 +102,6 @@
  .app #dashboard #aeWorkshop .ws-tile span {font-size:12px;margin-top:1px}
  .app #dashboard #aeWorkshop .ws-tile strong {font-size:20px}
  .app #dashboard #aeWorkshop .ws-material {padding:11px 9px;gap:8px;grid-template-columns:auto minmax(0,1fr) minmax(45px,auto)}
- .app #dashboard #aeWorkshop .ws-material .ws-need {max-width:90px}
  .app #dashboard #aeWorkshop .ws-material strong {font-size:13px}
  .app #dashboard #aeWorkshop [data-ws-job] {padding:12px}
  .app #dashboard #aeWorkshop .ws-item {margin-top:8px}
@@ -117,7 +116,6 @@
  .app #dashboard #aeWorkshop .ws-tile strong {font-size:18px}
  .app #dashboard #aeWorkshop .ws-tile {gap:5px}
  .app #dashboard #aeWorkshop .ws-heading h4 {font-size:18px}
- .app #dashboard #aeWorkshop .ws-material .ws-need {max-width:76px}
 }
 }
 
@@ -153,6 +151,11 @@
   & .ws-item b {padding:6px 8px;font:650 1.0625rem/1.25 var(--ae-ui-font);font-variant-numeric:tabular-nums}
   & :is(.ws-material,.ws-material strong) {font-size:var(--ae-label-size)}
   & .ws-material {min-height:52px}
+  & .ws-tray {container:ws-tray / inline-size}
+  & .ws-material .ws-need {max-width:15rem;text-wrap:pretty}
+  /* Preservar todos os algarismos das quantidades, também com texto ampliado. */
+  & .ws-summary:has(.ws-long) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  & .ws-summary:has(.ws-long) .ws-tile strong {font-size:1.125rem}
  }
  @container (max-width:42rem) {
   .app #dashboard #aeWorkshop {
@@ -170,10 +173,20 @@
    & .ws-dates button {padding-inline:5px}
    & .ws-tile svg,& .ws-picker svg {display:none}
    & .ws-tile strong {font-size:1.15rem}
+  }
+ }
+ @container (max-width:36rem) {
+  .app #dashboard #aeWorkshop .ws-summary:has(.ws-long) {
+   grid-template-columns:1fr;
+   & .ws-tile svg {display:none}
+   & .ws-tile div {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;width:100%}
+  }
+ }
+ @container ws-tray (max-width:32rem) {
+  .app #dashboard #aeWorkshop {
    & .ws-material {grid-template-columns:22px minmax(0,1fr);gap:4px 9px}
    & .ws-material input {grid-row:1/3;align-self:start;margin-top:3px}
    & .ws-material .ws-need {grid-column:2;max-width:none;text-align:left}
-   & .ws-material .ws-need small {display:inline;margin-left:6px}
   }
  }
 }

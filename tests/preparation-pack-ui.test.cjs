@@ -177,3 +177,23 @@ test('Uma resposta da sessão anterior não pode pintar a lista da nova conta',a
  await waitUntil(()=>a.status().includes('Não foi possível'));
  assert.ok(a.boxes().every(x=>!x.checked&&x.disabled));
 });
+
+test('Preparação · um visto anterior acompanha a fração certa, mesmo quando antes aparecia zero',async t=>{
+ const cloud=mockCloud();
+ const raw={name:'Fita',qty:0.00004,unit:'m',kind:'Ficha técnica'};
+ const line={kind:raw.kind,title:'0 m · Fita',detail:''};
+ // Reproduzir a identidade da linha na 1.9.383 apenas com dados de ensaio.
+ const value=JSON.stringify([cloud.rid,'ENS-1','<em>Texto fictício</em>','',line,raw]);
+ cloud.state.checked=[require('node:crypto').createHash('sha256').update(value+'#0').digest('hex')];
+ for(const qty of [0.00004,0.00003]){
+  const a=await setup(t,cloud);
+  a.w.stockByName=()=>({unit:'m'});
+  a.w.productionRecipeForOrderLineV1757=()=>[{item:'Fita',qty:qty/2}];
+  a.get('#ppOpenV1').click();
+  const inputs=()=>a.all('#preparationPackV1 .pp-line input');
+  await waitUntil(()=>inputs().length===3&&!inputs()[2].disabled);
+  assert.equal(a.all('#preparationPackV1 .pp-line strong')[2].textContent,qty.toLocaleString('pt-PT',{maximumFractionDigits:9})+' m · Fita');
+  assert.deepEqual(inputs().map(x=>x.checked),[false,false,qty===raw.qty]);
+ }
+ assert.ok(cloud.log.every(x=>!x.args.p_change));
+});

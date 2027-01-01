@@ -44,3 +44,18 @@ test('Preparação · o aviso de texto longo identifica a encomenda afetada na f
   for(const format of ['50','52'])assert.throws(()=>pack.labelPage(ctx,page,kind,format,1),/encomenda ENS-4\.$/);
  }
 });
+
+test('Preparação · as frações da ficha não desaparecem nem alteram as quantidades',()=>{
+ const o=order('ENS-5','Rosa',2);
+ delete o.items[0].fulfillment;
+ const recipe=[{item:'Fita',qty:0.00002},{item:'Papel',qty:0.00000002},{item:'Cordão',qty:0.05},
+  {item:'Cordão',qty:0.1},{item:'Fita fina',qty:0.0000000005},{item:'Papel fino',qty:0.0000000001},
+  {item:'Fita azul',qty:0.75e-9}];
+ const row=pack.prepareOrder(o,{...api,ignored:()=>false,manufactured:()=>true,recipe:()=>recipe,
+  unit:name=>name.startsWith('Papel')?'g':'m'});
+ const before=structuredClone(row);
+ assert.deepEqual(pack.checklist(row).map(x=>x.title),['2 × Vela','0,00004 m · Fita','0,00000004 g · Papel',
+  '0,3 m · Cordão','0,000000001 m · Fita fina','menos de 0,000000001 g · Papel fino','0,000000001 m · Fita azul']);
+ assert.deepEqual(row,before);
+ assert.equal(pack.totals([row]).labels,2);
+});
