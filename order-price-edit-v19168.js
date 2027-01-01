@@ -84,16 +84,17 @@ function open(orderId,index){
   (Array.isArray(order.paymentHistory)&&order.paymentHistory.some(p=>Number(p.amount)>0));
  const dlg=el('dialog',null,'ae-order-price-dialog-v19168'),form=el('form');
  form.noValidate=true;
+ dlg.setAttribute('aria-label','Alterar preço unitário');
  form.append(el('h2','Alterar preço unitário'),
-  el('p',String(line.name||line.code||'Artigo')+' · '+Number(line.qty)+' unidade(s)','ae-order-price-sub-v19168'),
-  el('p','Preço atual: '+money(line.price)+' · Total da encomenda: '+money(calcOrder(order).total)));
+  el('p',String(line.name||line.code||'Artigo')+' · '+Number(line.qty)+(Number(line.qty)===1?' unidade':' unidades'),'ae-order-price-sub-v19168'),
+  el('p','Preço atual '+money(line.price)+' · Total da encomenda '+money(calcOrder(order).total),'ae-order-price-current'));
  const priceLabel=el('label','Novo preço por unidade (€)'),priceInput=el('input');
  priceInput.type='text';priceInput.inputMode='decimal';priceInput.autocomplete='off';priceInput.maxLength=11;
  priceInput.value=Number(line.price||0).toFixed(2).replace('.',',');
  priceLabel.append(priceInput);form.append(priceLabel);
  const reasonLabel=el('label','Motivo da alteração'),reason=el('input');
  reason.type='text';reason.required=true;reason.maxLength=180;
- reason.placeholder='Ex.: preço especial acordado com o cliente';
+ reason.placeholder='Preço acordado com o cliente';
  reasonLabel.append(reason);form.append(reasonLabel);
  const totals=el('div','','ae-order-price-preview-v19168');
  totals.setAttribute('aria-live','polite');form.append(totals);
@@ -101,10 +102,10 @@ function open(orderId,index){
  if(hasPayments){
   const label=el('label',null,'ae-order-price-ack-v19168');
   ack=el('input');ack.type='checkbox';
-  label.append(ack,el('span','Esta encomenda já tem pagamentos. Confirmo o preço acordado; os recebimentos mantêm-se e a repartição no Mapa de Fundos poderá ser recalculada.'));
+  label.append(ack,el('span','Já há pagamentos. Confirmo o novo preço acordado. Os recebimentos mantêm-se. A repartição no Mapa de Fundos pode mudar.'));
   form.append(label);
  }
- const error=el('p','','ae-order-price-error-v19168');error.setAttribute('role','alert');form.append(error);
+ const error=el('p','','ae-order-price-error-v19168');error.setAttribute('role','alert');totals.after(error);
  const actions=el('div',null,'ae-order-price-actions-v19168'),
   cancel=el('button','Cancelar','btn ghost'),submit=el('button','Guardar novo preço','btn primary');
  cancel.type='button';submit.type='submit';actions.append(cancel,submit);form.append(actions);
@@ -130,9 +131,14 @@ function open(orderId,index){
   error.textContent='';
   try{
    result=preview(order,index,priceInput.value,calcOrder);
-   totals.textContent='Novo total: '+money(result.newTotal)+' · Recebido: '+money(result.paid)+
-    ' · Em falta: '+money(Math.max(0,result.newTotal-result.paid))+
-    ' · Margem: '+(result.margin*100).toFixed(1).replace('.',',')+'%';
+   const metric=(label,value)=>{
+    const cell=el('span',label+' ');
+    cell.append(el('b',value));
+    return cell;
+   };
+   totals.replaceChildren(metric('Novo total',money(result.newTotal)),metric('Recebido',money(result.paid)),
+    metric('Em falta',money(Math.max(0,result.newTotal-result.paid))),
+    metric('Margem',(result.margin*100).toFixed(1).replace('.',',')+'%'));
   }catch(e){result=null;totals.textContent='';error.textContent=e.message}
   submit.disabled=!result||Math.abs(result.price-initialPrice)<0.001||
    reason.value.trim().length<3||(ack&&!ack.checked);
