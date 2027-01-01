@@ -95,8 +95,8 @@ if (offersBranch) {
 // os atalhos que consultam a nova tabela. As reservas normais mantêm-se.
 if (process.env.VERCEL_ENV === 'production' || process.env.VERCEL_TARGET_ENV === 'production') {
   const pendingRequestsTag = '<script src="pending-requests-v1.js" defer></script>';
-  if (html.split(pendingRequestsTag).length !== 2) throw Error('Verificar o acesso aos pedidos por confirmar.');
-  html = html.replace(pendingRequestsTag, '');
+  html = html.replaceAll(pendingRequestsTag, '');
+  if (html.includes('pending-requests-v1.js')) throw Error('Verificar o acesso aos pedidos por confirmar.');
 }
 // A proposta da migração é manual. O editor existente permanece por omissão.
 const useOffersV1 = process.env.VERCEL_ENV === 'production' &&
