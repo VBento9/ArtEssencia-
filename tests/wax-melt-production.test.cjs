@@ -187,6 +187,12 @@ test('Conclusão de wax melts em PostgreSQL local',async t=>{
   ['composição incoerente',(_,o)=>o.thematicBoxes[0].waxMeltDosesV1[0].qty++],
   ['distribuição sem ligação ao artigo',(_,o)=>delete o.waxMeltProductCodeV1],
   ['embalagem ausente',db=>db.stock.pop()],
+  ['referência de stock repetida',db=>db.stock.push({...db.stock.at(-1)})],
+  ['ficha da caixa em falta',db=>db.packaging=[]],
+  ['ficha da caixa repetida',db=>db.packaging.push({...db.packaging[0]})],
+  ['capacidade reduzida para quatro com cinco doses por caixa',db=>db.packaging[0].capacity=4],
+  ['limites diferentes na mesma referência',(_,o)=>o.thematicBoxes[1].capacity=7],
+  ['ambas as capacidades alteradas na encomenda',(_,o)=>o.thematicBoxes.forEach(b=>b.capacity=7)],
   ['embalagem com unidade errada',db=>db.stock.at(-1).unit='g'],
   ['embalagem repetida na receita',(_,o)=>o.technicalSnapshotV1757.lines[1].materials.push({item:box,qtyPerUnit:1,unit:'un'})],
   ['fragrância sem saldo suficiente',db=>db.settings.manualFragranceLibraryV1[0].movements[0].delta=1499]
@@ -195,6 +201,15 @@ test('Conclusão de wax melts em PostgreSQL local',async t=>{
   await c.consumeProduction();
   assert.equal(calls.length,0);assert.equal(c.productionPendingV1926(),null);
   assert.equal((await remote.state()).revision,7);assert.deepEqual(plain(c.db),before);
+ });
+ await t.test('A capacidade é revista depois de confirmar a data e antes de descontar materiais',async()=>{
+  const {c,calls,remote,before}=await fixture(pg,2);
+  c.requestProductionActualDateV1=async()=>{c.db.packaging[0].capacity=4;return date};
+  await c.consumeProduction();
+  assert.match(c.log.join(' '),/capacidade/);
+  assert.equal(calls.length,0);assert.equal(c.productionPendingV1926(),null);
+  assert.equal((await remote.state()).revision,7);assert.deepEqual(plain(c.db.stock),before.stock);
+  assert.equal(c.db.orders[0].status,'Em produção');
  });
  for(const when of ['durante a confirmação','noutro dispositivo','durante a leitura remota'])
  await t.test('Redistribuição com totais iguais '+when,async()=>{

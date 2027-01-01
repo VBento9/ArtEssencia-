@@ -44,6 +44,9 @@
   if(!id||!Array.isArray(boxes)||boxes.length<1||boxes.length>2)
    throw Error('Confirma a referência e seleciona uma ou duas caixas para o cartão A6.');
   if(Object.hasOwn(order,'boxes')&&order.boxes!==boxes.length)throw Error('Confirma o número de caixas da encomenda.');
+  // Reimprimir segundo a encomenda guardada, sem consultar a ficha atual.
+  if(boxes.length===2&&boxes[0]?.box===boxes[1]?.box&&boxes[0]?.capacity!==boxes[1]?.capacity)
+   throw Error('As caixas da mesma referência têm capacidades diferentes. Revê a encomenda.');
   const totals=new Map();
   let sum=0;
   const groups=Array.from(boxes,b=>{

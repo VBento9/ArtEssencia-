@@ -10131,13 +10131,15 @@ function waxOrderWithDosesV1(order,code,boxes,mode){
   throw Error('Confirma as fragrâncias compatíveis com a ficha de wax melts.');
  if(line.directSaleOptionsV19158?.fragrance||orderAlreadyProducedIds().has(order.id))
   throw Error('Confirma a produção e a escolha de fragrâncias antes de distribuir as doses.');
- const packages=(db.packaging||[]).filter(p=>p.name===boxes?.[0]?.box),pack=packages[0];
+ if(!globalThis.WaxMeltBoxes?.checkPackaging)throw Error('O ensaio das caixas não está disponível nesta página.');
+ const pack=globalThis.WaxMeltBoxes.checkPackaging(db,boxes);
  const changePack=mode==='edit'&&order.status==='Pedido'&&!order.technicalSnapshotV1757;
- if(packages.length!==1||!knownLineCostV20261202(pack.cost)||!Number.isSafeInteger(pack.capacity)||
-    !boxes.every(b=>b.capacity===pack.capacity)||stockByName(pack.name)?.unit!=='un'||
+ if(!knownLineCostV20261202(pack.cost)||stockByName(pack.name)?.unit!=='un'||
     linked&&(!knownLineCostV20261202(order.boxCostSnapshot)||!changePack&&(order.box!==pack.name||order.boxes!==boxes.length)))
   throw Error('Confirma a embalagem, a capacidade e o custo por caixa.');
- if(!globalThis.WaxMeltBoxes)throw Error('O ensaio das caixas não está disponível nesta página.');
+ if(linked&&!changePack&&(!Array.isArray(order.thematicBoxes)||order.thematicBoxes.length!==boxes.length||
+    !boxes.every((_,i)=>order.thematicBoxes[i]?.box===pack.name&&order.thematicBoxes[i].capacity===pack.capacity)))
+  throw Error('A capacidade ou a referência da embalagem diverge da encomenda guardada. Confirma a ficha antes de continuar.');
  // Excluir apenas a própria encomenda. Os restantes artigos da ficha também comprometem aromas.
  const orders=db.orders.filter(o=>o!==order);
  const others=order.items.filter(i=>i!==line);
@@ -17162,6 +17164,8 @@ async function consumeProduction(confirmation=null){
    if(!order.waxMeltProductCodeV1||!globalThis.WaxMeltCard?.validate)
     throw Error('Confirma a ligação entre o artigo e as caixas.');
    globalThis.WaxMeltCard.validate(order);
+   if(!globalThis.WaxMeltBoxes?.checkPackaging)throw Error('Confirma a ficha das caixas antes de concluir.');
+   globalThis.WaxMeltBoxes.checkPackaging(db,order.thematicBoxes);
    const index=order.items.findIndex(i=>i.code===order.waxMeltProductCodeV1);
    const line=order.items[index],product=productionProductForLineV130(line);
    const frozen=orderSnapshotLineV1757(order,line,index);
@@ -17170,7 +17174,8 @@ async function consumeProduction(confirmation=null){
       !globalThis.FragranceLedger?.recipeFragrance(frozen.materials,db.stock))
     throw Error('Confirma o artigo e a ficha técnica das doses antes de concluir a produção.');
    const pack=stockByName(order.box);
-   if(!pack||pack.unit!=='un'||pack.name!==order.box||productionOrderNeedsV12632(order)[order.box]!==order.boxes)
+   if(!pack||pack.unit!=='un'||pack.name!==order.box||db.stock.filter(p=>p?.name===order.box).length!==1||
+      productionOrderNeedsV12632(order)[order.box]!==order.boxes)
     throw Error('Confirma a embalagem no Stock e a quantidade de caixas.');
   }catch(error){return toast('Produção bloqueada · '+order.id+' · '+error.message)}
  }

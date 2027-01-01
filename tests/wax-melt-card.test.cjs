@@ -123,6 +123,17 @@ test('A6 · rejeita divergências de embalagem, capacidade e distribuição por 
  }
  assert.equal(pages.length,0);assert.equal(env.images,0);
 });
+test('A6 · limites incompatíveis na mesma referência impedem a impressão mesmo sem excesso de doses',async()=>{
+ const {env,render,pages}=fixture(),o=planned();
+ o.thematicBoxes[1].capacity=5;
+ for(const marked of [false,true]){
+  if(marked)o.waxMeltProductCodeV1=o.items[0].code;
+  await assert.rejects(render(o),/capacidades diferentes/);
+ }
+ assert.equal(env.images,0);assert.equal(pages.length,0);
+ o.thematicBoxes[1].capacity=4;
+ await render(o);assert.equal(pages.length,2);
+});
 test('A6 · o código identifica a linha certa entre artigos com a mesma distribuição',async()=>{
  const input=planned(),{render,pages}=fixture();
  input.waxMeltProductCodeV1=input.items[0].code;

@@ -86,6 +86,24 @@ test('mesma referência obrigatória e rejeição de embalagens repetidas na rec
  reject(x=>x.boxes[1].box='Outra caixa',/referência/);
  reject(x=>x.recipe.push({item:'CAIXA  ENSAIO',qty:1,unit:'un'}),/incluída/);
 });
+test('A capacidade deve ser única por referência, mesmo quando cada caixa cabe isoladamente',()=>{
+ reject(x=>x.boxes[1].capacity=7,/capacidade/);
+ const x=sample();
+ x.state.packaging=[{name:x.boxes[0].box,capacity:6,cost:.75}];
+ assert.deepEqual(plan(x),plan(sample()));
+ for(const change of [
+  x=>x.state.packaging[0].capacity=5,
+  x=>x.state.packaging[0].capacity='6',
+  x=>x.state.packaging.push({name:'CAIXA ENSAIO',capacity:6}),
+  x=>x.state.packaging=[],
+  x=>x.state.packaging=null,
+  x=>x.boxes.forEach(b=>b.capacity=7)
+ ]){
+  const y=structuredClone(x);change(y);
+  const before=structuredClone(y);
+  assert.throws(()=>plan(y),/capacidade/);assert.deepEqual(y,before);
+ }
+});
 test('contagens inteiras e positivas, sem coerção de texto ou de booleanos',()=>{
  for(const n of [NaN,Infinity,-Infinity,-1,0,1.5,null,true,'2',Number.MAX_SAFE_INTEGER+1]){
   reject(x=>x.totalDoses=n,/total/);

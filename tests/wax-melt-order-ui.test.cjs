@@ -94,6 +94,27 @@ test('Uma mudança durante a edição impede gravar o rascunho anterior',t=>{
  assert.equal(commits.length,0);assert(one('[data-wm-save]').disabled);
  assert.match(one('.wm-error').textContent,/Ficha alterada/);
 });
+for(const where of ['carrinho','pedido'])test('Capacidade alterada antes de abrir o '+where+' permite rever sem mudar as doses',t=>{
+ const revised=structuredClone(packages);revised[0].capacity=4;
+ const {ui,config,one,commits}=simulate(t,{packages:revised,order:where==='pedido'?{status:'Pedido'}:null});
+ ui.open(config);
+ assert.match(one('#wm-pack option').textContent,/4 un\./);
+ assert.match(one('.wm-help').textContent,/cabem/);
+ assert.match(one('.wm-state').textContent,/mudou para 4 un/);
+ assert.equal(commits.length,0);assert(!one('[data-wm-save]').disabled);
+ one('[data-wm-save]').click();
+ assert.deepEqual(commits,[{qty:6,boxes:initial.map(b=>({...b,capacity:4}))}]);
+});
+test('Capacidade reduzida bloqueia o excesso e a confirmação impede trocar o limite guardado',t=>{
+ const revised=structuredClone(packages);revised[0].capacity=2;
+ const {ui,config,one,commits}=simulate(t,{packages:revised});
+ ui.open(config);assert(one('[data-wm-save]').disabled);
+ assert.match(one('.wm-state').textContent,/insuficiente/);ui.close();
+ for(const order of [{status:'Confirmada'},{status:'Pedido',technicalSnapshotV1757:{}}]){
+  assert.throws(()=>ui.open({...config,order}),/capacidade/);
+  assert(!one('dialog'));assert.equal(commits.length,0);
+ }
+});
 test('Embalar apenas produtos elegíveis sem expor o editor em encomendas canceladas ou externas',t=>{
  const {ui,w,one,config}=simulate(t),host=one('#actions');
  const order={status:'Pedido',items:[config.line]};

@@ -97,7 +97,7 @@
     try{file.click()}finally{file.remove()}
    },'wm-primary');
    s.body.append(grid);
-   s.status.textContent='Duas páginas de 105 × 148 mm. Imprime a 100% e confere o alinhamento das faces.';
+   s.status.textContent='A6 · 105 × 148 mm. Imprime a 100%, frente e verso pela margem longa. Confere o alinhamento.';
    s.bottom.append(link);link.focus();
   }catch(e){if(active===s){s.status.textContent=e.message;s.status.classList.add('wm-error')}}
  }
@@ -113,8 +113,12 @@
   const used=initial[0]?.box;
   if(!packs.length||used&&!packs.some(p=>p.name===used))throw Error('Confirma a embalagem, a capacidade e o custo na ficha.');
   const frozen=order&&(order.status!=='Pedido'||!!order.technicalSnapshotV1757);
+  const current=packs.find(p=>p.name===used);
+  const changedCapacity=initial.some(b=>b.capacity!==current?.capacity);
+  if(frozen&&changedCapacity)
+   throw Error('A capacidade da embalagem mudou. Confirma a ficha antes de editar esta encomenda.');
   const s=shell(initial.length?'Editar caixas':'Distribuir doses',line.name+(order?' · '+order.id:' · Carrinho'));
-  const pack=select('wm-pack',packs.map(p=>[p.name,p.name+' · '+p.capacity+' doses']),used||(packs.length===1?packs[0].name:''));
+  const pack=select('wm-pack',packs.map(p=>[p.name,p.name+' · '+p.capacity+' un.']),used||(packs.length===1?packs[0].name:''));
   if(!used&&packs.length>1){const op=node('option','Escolher embalagem');op.value='';pack.prepend(op);pack.value=''}
   const count=select('wm-count',[[1,'Uma caixa'],[2,'Duas caixas']],initial.length||1);
   const total=node('input');total.type='number';total.min='1';total.step='1';total.inputMode='numeric';
@@ -128,8 +132,9 @@
   }
   const fields=node('div',null,'wm-fields');
   fields.append(field('Embalagem',pack),field('Caixas',count),field('Total de doses',total));
-  const help=node('p',frozen?'Encomenda confirmada. Podes redistribuir as doses mantendo a embalagem, o número de caixas e o total.':
-   'Usa a mesma embalagem para ambas as caixas. Cada caixa admite até cinco fragrâncias.', 'wm-help');
+  const help=node('p',frozen?'Mantém a embalagem, o número de caixas e o total de doses.':
+   'Escolhe uma caixa para até cinco fragrâncias. Usa o mesmo modelo nas duas caixas.', 'wm-help');
+  help.append(' A capacidade está em unidades. Confirma que as doses embaladas cabem sem forçar a tampa.');
   s.body.append(fields,help);
   const prior=order&&!order.waxMeltProductCodeV1&&line.fragranceSelectionV1;
   if(prior?.length)s.body.append(node('p','Mantém a escolha do pedido · '+prior.map(g=>g.qty+' × '+g.name).join(' · '),'wm-prior'));
@@ -172,9 +177,11 @@
     const plan=config.prepare(boxes,qty);
     summary.textContent=list.map(f=>[f.name,values.slice(0,n).reduce((a,v)=>a+(v.get(f.id)||0),0)])
      .filter(([,q])=>q).map(([name,q])=>q+' × '+name).join(' · ');
-    save.disabled=initial.length>0&&!s.dirty;
+    const review=changedCapacity&&pack.value===used;
+    save.disabled=initial.length>0&&!s.dirty&&!review;
     s.status.classList.remove('wm-error');
-    s.status.textContent=save.disabled?'Distribuição atual.':'Distribuição completa.';
+    s.status.textContent=review?'A capacidade mudou para '+cap+' un. por caixa. Confere a distribuição antes de guardar.':
+      save.disabled?'Distribuição atual.':'Distribuição completa.';
     if(submit&&!save.disabled){
      save.disabled=true;
      apply(plan);close();

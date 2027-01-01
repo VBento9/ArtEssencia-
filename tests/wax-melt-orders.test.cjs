@@ -141,6 +141,30 @@ test('A composição e o saldo são revistos à confirmação e antes da produç
  db.stock[2].qty=42;assert.equal(c.setOrderStatus(o.id,'Em produção'),true);
  assert.throws(()=>c.waxOrderWithDosesV1(o,sku,c.waxOrderBoxesV1(o),'edit'),/estado/);
 });
+test('Uma encomenda confirmada em 6 + 6 não muda para 7 + 5 após alterar a ficha da embalagem',async()=>{
+ const {c,db,save}=fixture(2);
+ await save();const o=db.orders[0];
+ assert.equal(c.setOrderStatus(o.id,'Confirmada'),true);
+ const changed=c.waxOrderBoxesV1(o);
+ changed.forEach(b=>b.capacity=7);
+ changed[0].doses[0].qty++;changed[1].doses[0].qty--;
+ db.packaging[0].capacity=7;
+ const before=JSON.stringify(db);
+ assert.throws(()=>c.waxOrderWithDosesV1(o,sku,changed,'edit'),/capacidade/);
+ assert.throws(()=>c.waxOrderWithDosesV1(o,sku,c.waxOrderBoxesV1(o),'check'),/capacidade/);
+ assert.equal(JSON.stringify(db),before);
+ db.packaging[0].capacity=6;
+ assert.doesNotThrow(()=>c.waxOrderWithDosesV1(o,sku,c.waxOrderBoxesV1(o),'check'));
+});
+test('Uma proposta ainda em Pedido pode ser revista após mudança da capacidade da ficha',async()=>{
+ const {c,db,save}=fixture(2);await save();const o=db.orders[0];
+ db.packaging[0].capacity=7;
+ const boxes=c.waxOrderBoxesV1(o);boxes.forEach(b=>b.capacity=7);
+ const next=c.waxOrderWithDosesV1(o,sku,boxes,'edit');
+ assert.deepEqual(plainLimits(o),[6,6]);assert.deepEqual(plainLimits(next),[7,7]);
+ assert.equal(next.total,o.total);assert.equal(next.boxCostSnapshot,o.boxCostSnapshot);
+ function plainLimits(row){return Array.from(row.thematicBoxes,b=>b.capacity)}
+});
 test('Uma falha na escrita local repõe caixa, cliente e fila de sincronização e permite repetir',async()=>{
  for(const key of ['pending','dirty','meta','local']){
   const {db,save,values,cart,storage,map,warnings,remote}=fixture();
