@@ -244,6 +244,7 @@
   if(!expected||expected!==running)return;
   const box=document.createElement('div');
   box.setAttribute('role','status');
+  box.id='ae-update-installed';
   box.textContent='ArtEssencia atualizada para a versão '+running+'.';
   Object.assign(box.style,{position:'fixed',bottom:'16px',left:'16px',right:'16px',zIndex:'2147483646',padding:'11px 14px',borderRadius:'10px',background:'#fff',border:'1px solid #5a240b',color:'#5a240b',boxShadow:'0 4px 16px rgba(0,0,0,.1)'});
   document.body.append(box);
