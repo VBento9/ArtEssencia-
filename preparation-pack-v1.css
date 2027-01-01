@@ -1,43 +1,85 @@
 /* A lista é complementar ao resumo e pertence ao separador Embalagens já existente. */
 #ppOpenV1{margin-top:8px;min-height:44px;white-space:normal}
-.pp-view{container-type:inline-size;min-width:0;color:#433528;line-height:1.45;overflow-wrap:anywhere;scroll-margin-top:85px}
+.pp-view{
+ container:preparacao / inline-size;
+ --pp-label:var(--ae-label-size,.875rem);
+ --pp-note:var(--ae-note-size,.8125rem);
+ --pp-value:var(--ae-value-size,1rem);
+ min-width:0;color:#433528;line-height:1.4;overflow-wrap:anywhere;
+ font-family:var(--ae-ui-font,system-ui);font-variant-numeric:tabular-nums;
+}
 .pp-view *{box-sizing:border-box;min-width:0}
-#preparationPackV1{margin-top:20px;padding-top:14px;border-top:1px solid var(--line,#ded2c1)}
-.pp-view h3{margin:0 0 12px;font:700 19px/1.35 Georgia,serif}
-.pp-view .pp-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-.pp-summary div{display:grid;gap:2px;align-content:start;background:#f7f2e9;border-radius:10px;padding:10px 12px}
-.pp-summary strong{font-size:21px;font-variant-numeric:tabular-nums}
-.pp-summary span,.pp-view small,.pp-view .pp-note{display:block;color:#675643;font-size:13px;line-height:1.45}
-.pp-view .pp-note{margin:8px 0}
+#preparationPackV1{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#ded2c1)}
+#preparationPackV1 h3{margin:0 0 9px;color:#204b3c;font:500 clamp(1.12rem,6.6cqi,1.45rem)/1.22 var(--ae-title-font,Georgia,serif);text-wrap:balance}
+.pp-view .pp-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.pp-summary div{display:flex;align-items:center;gap:8px;background:#f7f2e9;border-radius:10px;padding:8px}
+.pp-summary strong{font-size:1.25rem;font-weight:650;color:#214b3c;line-height:1.2;flex-shrink:0;max-width:100%}
+.pp-summary span,.pp-view small,.pp-view .pp-note{display:block;color:#675643;font-size:var(--pp-note);line-height:1.4}
+.pp-view .pp-note{margin:6px 0}
 .pp-view .pp-note:empty{display:none}
-.pp-view .pp-alert{margin:8px 0;padding:9px 12px;background:#fff2d6;color:#713d0c;font-size:14px;border-left:3px solid #ad6d23}
-.pp-view .pp-order{border:1px solid var(--line,#ded2c1);border-radius:12px;margin:12px 0;background:#fff}
-.pp-view .pp-order>summary{display:flex;align-items:center;gap:10px;cursor:pointer;min-height:48px;padding:12px;flex-wrap:wrap;font-size:14px}
+.pp-view .pp-alert{margin:7px 0;padding:8px 10px;background:#fff2d6;color:#713d0c;font-size:var(--pp-label);border-left:3px solid #ad6d23}
+.pp-view .pp-order{border:1px solid #dfd4c7;border-radius:12px;margin:9px 0;background:#fffdf9}
+.pp-view .pp-order>summary{
+ display:grid;grid-template-columns:1rem minmax(0,1fr) auto;align-items:center;gap:4px 7px;
+ cursor:pointer;min-height:48px;padding:9px 10px;font-size:var(--pp-label);color:#4d3728;
+}
 .pp-view .pp-order>summary::-webkit-details-marker{display:none}
-.pp-view .pp-order>summary::before{content:'+';color:#795534;font-size:20px}
+.pp-view .pp-order>summary::before{content:'+';color:#795534;font-size:1.25rem;line-height:1;text-align:center}
 .pp-view .pp-order[open]>summary::before{content:'−'}
-.pp-view .pp-order-title{flex:1 1 124px}
-.pp-view .pp-progress{color:#695441;background:#f6eee4;border-radius:8px;padding:4px 8px;font-size:13px}
+.pp-view .pp-order[open]>summary{background:#f5f0e7;border-radius:11px 11px 0 0}
+.pp-view .pp-order-title strong{font-size:var(--pp-value);font-weight:650}
+.pp-view .pp-progress{color:#695441;background:#f5ebdc;border-radius:7px;padding:4px 7px;font-size:var(--pp-note);font-weight:600;justify-self:start}
 .pp-view .pp-progress.pp-done{color:#24513f;background:#e5f2e9}
-.pp-view .pp-rows{padding:0 12px 10px}
-.pp-view label.pp-line{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;gap:10px;min-height:48px;font-size:14px;margin:0;padding:9px 0;cursor:pointer;border-top:1px solid #efe8dc}
+.pp-view .pp-rows{padding:0 9px 9px}
+.pp-view label.pp-line{
+ display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:8px;min-height:48px;
+ font-size:var(--pp-label);margin:0;padding:7px 0;cursor:pointer;border-top:1px solid #eadfd1;
+}
 .pp-view .pp-line input[type=checkbox]{width:21px;height:21px;min-height:0;margin:0;padding:0;accent-color:#38624b}
-.pp-view .pp-line strong{display:block;color:#45362a}
+.pp-view .pp-line strong{display:block;color:#45362a;font-weight:650}
 .pp-view .pp-line span>span{display:block;font-weight:400;color:#5e5147}
-.pp-view .pp-line input:checked+span strong{color:#2c6548}
-.pp-view .pp-output{background:#f9f6f1;border-radius:10px;padding:10px;margin-top:8px}
-.pp-view .pp-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end;gap:8px}
-.pp-view .pp-actions label{display:grid;gap:4px;font-size:13px;margin:0}
-.pp-view .pp-actions :is(.btn,select){width:100%;margin:0;min-height:44px;white-space:normal;font-size:13px;padding:8px;line-height:1.35}
-.pp-view .pp-actions button{background:#fff;border:1px solid #beac95;color:#4b3825}
-.pp-view .pp-actions button[data-pp-pdf=wicks]{background:#59402a;color:#fff;border:1px solid #59402a}
+.pp-view .pp-line input:checked+span strong{color:#245d46}
+.pp-view .pp-output{container:etiquetas / inline-size;background:#f6f1e9;border-radius:10px;padding:8px;margin-top:8px}
+.pp-view .pp-output .pp-note{margin-bottom:0}
+.pp-view .pp-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:6px}
+.pp-view .pp-actions label{grid-column:1/-1;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px;font-size:var(--pp-label);font-weight:600;margin:0}
+.pp-view .pp-actions :is(.btn,select),.pp-view .pp-refresh{
+ min-height:44px;margin:0;white-space:normal;border-radius:9px;padding:7px 6px;
+ font:600 var(--pp-label)/1.3 var(--ae-ui-font,system-ui);color:#4b3825;background:#fffdf9;border:1px solid #cbb8a4;
+}
+.pp-view .pp-actions :is(.btn,select){width:100%;max-width:100%}
+.pp-view .pp-actions select{font-size:var(--pp-value);font-weight:400;background:#fff}
+.pp-view .pp-actions .btn[data-pp-pdf=labels]{background:#214b3c;color:#fffdf9;border-color:#214b3c}
+.pp-view .pp-actions button{text-wrap:balance}
 .pp-view .pp-actions button:disabled{opacity:.6}
 .pp-view :focus-visible,#ppOpenV1:focus-visible{outline:2px solid #735438;outline-offset:3px}
-@container(max-width:520px){.pp-view .pp-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
-.pp-view .pp-sync{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:13px;color:#24513f;padding:5px 0 10px}
+.pp-view .pp-sync{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;font-size:var(--pp-note);color:#24513f;padding:5px 0 8px}
 .pp-view .pp-sync.pp-unconfirmed{color:#87460e}
-.pp-view .pp-refresh{background:white;color:#554132;border:1px solid #c8b9a6;min-height:44px;font-size:13px;padding:8px 12px;white-space:normal;margin:0}
 .pp-view .pp-refresh[hidden]{display:none}
-.pp-view .pp-sync span{flex:1 1 154px}
+.pp-view .pp-sync span{flex:1 1 10rem}
 .pp-view .pp-line input:disabled{opacity:.55}
+@container preparacao (max-width:19rem){
+ .pp-view .pp-order>summary{grid-template-columns:1rem minmax(0,1fr)}
+ .pp-view .pp-order>summary::before{grid-row:1/3}
+ .pp-view .pp-progress{grid-column:2;padding:1px 5px}
+ .pp-summary div{flex-direction:column;align-items:flex-start;gap:2px;padding:6px 7px}
+}
+@container preparacao (min-width:30rem){
+ .pp-view .pp-summary{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .pp-view .pp-rows{padding-inline:12px}
+}
+@container etiquetas (max-width:14rem){
+ .pp-view .pp-actions label{grid-template-columns:minmax(0,1fr);gap:3px}
+}
+@container etiquetas (max-width:16.5rem){
+ .pp-view .pp-actions{grid-template-columns:minmax(0,1fr)}
+}
+@container etiquetas (min-width:28rem){
+ .pp-view .pp-actions{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)}
+ .pp-view .pp-actions label{grid-column:auto;grid-template-columns:minmax(0,1fr);gap:3px}
+ .pp-view .pp-actions button{align-self:end}
+}
+@container etiquetas (min-width:42rem){
+ .pp-view .pp-actions{grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr))}
+ .pp-view .pp-actions label{grid-template-columns:auto minmax(0,1fr);gap:8px}
+}

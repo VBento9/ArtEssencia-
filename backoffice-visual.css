@@ -2752,6 +2752,7 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
 @media screen {
  html:not(.business-account) dialog#readyOrderV1 {
   container:reserva / inline-size;
+  width:min(52rem,96vw);
   padding:0!important;scroll-padding-block:6rem 12px;
   font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
   font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
@@ -2779,15 +2780,25 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
     background:#f6f0e7;border-radius:10px;padding-inline:10px;
     & summary {min-height:44px;color:#61432c}
     & ul {margin:8px 0 0}
-    & li {display:grid;gap:3px}
-    & li > div:nth-child(3) {color:#214f3f;font-weight:600}
+    & li {display:grid;gap:6px 16px;align-items:start;grid-template-columns:minmax(0,1fr)}
+    & .ro-local {display:grid;gap:2px;line-height:1.4}
+    & .ro-local strong {color:#493427;font-weight:650}
+    & .ro-note {margin:0;color:#69513e}
+    & .ro-options {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 6px}
+    & .ro-caption {color:#564535;font-size:var(--ae-note-size);flex-basis:100%}
+    & .ro-option {max-width:100%;padding:3px 7px;border-radius:7px;background:#e0ede2;color:#194532}
+    & .ro-empty {background:#fffaf3;color:#69513e}
+    & .ro-unavailable {color:#834229;font-weight:600}
    }
    & #roLines {gap:8px}
    & .ro-line {
     gap:7px;padding:10px;background:#eff5ed;border-color:#cddfce;
     & .ro-tools strong {color:#204b3c;font-size:var(--ae-value-size)}
     & button {background:#fffdf9;border:1px solid #d5c7bd;color:#8a3d2c}
-    & [data-ro=balance] {font-size:var(--ae-note-size);line-height:1.45}
+    & [data-ro=balance] {font-size:var(--ae-note-size);line-height:1.45;text-wrap:pretty}
+    & [data-ro=balance] b {white-space:nowrap}
+    & [data-ro=price].ro-error {border-left:3px solid #ac543d;padding:5px 8px;background:#fff9f3}
+    & [data-ro=qty] {font-variant-numeric:tabular-nums}
     & [data-ro=price]:not(.ro-error) {color:#204b3c;font:650 var(--ae-value-size)/1.35 var(--ae-ui-font);text-align:right}
     &[data-mode=make] {background:#faf4eb;border-color:#e0d1bf}
     &[data-mode=make] .ro-tools strong {color:#68472d}
@@ -2798,15 +2809,29 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
    & > h3 {border-top:1px solid #e6ddd2;padding-top:12px;margin-top:3px}
   }
   & footer {padding:12px clamp(10px,3cqi,18px)!important;background:#f6f0e7;gap:8px}
-  & footer #roSummary {display:block!important;color:#493427;font:650 var(--ae-value-size)/1.4 var(--ae-ui-font);text-wrap:balance}
+  & footer #roSummary {
+   display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px 8px;
+   color:#493427;font:600 var(--ae-label-size)/1.4 var(--ae-ui-font);
+   & span {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 6px;min-width:0}
+   & b {font-weight:650;font-size:var(--ae-value-size)}
+   & span:last-child {color:#1b493a}
+  }
   & #roSubmit {background:#204b3c;color:#fffdf8}
   & #roSubmit:hover:not(:disabled) {background:#295f4c}
+  @container reserva (min-width:18rem) {
+   & #roFields .ro-qty {grid-template-columns:minmax(0,1fr) 6.2rem}
+  }
   @container reserva (min-width:20rem) {
-   & #roFields .ro-qty {grid-template-columns:minmax(0,1fr) 6.3rem}
+   & footer #roSummary:has(span) {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    & span {display:grid;align-content:start}
+    & span + span {border-left:1px solid #d6c6b5;padding-left:8px}
+   }
    & #roFields > h3 + .ro-pair {grid-template-columns:repeat(2,minmax(0,1fr))}
    & #roFields label:has(#roPaidValue) {grid-column:1/-1}
   }
   @container reserva (min-width:28rem) {
+   & #roFields #roComparison li {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
    & #roFields > .ro-pair:first-child {grid-template-columns:minmax(0,1fr) minmax(12rem,.7fr)}
   }
   @container reserva (min-width:32rem) {
@@ -2816,6 +2841,18 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
     grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);
     & > :is(.ro-tools,[data-ro=price],[data-ro=balance]) {grid-column:1/-1}
    }
+  }
+  @container reserva (min-width:38rem) {
+   & #roFields .ro-line {
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1.4fr);align-items:end;
+    & > [data-ro=balance]:not(:empty) {grid-column:1;align-self:center}
+    & > [data-ro=balance]:not(:empty) + [data-ro=price]:not(.ro-error) {grid-column:2;align-self:center}
+    & > [data-ro=balance]:has(+ .ro-error) {grid-column:1/-1}
+   }
+   & footer:has(#roSubmit:not([hidden])):has(#roMessage:empty) {
+    grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;
+   }
+   & #roSubmit {padding-inline:18px}
   }
  }
 }

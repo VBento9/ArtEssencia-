@@ -85,6 +85,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     cloudUser={id:'fixture-user'};cloudBusy=false;cloudPushRunning=false;cloudPushPending=false;cloudStartupDone=false;
     cloudClient={from(table){return {
      select(){return this},eq(){return this},contains(){return this},or(){return this},
+     order(field){
+      if(table!=='artessencia_quote_deletions_v1'||field!=='quote_id')throw Error('Ordenação inesperada');
+      return this;
+     },
+     range:async(start,end)=>{
+      if(table!=='artessencia_quote_deletions_v1'||start!==0||end!==499)throw Error('Consulta inesperada');
+      return {data:[],error:null};
+     },
      limit:async()=>({data:[],error:null}),
      upsert:async rows=>{writes[table]=JSON.parse(JSON.stringify(rows));return {error:null}}
     }}};

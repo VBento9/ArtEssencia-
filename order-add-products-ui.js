@@ -9,6 +9,7 @@
  const txt=(value)=>String(value==null?'':value).trim();
  const normal=(value)=>txt(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT');
  const arr=(value)=>Array.isArray(value)?value:[];
+ const countLabel=(n,singular,plural)=>n+' '+(n===1?singular:plural);
  const euroLocal=(v)=>Number(v||0).toLocaleString('pt-PT',{style:'currency',currency:'EUR'});
  const create=(tag,className,textValue)=>{
   const n=document.createElement(tag);
@@ -132,7 +133,7 @@
   const dialog=create('dialog','ae-order-add-dialog-v19160');
   dialog.setAttribute('aria-label','Adicionar artigos à encomenda');
   dialog.innerHTML='<div class="ae-order-add-shell-v19160">'+
-   '<header class="ae-order-add-header-v19160"><div><h2>Adicionar artigos</h2><p>Encomenda existente · mantém cliente, notas e pagamentos.</p></div><button class="ae-order-add-close-v19160" type="button" aria-label="Fechar">×</button></header>'+
+   '<header class="ae-order-add-header-v19160"><div><h2>Adicionar artigos</h2><p>Mantém o cliente, as notas e os pagamentos.</p></div><button class="ae-order-add-close-v19160" type="button" aria-label="Fechar">×</button></header>'+
    '<div class="ae-order-add-body-v19160">'+
    '<label class="ae-order-add-field-v19160"><span>Pesquisar produtos</span><input data-ae-order-search-v19160 type="search" autocomplete="off" placeholder="Nome ou referência do produto"></label>'+
    '<div class="ae-order-add-results-v19160" data-ae-order-results-v19160></div>'+
@@ -188,10 +189,14 @@
     ...arr(order.items),
     ...drafts.map(d=>({code:d.code,qty:Number(d.qty),price:Number(productFor(d.code).price)}))
    ]}):null;
-   total.textContent=drafts.length+
-    ' linha(s) · '+units+' unidade(s) · Novo total '+euroLocal(projected?.total??existing.total)+
-    ' · Falta pagar '+euroLocal(Math.max(0,(projected?.total??existing.total)-(Number(order.paid)||0)))+
-    (!valid&&drafts.length?' · Confirma as quantidades (1–999) e os preços.':'');
+   const amount=projected?.total??existing.total;
+   const counts=create('span','ae-order-add-counts',countLabel(drafts.length,'linha','linhas')+' · '+countLabel(units,'unidade','unidades'));
+   const due=create('span','','Falta pagar ');
+   due.append(create('b','',euroLocal(Math.max(0,amount-(Number(order.paid)||0)))));
+   const next=create('span','','Novo total ');
+   next.append(create('b','',euroLocal(amount)));
+   total.replaceChildren(counts,next,due);
+   if(!valid&&drafts.length)total.append(create('span','ae-order-add-warning','Confirma as quantidades (1–999) e os preços.'));
    confirm.disabled=!drafts.length||!valid||submitting;
   }
   function renderDrafts(){
@@ -219,7 +224,7 @@
    ).sort((a,b)=>rank(a)-rank(b)||txt(a.name).localeCompare(txt(b.name),'pt-PT'));
    const shown=matches.slice(0,visibleLimit);
    const count=create('span','ae-order-add-results-count-v19162',
-    matches.length?('A mostrar '+shown.length+' de '+matches.length+' produto(s)'):'Nenhum produto disponível.');
+    matches.length===1?'1 produto encontrado':matches.length?('A mostrar '+shown.length+' de '+matches.length+' produtos'):'Nenhum produto disponível.');
    count.setAttribute('aria-live','polite');results.append(count);
    shown.forEach(product=>{
     const btn=create('button','ae-order-add-product-v19160');
@@ -227,7 +232,7 @@
     const selected=drafts.filter(d=>String(d.code)===String(product.code)).length;
     btn.append(create('strong','',txt(product.name||product.code)),
                create('small','',txt(product.code)+' · '+euroLocal(product.price)));
-    if(selected)btn.append(create('small','ae-order-add-selected-v19162','Já selecionado: '+selected+' linha(s)'));
+    if(selected)btn.append(create('small','ae-order-add-selected-v19162','Já selecionado: '+countLabel(selected,'linha','linhas')));
     btn.addEventListener('click',()=>{
      drafts.push(createDraft(product));renderDrafts();
      rows.lastElementChild?.scrollIntoView({block:'nearest',behavior:'smooth'});

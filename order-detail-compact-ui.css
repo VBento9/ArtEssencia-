@@ -249,3 +249,90 @@
   #orderDialog #orderDetail [data-section="Produtos"]>.cart-row:has(>.danger){grid-template-columns:repeat(2,minmax(0,1fr))!important}
  }
 }
+
+/* Ficha de encomenda · proposta, registo do contacto e agendamento. */
+@media screen {
+ #orderDialog #orderDetail [data-pickup-notice="v1"] {
+  container:pickup / inline-size;
+  display:grid;grid-template-columns:minmax(0,1fr);gap:10px;
+  color:var(--order-ink);overflow-wrap:anywhere;
+  font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  & :is(div,label,details,li,span,strong){min-width:0}
+  & .pickup-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+  & .section-title{font:500 1.2rem/1.3 var(--ae-title-font);color:var(--order-ink);margin:0;padding:0;border:0}
+  & .pickup-heading strong{border-radius:8px;background:#f5ebdc;color:#704321;padding:4px 9px;font-size:var(--ae-label-size)}
+  & strong:is([data-state="agendado"],[data-state="concluido"]){color:#204b3c;background:#e6f1e9}
+  & .pickup-appointment{flex-basis:100%;font-size:var(--ae-value-size);font-variant-numeric:tabular-nums}
+  & :is(.pickup-tracking,.pickup-channel,.pickup-booking,.pickup-proposal,.pickup-actions,.pickup-recipient,.pickup-draft){
+   display:grid;grid-template-columns:minmax(0,1fr);gap:9px;
+  }
+  & :is(.pickup-appointment:empty,.pickup-draft[hidden],[role=status]:empty){display:none}
+  & :is(.pickup-channel,.pickup-draft,.pickup-booking){
+   padding:10px;border:1px solid var(--order-line);border-radius:12px;background:#fff;align-items:end;
+  }
+  & .pickup-channel{background:#f8f2e9}
+  & .pickup-draft{background:#f3f7f3;border-color:#cdded3}
+  & .pickup-draft>strong{color:#204b3c;font-size:var(--ae-value-size)}
+  & .field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:0;padding:0}
+  & .field>span{color:#543d2d;font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);margin:0}
+  & :is(input,textarea,select){
+   box-sizing:border-box;min-height:44px;width:100%;min-width:0;max-width:100%;
+   border:1px solid #cbbba8;border-radius:9px;padding:8px 9px;background:#fff;color:#342b23;
+   font:400 var(--ae-value-size)/1.4 var(--ae-ui-font)!important;margin:0;
+  }
+  & textarea{resize:vertical;min-height:9rem;field-sizing:content;max-height:min(18rem,36dvh)}
+  & :is(.btn,summary){
+   margin:0;width:100%;min-width:0;min-height:44px;padding:9px;border-radius:10px;
+   border:1px solid #d6c3b0;box-shadow:none;background:#fffaf4;color:#623b25;
+   white-space:normal;overflow-wrap:anywhere;font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);
+  }
+  & .btn{display:flex;gap:10px;justify-content:center;align-items:center}
+  & .pickup-trigger{background:#68432e;color:#fffaf3;border-color:#68432e;justify-content:space-between;padding-inline:14px}
+  & .pickup-trigger::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+  & .pickup-trigger[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+  & .pickup-booking>.btn{background:#204b3c;color:#fff;border-color:#204b3c}
+  & .pickup-reset{color:#893a27;background:#fffaf7;border-color:#e4c4b8}
+  & .pickup-actions>.btn:last-child{background:#f4e7d9;border-color:#c3a489}
+  & .btn:disabled{opacity:1;color:#675f58;border-color:#ddd8d0;background:#f1eee9;cursor:not-allowed}
+  & :is(.btn:enabled,summary):hover{filter:brightness(.95)}
+  & :is(.btn,summary,input,select,textarea):focus-visible{outline:3px solid #46745f;outline-offset:2px}
+  & .pickup-recipient{padding-block:3px;gap:6px}
+  & .pickup-recipient>div{display:grid;gap:1px}
+  & .pickup-recipient strong{color:#204b3c}
+  & :is(.pickup-hint,.pickup-stamp){font-size:var(--ae-note-size);color:#615446}
+  & [role=status]{background:#f7ecdb;color:#573a28;padding:9px;border-radius:8px}
+  & details{margin:0;padding:0;border:0}
+  & summary{display:list-item;list-style-position:inside;cursor:pointer;padding:11px 12px;background:#f8f3ec}
+  & ul{list-style:none;padding:0;margin:3px 0 0}
+  & li{display:grid;gap:2px 12px;padding:9px 5px;margin:0;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--order-line)}
+  & li strong{color:#204b3c}
+  @container pickup (min-width:21rem){
+   & .pickup-booking{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+   & .pickup-booking>:is(:first-child,button){grid-column:1/-1}
+   & .pickup-proposal{grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .pickup-proposal>:first-child{grid-column:1/-1}
+  }
+  @container pickup (min-width:30rem){
+   & .pickup-channel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+   & .pickup-recipient{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}
+   & .pickup-actions{grid-template-columns:1fr 1.4fr .85fr}
+   & .pickup-tracking{grid-template-columns:minmax(0,1fr) auto}
+   & .pickup-tracking>:is(.pickup-channel,.pickup-booking,[role=status],details){grid-column:1/-1}
+   & .pickup-reset{grid-column:2;grid-row:3;align-self:start;padding-inline:16px}
+   & .pickup-tracking:has(.pickup-reset) details{grid-column:1;grid-row:3}
+   & li{grid-template-columns:minmax(0,1fr) auto}
+   & li>span:last-child:not(.pickup-stamp){grid-column:1/-1}
+   & .pickup-draft>button{width:auto;justify-self:end;padding-inline:16px}
+  }
+  @container pickup (min-width:35rem){
+   & .pickup-heading{justify-content:flex-start}
+   & .pickup-trigger{width:auto;margin-left:auto;min-width:10rem}
+   & .pickup-appointment{order:1}
+   & textarea{max-height:min(24rem,42dvh)}
+   & .pickup-booking{grid-template-columns:minmax(0,1fr) 11.8rem 9rem}
+   & .pickup-booking>:first-child{grid-column:auto}
+   & .pickup-proposal{grid-template-columns:1.2fr 1fr 1fr}
+   & .pickup-proposal>:first-child{grid-column:auto}
+  }
+ }
+}

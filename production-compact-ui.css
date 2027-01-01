@@ -212,6 +212,10 @@
  .app #production #aeProductionTabs {padding-bottom:0}
  .app #production #aeProductionTabs button {border-color:var(--prod-line);background:var(--prod-paper);color:#623d29}
  .app #production #aeProductionTabs button[aria-pressed=true] {border-color:#773f28;color:white;background:#773f28}
+ @container production (width < 21rem) {
+  .app #production #aeProductionTabs.ae-production-tabs {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  .app #production #aeProductionTabs button {padding-inline:3px;overflow-wrap:anywhere}
+ }
  @container production (min-width:21rem) and (max-width:48rem) {
   .app #production #aeProductionTabs.ae-production-tabs {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .app #production #aeProductionTabs button {padding-inline:3px}
@@ -255,6 +259,15 @@
    & > strong {padding:4px 8px;background:#e8f1e9;border-radius:8px}
    &.prod-missing-v130 {padding-left:10px}
   }
+  & #productionRecipe > .prod-line {grid-template-columns:minmax(0,1fr) fit-content(47%)}
+  @container (max-width:36rem) {
+   & #productionProducts .prod-line {
+    row-gap:2px;
+    & > span {display:contents}
+    & > strong {grid-area:1/2}
+    & .prod-tech-v130 {grid-column:1/-1;margin:0;text-wrap:pretty}
+   }
+  }
   & .prod-recipe-head {
    display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 8px;
    background:#204b3c;padding:10px 12px;border:0;border-radius:10px;
@@ -263,26 +276,48 @@
   }
   & .empty {overflow-wrap:anywhere;line-height:1.45;font-size:var(--ae-label-size)}
 
-  /* Manter o estado textual de stock junto das unidades disponíveis. */
+  /* 1.9.371 · Valores alinhados por linha no telemóvel e por coluna em ecrãs largos. */
   & #productionStockCheck {
    display:grid;gap:8px;
    & .prod-stock-line {
-    min-width:0;grid-template-columns:minmax(0,1fr);gap:6px 12px;
-    margin:0;padding:9px 12px;border:1px solid var(--prod-line);border-radius:11px;background:var(--prod-paper);
+    min-width:0;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;
+    margin:0;padding:9px 11px;border:1px solid var(--prod-line);border-radius:11px;background:var(--prod-paper);
    }
-   & .prod-stock-line > div:first-child {gap:3px;min-width:0}
-   & .prod-stock-line small {font-variant-numeric:tabular-nums;text-wrap:pretty}
-   & .prod-stock-right {justify-content:space-between;text-align:left;gap:6px;min-width:0}
+   & .prod-stock-name {min-width:0;font:650 var(--ae-label-size)/1.4 var(--ae-ui-font,system-ui);color:var(--prod-ink)}
+   & small {
+    grid-column:1/-1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;
+    gap:0 6px;font-size:var(--ae-note-size);line-height:1.4;font-variant-numeric:tabular-nums;
+    color:#685444;overflow-wrap:anywhere;
+   }
+   & small b {font-weight:550;color:var(--prod-ink)}
+   & small :is(b,strong) {min-width:0;text-align:right;margin-left:auto}
    & .prod-stock-right strong {font-weight:650;color:#204b3c}
-   & .badge {flex:0 0 auto;min-width:4rem;padding:4px 9px;text-align:center;justify-content:center}
+   & .badge {
+    grid-area:1/-2;justify-self:end;padding:4px 8px;border-radius:8px;font-size:var(--ae-note-size);
+    line-height:1.35;font-weight:650;
+   }
    & .badge.ok {color:#1e513b;background:#deeee1}
    & .prod-stock-missing {background:#fff5ee;border-color:#e6c6b7}
    & .prod-stock-missing .prod-stock-right strong {color:#8e3223}
    & .badge.bad {color:#812318;background:#f6ddd5}
-  }
-  @container (min-width:36rem) {
-   & #productionStockCheck .prod-stock-line {grid-template-columns:minmax(0,1fr) minmax(0,41%)}
-   & #productionStockCheck .prod-stock-right {justify-content:flex-end;flex-wrap:nowrap;text-align:right;gap:12px}
+   @container (min-width:21rem) {
+    & .prod-stock-line {grid-template-columns:repeat(3,minmax(0,1fr));row-gap:6px}
+    & .prod-stock-name {grid-area:1/1/2/-1;padding-right:4rem}
+    & small {
+     grid-column:auto;display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;
+     align-self:start;text-align:right;gap:2px;
+    }
+    & small b {font-size:var(--ae-label-size)}
+   }
+   @container (21rem <= width < 45rem) {
+    & small:first-of-type {text-align:left}
+    & small:first-of-type b {margin-left:0;text-align:left}
+   }
+   @container (min-width:45rem) {
+    & .prod-stock-line {grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) 4rem}
+    & .prod-stock-name {grid-area:auto;padding-right:0}
+    & small {align-self:center}
+   }
   }
 
   /* O número da sessão e o total partilham a primeira linha, sem cortar as datas. */

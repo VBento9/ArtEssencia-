@@ -17,3 +17,42 @@
 .ae-order-price-dialog-v19168 .ae-order-price-actions-v19168{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ae-order-price-dialog-v19168 .ae-order-price-actions-v19168 button{min-height:44px;font-size:13px;white-space:normal}
 @media(max-width:430px){.ae-order-price-dialog-v19168 form{padding:14px}.ae-order-price-dialog-v19168 .ae-order-price-actions-v19168{grid-template-columns:1fr}}
+
+@media screen {
+ dialog.ae-order-price-dialog-v19168 {
+  container:preco-unitario / inline-size;
+  width:min(35rem,96vw);padding:0!important;max-height:94dvh;
+  font-family:var(--ae-ui-font);color:#48372b;overscroll-behavior:contain;
+  & form {--inset:clamp(10px,3cqi,18px);padding:var(--inset);gap:9px}
+  & h2 {
+   background:#1b4538;color:#fffaf0;font-size:clamp(1.08rem,6.1cqi,1.5rem);
+   margin:calc(-1 * var(--inset)) calc(-1 * var(--inset)) 0;padding:12px var(--inset);
+  }
+  & .ae-order-price-current {color:#604938;text-wrap:pretty}
+  & label:not(.ae-order-price-ack-v19168) {gap:3px}
+  & input[type=text] {padding:7px 9px;margin:0}
+  & .ae-order-price-preview-v19168 {
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;
+   background:#edf4ec;color:#2a4d3d;padding:9px;
+   & span {font-weight:500;min-width:0}
+   & b {display:block;font-weight:650;font-size:var(--ae-value-size)}
+  }
+  & .ae-order-price-error-v19168 {border-left:3px solid #ab553d;background:#fcf2eb;padding:6px 9px;color:#8b3724}
+  & :is(.ae-order-price-error-v19168,.ae-order-price-preview-v19168):empty {display:none}
+  & .ae-order-price-ack-v19168 {
+   padding:7px 8px;cursor:pointer;background:#faf4ea;border-radius:8px;font-weight:400;
+   & input {accent-color:#204b3c;min-height:0;width:20px;height:20px}
+  }
+  & .ae-order-price-actions-v19168 {
+   grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);
+   & button {margin:0;min-width:0;padding:7px}
+   & .btn.ghost {background:#fffdf9;color:#573e2f;border:1px solid #cfbdab}
+   & .btn.primary {background:#204b3c;color:#fffdf9}
+   & .btn.primary:disabled {background:#e2e7df;color:#4f6156;opacity:1}
+  }
+  & :is(button,input):focus-visible {outline:3px solid #286043;outline-offset:2px}
+  @container preco-unitario (min-width:29rem) {
+   & .ae-order-price-preview-v19168 {grid-template-columns:repeat(4,minmax(0,1fr))}
+  }
+ }
+}
