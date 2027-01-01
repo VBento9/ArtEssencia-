@@ -9,7 +9,15 @@
  const EPS=1e-9;
  const cmp=(a,b)=>a.localeCompare(b,'pt-PT',{numeric:true});
  const unique=a=>[...new Set(a)];
- const q=(n,unit)=>n.toLocaleString('pt-PT',{maximumFractionDigits:9})+' '+(unit==='un'?'un.':unit);
+ const units=u=>['un','un.','uni','unidade','unidades'].includes(norm(u))?'un':norm(u);
+ const q=(n,unit)=>(n>0&&n<EPS?'menos de 0,000000001':Number(n.toFixed(9)).toLocaleString('pt-PT',{maximumFractionDigits:9}))+' '+(unit==='un'?'un.':unit);
+ // Comparar como na Produção antes de subtrair. Um saldo positivo minúsculo
+ // pode ser real, mas 0,1 + 0,2 − 0,3 não deve deixar material livre.
+ const insufficient=(stock,need)=>stock+EPS<need;
+ function balance(stock,need){
+  const n=stock-need;
+  return insufficient(stock,need)||n>Number.EPSILON*stock*4?n:0;
+ }
  const euros=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
  const price=cents=>cents==null?'Por orçamentar':euros.format(cents/100);
  const unitCost=(value,unit)=>value.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:6})+' €/'+(unit==='un'?'un.':unit);
@@ -24,16 +32,50 @@
   return unit==='un'&&!Number.isInteger(n)?null:n;
  }
  const pending=o=>['Confirmada','Confirmado','Em produção','Produção'].includes(o?.status);
- const eligible=o=>!!o?.id&&!o.voidedAt&&!o.deliveredAt&&o.source!=='direct_sale'&&!o.promoReconciliationPending?.newOrder;
+ const eligible=o=>!o.voidedAt&&!o.deliveredAt&&o.source!=='direct_sale'&&!o.promoReconciliationPending?.newOrder;
  function day(value){
   if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'0001-01-01')return '';
   const d=new Date(value+'T12:00:00Z');
   return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value?value:'';
  }
  const ptDate=date=>date.split('-').reverse().join('/');
- function obligations(state,api,alerts,timeline){
+ // Validar antes de somar. Uma quantidade inválida pode desaparecer no total
+ // ou anular parte da receita de outro artigo.
+ function orderIssue(order,api,excluded,stock){
+  if(!Array.isArray(order.items))return 'Confirma os artigos da encomenda.';
+  for(const [index,line] of order.items.entries()){
+   if(!line)return 'Confirma os artigos da encomenda.';
+   if(api.ignored(line))continue;
+   const qty=numeric(line.qty);
+   if(!valid(qty)||!qty)return 'Confirma a quantidade do artigo.';
+   const snap=api.saved(order,line,index);
+   if(snap?.code&&line.code&&snap.code!==line.code)return 'Confirma a ficha guardada.';
+   for(const [i,r] of api.recipe(order,line,index).entries()){
+    const n=numeric(r?.qty);
+    if(!clean(r?.item)||!valid(n)||!n)return 'Confirma os materiais e as quantidades da ficha técnica.';
+    const unit=snap?.materialsCaptured?snap.materials?.[i]?.unit:r.unit;
+    if(unit&&stock.has(r.item)&&units(unit)!==units(stock.get(r.item)))excluded.add(r.item);
+   }
+  }
+  return '';
+ }
+ function obligations(state,api,alerts,timeline,excluded){
   const done=api.done(),open=state.orders.filter(o=>pending(o)&&!done.has(o.id));
   const orders=open.filter(eligible);
+  const counts=new Map(),stock=new Map(state.stock.map(s=>[s?.name,s?.unit]));
+  for(const o of state.orders){
+   const id=clean(o?.id);
+   counts.set(id,(counts.get(id)||0)+1);
+  }
+  for(const order of orders){
+   const id=clean(order.id);
+   if(!id||counts.get(id)!==1)alerts.push((id||'Sem referência')+' · Confirma a referência da encomenda.');
+   else{
+    const issue=orderIssue(order,api,excluded,stock);
+    if(issue)alerts.push(id+' · '+issue);
+   }
+  }
+  if(alerts.length)return null;
   const undated=orders.filter(o=>!day(o.delivery)).length;
   // A Produção inclui os sacos. Somar a mesma ficha uma só vez por encomenda,
   // mantendo a distribuição por dia necessária para avaliar os prazos.
@@ -64,8 +106,8 @@
  // um prazo se a previsão ainda for válida e anterior ao limite da entrega.
  function receiptPlan(physical,batches,records,today){
   const entries=records.map(p=>{
-   const expected=day(p.expectedReceiptV1);
-   const date=expected&&expected>=day(p.date)?expected:'';
+   const expected=day(p.expectedReceiptV1),ordered=day(p.date);
+   const date=expected&&ordered&&expected>=ordered?expected:'';
    return {date,qty:numeric(p.qty),supplier:clean(p.supplier),late:!!date&&date<today};
   }).sort((a,b)=>cmp(a.date||'9999-12-31',b.date||'9999-12-31'));
   const dated=entries.filter(e=>e.date&&!e.late);
@@ -73,16 +115,16 @@
   const days=[...batches].sort((a,b)=>cmp(a.due,b.due));
   // Os sacos das entregas posteriores já estão reservados. Antecipar o aviso
   // para o primeiro prazo afetado, sem voltar a atribuir a mesma falta.
-  let stock=physical-days.reduce((sum,b)=>sum+b.bags,0),i=0,warned=0;
+  let stock=physical,used=days.reduce((sum,b)=>sum+b.bags,0),i=0,warned=0;
   // Sem data, reservar primeiro. No mesmo dia não inventar prioridade entre encomendas.
   for(const batch of days){
    while(i<dated.length&&dated[i].date<batch.due){
     const qty=dated[i++].qty;
     stock+=qty;warned=Math.max(0,warned-qty);
    }
-   stock-=batch.qty-batch.bags;
-   const missing=Math.min(batch.qty,-stock-warned);
-   if(missing<=EPS)continue;
+   used+=batch.qty-batch.bags;
+   if(!insufficient(stock+warned,used))continue;
+   const missing=Math.min(batch.qty,used-stock-warned);
    warned+=missing;
    const next=dated[i]?.date;
    risks.push({due:batch.due,qty:batch.qty,ids:batch.ids,missing,
@@ -101,12 +143,12 @@
  }
  function supplierData(records,stock,api,batches,today){
   // qty já está na unidade do stock. purchaseQtyEntered é a unidade do fornecedor.
-  const same=p=>!p.baseUnit||p.baseUnit===stock.unit;
+  const same=p=>units(p.baseUnit)===units(stock.unit);
   const arrivals=records.filter(p=>api.status(p)==='ordered');
   const uncertain=arrivals.some(p=>!same(p)||!valid(numeric(p.qty))||numeric(p.qty)<=0);
   const incoming=uncertain?null:arrivals.reduce((s,p)=>s+numeric(p.qty),0);
   const date=p=>String(p.receivedDate||p.date||p.receivedAt||'');
-  const received=records.filter(p=>api.status(p)==='received'&&same(p)).reverse().sort((a,b)=>cmp(date(b),date(a)));
+  const received=records.filter(p=>api.status(p)==='received'&&(!p.baseUnit||same(p))).reverse().sort((a,b)=>cmp(date(b),date(a)));
   const preferred=clean(stock.preferredSupplier);
   const supplier=preferred||clean(received.find(p=>clean(p.supplier))?.supplier);
   const latest=received.find(p=>numeric(p.qty)>0&&numeric(p.total)>0&&Number.isFinite(numeric(p.total)/numeric(p.qty)));
@@ -118,12 +160,16 @@
  }
  function snapshot(state,api){
   if(!Array.isArray(state?.stock)||!Array.isArray(state?.orders)||!Array.isArray(state?.purchases))throw Error('Dados incompletos.');
-  const timeline=new Map(),alerts=[],needs=obligations(state,api,alerts,timeline);
+  const timeline=new Map(),excluded=new Set(),alerts=[];
+  const needs=obligations(state,api,alerts,timeline,excluded);
+  if(!needs)return {rows:[],alerts:unique(alerts),blocked:true};
   const today=day(api.today?.())||new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Lisbon'}).format(new Date());
   const purchases=history(state,api),rows=[],counts=new Map(),names=new Set();
   const purchaseIds=new Set(),duplicates=new Set();
   for(const p of state.purchases){
    const id=clean(p?.id);
+   if(p&&!clean(p.item)&&!api.voided(p)&&api.status(p)==='ordered')
+    alerts.push('Existe uma compra por receber sem material associado.');
    if(!id)continue;
    if(purchaseIds.has(id))duplicates.add(id);
    purchaseIds.add(id);
@@ -133,7 +179,7 @@
    counts.set(key,(counts.get(key)||0)+1);
    names.add(s?.name);
   }
-  for(const [name,n] of needs)if(n>EPS&&!names.has(name))alerts.push('Material em falta no Stock · '+name+'. Confirma a unidade na ficha.');
+  for(const [name,n] of needs)if(n>0&&!names.has(name))alerts.push('Material em falta no Stock · '+name+'. Confirma a unidade na ficha.');
   for(const [name,records] of purchases)if(!names.has(name)&&records.some(p=>api.status(p)==='ordered'))
    alerts.push('Compra a receber sem artigo de stock · '+name+'.');
   for(const s of state.stock){
@@ -150,7 +196,13 @@
      (s.target!=null&&s.target!==''&&!valid(numeric(s.target)))||!valid(held)){
     alerts.push('Confirma a quantidade, a unidade e o objetivo de '+name+'. Artigo excluído da estimativa.');continue;
    }
+   if(excluded.has(name)){
+    alerts.push(name+' · Confirma a unidade na ficha técnica e no Stock. Artigo excluído da estimativa.');continue;
+   }
    const records=purchases.get(name)||[];
+   if(records.some(p=>api.status(p)==='ordered'&&!clean(p.id))){
+    alerts.push(name+' · Confirma a referência da compra a receber. Artigo excluído da estimativa.');continue;
+   }
    if(records.some(p=>api.status(p)==='ordered'&&duplicates.has(clean(p.id)))){
     alerts.push(name+' · Referência de compra repetida. Confirma a quantidade a receber.');continue;
    }
@@ -158,14 +210,15 @@
    if(meta.incoming==null){
     alerts.push('Revê a quantidade ou a unidade a receber de '+name+'. Artigo excluído para evitar uma compra repetida.');continue;
    }
+   const available=balance(physical,held);
    rows.push({name,unit,physical,min,target,automatic:target>0&&!(numeric(s.target)>0),
-     held,free:Math.max(0,physical-held),short:Math.max(0,held-physical),...meta});
+     held,free:Math.max(0,available),short:Math.max(0,-available),...meta});
   }
   return {rows,alerts:unique(alerts)};
  }
  // O limiar dispara a reposição. O objetivo indica o saldo livre desejado após os compromissos.
  function suggest(row,includeIncoming=true,mode='minimum'){
-  const projected=row.physical-row.held+(includeIncoming?row.incoming:0);
+  const projected=balance(row.physical+(includeIncoming?row.incoming:0),row.held);
   const need=ceil(-projected,row.unit),shortNow=row.short>EPS;
   const refill=mode==='target'||projected<=row.min+EPS;
   const suggested=mode==='orders'?need:refill?ceil(row.target-projected,row.unit):0;
@@ -176,7 +229,8 @@
  }
  function estimate(row,amount=row.suggested){
   const expense=amount==null?null:!amount?0:row.cost==null?null:Math.round((row.cost*amount+Number.EPSILON)*100);
-  return {...row,amount,expense,after:amount==null?null:row.projected+amount};
+  const stock=row.physical+(row.includeIncoming?row.incoming:0);
+  return {...row,amount,expense,after:amount==null?null:balance(stock+amount,row.held)};
  }
  function totals(rows){
   const out={count:0,cents:0,unpriced:0,invalid:0};
@@ -251,11 +305,10 @@
    done:orderAlreadyProducedIds,today:typeof productionLisbonTodayV1==='function'?productionLisbonTodayV1:null,
    committed:productionCommittedNeedsV136,orderNeeds:productionOrderNeedsV12632,bagNeeds:o=>catalogBagNeedsV1(o),
    missing:productionMissingRecipesV1757,unresolved:productionUnresolvedLinesV148,
+   ignored:window.productionLineIgnoredV148,saved:window.orderSnapshotLineV1757,recipe:window.productionRecipeForOrderLineV1757,
    voided:purchaseIsTestVoidedV1770,status:purchaseStatusV135,target:stockTargetValueV135
   });
-  const meta=typeof cloudMeta==='function'?cloudMeta():{};
-  if(meta.dirty||meta.conflict||meta.verified===false||typeof aeStockReadPendingV1==='function'&&aeStockReadPendingV1())
-   data.alerts.unshift('Stock ou sincronização por confirmar. Revê os saldos antes de comprar.');
+  if(data.blocked)return data;
   try{data.fragrances=fragrances(db,window.FragranceLedger)}
   catch{data.fragrances=['Revê os saldos na Biblioteca de Fragrâncias.']}
   return data;
@@ -273,7 +326,7 @@
  function receiptNotes(row){
   const {entries,risks}=row.schedule,notes=el('div','rp-receipts');
   for(const entry of entries){
-   const text=!entry.date?'Sem previsão de receção':(entry.late?'Em atraso desde ':'Receção prevista a ')+ptDate(entry.date);
+   const text=!entry.date?'Sem previsão válida':(entry.late?'Em atraso desde ':'Receção prevista a ')+ptDate(entry.date);
    notes.append(el('small',!entry.date||entry.late?'rp-warning':'',text+' · '+q(entry.qty,row.unit)+(entry.supplier?' · '+entry.supplier:'')));
   }
   if(risks.length){
@@ -295,7 +348,9 @@
   heading.append(el('strong','',row.name),el('span','rp-state rp-'+(row.schedule?.review?'short':row.kind),label));
   const balances=el('div','rp-balances');
   for(const [caption,n] of [['Em stock',row.physical],['Comprometido',row.held],['Livre hoje',row.free],['A receber',row.incoming]]){
-   const b=el('span','',caption);b.append(el('b','',q(n,row.unit)));balances.append(b);
+   const text=q(n,row.unit);
+   if(text.split(' ')[0].length>10)balances.classList.add('rp-long');
+   const b=el('span','',caption);b.append(el('b','',text));balances.append(b);
   }
   main.append(heading,balances,el('small','','Mínimo '+q(row.min,row.unit)+' · Objetivo '+
     (row.target?q(row.target,row.unit)+(row.automatic?' (2 × mínimo)':''):'por definir')+
@@ -382,6 +437,16 @@
   const host=el('section','card rp-plan');
   host.id='purchasePlannerV1';host.hidden=true;host.setAttribute('aria-label','Planeamento de compras');
   let session,stamp;
+  const read=document.getElementById('dashboardReadV1');
+  const notice=el('p','rp-warning');notice.setAttribute('role','status');
+  function syncNotice(){
+   const meta=typeof cloudMeta==='function'?cloudMeta():{};
+   const pending=meta.dirty||meta.conflict||meta.verified===false||read&&read.dataset.confirmed!=='true'||
+    window.aeStockReadPendingV1?.()||window.stockReadActiveV1?.();
+   const text=pending?'Stock ou sincronização por confirmar. Revê os saldos antes de comprar.':'';
+   if(notice.textContent!==text)notice.textContent=text;
+   notice.hidden=!pending;
+  }
   const toggle=button('Planear reposição',()=>{
    if(!host.hidden){close();return}
    if(!canRead())return;
@@ -398,18 +463,21 @@
    if(host.hidden)return;
    if(!canRead()||session!==owner()||!root.classList.contains('active')){close();return}
    try{
+    // Mudar o estado da leitura não invalida a simulação se os saldos são os mesmos.
+    syncNotice();
     const data=current(),next=JSON.stringify(data);
     if(!initial&&stamp===next)return;
     const changed=stamp!==undefined;
     stamp=next;
     const header=el('div','rp-heading');
     header.append(el('h3','','Plano de reposição'),button('Atualizar saldos',()=>refresh()));
-    host.replaceChildren(header,el('p','','Encomendas em aberto, com caixas e sacos. Estimativa sem portes. Simular não altera compras nem stock. Fechar ou mudar o cálculo repõe as sugestões.'));
+    host.replaceChildren(header,notice,el('p','','Encomendas em aberto, com caixas e sacos. Estimativa sem portes. Simular não altera compras nem stock. Fechar ou mudar o cálculo repõe as sugestões.'));
     if(changed)host.append(el('p','rp-warning','Os dados mudaram. Recalculámos a lista e as quantidades.'));
     if(data.alerts.length){
      const alerts=listNotes(data.alerts,'Dados a confirmar');alerts.open=true;host.append(alerts);
     }
-    panel(host,data);
+    if(data.blocked)host.append(el('p','rp-warning','Planeamento suspenso até confirmares as encomendas.'));
+    else panel(host,data);
    }catch{
     stamp=undefined;
     host.replaceChildren(el('p','rp-warning','Não foi possível confirmar os materiais e os compromissos de produção.'),button('Tentar novamente',()=>refresh()));
@@ -418,6 +486,7 @@
   const changes=new MutationObserver(()=>refresh());
   for(const target of [root,document.getElementById('lockScreen'),document.getElementById('authGateV1880')])
    if(target)changes.observe(target,{attributes:true,attributeFilter:['class','hidden']});
+  if(read)changes.observe(read,{attributes:true,attributeFilter:['data-confirmed']});
   const body=document.getElementById('purchasesBody');
   if(body)changes.observe(body,{childList:true});
   window.addEventListener('ae-stock-read-change',()=>refresh());

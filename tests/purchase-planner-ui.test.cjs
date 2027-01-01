@@ -15,7 +15,7 @@ async function setup(t){
  const db={stock:[
   {name:'Cera',min:100,qty:200,unit:'g',unitCost:.01,preferredSupplier:'Ateliê <b>Ensaio</b>'},
   {name:'Caixa',min:0,qty:0,unit:'un'}],
-  purchases:[{item:'Cera',qty:50,status:'ordered',baseUnit:'g'}],orders:[],productionRuns:[]};
+  purchases:[{id:'ENS-A',date:'2090-04-01',item:'Cera',qty:50,status:'ordered',baseUnit:'g'}],orders:[],productionRuns:[]};
  let calls=0;
  Object.assign(w,{db,unlocked:true,cloudUser:{id:'ensaio'},localAccountMismatchV1:()=>false,
   orderEditorAvailableV2:()=>get('#authGateV1880').classList.contains('hidden'),
@@ -71,7 +71,7 @@ test('Atualização de saldos, mudança de ecrã e bloqueio descartam estimativa
 test('Distingue a receção no próprio dia da quantidade a comprar e identifica a encomenda sem expor o cliente',async t=>{
  const {w,get,all,db,change,toggle,host}=await setup(t);
  db.purchases[0].expectedReceiptV1='2090-05-01';db.purchases[0].qty=400;
- db.orders=[{id:'P-123',client:'Pessoa fictícia',status:'Confirmada',delivery:'2090-05-01'}];
+ db.orders=[{id:'P-123',items:[],client:'Pessoa fictícia',status:'Confirmada',delivery:'2090-05-01'}];
  w.productionOrderNeedsV12632=()=>({Cera:300});
  w.productionLisbonTodayV1=()=>'2090-04-15';
  toggle.click();
@@ -234,4 +234,40 @@ test('Histórico · a equivalência de uma compra encomendada não é stock disp
  assert.equal(cell().textContent.match(/20 g/g).length,1);
  purchase.testVoidedV1770=true;assert.doesNotMatch(cell().textContent,/Por receber/);
  assert.equal(db.stock[0].qty,200);assert.equal(db.cash.length,0);
+});
+test('Plano · uma leitura ativa avisa sem apagar a simulação se os saldos não mudarem',async t=>{
+ const {w,get,db,change,toggle,host}=await setup(t);
+ const active=()=>w.dispatchEvent(new w.Event('ae-stock-read-change'));
+ toggle.click();change(get('.rp-controls input[type=search]'),'Cera');change(get('.rp-edit input'),'42');
+ w.stockReadActiveV1=()=>true;active();
+ assert.match(host.textContent,/sincronização por confirmar/);
+ w.stockReadActiveV1=()=>false;w.aeStockReadPendingV1=()=>true;active();
+ assert.match(host.textContent,/sincronização por confirmar/);
+ w.aeStockReadPendingV1=()=>false;active();
+ assert.doesNotMatch(host.textContent,/sincronização por confirmar/);
+ assert.equal(get('.rp-edit input').value,'42');assert.equal(get('.rp-controls input[type=search]').value,'Cera');
+ db.stock[0].qty+=10;active();assert.equal(get('.rp-edit input').value,'240');
+ assert.equal(get('#purchaseSupplier').value,'Rascunho');
+});
+test('Plano · as frações positivas inferiores a nove casas não aparecem como zero',async t=>{
+ const {w,db,toggle,host}=await setup(t);
+ db.purchases[0].qty=4e-10;db.stock[0].qty=4e-10;
+ w.productionCommittedNeedsV136=()=>({Cera:4e-10});
+ toggle.click();
+ assert.ok((host.textContent.match(/menos de 0,000000001 g/g)||[]).length>=4);
+});
+test('Histórico · a previsão não confirma prazos sem uma data de compra válida',async t=>{
+ const {w}=await setup(t);installPurchaseForm(w);
+ const purchase={status:'ordered',expectedReceiptV1:'2090-04-24'};
+ for(const date of ['',undefined,'2090-02-29','2090-04-25'])
+  assert.equal(w.purchaseForecastNoteV1({...purchase,date},'2090-04-24'),'Sem previsão válida');
+ assert.match(w.purchaseForecastNoteV1({...purchase,date:'2090-04-20'},'2090-04-24'),/Prevista hoje/);
+});
+test('Plano · reservar espaço para saldos longos sem perder algarismos',async t=>{
+ const {db,get,toggle}=await setup(t);
+ db.stock[0].qty=1234.999999999;
+ toggle.click();
+ assert.match(get('.rp-balances.rp-long b').textContent,/1234,999999999 g/);
+ db.stock[0].qty=200;get('#purchasePlannerV1 .rp-heading button').click();
+ assert.equal(get('.rp-balances.rp-long'),null);
 });
