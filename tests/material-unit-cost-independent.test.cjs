@@ -52,3 +52,59 @@ test('Stock · o saldo, o mínimo e o objetivo conservam a precisão usada no c�
  assert.match(ctx.stockHistoryDetail.innerHTML,/20,00000004 g/);
  assert.equal(JSON.stringify(db),before);
 });
+test('Stock · zero explícito reabre como zero e apagar a quantidade não esgota o material',()=>{
+ for(const qty of [0,20]){
+  const {ctx,els,db}=fixture(qty),before=JSON.stringify(db);
+  assert.equal(String(els.stockPurchaseQtyV1736.value),String(qty));
+  els.stockPurchaseQtyV1736.value='';ctx.syncSimpleStockCreateV1736();
+  assert.equal(els.stockConvertedQtyV1736.textContent,'—');
+  els.stockDirectCostV20261207.value='3';ctx.addStock();assert.equal(JSON.stringify(db),before);
+ }
+});
+test('Stock · mudar até uma fração mínima exige motivo e cria um único acerto',()=>{
+ const {ctx,els,db}=fixture(4e-10);
+ els.stockPurchaseQtyV1736.value='0';els.stockEditReasonV145.value='';ctx.addStock();
+ assert.equal(db.stock[0].qty,4e-10);assert.equal(db.stockMoves.length,0);
+ els.stockEditReasonV145.value='Contagem fictícia';ctx.addStock();
+ assert.equal(db.stock[0].qty,0);assert.equal(db.stockMoves.length,1);assert.equal(db.stockMoves[0].delta,-4e-10);
+});
+test('Stock · os dados atuais prevalecem sobre uma edição desatualizada',()=>{
+ for(const [key,value] of Object.entries({name:'Outro artigo',unit:'g',qty:21,unitCost:1,min:4,target:30,preferredSupplier:'Outro',imageUrl:'imagem.png'})){
+  const {ctx,els,db}=fixture(20);
+  db.stock[0][key]=value;const original=JSON.stringify(db);
+  els.stockPurchaseQtyV1736.value='15';ctx.addStock();assert.equal(JSON.stringify(db),original,key);
+ }
+});
+test('Stock · mudar os campos durante a confirmação invalida o resumo sem iniciar o histórico',()=>{
+ for(const [field,value] of Object.entries({stockMinPurchaseV1736:'2',stockTargetPurchaseV1736:'40',stockPreferredSupplier:'Outro',stockImageUrlV1771:'imagem.png'})){
+  const {ctx,els,db}=fixture(20);delete db.stockMoves;
+  const before=JSON.stringify(db);let accept;
+  ctx.aeReviewStockV1=(title,lines,label,fn)=>{accept=fn};
+  for(const id of ['stockPurchaseQtyV1736','stockDirectCostV20261207','stockPurchaseTotalV1736','stockMinPurchaseV1736','stockTargetPurchaseV1736'])els[id].validity={};
+  els.stockPurchaseQtyV1736.value='10';ctx.addStock(true);
+  assert.equal(JSON.stringify(db),before);els[field].value=value;accept();
+  assert.equal(JSON.stringify(db),before,field);
+ }
+});
+test('Stock · uma conversão impossível nunca cria um saldo ou um custo zero',()=>{
+ for(const [quantity,unit,total] of [['1e306','kg','10'],['1e-310','g','1'],['1e200','g','1e-200']]){
+  const {ctx,els,db}=fixture(),before=JSON.stringify(db);
+  ctx.editingStockIndex=null;ctx.stockName.value='Segundo material';
+  els.stockPurchaseQtyV1736.value=quantity;els.stockPurchaseUnitV1736.value=unit;els.stockPurchaseTotalV1736.value=total;
+  ctx.addStock();assert.equal(JSON.stringify(db),before);assert.equal(els.stockUnitCostPreviewV1736.textContent,'—');
+ }
+});
+test('Stock · a confirmação e o histórico distinguem valores que parecem iguais após formatação',()=>{
+ const {ctx,db,els}=fixture(1.0000000001,.0010001);
+ Object.assign(ctx,{stockDialogTitle:{},stockHistoryDetail:{},stockDialog:{showModal(){}},stockTargetValueV135:()=>0,euro:String,escapeHtml:String});
+ vm.runInContext(section('formatUnitCostV145','stockGoPurchase')+section('showStockHistory','loadStock'),ctx);
+ let accept,summary;
+ ctx.aeReviewStockV1=(title,lines,label,fn)=>{accept=fn;summary=lines.join(' ')};
+ for(const id of ['stockPurchaseQtyV1736','stockDirectCostV20261207','stockPurchaseTotalV1736','stockMinPurchaseV1736','stockTargetPurchaseV1736'])els[id].validity={};
+ els.stockPurchaseQtyV1736.value='1.0000000002';els.stockDirectCostV20261207.value='0.0010002';
+ ctx.addStock(true);assert.equal(db.stockMoves.length,0);accept();ctx.showStockHistory(0);
+ for(const text of [summary,ctx.stockHistoryDetail.innerHTML]){
+  for(const n of ['1,0000000001','1,0000000002','0,0010001','0,0010002'])assert.ok(text.includes(n),n);
+ }
+ assert.equal(db.stockMoves.length,2);
+});

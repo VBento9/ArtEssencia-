@@ -78,3 +78,47 @@ test('Movimento de stock · o aviso e a revisão mostram o saldo real sem autori
  assert.equal(w.db.stock[0].qty,19.9996-19.99959996);
  assert.match(w.moveStockSaveStateV145.textContent,/19,9996 → 0,00000004 g/);
 });
+test('Stock · a saída ou desperdício total elimina apenas o erro da aritmética decimal',t=>{
+ for(const [balance,qty,kind] of [[.3-.1,.2,'out'],[.1+.2,.3,'waste'],[4e-10,4e-10,'out']]){
+  const {w,calls,review}=exercise(t);
+  w.db.stock[0].qty=balance;w.moveStockQty.value=qty;w.moveStockType.value=kind;
+  const button=review();assert.match(button.closest('dialog').textContent,/após registo 0 g/);
+  button.click();assert.equal(calls.length,1);assert.equal(w.db.stock[0].qty,0);
+  assert.equal(w.db.stockMoves[0].qty,qty);assert.equal(w.db.stockMoves[0].delta,-balance);
+ }
+});
+test('Stock · uma fração verdadeira continua disponível e uma falta verdadeira bloqueia a saída',t=>{
+ const {w,calls,review}=exercise(t);
+ w.moveStockQty.value='.2';w.db.stock[0].qty=.1999999996;
+ assert.equal(review(),null);assert.equal(calls.length,0);
+ w.db.stock[0].qty=.2000000004;review().click();
+ assert.equal(w.db.stock[0].qty,.2000000004-.2);assert.equal(calls.length,1);
+});
+test('Stock · recusa saldos inválidos e movimentos sem resultado representável',t=>{
+ const {w,calls,review}=exercise(t);
+ for(const balance of [null,' ',false,true,[],NaN,Infinity,-1,1e308]){
+  w.db.stock[0].qty=balance;w.moveStockType.value='in';w.moveStockQty.value='1e308';
+  assert.equal(review(),null);
+ }
+ w.db.stock[0].qty=1e7;w.moveStockQty.value='4e-10';
+ for(const kind of ['in','out','waste']){w.moveStockType.value=kind;assert.equal(review(),null)}
+ assert.equal(calls.length,0);assert.equal(w.db.stockMoves.length,0);
+});
+test('Stock · rejeita uma identificação ambígua antes e depois de abrir o resumo',t=>{
+ const {w,calls,review}=exercise(t);
+ const ok=review();w.db.stock.push({name:' cERA ',qty:50,unit:'g'});ok.click();
+ assert.equal(review(),null);assert.equal(calls.length,0);assert.equal(w.db.stock[0].qty,200);
+});
+test('Stock · a confirmação inclui a quantidade mesmo se o saldo final for idêntico',t=>{
+ const {w,calls,review}=exercise(t);
+ w.db.stock[0].qty=10;w.moveStockQty.value='1';
+ const ok=review();w.moveStockQty.value='1.0000000000000002';ok.click();
+ assert.equal(calls.length,0);assert.equal(w.db.stock[0].qty,10);
+});
+test('Stock · volta a avaliar as reservas quando a saída é confirmada',t=>{
+ const {w,calls,review}=exercise(t);
+ w.db.stock[0].unit='un';w.db.orders=[{catalogExtrasV1:{}}];w.catalogReservedBagsV1=()=>({Cera:180});
+ const ok=review();w.catalogReservedBagsV1=()=>({Cera:181});ok.click();
+ assert.equal(calls.length,0);assert.equal(w.db.stock[0].qty,200);
+ w.moveStockQty.value='19';review().click();assert.equal(calls.length,1);assert.equal(w.db.stock[0].qty,181);
+});
