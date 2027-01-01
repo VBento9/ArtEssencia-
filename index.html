@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.349">
+<meta name="artessencia-version" content="1.9.367">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6546,8 +6546,8 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="card cloud-pro-card">
         <div class="cloud-pro-card-head"><div><div class="section-title" style="margin:0">Ligação à Cloud</div><small>Dados do projeto Supabase e conta ArtEssencia.</small></div></div>
         <div class="form-grid">
-          <div class="field span2"><label for="cloudUrl">Supabase Project URL</label><input id="cloudUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
-          <div class="field span2"><label for="cloudKey">Publishable / anon key</label><input id="cloudKey" type="password" placeholder="sb_publishable_... ou anon key" autocomplete="off"></div>
+          <div class="field span2"><label for="cloudUrl">Endereço do projeto Supabase</label><input id="cloudUrl" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
+          <div class="field span2"><label for="cloudKey">Chave pública do projeto</label><input id="cloudKey" type="password" placeholder="sb_publishable_... ou anon key" autocomplete="off"></div>
           <div class="field span2"><label for="cloudEmail">Email da conta ArtEssencia</label><input id="cloudEmail" type="email" placeholder="email@exemplo.pt" autocomplete="username"></div>
           <div class="field span2"><label for="cloudPassword">Palavra-passe</label><input id="cloudPassword" type="password" placeholder="Palavra-passe da conta Supabase" autocomplete="current-password"></div>
         </div>
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.349';
+const APP_VERSION='1.9.367';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7926,7 +7926,7 @@ function moduleTermV1(s){return String(s||'').trim().normalize('NFD').replace(/[
 // A mesma pesquisa serve o menu, a janela móvel e a barra superior.
 function taskMatchV1(id,name,q){
  const terms={
-  dashboard:'início resumo hoje',sale:'vender nova venda registar venda',orders:'reservar peças reservas pré-encomendas levantamentos levantar receber pagamento receber sinal',
+  dashboard:'início resumo hoje',sale:'vender nova venda registar venda',orders:'pedidos por confirmar seguimento reservar peças reservas pré-encomendas levantamentos levantar receber pagamento receber sinal',
   production:'fabricar preparar produzir',technicalLibrary:'aromas perfumes',stock:'produtos acabados materiais matérias-primas embalagens inventário peças prontas',
   purchases:'receber materiais receção de materiais fornecedor fornecedores',cash:'despesas pagamentos entradas e saídas movimentos',funds:'saldo',
   quotes:'orçamentar',clients:'contactos',reports:'resultados',commercialCalendar:'sazonal',specialEditions:'coleção'
@@ -9997,6 +9997,8 @@ let savingManualOrderV19244=false;
 const manualOrderDraftsV1=new Map();
 let manualOrderSessionV1=0;
 function suspendManualOrderV1(){
+ window.aeCloseRequestsV1?.();
+ window.ReadyOrdersV1?.close();
  window.aeManualTabV1?.suspend();
  manualOrderSessionV1++;
  window.suspendCashEditorV1?.();
@@ -12227,6 +12229,9 @@ function clientAmountV1(cents,partial){
  if(partial&&!cents)return 'A confirmar';
  return euro(cents/100)+(partial?' · parcial':'');
 }
+function recordDateLabelPT(value){
+ return String(value||'—').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
+}
 function renderClients(){
  const records=clientRecordsV1(),note=document.getElementById('clientsSummaryNote');
  if(!records){
@@ -12292,7 +12297,7 @@ function renderClients(){
        </div>
      </div>
      <div class="client-card-foot">
-       <span>${last?`Última encomenda: ${escapeHtml(last.delivery||last.created||'—')}`:'Sem encomendas'}${relatedQuotes.length?` · ${relatedQuotes.length} orçamento(s) no histórico`:''}</span>
+       <span>${last?`${last.delivery?'Entrega da última encomenda':'Última encomenda'} · ${escapeHtml(recordDateLabelPT(last.delivery||last.created))}`:'Sem encomendas'}${relatedQuotes.length?` · ${relatedQuotes.length} ${relatedQuotes.length===1?'orçamento':'orçamentos'} no histórico`:''}</span>
        <div class="client-actions">
          <button class="btn primary" onclick="showClientDetail('${c.id}')">Ver ficha</button>
          <button type="button" class="btn" data-statement-client="${escapeAttr(c.id)}">Enviar extrato de conta</button>
@@ -12453,7 +12458,7 @@ function showClientDetail(id){
    <div class="mini"><span>Comprado / entregue</span><strong>${clientAmountV1(bought,checkBought)}</strong></div>
    <div class="mini"><span>Recebido</span><strong>${clientAmountV1(received,checkPaid)}</strong></div>
    <div class="mini"><span>Por receber</span><strong>${clientAmountV1(due,pending)}</strong></div>
-   <div class="mini"><span>Última encomenda</span><strong>${escapeHtml(last||'—')}</strong></div>
+   <div class="mini"><span>Última encomenda</span><strong>${escapeHtml(recordDateLabelPT(last))}</strong></div>
   </div>
   <div class="card" style="margin-top:10px;padding:11px"><strong>${escapeHtml(c.name||'Sem nome')}</strong><div style="margin-top:5px;font-size:9px;line-height:1.6">Telefone: ${escapeHtml(c.phone||'—')} · Email: ${escapeHtml(c.email||'—')}<br>Notas: ${escapeHtml(c.note||c.notes||'—')}</div><div class="btnrow" style="margin-top:8px"><button class="btn primary" onclick="clientDetailDialog.close();startOrderForClient('${c.id}')">Nova encomenda</button><button class="btn" onclick="clientDetailDialog.close();editClient('${c.id}')">Editar cliente</button>${c.phone?`<button class="btn" onclick="clientCommunicationV171('${c.id}','whatsapp')">WhatsApp</button><button class="btn" onclick="clientCommunicationV171('${c.id}','phone')">Telefonar</button>`:''}${c.email?`<button class="btn" onclick="clientCommunicationV171('${c.id}','email')">Email</button>`:''}</div></div>
   <div class="client-detail-section" style="margin-top:10px"><h3>Comunicações</h3>${clientCommunicationHistoryV171(c)}</div>
@@ -13296,7 +13301,7 @@ function showOrder(id){
  <div class="section-title">Produtos</div>
  ${promoLineLock?`<div class="soft-note">${escapeHtml(promoLineLock)}</div>`:''}
  ${!promoLineLock&&!o.promoReconciliationPending?.newOrder&&!produced&&['Pedido','Confirmada'].includes(String(o.status||'Pedido'))&&o.source!=='online_store'&&!o.voidedAt?`<div class="ae-existing-order-add-entry-v19160"><button type="button" class="btn primary" data-existing-order-add-v19160="${escapeAttr(o.id)}">+ Adicionar artigos</button><small>Antes de iniciar a produção · mantém a encomenda e os pagamentos</small></div>`:''}
- ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
+ ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" aria-label="Quantidade de ${escapeAttr(i.name||'artigo')}" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
  <div class="totalbox"><div class="mini"><span>${o.promoReconciliationPending?.newOrder?'Total provisório':'Encomenda'}</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${receivedText}</strong></div><div class="mini"><span>Por receber</span><strong>${dueText}</strong></div><div class="mini"><span>Margem</span><strong>${c.missingCost?'N/D':pct(c.margin)}</strong></div></div>
  <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Valor recebido (€)</label><input id="detailNewPaid" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="order-form-actions span2"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Rever recebimento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
@@ -13338,7 +13343,9 @@ function showOrder(id){
    'Esta referência corresponde a outra encomenda. O rascunho anterior não foi aplicado.';
   orderDetail.querySelector('.order-sync-notice').after(notice);
  }
+ const openingDetail=!orderDialog.open;
  orderDialog.showModal();
+ if(openingDetail)orderDialog.scrollTop=0;
  window.aeFitEditorV1?.(orderDialog);
  renderSyncNoticesV1(cloudPresentationV1(cloudMeta()));
 }
@@ -13614,7 +13621,7 @@ function purchaseForecastNoteV1(rec,today){
   return (expected<today?'Em atraso desde ':expected===today?'Prevista hoje · ':'Prevista para ')+pt(expected);
  }
  const received=purchaseForecastDayV1(rec.receivedDate);
- return expected?'Prevista para '+pt(expected)+(received?' · Recebida em '+pt(received):''):'';
+ return expected?'Data prevista · '+pt(expected)+(received?' · Recebida em '+pt(received):''):'';
 }
 function purchaseStatusV135(rec){return rec?.status==='ordered'?'ordered':'received'}
 function purchaseIsTestVoidedV1770(rec){return !!rec?.testVoidedV1770}
@@ -13884,7 +13891,7 @@ function renderPurchases(){
 
  const forecastToday=productionLisbonTodayV1();
  purchasesBody.innerHTML=rows.length?rows.map(x=>`<tr>
-   <td>${escapeHtml(x.date||'—')}<small class="purchase-forecast-note">${escapeHtml(purchaseForecastNoteV1(x,forecastToday))}</small></td>
+   <td>${escapeHtml(recordDateLabelPT(x.date))}<small class="purchase-forecast-note">${escapeHtml(purchaseForecastNoteV1(x,forecastToday))}</small></td>
    <td><strong>${escapeHtml(x.supplier||'—')}</strong></td>
    <td>${escapeHtml(x.item||'—')}</td>
    <td>${x.purchaseQtyEntered!=null?`${escapeHtml(displayQuantityV1(x.purchaseQtyEntered,x.purchaseUnit))}<br><small>${escapeHtml(displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit))} no stock</small>`:escapeHtml(displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit))}</td>
@@ -17748,7 +17755,7 @@ function renderTechnicalCategoriesV1863(){
  if(document.activeElement&&host.contains(document.activeElement))return;
  const arr=technicalCategoriesV1863(),counts=new Map();(db.products||[]).forEach(p=>{const n=String(p?.category||'').trim();counts.set(n,(counts.get(n)||0)+1)});
  const baseTypeLabels={wax_mold:'Vela em molde',wax_container:'Vela em recipiente',wax_melt:'Wax melt',soap:'Sabonete',resin:'Resina / Jesmonite',assembly:'Montagem / personalização',laser:'Gravação a laser'};
- host.innerHTML=arr.map((x,i)=>{const typeLabels={...baseTypeLabels,other:String(x.name||'Outro processo')};return '<div class="card" style="padding:12px;margin:8px 0;background:#fff"><div class="form-grid"><div class="field span2"><label>Nome da categoria</label><input id="technicalCategoryNameV1863_'+i+'" maxlength="45" value="'+escapeAttr(x.name)+'"></div><div class="field"><label>Tipo de produção</label><select id="technicalCategoryTypeV1863_'+i+'">'+Object.entries(typeLabels).map(([v,l])=>'<option value="'+v+'" '+(x.type===v?'selected':'')+'>'+escapeHtml(l)+'</option>').join('')+'</select></div><div class="field"><label>Produtos</label><div style="padding:10px 0"><b>'+(counts.get(x.name)||0)+'</b> produto(s)</div></div></div><div class="btnrow"><button class="btn primary" type="button" onclick="renameTechnicalCategoryV1863('+i+')">Guardar alterações</button></div></div>'}).join('');
+ host.innerHTML=arr.map((x,i)=>{const typeLabels={...baseTypeLabels,other:String(x.name||'Outro processo')};return '<div class="card" style="padding:12px;margin:8px 0;background:#fff"><div class="form-grid"><div class="field span2"><label>Nome da categoria</label><input id="technicalCategoryNameV1863_'+i+'" maxlength="45" value="'+escapeAttr(x.name)+'"></div><div class="field"><label>Tipo de produção</label><select id="technicalCategoryTypeV1863_'+i+'">'+Object.entries(typeLabels).map(([v,l])=>'<option value="'+v+'" '+(x.type===v?'selected':'')+'>'+escapeHtml(l)+'</option>').join('')+'</select></div><div class="field"><label>Produtos</label><div style="padding:10px 0"><b>'+(counts.get(x.name)||0)+'</b> '+(counts.get(x.name)===1?'produto':'produtos')+'</div></div></div><div class="btnrow"><button class="btn primary" type="button" onclick="renameTechnicalCategoryV1863('+i+')">Guardar alterações</button></div></div>'}).join('');
  const st=document.getElementById('technicalCategoriesStatusV1863');if(st){st.textContent=arr.length+' categoria(s)';st.className='badge ok'}
  refreshTechnicalCategorySelectsV1863()
 }
@@ -17849,7 +17856,7 @@ function renderCatalogFamiliesV1823(){
     '<div class="field"><label>Ordem</label><input data-family-field-v242="sort_order" type="number" min="0" max="1000" step="1" value="'+(Number(f.sort_order)||0)+'" onchange="updateCatalogFamilyV1843(\''+id+'\',\'sort_order\',this.value)"></div>'+
    '</div>'+
    '<div style="margin-top:8px"><b style="font-size:13px">Categorias incluídas</b><div style="display:flex;flex-wrap:wrap;gap:7px;margin-top:7px">'+
-    cats.map(cat=>'<label class="chip" style="cursor:pointer"><input type="checkbox" data-family-category-v242="'+escapeAttr(cat)+'" '+(selected.has(cat)?'checked':'')+' onchange="toggleCatalogFamilyCategoryV1843(\''+id+'\','+JSON.stringify(cat)+',this.checked)"> '+escapeHtml(cat)+'</label>').join('')+
+    cats.map(cat=>'<label class="chip" style="cursor:pointer"><input type="checkbox" data-family-category-v242="'+escapeAttr(cat)+'" '+(selected.has(cat)?'checked':'')+' onchange="toggleCatalogFamilyCategoryV1843(this.closest(\'[data-catalog-family-id-v242]\').dataset.catalogFamilyIdV242,this.dataset.familyCategoryV242,this.checked)"> '+escapeHtml(cat)+'</label>').join('')+
    '</div></div>'+
    '<div class="btnrow" style="margin-top:10px"><span class="muted">ID: '+escapeHtml(String(f.id||''))+'</span>'+(protectedBase?'':'<button class="btn danger" type="button" onclick="removeCatalogFamilyV1843(\''+id+'\')">Apagar família</button>')+'</div>'+
   '</div>'
@@ -19532,8 +19539,8 @@ function renderCloudUICore(state){
   if(m.productLastConfirmedV19104)info.push('Produtos confirmados na Cloud em '+new Date(m.productLastConfirmedV19104).toLocaleString('pt-PT'));
   box.textContent=info.filter(Boolean).join(' · ');
  }
- const ls=document.getElementById('cloudLastSync');if(ls)ls.textContent='Última sincronização V10: '+(m.lastSync?new Date(m.lastSync).toLocaleString('pt-PT'):'—');
- const ui=document.getElementById('cloudUserInfo');if(ui)ui.textContent='Conta: '+(cloudUser?.email||cfg.email||'—');
+ const ls=document.getElementById('cloudLastSync');if(ls)ls.textContent=m.lastSync?new Date(m.lastSync).toLocaleString('pt-PT'):'—';
+ const ui=document.getElementById('cloudUserInfo');if(ui)ui.textContent=cloudUser?.email||cfg.email||'—';
  const log=document.getElementById('cloudLog');if(log){const a=cloudLogData();log.innerHTML=a.length?a.map(x=>'<div>'+escapeHtml(x)+'</div>').join(''):'Sem atividade de sincronização.'}
 }
 function renderCloudUI(){
@@ -23885,3 +23892,7 @@ function openEmailThreadV179(index,refresh=false){emailThreadsV179=buildEmailThr
 <script src="promotions/campaigns.js" defer></script>
 
 <script src="promotions/order-integration.js" defer></script>
+
+<link rel="stylesheet" href="pending-requests-v1.css" media="screen">
+<script src="pending-conversion-v1.js" defer></script>
+<script src="pending-requests-v1.js" defer></script>

@@ -170,3 +170,30 @@
  }
 }
 @media print{#aeNavBar,#aeNavDialog,#aeNavEdit,#aeNavNote{display:none!important}}
+
+/* 1.9.364 · Pesquisa das áreas e personalização de atalhos. */
+@media screen {
+ .app #dashboard.nv-ready #aeNavDialog {
+  & h2 {font:500 clamp(1.35rem,3cqi,1.65rem)/1.2 var(--ae-title-font)}
+  & :is(.nv-grid,.nv-options) button {min-width:0;min-height:44px}
+  & :is(.nv-grid,.nv-options) button b {font:650 var(--ae-label-size)/1.3 var(--ae-ui-font)}
+  & .nv-grid button small {font:400 var(--ae-note-size)/1.35 var(--ae-ui-font)}
+  & .nv-find input {font:400 1rem/1.35 var(--ae-ui-font)}
+  & :is(h3,.nv-feedback,.nv-selection span,[data-nv-defaults],[data-nv-scope],.nv-options button[aria-pressed=true] span) {font-size:var(--ae-note-size);line-height:1.35}
+  & .nv-custom p {font:400 var(--ae-label-size)/1.4 var(--ae-ui-font)}
+  & .nv-find input::placeholder {font-size:var(--ae-label-size)}
+  & .nv-selection {display:flex;flex-wrap:wrap}
+  & .nv-selection span {flex:1 1 auto;padding:8px 5px}
+  & footer button {font:650 var(--ae-note-size)/1.35 var(--ae-ui-font)}
+ }
+ @media(max-width:460px) {
+  .app #dashboard.nv-ready #aeNavDialog {
+   & :is(.nv-grid,.nv-options) {grid-template-columns:repeat(auto-fit,minmax(min(100%,8.25rem),1fr))}
+   & .nv-grid button {padding:6px 7px}
+   & .nv-grid button>svg {display:none}
+   & .nv-options button {padding:7px;gap:5px}
+   & .nv-options button>svg {display:none}
+   & footer button {padding-inline:6px}
+  }
+ }
+}

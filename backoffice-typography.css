@@ -67,9 +67,6 @@
   }
 
   @media (min-width: 651px) and (max-width: 900px) {
-    .app .main .topbar {
-      grid-template-columns: minmax(min(17rem, 68%),1fr) minmax(0,.8fr);
-    }
     .app .topbar .art-global-search { gap: 5px; padding-inline: 8px; }
     .app .topbar .top-actions { gap: 4px; }
   }
@@ -1329,6 +1326,11 @@
   .app #products .products-hero .products-filter-group-v1853 {
     grid-template-columns: repeat(auto-fit,minmax(min(100%,16rem),1fr));
   }
+  @container (min-width:30rem) and (max-width:47rem) {
+    .app #products .products-hero .products-filter-group-v1853 {
+      grid-template-columns: repeat(2,minmax(0,1fr));
+    }
+  }
   .app #products .products-hero .products-search-v1853 label,
   .app #products .products-filter-title-v1853,
   .app #products .products-filter-field-v1101 > span,
@@ -2224,5 +2226,124 @@
     font-size: var(--ae-note-size);
     line-height: 1.45;
     overflow-wrap: anywhere;
+  }
+
+  /* Ações, listas e formulários mantêm a fonte do sistema. Os títulos de
+     abertura usam a mesma família tipográfica da ficha de encomenda. */
+  .app .main .screen :is(.clients-hero,.costs-hero,.products-hero,.sale-hero-v1727,
+    .quantity-pricing-hero-v1750,.commercial-hero-v1850,.publication-hero-v1812,
+    .special-hero,.homepage-hero,.visual-catalog-hero,.catalog-dashboard,.legal-hero-v1286,
+    .delivery-hero,.backup-pro-hero,.cloud-pro-hero,.settings-hero-v1732,.catalog-center-hero,
+    #digitalStats .reports-hero) > div:first-child > :is(.section-title,h2),
+  .app .main #email > .card > .row h2,
+  .app .main #campaigns #aePromoPanel > h2 {
+    font: 500 clamp(1.375rem, 2.2vw, 1.75rem)/1.18 var(--ae-title-font);
+    letter-spacing: -.02em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  .app .main :is(#sale .sale-section-head-v1727,#quotes .quotes-section-head-v1730,
+    #catalogContactInboxSectionV1,#clients .clients-list-head,#costs .costs-card-head,
+    #products .products-list-head) .section-title,
+  .app #taskPlanning #aeTaskManagerV2 .ae-tm-heading strong,
+  .app #quantityPricing .quantity-pricing-section-v1750 strong {
+    font: 500 1.2rem/1.28 var(--ae-title-font);
+    letter-spacing: -.01em;
+    overflow-wrap: anywhere;
+  }
+  .app #taskPlanning #aeTaskManagerV2 .ae-tm-heading small,
+  .app #taskPlanning #aeTaskManagerV2 .btn {
+    font-size: var(--ae-note-size);
+    line-height: 1.4;
+  }
+  @media (max-width:650px) {
+    .app .main .topbar .page-heading #pageTitle {
+      font-size: clamp(1.25rem,5.6vw,1.45rem) !important;
+      letter-spacing: -.018em !important;
+    }
+  }
+
+  /* 1.9.365 · Instalação e atualização da aplicação. Preservar a barra inferior e a zona segura. */
+  .app .topbar :is(.art-search-hint,.art-profile small,.art-date-pill),
+  .app .topbar #ae-visible-app-version {
+    font: 500 var(--ae-note-size)/1.35 var(--ae-ui-font) !important;
+    letter-spacing: normal;
+    overflow-wrap: anywhere;
+  }
+  .app .topbar .art-search-hint {
+    flex: none;
+    white-space: nowrap;
+    color: #66503d;
+    text-transform: none;
+  }
+  .app .topbar #globalSearchV142 { flex: 1 1 0; text-overflow: ellipsis; }
+  @media (min-width: 651px) and (max-width: 900px) {
+    .app .main .topbar {
+      grid-template-columns: minmax(0,1fr);
+      grid-template-areas: "search" "actions" "heading";
+      row-gap: 6px;
+    }
+    .app .topbar .top-actions { justify-content: flex-start; }
+    .app .topbar .art-date-pill { margin-inline-start: auto; }
+  }
+  .app #installBanner {
+    flex-wrap: wrap;
+    padding: 12px;
+    background: #f7eddd;
+    color: #503525;
+    border-color: #ddc9ae;
+    font: 400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  }
+  .app #installBanner > div { flex: 1 1 13rem; min-width: 0; }
+  .app #installBanner small { font-size: var(--ae-note-size); }
+  .app #installBanner button,
+  .app .topbar #installBtn {
+    min-height: 44px;
+    flex-shrink: 0;
+    font: 650 var(--ae-note-size)/1.35 var(--ae-ui-font);
+    white-space: normal;
+  }
+  :is(#ae-update-available,#ae-update-installed) {
+    box-sizing: border-box;
+    margin-inline: auto;
+    max-width: 42rem;
+    overflow-wrap: anywhere;
+    overscroll-behavior: contain;
+    font: 500 var(--ae-label-size)/1.45 var(--ae-ui-font);
+  }
+  #ae-update-available [data-ae-update-status] {
+    color: #664d3d;
+    font-size: var(--ae-note-size) !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #ae-update-available button {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    font: 650 var(--ae-label-size)/1.35 var(--ae-ui-font);
+    white-space: normal;
+  }
+  #ae-update-available [data-ae-update-recovery] button {
+    background: #fffaf2;
+    border: 1px solid #bd9f84;
+    color: #573422;
+  }
+  #ae-update-available button:focus-visible {
+    outline: 3px solid #256650;
+    outline-offset: 2px;
+  }
+  @media (min-width: 651px) and (max-height: 540px) {
+    body:has(#ae-update-available) .app .main .topbar { position: static !important; }
+  }
+  @media (max-width: 650px) {
+    .app #installBanner button { flex: 1 0 auto; }
+    :is(#ae-update-available,#ae-update-installed) {
+      bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+      left: 10px !important;
+      right: 10px !important;
+      max-height: min(60dvh, calc(100dvh - 100px - env(safe-area-inset-bottom) - env(safe-area-inset-top))) !important;
+      padding: 12px !important;
+    }
+    #ae-update-available button { width: 100%; }
   }
 }

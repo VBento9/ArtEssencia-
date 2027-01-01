@@ -181,3 +181,158 @@
   .app #products .products-filter-group-v1853 #catalogClassificationProgressV191 {grid-column:1}
  }
 }
+
+/* Editor de produto. Os cinco passos e os comandos adaptam-se à largura da ficha. */
+@media screen {
+ .app #products .products-form-card {
+  container:product-editor / inline-size;
+  padding:12px;
+  background:#fffdf9;
+  border:1px solid #e4d8c8;
+  border-radius:16px;
+  box-shadow:none;
+ }
+ .app #products .products-form-card #productEditorTitleV145 {
+  font:500 clamp(1.25rem,2.4cqi,1.625rem)/1.2 var(--ae-title-font);
+  color:#412f24;background:none;border:0;padding:0;
+ }
+ .app #products .products-form-card .products-form-head small {display:block;margin-top:4px;line-height:1.35}
+ .app #products .products-form-card .product-editor-nav-v1762 {
+  display:grid!important;
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  gap:6px!important;
+  padding:0!important;
+  overflow:visible!important;
+  background:none;
+  border:0;
+  margin:10px 0;
+ }
+ .app #products .products-form-card .product-editor-nav-v1762 button {
+  min-width:0!important;min-height:44px;
+  padding:7px!important;
+  border-radius:11px;
+  color:#513b2c;
+ }
+ .app #products .products-form-card .product-editor-nav-v1762 button[aria-selected=true] {
+  background:#f6ecdf;color:#57331f;border-color:#956343;box-shadow:inset 0 -2px #956343;
+ }
+ .app #products .products-form-card #aeProductEditorGuide {
+  gap:6px 12px;
+  margin:0 0 10px;
+  padding:10px 12px;
+  background:linear-gradient(112deg,#183d32,#285e4c);
+  border:0;
+ }
+ .app #products #aeProductEditorGuide .ae-editor-guide-copy {
+  flex-flow:row wrap;gap:0 12px;align-items:center;
+ }
+ .app #products #aeProductEditorGuide .ae-editor-progress {align-self:center;color:#ffedc5;text-transform:none;font-weight:650}
+ .app #products #aeProductEditorGuide .ae-editor-guide-copy strong {font:500 1.25rem/1.3 var(--ae-title-font);color:#fffaf0}
+ .app #products #aeProductEditorGuide .ae-editor-step-help {flex:1 1 13rem}
+ .app #products #aeProductEditorGuide .ae-editor-step-help :is(summary,span) {color:#eef8ef}
+ .app #products #aeProductEditorGuide .ae-editor-step-actions button {
+  min-width:0;color:#633f2c;border:1px solid #e4d8c8;background:#fffaf4;padding:8px;
+ }
+ .app #products #aeProductEditorGuide .ae-editor-step-actions button:disabled {opacity:.72}
+ .app #products #aeProductEditorGuide :is(button,summary):focus-visible {outline-color:#ffedc5}
+ .app #products .products-form-card .ae-editor-section-links {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible;padding:0;
+ }
+ .app #products .products-form-card .ae-editor-section-link {padding:6px;max-width:none}
+ .app #products .products-form-card .ae-editor-section-link:only-child {grid-column:1/-1}
+ .app #products .products-form-card #productCompletenessEditorV1762 span {font-weight:600;padding:4px 7px;border-radius:8px}
+ .app #products .products-form-card :is(.product-section-divider-v1748,.product-block-title-v1748) strong {
+  font:500 1.125rem/1.3 var(--ae-title-font);color:#412f24;
+ }
+ .app #products .products-form-card .product-editor-panel-v1762>.field {align-content:start;min-width:0}
+ .app #products .products-form-card .product-editor-panel-v1762 .btn,
+ .app #products .products-form-card .product-theme-tags-v191 button {
+  min-height:44px;font-size:var(--ae-label-size);white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+ }
+ .app #products .products-form-card .product-edition-touch-head-v1758 {flex-wrap:wrap;gap:6px}
+ .app #products .products-form-card .product-editor-panel-v1762 :is(small,.badge,.mix-admin-note span,
+  .personalization-note-v1773,.pricing-margin-guide-copy-v1772 span,.cost-input-suffix-v110 span,
+  .pricing-public-mode-v1864 label>span,.pricing-health-pill-v1762,.description-template-card-v1852 span,
+  .description-assistant-pill-v1852,.product-cost-editor-head-v110>span,#prodEditionSelectionCountV1758,
+  .pricing-step-badge-v1747,.pricing-margin-mini-v1772,.pricing-margin-profit-v1747 span,
+  .description-distinctive-v1888 label,.description-preview-v1852 p) {
+  font-size:var(--ae-note-size);line-height:1.4;overflow-wrap:anywhere;
+ }
+ .app #products .products-form-card .description-preview-v1852 small {font-size:var(--ae-note-size)!important}
+ .app #products .products-form-card .product-editor-panel-v1762 :is(.mix-help,.pricing-margin-guide-v1772 small,
+  .pricing-margin-guide-copy-v1772 span,.product-pricing-quantity-link-v1750 small) {color:#665244}
+ .app #products .products-form-card .product-editor-panel-v1762 :is(.product-photo-slot-v1860>strong,
+  .pricing-public-mode-v1864 strong,.pricing-margin-guide-copy-v1772 strong,.product-pricing-quantity-link-v1750 strong,
+  .pricing-component-head-v1747 strong,.mix-admin-note strong,.description-template-card-v1852 b) {
+  font-size:var(--ae-label-size);line-height:1.4;
+ }
+
+ /* Fotografias e preços. Usar a largura de cada cartão para os controlos. */
+ .app #products .products-form-card .product-photo-gallery-v1860 {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));
+ }
+ .app #products .products-form-card .product-photo-editor {grid-template-columns:minmax(0,1fr)!important}
+ .app #products .products-form-card .product-photo-editor img {justify-self:center;object-fit:contain!important}
+ .app #products .products-form-card .product-photo-editor input[type=file] {font-size:var(--ae-note-size);max-width:100%}
+ .app #products .products-form-card .product-photo-editor .btnrow {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .app #products .products-form-card .product-photo-editor .btnrow .btn {padding:8px 4px;min-width:0;margin:0}
+ .app #products .products-form-card .product-cost-editor-head-v110 {flex-wrap:wrap;gap:8px}
+ /* Em Preços a indicação do passo vem do guia, não da numeração antiga do cabeçalho. */
+ .app #products .products-form-card [data-product-panel="pricing"] .product-block-title-v1748 {grid-template-columns:minmax(0,1fr)}
+ .app #products .products-form-card [data-product-panel="pricing"] .product-block-title-v1748>span {display:none}
+ .app #products .products-form-card :is(.pricing-quick-inputs-v1762,.pricing-quick-results-v1762) {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+ }
+ .app #products .products-form-card .pricing-quick-inputs-v1762 label {display:flex;flex-direction:column;justify-content:end;min-width:0}
+ .app #products .products-form-card .pricing-quick-results-v1762 strong {font-size:var(--ae-value-size);font-variant-numeric:tabular-nums}
+ .app #products .products-form-card .pricing-details-v1762 summary {min-height:44px;box-sizing:border-box;font-size:var(--ae-label-size)}
+ .app #products .products-form-card #productPublicStatusV1850 .pps-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr))}
+ .app #products .products-form-card #productPublicStatusV1850 .pps-item:only-child {grid-column:1/-1}
+ .app #products .products-form-card #productPublicStatusV1850 .pps-item span {font-size:var(--ae-note-size);color:#665244;text-transform:none}
+ .app #products .products-form-card #productPublicStatusV1850 .pps-item b {font-size:var(--ae-label-size);white-space:normal;overflow-wrap:anywhere}
+
+ /* Ações e confirmação no final de qualquer passo. */
+ .app #products .products-form-card .product-actions-v147 {gap:8px;align-items:stretch}
+ .app #products .products-form-card .product-actions-v147>label {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ .app #products .products-form-card .product-actions-v147 .btnrow {margin:0;gap:8px}
+ .app #products .products-form-card .product-actions-v147 .btn {margin:0;white-space:normal;overflow-wrap:anywhere}
+ .app #products .products-form-card .product-actions-v147+.field {grid-column:1/-1}
+ .app #products .products-form-card #productSaveStateV145 small {font-size:var(--ae-note-size)!important;line-height:1.45!important;overflow-wrap:anywhere}
+ @container product-editor (min-width:40rem) {
+  .app #products .products-form-card .product-actions-v147 {
+   display:grid;
+   grid-template-columns:minmax(0,2fr) minmax(0,1fr);
+   background:#fffdf9!important;
+   box-shadow:0 -4px 0 #fffdf9,0 -5px 0 #e4d8c8;
+  }
+ }
+ @container product-editor (max-width:56rem) {
+  .app #products .products-form-card .ae-editor-section-jump:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .app #products .products-form-card .ae-editor-section-top {grid-row:1;grid-column:2}
+  .app #products .products-form-card .ae-editor-section-links {grid-column:1/-1}
+  .app #products .products-form-card .product-editor-nav-v1762 button {
+   grid-template-columns:repeat(2,auto);
+   grid-template-rows:auto auto;
+   align-content:center;
+   justify-content:center;
+   text-align:center;
+   padding:5px 3px!important;
+   gap:3px;
+  }
+  .app #products .products-form-card .product-editor-nav-v1762 button b {grid-row:1;justify-self:end;width:20px;height:20px;font-size:var(--ae-note-size)}
+  .app #products .products-form-card .product-editor-nav-v1762 button:not(:has(i)) b {grid-column:1/-1;justify-self:center}
+  .app #products .products-form-card .product-editor-nav-v1762 button i {grid-area:1/2;justify-self:start}
+  .app #products .products-form-card .product-editor-nav-v1762 button :is(span,small) {grid-column:1/-1}
+ }
+ @container product-editor (max-width:35rem) {
+  .app #products .products-form-card #productEditorTitleV145 {font-size:1.125rem}
+  .app #products .products-form-card .product-editor-nav-v1762 {grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  .app #products .products-form-card .product-editor-nav-v1762 button {grid-column:span 2}
+  .app #products .products-form-card .product-editor-nav-v1762 button:nth-child(-n+2) {grid-column:span 3}
+  .app #products .products-form-card #aeProductEditorGuide {grid-template-columns:minmax(0,1fr)}
+  .app #products .products-form-card .ae-editor-section-links {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #products .products-form-card :is(.pricing-quick-inputs-v1762,.pricing-quick-results-v1762) {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .app #products .products-form-card :is(.pricing-quick-inputs-v1762,.pricing-quick-results-v1762)>:last-child {grid-column:1/-1}
+  .app #products .products-form-card .pricing-margin-guide-options-v1772 {grid-template-columns:minmax(0,1fr)}
+ }
+}

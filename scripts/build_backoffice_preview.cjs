@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
 const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
-const modulesPreview = ['ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335','ensaio/backoffice-modulos-19336','ensaio/backoffice-modulos-19337','ensaio/backoffice-modulos-19338','ensaio/backoffice-modulos-19339','ensaio/backoffice-modulos-19340','ensaio/backoffice-modulos-19341','ensaio/backoffice-modulos-19342','ensaio/backoffice-foco-legibilidade-19343','ensaio/backoffice-modulos-19344','ensaio/backoffice-modulos-19345','ensaio/backoffice-modulos-19346','ensaio/backoffice-modulos-19347','ensaio/backoffice-modulos-19348','ensaio/backoffice-modulos-19349'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+const modulesPreview = ['ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335','ensaio/backoffice-modulos-19336','ensaio/backoffice-modulos-19337','ensaio/backoffice-modulos-19338','ensaio/backoffice-modulos-19339','ensaio/backoffice-modulos-19340','ensaio/backoffice-modulos-19341','ensaio/backoffice-modulos-19342','ensaio/backoffice-foco-legibilidade-19343','ensaio/backoffice-modulos-19344','ensaio/backoffice-modulos-19345','ensaio/backoffice-modulos-19346','ensaio/backoffice-modulos-19347','ensaio/backoffice-modulos-19348','ensaio/backoffice-modulos-19349','ensaio/backoffice-modulos-19350','ensaio/backoffice-modulos-19351','ensaio/backoffice-modulos-19352','ensaio/backoffice-modulos-19353','ensaio/backoffice-modulos-19354','ensaio/backoffice-modulos-19355','ensaio/backoffice-modulos-19356','ensaio/backoffice-modulos-19357','ensaio/backoffice-modulos-19358','ensaio/backoffice-modulos-19359','ensaio/backoffice-modulos-19360','ensaio/backoffice-modulos-19361','ensaio/backoffice-modulos-19362','ensaio/backoffice-modulos-19363','ensaio/backoffice-modulos-19364','ensaio/backoffice-modulos-19365','ensaio/backoffice-modulos-19366','ensaio/backoffice-modulos-19367'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 const extrasPreview = modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('Este ensaio exige um ambiente de pré-visualização.');
@@ -17,6 +17,7 @@ if ((todayPreview || modulesPreview) && process.env.VERCEL==='1') {
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
   const tests=[
+    'pending-conversion','quote-pdf-pagination',
     'backoffice-typography-v1','stock-products-orders-responsive-contract','financial-responsive-layout',
     'backoffice-phase5-responsive-contract','backoffice-phase6-responsive-contract',
     'order-deadlines-v1','order-planning-consistency','pickup-consistency-v1','client-balance-consistency',
@@ -89,6 +90,13 @@ if (offersBranch) {
     throw Error('Este ramo só admite pré-visualização.');
   require('./ofertas-ensaio/build.cjs')();
   return;
+}
+// Até à instalação autorizada de pending_requests_v1.sql, não montar
+// os atalhos que consultam a nova tabela. As reservas normais mantêm-se.
+if (process.env.VERCEL_ENV === 'production' || process.env.VERCEL_TARGET_ENV === 'production') {
+  const pendingRequestsTag = '<script src="pending-requests-v1.js" defer></script>';
+  html = html.replaceAll(pendingRequestsTag, '');
+  if (html.includes('pending-requests-v1.js')) throw Error('Verificar o acesso aos pedidos por confirmar.');
 }
 // A proposta da migração é manual. O editor existente permanece por omissão.
 const useOffersV1 = process.env.VERCEL_ENV === 'production' &&

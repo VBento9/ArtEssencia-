@@ -251,9 +251,18 @@ function init(){
     details.addEventListener('toggle',()=>{const current=remembered.get(id)||new Set();if(details.open)current.add(g.label);else current.delete(g.label);remembered.set(id,current)});layout.append(details);
    }
   }
+  // Primeiro o trabalho da encomenda. Usar os mesmos nós para manter os
+  // eventos, a ordem de teclado e os avisos de sincronização da ficha.
+  const operations=layout.querySelector('[data-section="Fluxo da encomenda"]');
+  const products=layout.querySelector('[data-section="Produtos"]');
+  const summary=totals||layout.querySelector('.ae-order-detail-tools');
+  if(summary){
+   if(operations)summary.before(operations);
+   if(products)summary.before(products);
+  }
   if(order&&['Pedido','Confirmada','Em produção','Produção'].includes(order.status)&&!isOrderProduced(order.id)){
    const materials=materialPreview(id,expanded.has('Materiais previstos'),open=>{const current=remembered.get(id)||new Set();if(open)current.add('Materiais previstos');else current.delete('Materiais previstos');remembered.set(id,current)});
-   const products=[...layout.children].find(el=>el.dataset.section==='Produtos');if(products)products.after(materials);else layout.append(materials);
+   if(products)products.after(materials);else layout.append(materials);
   }
   // Histórico de estados and Anulação / eliminação remain available, collapsed by default.
   if(pending){

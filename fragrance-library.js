@@ -81,7 +81,11 @@ function saveRows(next){
 }
 function makeGauge(x){
   const level=ledger.tank(x), gauge=document.createElement('div');gauge.className='fl-gauge';gauge.dataset.level=level.percent===null?'unknown':level.percent<=5?'critical':level.percent<=20?'low':'normal';
-  gauge.innerHTML='<div class="fl-tank" role="img" aria-label="'+text(level.percent===null?'Capacidade por definir':level.percent.toFixed(1)+'% disponível')+'"><i style="height:'+ (level.percent||0)+'%"></i></div><div><strong>'+text(balanceLabel(x))+'</strong><br><span class="fl-tank-reference">'+ (level.percent===null?'Capacidade por definir':level.percent.toFixed(1)+'% · referência '+level.capacity+' ml')+'</span><br><small>'+(level.percent===null?'Sem referência':level.percent<=5?'Nível crítico':level.percent<=20?'Nível baixo':level.available>level.capacity?'Acima da referência — ajustar capacidade':'Nível normal')+'</small></div>';
+  const percent=level.percent?.toLocaleString('pt-PT',{maximumFractionDigits:1});
+  const reference=level.percent===null?'Capacidade por definir':'Nível do frasco · '+percent+'% de '+ml(level.capacity);
+  const state=level.percent===null?'Sem referência':level.percent<=5?'Nível crítico':level.percent<=20?'Nível baixo':level.available>level.capacity?'Acima da referência — ajustar capacidade':'Nível normal';
+  gauge.innerHTML='<div class="fl-tank" role="img" aria-label="'+text(reference)+'"><i style="height:'+(level.percent||0)+'%"></i></div>'+
+    '<div><strong>'+text(balanceLabel(x))+'</strong><br><span class="fl-tank-reference">'+text(reference)+'</span><br><small>'+state+'</small></div>';
   if(!hasBalance(x)){
    gauge.dataset.level='unknown';
    gauge.querySelector('.fl-tank').setAttribute('aria-label','Quantidade por registar');

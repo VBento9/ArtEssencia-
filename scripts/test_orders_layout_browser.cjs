@@ -30,6 +30,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.ok(Math.abs(box.x+box.width-width)<=1&&Math.abs(box.height-height)<=1);
   assert.ok(width>=1024?box.x>=width*0.44:box.x<=1,'Posição do detalhe a '+width+' px');
   assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Detalhe sem deslocação horizontal a '+width+' px');
+  const view=await dialog.evaluate(el=>{
+   const root=el.querySelector('#orderDetail');
+   const rect=s=>root.querySelector(s).getBoundingClientRect();
+   const flow=rect('[data-section="Fluxo da encomenda"]'),products=rect('[data-section="Produtos"]');
+   return {wide:root.clientWidth>=640,columns:flow.right<=products.left&&Math.abs(flow.top-products.top)<2,
+    stacked:flow.bottom<=products.top,prioritised:products.bottom<=rect('.totalbox').top&&products.bottom<=rect('.ae-order-detail-tools').top};
+  });
+  assert.ok(view.prioritised&&(view.wide?view.columns:view.stacked),JSON.stringify({width,view}));
  }
  await page.setViewportSize({width:1000,height:1000});
  assert.deepEqual(await page.locator('#orderDetail .ae-order-detail-primary').evaluateAll(es=>es.map(e=>e.dataset.section)),['Fluxo da encomenda','Produtos','Códigos promocionais e vouchers']);
@@ -42,6 +50,12 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  assert.equal(await page.evaluate(()=>!!(document.getElementById('aeOrderPromotionsV1').compareDocumentPosition(document.querySelector('#orderDetail details[data-section="Pagamentos"]'))&Node.DOCUMENT_POSITION_FOLLOWING)),true);
  assert.equal(await page.locator('#detailClient').isVisible(),false);assert.equal(await page.locator('#orderDetail .totalbox').isVisible(),true);
  assert.equal(await page.evaluate(()=>JSON.stringify(db.orders)===initialOrders),true);
+ await dialog.evaluate(el=>el.scrollTop=el.scrollHeight);
+ await dialog.getByRole('button',{name:'Fechar',exact:true}).click();
+ await page.waitForFunction(id=>document.activeElement?.dataset.orderOpen===id,id);
+ await button.click();
+ await page.locator('#orderDetail > .ae-order-detail-layout').waitFor();
+ assert.equal(await dialog.evaluate(el=>el.scrollTop),0,'A ficha reabre com o resumo visível');
  await page.locator('#orderDetail details[data-section="Dados da encomenda"] > summary').click();await page.locator('#detailContact').fill('912345678');await page.locator('#detailNotes').fill('Rascunho preservado');
  page.removeAllListeners('dialog');
  page.once('dialog',d=>d.dismiss());
