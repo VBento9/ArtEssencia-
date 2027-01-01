@@ -145,3 +145,53 @@
  .app #dashboard #aeSupplies .sp-line {padding:9px;gap:8px 3px}
 }
 }
+
+/* 1.9.364 · Previsão, materiais e lista de compras do Dashboard. */
+@media screen {
+ .app #dashboard #aeSupplies {
+  font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  & h3 {font:500 clamp(1.35rem,2.4cqi,1.8rem)/1.2 var(--ae-title-font)}
+  & h4 {font:500 1.2rem/1.22 var(--ae-title-font)}
+  & :is(button,[data-sp-list]) {font:650 var(--ae-note-size)/1.35 var(--ae-ui-font);min-height:44px}
+  & :is(.sp-dates,.sp-labels,.sp-state,.sp-name small,.sp-val small,.sp-detail,.sp-detail h5,[data-sp-filter] small) {
+   font-size:var(--ae-note-size);line-height:1.35;
+  }
+  & .sp-line {font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);font-variant-numeric:tabular-nums}
+  & .sp-name {font-size:var(--ae-label-size);line-height:1.35}
+  & .sp-val {font-size:var(--ae-label-size);font-weight:600}
+  & .sp-val small {font-weight:400}
+  & .sp-detail li {flex-wrap:wrap;row-gap:3px}
+  & #aeBuyDialog {font:400 var(--ae-label-size)/1.4 var(--ae-ui-font)}
+  & #aeBuyDialog :is(small,.sp-explain,.sp-note,.sp-foot) {font-size:var(--ae-note-size);line-height:1.4}
+  & [data-sp-close] {flex:none;min-width:44px}
+  & [data-sp-buy] {font-size:var(--ae-label-size)}
+  & [data-sp-buy] strong {font:650 var(--ae-value-size)/1.3 var(--ae-ui-font);font-variant-numeric:tabular-nums}
+ }
+ @container (max-width:25rem) {
+  .app #dashboard #aeSupplies {
+   & .sp-header {grid-template-columns:minmax(0,1fr) minmax(5rem,32%);gap:8px}
+   & [data-sp-list] {padding:6px 4px;max-width:none}
+   & [data-sp-list] svg {display:none}
+   & .sp-range button {padding-inline:4px}
+   & .sp-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px}
+   & [data-sp-filter] {padding:6px 8px}
+   & [data-sp-filter]>span {display:flex;align-items:center;gap:8px}
+   & [data-sp-filter] b {margin:0;font-size:1.2rem}
+   & .sp-line {gap:9px 5px}
+   & .sp-state {padding:4px 6px}
+   & .sp-foot {flex-wrap:wrap;gap:6px}
+   & #aeBuyDialog {padding:13px}
+   & [data-sp-buy] {grid-template-columns:22px minmax(0,1fr);gap:4px 9px}
+   & [data-sp-buy] input {grid-row:1/3}
+   & [data-sp-buy] strong {grid-column:2}
+  }
+ }
+ @container (max-width:19rem) {
+  .app #dashboard #aeSupplies {
+   & .sp-line {grid-template-columns:.94fr 1.18fr .88fr 18px}
+   & .sp-name {grid-column:1/4}
+   & .sp-state {grid-row:3;grid-column:1/-1;justify-self:start}
+   & .sp-left {grid-column:3/5}
+  }
+ }
+}

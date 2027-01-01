@@ -182,3 +182,25 @@ html:not(.business-account) .app #dashboard #aeFinance {
   & .fn-metric {padding:13px 15px}
  }
 }
+
+/* 1.9.364 · Finanças. Manter a leitura dos montantes e das referências com texto ampliado. */
+@media screen {
+ html:not(.business-account) .app #dashboard #aeFinance {
+  & .fn-nav button {flex:none}
+  & .fn-goal>div {font-size:var(--ae-label-size)}
+  & .fn-heading small {font-size:var(--ae-note-size)}
+  & .fn-row b {flex-shrink:0}
+  & dialog .fn-row {font-size:var(--ae-label-size);align-items:baseline}
+  & dialog button.fn-row svg {align-self:center}
+  & dialog .fn-row span {overflow-wrap:anywhere}
+  @container finance (width < 21rem) {
+   & .fn-goal>div {display:grid;gap:3px}
+   & .fn-goal strong {text-align:left;margin-left:0}
+   & .fn-metric span {line-height:1.28}
+   & .fn-metric strong {font-size:1.16rem}
+   & dialog button.fn-row {display:grid;grid-template-columns:1fr auto;gap:3px 9px}
+   & dialog button.fn-row b {margin:0;text-align:left;max-width:none;color:var(--fn-green)}
+   & dialog button.fn-row svg {grid-area:1/2/3}
+  }
+ }
+}

@@ -212,3 +212,86 @@
  .app #dashboard #aePricing .pr-main{padding:5px 6px;font-size:12px}
  .app #dashboard #aePricing .pr-link{font-size:12px}
 }
+
+/* 1.9.364 · Preços. Reorganizar a simulação e a escolha do artigo sem comprimir os campos. */
+@media screen {
+ .app #dashboard #aePricing {
+  font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  font-variant-numeric:tabular-nums;
+  & h3 {font:500 clamp(1.35rem,2.4cqi,1.8rem)/1.2 var(--ae-title-font)}
+  & h4 {font:500 clamp(1.2rem,2.2cqi,1.42rem)/1.2 var(--ae-title-font);color:#204b3c}
+  & h5 {font:650 var(--ae-value-size)/1.35 var(--ae-ui-font);color:var(--green)}
+  & :is(button,.pr-main:disabled,.pr-top,.pr-sum>div,.pr-row) {font-size:var(--ae-label-size)}
+  & :is(.pr-change,.pr-inputs label,.pr-inputs i,.pr-hero .pr-badge,.pr-outcome span,
+   .pr-pair span,.pr-delta,.pr-pick .pr-label small,.pr-trio small,.pr-sum small,.pr-list small,.pr-filters button),
+  & .pr-search input::placeholder {font-size:var(--ae-note-size)}
+  & :is(.pr-trio b,.pr-rule,.pr-outcome b,.pr-pair b) {font-size:var(--ae-value-size)}
+  & .pr-header {gap:5px 10px;margin-bottom:9px}
+  & .pr-grid {gap:10px}
+  & .pr-card {container:preco / inline-size;padding:10px clamp(11px,1.6cqi,17px);border-radius:14px}
+  & .pr-top,& .pr-outcome,& .pr-delta,& .pr-line {flex-wrap:wrap;gap:4px 8px}
+  & .pr-link {flex:none;margin-right:0;padding:5px;color:var(--green)}
+  & .pr-pick {gap:10px}
+  & .pr-pick .pr-label b {font:600 clamp(1rem,4cqi,1.18rem)/1.3 var(--ae-ui-font)}
+  & .pr-change {flex:none}
+  & .pr-trio {padding-top:9px;margin-top:10px}
+  & .pr-trio>span+span {padding-left:9px}
+  & .pr-inputs {margin:6px 0 10px;gap:8px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  & .pr-inputs input {padding:8px 1.5rem 8px 9px}
+  & .pr-inputs [data-pr-quantity] {padding-right:2rem}
+  & .pr-inputs i {right:8px}
+  & .pr-proposal {gap:6px 10px;flex-wrap:wrap;padding:9px 11px}
+  & .pr-proposal b {font-size:1.125rem}
+  & .pr-pair {padding-block:9px}
+  & .pr-hero {gap:8px;padding:13px 15px;border-radius:14px}
+  & .pr-sum>div {gap:5px 8px}
+  & .pr-footer {gap:5px;padding:0}
+  & dialog {width:min(35rem,94vw);padding:0 14px 14px!important;border-radius:16px;scroll-padding-top:7rem}
+  & .pr-title {margin:0 -14px 12px;padding:10px 14px;background:#1a4437}
+  & .pr-title h4 {color:#fffaf0}
+  & .pr-title small {color:#d8e9df}
+  & .pr-body {container:escolha / inline-size;gap:9px}
+  & .pr-search input {text-overflow:ellipsis}
+  & .pr-search label svg {top:50%;transform:translateY(-50%)}
+  & .pr-filters {display:flex;flex-wrap:wrap}
+  & .pr-filters button {flex:1 1 auto;padding:5px 7px}
+  & .pr-row {padding:9px 6px;gap:9px}
+  & .pr-row[aria-pressed=true] {background:#e8f1e9;color:#204b3c}
+  & .pr-sale {flex:none;min-width:0;max-width:38%}
+  @container (width < 46rem) {
+   & .pr-grid {display:flex;flex-direction:column}
+   & .pr-product {order:1}
+   & :is(.pr-sim,.pr-missing) {order:2}
+   & .pr-hero {order:3}
+   & .pr-costs {order:4}
+   & .pr-footer {order:5}
+  }
+  @container preco (width < 24rem) {
+   & .pr-pick {display:grid;grid-template-columns:auto 1fr;gap:5px 9px}
+   & .pr-pick .pr-photo {width:44px;height:44px}
+   & .pr-pick .pr-label {display:contents}
+   & .pr-pick .pr-label b {grid-column:1/-1;margin:0}
+   & .pr-change {grid-area:1/2;flex-direction:row;gap:4px}
+   & .pr-pick .pr-label small {grid-area:2/1/3/-1}
+   & .pr-inputs {grid-template-columns:1fr}
+   & .pr-inputs label {display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:8px}
+   & .pr-sum>div {grid-template-columns:10px 1fr auto;gap:1px 7px;padding-block:4px}
+   & .pr-sum small {display:block;grid-area:2/2/3/4}
+   & .pr-proposal>div {flex:auto;display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
+   & .pr-main {flex:auto}
+  }
+  @container preco (width < 19rem) {
+   & .pr-trio {grid-template-columns:1fr;gap:4px}
+   & .pr-trio>span {display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+   & .pr-trio>span+span {border:0;padding:0}
+   & .pr-trio b {margin:0;text-align:right}
+  }
+  @container escolha (width < 25rem) {
+   & .pr-row {display:grid;grid-template-columns:auto 1fr;gap:5px 8px}
+   & .pr-row>svg {display:none}
+   & .pr-row .pr-photo {align-self:start;width:40px;height:40px}
+   & .pr-row .pr-sale {grid-column:1/-1;display:flex;align-items:baseline;gap:8px;justify-content:space-between;max-width:none;margin:0;text-align:left}
+   & .pr-row small {margin-top:0}
+  }
+ }
+}
