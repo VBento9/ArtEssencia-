@@ -10,6 +10,7 @@ if(process.env.VERCEL_GIT_COMMIT_REF==='ensaio/planeamento-pedidos-19389'){
     run(['scripts/check_pwa_release_versions.cjs']);
     run(['--test','tests/task-dashboard-19165.test.cjs','tests/task-planning-origins-19389.test.cjs',
       'tests/task-planning-safeguards-19389.test.cjs','tests/task-planning-demo-19389.test.cjs',
+      'tests/task-planning-capacity-19389.test.cjs',
       'tests/catalog-classification-tabs.test.cjs','tests/conta-artessencia.test.cjs']);
   }
   const html=require('./planeamento-ensaio/build.cjs')();

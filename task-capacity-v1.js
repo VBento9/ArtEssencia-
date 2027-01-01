@@ -7,7 +7,11 @@ const modeDate=t=>t.planned_date||t.due_date;
 const dayName=(date,dt)=>dt(date).toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'});
 const isAtelierDay=(date,dt)=>[0,1].includes(dt(date).getUTCDay());
 window.aeTaskCapacityV1=function(ctx){
- const {body,tasks,rows,upsert,mutate,today,dt,shift,pretty,valid,node,button}=ctx;
+ const {body,tasks,rows,saveAvailability,mutate,today,dt,shift,pretty,node,button,canSuggest,applySuggestion}=ctx;
+ if(!canSuggest||!saveAvailability||!applySuggestion){
+  body.append(node('p','ae-tm-empty','Atualiza a página para carregar a versão atual do planeamento.'));
+  return;
+ }
  const current=today();
  const record=rows.find(r=>r.record_id===SETTINGS_ID)?.data||null;
  const defaults={'0':240,'1':240,'2':30,'3':30,'4':30,'5':30,'6':30};
@@ -24,17 +28,17 @@ window.aeTaskCapacityV1=function(ctx){
  const inputs=[];
  for(const [key,label] of opts){
   const wrap=node('label','ae-cap-field');wrap.append(node('span','',label+' (minutos disponíveis)'));
-  const input=node('input');input.type='number';input.step='15';input.min='0';input.max='900';
+  const input=node('input');input.type='number';input.step='15';input.min='0';input.max='900';input.required=true;
   input.value=String(key==='other'?minutes['2']:minutes[key]);
   wrap.append(input);form.append(wrap);inputs.push([key,input]);
  }
  const save=node('button','btn primary','Guardar disponibilidade');save.type='submit';
  form.append(save);
  form.onsubmit=event=>{
-  event.preventDefault();
+  event.preventDefault();if(!form.isConnected)return;
   const updated={...minutes};
   for(const [key,input] of inputs){
-   const v=Number(input.value);
+   const v=input.valueAsNumber;
    if(!Number.isFinite(v)||v<0||v>900||v%15!==0){
     window.alert('Indica a disponibilidade de 0 a 900 minutos, em intervalos de 15 minutos.');
     return;
@@ -42,7 +46,7 @@ window.aeTaskCapacityV1=function(ctx){
    if(key==='other')for(let d=2;d<=6;d++)updated[String(d)]=v;
    else updated[key]=v;
   }
-  mutate(user=>upsert(user,{
+  mutate(user=>saveAvailability(user,{
    ...record,id:SETTINGS_ID,kind:'planning_settings',minutes:updated,
    createdAt:record?.createdAt||new Date().toISOString()
   }));
@@ -55,11 +59,11 @@ window.aeTaskCapacityV1=function(ctx){
  body.append(node('p','ae-tm-capacity-summary',total+' de '+totalCapacity+' minutos planeados para os próximos 14 dias. As tarefas sem data ou vencidas não contam nestas barras.'));
  const chart=node('div','ae-cap-days');
  for(const date of days){
-  const amount=load(date),limit=budget(date);
+  const amount=load(date),limit=budget(date),count=dayTasks(date).length;
   if(!amount&&date!==current&&!isAtelierDay(date,dt))continue;
   const row=node('div','ae-cap-day'+(amount>limit?' overloaded':''));
   const head=node('div','ae-cap-day-head');
-  head.append(node('strong','',dayName(date,dt)),node('small','',amount+' / '+limit+' min · '+dayTasks(date).length+' tarefas'));
+  head.append(node('strong','',dayName(date,dt)),node('small','',amount+' / '+limit+' min · '+count+(count===1?' tarefa':' tarefas')));
   row.append(head);
   const track=node('div','ae-cap-track'),fill=node('span','ae-cap-fill');
   fill.style.width=Math.min(100,limit?100*amount/limit:amount?100:0)+'%';
@@ -76,21 +80,19 @@ window.aeTaskCapacityV1=function(ctx){
  for(const date of days)occupied[date]=load(date);
  for(const source of overloaded){
   const candidates=dayTasks(source)
-   .filter(t=>t.status==='pendente'&&!t.origin_rule_id&&t.source!=='edition-plan'&&['Criação','Produção'].includes(t.category))
    .sort((a,b)=>(a.priority==='baixa'?0:a.priority==='normal'?1:2)-(b.priority==='baixa'?0:b.priority==='normal'?1:2));
   for(const task of candidates){
    if(options>=3)break;
    const duration=readMinutes(task);
    if(!duration||occupied[source]<=budget(source))continue;
-   const target=days.find(date=>date!==source&&date>=current&&isAtelierDay(date,dt)
-     &&(!valid(task.due_date)||date<=task.due_date)&&occupied[date]+duration<=budget(date));
+   const target=days.find(date=>occupied[date]+duration<=budget(date)&&canSuggest(task,date));
    if(!target)continue;
    occupied[source]-=duration;occupied[target]+=duration;options++;
    const line=node('div','ae-cap-proposal');
    line.append(node('span','',task.title+' · '+duration+' minutos: '+pretty(source)+' → '+pretty(target)));
    line.append(button('Reagendar',()=>{
     if(!window.confirm('Mudar apenas a execução prevista de «'+task.title+'» para '+pretty(target)+'? O prazo de '+pretty(task.due_date)+' mantém-se.'))return;
-    mutate(user=>upsert(user,{...task,planned_date:target}));
+    applySuggestion(task,target);
    }));
    suggestions.append(line);
   }

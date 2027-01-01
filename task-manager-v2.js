@@ -46,6 +46,7 @@ function taskOrigin(task){
  return group==='request'?'Pedido por registar':group==='manual'?'Tarefa manual':'Tarefa automática';
 }
 function resetTaskPages(){groupPages.clear()}
+let replanDraft=null;
 let loaded=false,busy=false,refreshing=null,message='',filterText='',editor=null,owner=null,detailTaskId=null,weekSelected=null;
 let editions=[],fetchEditions=false,root=null,body=null,toolbar=null;
 function client(){if(typeof cloudClient==='undefined'||!cloudClient?.from)throw Error('É necessária uma sessão Cloud no Backoffice.');return cloudClient}
@@ -91,23 +92,59 @@ function candidateDependencies(edited){
  if(edited?.depends_on_id&&!records.some(t=>t.id===edited.depends_on_id))options.push([edited.depends_on_id,'Ligação indisponível — selecionar outra']);
  return options;
 }
+// Mesmas restrições para o detalhe, o painel de capacidade e a confirmação.
+function atelierAvailability(records){
+ const current=today(),done=new Set(),latest=new Map(),used=new Map();
+ const cfg=records.find(r=>r.record_id==='ae-capacity-settings-v1')?.data?.minutes||{};
+ const minutes=t=>Math.max(0,Math.min(600,Number(t.estimate_min)||0));
+ for(const {record_id,data:t} of records){
+  if(!t||t.kind==='recurring_rule'||t.kind==='planning_settings')continue;
+  if(t.status==='concluida'){done.add(record_id);continue}
+  const date=t.planned_date||t.due_date;
+  if(date)used.set(date,(used.get(date)||0)+minutes(t));
+  // Uma etapa anterior não deve ser deslocada para depois da seguinte.
+  if(t.depends_on_id){
+   for(const limit of [t.planned_date,t.due_date]){
+    if(valid(limit)&&(!latest.has(t.depends_on_id)||limit<latest.get(t.depends_on_id)))latest.set(t.depends_on_id,limit);
+   }
+  }
+ }
+ return (task,date)=>{
+  if(!task||task.status!=='pendente'||taskGroup(task)==='automatic'||!['Criação','Produção'].includes(task.category))return false;
+  if(task.depends_on_id&&!done.has(task.depends_on_id))return false;
+  if(!valid(date)||date<current||date===(task.planned_date||task.due_date))return false;
+  if((valid(task.due_date)&&date>task.due_date)||(latest.has(task.id)&&date>latest.get(task.id)))return false;
+  const dow=dt(date).getUTCDay(),duration=minutes(task),limit=Number(cfg[String(dow)]??240);
+  return (dow===0||dow===1)&&duration>0&&Number.isFinite(limit)&&(used.get(date)||0)+duration<=limit;
+ };
+}
 function suggestedAtelierDate(task){
- if(!task||task.status==='concluida'||task.origin_rule_id||!['Criação','Produção'].includes(task.category))return null;
- const cfg=rows.find(r=>r.record_id==='ae-capacity-settings-v1')?.data?.minutes||{};
- const length=Math.max(0,Math.min(600,Number(task.estimate_min)||0));
- if(!length)return null;
+ const fits=atelierAvailability(rows),current=today();
  for(let i=0;i<28;i++){
-  const date=shift(today(),i),dow=dt(date).getUTCDay();
-  if(dow!==0&&dow!==1)continue;
-  if(valid(task.due_date)&&date>task.due_date)break;
-  if(date===(task.planned_date||task.due_date))continue;
-  const available=Number(cfg[String(dow)]??240);
-  if(!Number.isFinite(available)||available<length)continue;
-  const used=tasks().filter(t=>t.id!==task.id&&t.status!=='concluida'&&(t.planned_date||t.due_date)===date)
-   .reduce((sum,t)=>sum+Math.max(0,Math.min(600,Number(t.estimate_min)||0)),0);
-  if(used+length<=available)return date;
+  const date=shift(current,i);
+  if(fits(task,date))return date;
  }
  return null;
+}
+function applySuggestion(task,date){
+ const version=rows.find(r=>r.record_id===task.id)?.client_updated_at;
+ return mutate(async user=>{
+  // A disponibilidade pode ter mudado desde que a sugestão apareceu.
+  const snapshot=await getAll(user);
+  const latest=snapshot.find(r=>r.record_id===task.id);
+  if(!version||latest?.client_updated_at!==version||!atelierAvailability(snapshot)(task,date)){
+   await refresh();
+   throw Error('A tarefa ou a disponibilidade mudou. Revê o plano antes de reagendar.');
+  }
+  await upsert(user,{...task,planned_date:date});
+ });
+}
+async function saveAvailability(user,settings){
+ if(rows.some(r=>r.record_id===settings.id))return upsert(user,settings);
+ // A primeira gravação não substitui uma configuração entretanto criada.
+ if(await upsert(user,settings,true))return;
+ await refresh();
+ throw Error('A disponibilidade já foi definida. Revê os minutos antes de guardar.');
 }
 function occurrences(rule){return tasks().filter(t=>t.origin_rule_id===rule.id).sort((a,b)=>String(b.occurrence_date||b.due_date||'').localeCompare(String(a.occurrence_date||a.due_date||'')))}
 function nextOccurrence(anchor,freq,after){
@@ -215,7 +252,7 @@ async function generate(user){
  return changed;
 }
 function clearAccount(){
- owner=null;rows=[];loaded=false;editor=null;detailTaskId=null;editions=[];filterText='';resetTaskPages();
+ owner=null;rows=[];loaded=false;replanDraft=null;editor=null;detailTaskId=null;editions=[];filterText='';resetTaskPages();
 }
 function syncBusy(){
  if(!root)return;
@@ -360,7 +397,9 @@ function showTaskDetails(task){
 }
 function taskDetails(){
  const task=tasks().find(t=>t.id===detailTaskId);
- if(!task){detailTaskId=null;return null;}
+ if(!task){detailTaskId=null;replanDraft=null;return null;}
+ const version=rows.find(r=>r.record_id===task.id)?.client_updated_at;
+ if(replanDraft&&(replanDraft.id!==task.id||replanDraft.owner!==owner||replanDraft.version!==version||task.status==='concluida'))replanDraft=null;
  const detail=node('section','ae-tm-detail');
  detail.setAttribute('role','region');
  detail.setAttribute('aria-label','Detalhes da tarefa');
@@ -407,7 +446,10 @@ function taskDetails(){
  detail.append(actions);
  if(task.status!=='concluida'&&!task.origin_rule_id){
   const schedule=node('form','ae-tm-replan');
-  const date=input('Reagendar execução (mantém o prazo final)',task.planned_date||task.due_date||today(),'date');
+  const date=input('Reagendar execução (mantém o prazo final)',replanDraft?.date??(task.planned_date||task.due_date||today()),'date');
+  const remember=()=>{if(schedule.isConnected)replanDraft={id:task.id,owner,version,date:date.input.value}};
+  date.input.addEventListener('input',remember);
+  date.input.addEventListener('change',remember);
   date.input.required=true;
   const submit=node('button','btn','Guardar nova data');submit.type='submit';
   schedule.append(date.wrap,submit);
@@ -416,7 +458,11 @@ function taskDetails(){
    if(!valid(chosen))return;
    if(valid(task.due_date)&&chosen>task.due_date&&
     !window.confirm('A data prevista fica depois do prazo final. Queres continuar?'))return;
-   mutate(user=>upsert(user,{...task,planned_date:chosen}));
+   remember();
+   mutate(async user=>{
+    await upsert(user,{...task,planned_date:chosen},false,{id:task.id,owner,version});
+    replanDraft=null;
+   });
   };
   detail.append(schedule);
  }
@@ -426,7 +472,7 @@ function taskDetails(){
   proposal.append(node('span','','Sugestão: executar em '+pretty(suggestion)+', dentro da capacidade estimada e antes do prazo.'));
   proposal.append(button('Aplicar sugestão',()=>{
    if(!window.confirm('Agendar «'+task.title+'» para '+pretty(suggestion)+'? O prazo final mantém-se.'))return;
-   mutate(user=>upsert(user,{...task,planned_date:suggestion}));
+   applySuggestion(task,suggestion);
   }));
   detail.append(proposal);
  }
@@ -552,7 +598,7 @@ function currentView(){
  else if(screen==='editions'&&typeof window.aeSeasonalCalendarV1==='function')window.aeSeasonalCalendarV1({body,editions,tasks:tasks(),today,shift,pretty,node,button,createEditionPlan,updateEditions,renderEditionPlanning,render});
  else if(screen==='editions')body.append(node('p','ae-tm-empty','A carregar o calendário das edições…'));
  else if(screen==='rules')renderRules();
- else if(typeof window.aeTaskCapacityV1==='function')window.aeTaskCapacityV1({body,tasks:tasks(),rows,upsert,mutate,today,dt,shift,pretty,valid,node,button});
+ else if(typeof window.aeTaskCapacityV1==='function')window.aeTaskCapacityV1({body,tasks:tasks(),rows,upsert,valid,saveAvailability,mutate,today,dt,shift,pretty,node,button,canSuggest:atelierAvailability(rows),applySuggestion});
  else body.append(node('p','ae-tm-empty','O painel de capacidade não está disponível.'));
 }
 function renderCalendar(){
@@ -573,12 +619,13 @@ function renderCalendar(){
   const editionStart=editions.filter(e=>e.start===date);
   const b=button(String(dt(date).getUTCDate())+(due?' · '+due:'')+(editionStart.length?' ✦':''),()=>{daySelected=date;calendarMonth=date.slice(0,7)+'-01';detailTaskId=null;resetTaskPages();render()});
   b.className='ae-tm-day'+(!inMonth?' outside':'')+(daySelected===date?' selected':'')+(date===today()?' today':'');
-  b.setAttribute('aria-label',date+' · '+due+' tarefas'+(editionStart.length?' · '+editionStart.length+' edições':''));
+  b.setAttribute('aria-label',date+' · '+due+(due===1?' tarefa por concluir':' tarefas por concluir')+(editionStart.length?' · '+editionStart.length+' edições':''));
   grid.append(b);
  }
  body.append(grid);
  const detail=node('div','ae-tm-calendar-detail');
  detail.append(node('h3','','Dia '+pretty(daySelected)));
+ detail.append(node('p','ae-tm-subtext','O calendário conta as tarefas por concluir. A lista do dia inclui também as concluídas.'));
  const markers=editions.filter(e=>e.start===daySelected||e.end===daySelected);
  for(const ed of markers){
   const bar=node('div','ae-tm-edition');
@@ -699,7 +746,7 @@ function render(){
  if(!loaded){body.append(node('p','ae-tm-empty',message||'A ligar à Cloud para carregar as tarefas…'));return;}
  if(message){const notice=node('p','ae-tm-info',message);notice.setAttribute('role','status');body.append(notice)}
  if(editor)body.append(editor);
- if(detailTaskId){const detail=taskDetails();if(detail)body.append(detail)}
+ if(detailTaskId){const detail=taskDetails();if(detail)body.append(detail)}else replanDraft=null;
  currentView();
 }
 function mount(){

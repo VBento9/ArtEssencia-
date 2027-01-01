@@ -296,3 +296,85 @@ test('Planeamento · uma atualização que falha desbloqueia a lista e mantém a
  assert.equal((await get('pedido-0')).data.title,'Rascunho do primeiro dispositivo');
  assert.equal(root.inert,false);
 });
+
+async function openReplan438(t){
+ const ctx=await start(t);
+ const {w,d,click,card,get}=ctx;
+ const id='pedido-0',initial=await get(id);
+ const shifted=n=>{const day=new Date(initial.data.planned_date+'T12:00:00Z');day.setUTCDate(day.getUTCDate()+n);return day.toISOString().slice(0,10)};
+ const chosen=shifted(2),other=shifted(3);
+ click('Ver detalhes',card(initial.data.title));
+ const panel=()=>d.querySelector('.ae-tm-detail');
+ const date=()=>panel().querySelector('.ae-tm-replan input[type=date]');
+ const submit=async()=>{click('Guardar nova data',panel());await tick();await tick()};
+ const selectDate=()=>{
+  const field=date();
+  field.value=chosen;
+  for(const name of ['input','change'])field.dispatchEvent(new w.Event(name,{bubbles:true}));
+  assert.equal(date().value,chosen);
+ };
+ const failRead=()=>{
+  const from=w.cloudClient.from.bind(w.cloudClient);
+  w.cloudClient.from=name=>{
+   const query=from(name);
+   query.range=async()=>{throw Error('Falha simulada de leitura')};
+   return query;
+  };
+  return ()=>{w.cloudClient.from=from};
+ };
+ selectDate();
+ return {...ctx,id,initial,chosen,other,date,panel,submit,failRead};
+}
+
+for(const mode of ['escrita','leitura'])test('Reagendar · repetir sem voltar a escolher a data depois de falhar a '+mode,async t=>{
+ const {id,initial,state,click,date,get,chosen,submit,failRead,d}=await openReplan438(t);
+ if(mode==='escrita'){
+  state.reject=true;
+  await submit();
+  state.reject=false;
+ }else{
+  const restore=failRead();
+  click('Atualizar');await tick();await tick();
+  restore();
+ }
+ assert.deepEqual(await get(id),initial);
+ assert.deepEqual(state.writes,mode==='escrita'?['update']:[]);
+ assert.equal(d.getElementById('aeTaskManagerV2').inert,false);
+ assert.equal(date().value,chosen,'A data escolhida deve continuar no detalhe para repetir a operação');
+ await submit();
+ const saved=await get(id);
+ assert.equal(saved.data.planned_date,chosen);
+ assert.equal(saved.data.due_date,initial.data.due_date);
+ assert.equal(saved.data.details,initial.data.details);
+ assert.equal(saved.data.status,initial.data.status);
+ assert.deepEqual(state.writes,mode==='escrita'?['update','update']:['update']);
+});
+
+test('Reagendar · falha de leitura após gravação confirmada recupera a data sem voltar a gravar',async t=>{
+ const {id,initial,state,click,date,get,chosen,submit,failRead,d}=await openReplan438(t);
+ const restore=failRead();
+ await submit();
+ restore();
+ const saved=await get(id);
+ assert.equal(saved.data.planned_date,chosen);
+ assert.equal(saved.data.due_date,initial.data.due_date);
+ assert.match(d.querySelector('.ae-tm-info').textContent,/Gravação confirmada/);
+ click('Atualizar');await tick();await tick();
+ assert.equal(date().value,chosen);
+ assert.deepEqual(await get(id),saved);
+ assert.deepEqual(state.writes,['update']);
+});
+
+test('Reagendar · uma revisão remota substitui a data em rascunho e invalida o formulário anterior',async t=>{
+ const {id,initial,w,state,click,date,get,changeRemote,other,panel}=await openReplan438(t);
+ const stale=panel().querySelector('.ae-tm-replan');
+ await changeRemote(id,{data:{...initial.data,planned_date:other,details:'Notas atualizadas noutro dispositivo'}});
+ const latest=await get(id);
+ click('Atualizar');await tick();await tick();
+ assert.equal(date().value,other);
+ assert.match(panel().textContent,/Notas atualizadas noutro dispositivo/);
+ stale.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));
+ await tick();await tick();
+ assert.deepEqual(await get(id),latest);
+ assert.deepEqual(state.writes,[]);
+});
