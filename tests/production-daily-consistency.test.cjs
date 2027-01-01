@@ -101,3 +101,27 @@ test('mesma peça e quantidade com outra fragrância não confirmam o mesmo stoc
   {readyStockTracked:true,code:'A',qty:1,fragranceSelectionV1:[{id,qty:1}]}]}]);
  assert.notEqual(signature('Figo'),signature('Coco'));
 });
+test('o resumo e o detalhe de stock descontam as outras encomendas uma única vez',()=>{
+ const nodes={productionSummary:{},productionStockCheck:{}};
+ const c=setup([]);
+ Object.assign(c,{
+  document:{getElementById:key=>nodes[key]},setTimeout(){},renderProductionFlowV147(){},
+  renderOrderAgendaContext(){},renderProductionDailyCenterV12653(){},todayISO:()=>day,
+  productionReadyOnlyV1:()=>false,productionMissingRecipesV1757:()=>[],productionUnresolvedLinesV148:()=>[],
+  productionOrderNeedsV12632:o=>({Cera:o.grams}),stockByName:name=>c.db.stock.find(x=>x.name===name)
+ });
+ vm.runInNewContext(['productionOtherCommitmentsV20261021','productionFmtQtyV12632','renderProduction'].map(read).join('\n'),c);
+ for(const [stock,prior,need,free,ok] of [[100,60,50,40,false],[110,60,50,50,true],
+   [100,130,50,0,false],[50,27.3,22.7,22.7,true],[50,27.3,22.71,22.7,false],[50,0,50,50,true]]){
+  c.db.stock=[{name:'Cera',unit:'g',qty:stock}];
+  c.db.orders=[order('Lote',{items:[],grams:need}),order('Outra',{items:[],delivery:'2027-01-01',grams:prior})];
+  const before=JSON.stringify(c.db);
+  c.renderProduction();
+  const line=nodes.productionStockCheck.innerHTML;
+  const amounts=Array.from(line.matchAll(/([\d,]+)&nbsp;g/g),m=>Number(m[1].replace(',','.')));
+  assert.deepEqual(amounts,[need,prior,free]);
+  assert.ok(line.includes(ok?'>OK</span>':'>FALTA</span>'));
+  assert.ok(nodes.productionSummary.innerHTML.includes(ok?'>OK</strong>':'>1 falta(s)</strong>'));
+  assert.equal(JSON.stringify(c.db),before);
+ }
+});

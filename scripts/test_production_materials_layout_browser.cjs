@@ -66,6 +66,9 @@ async function run(browser){
   assert.equal(await p.locator('#production .production-section-v1729:visible').count(),1);
   return panel;
  }
+ // A encomenda anterior reserva 77 unidades de V01. A seleção atual
+ // não faz parte dessa reserva. Conferir os oito materiais, incluindo os esgotados.
+ const balances=[[15828.12,0],[77,10],[1118.81,181.94],[16.94,26.91],[184.8,0],[0,14634.25],[0,20],[77,343]];
  // Comparar valores e unidades independentemente da redação e dos espaços de milhar.
  const values=text=>(text.replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/\d+(?:,\d+)?/g)||[]).map(n=>Number(n.replace(',','.')));
  const names=await p.evaluate(()=>({products:db.products.map(x=>x.name),stock:db.stock.map(x=>x.name),units:db.stock.map(x=>x.unit)}));
@@ -92,8 +95,7 @@ async function run(browser){
      const [required,committed,available]=amounts;
      assert.equal(required,needs[j],name);
      assert.ok(committed>=0&&available>=0,name);
-     // Os materiais sem outros compromissos cobrem os dois estados de disponibilidade.
-     if(j===5||j===6)assert.deepEqual([committed,available],[0,j===5?14634.25:20],name);
+     assert.deepEqual([committed,available],balances[j],name);
      const missing=available<required;
      assert.equal(row.missing,missing,name);
      assert.ok(row.badge.split(' ').includes(missing?'bad':'ok'),name);
@@ -101,6 +103,11 @@ async function run(browser){
    }
   }
   if(i===2)assert.deepEqual(values(await panel.locator('.prod-recipe-head').innerText()),[4]);
+  if(i===3){
+   const count=rows.filter(row=>row.missing).length;
+   assert.equal(count,5);
+   assert.deepEqual(values(await p.locator('#productionSummary .prod-kpi-alert strong').textContent()),[count]);
+  }
  }
  for(const width of [320,390,800,1440])for(const scale of [100,125]){
   await p.setViewportSize({width,height:900});
