@@ -14,7 +14,7 @@ const helpers=(
  'orderPackagingStockNeedV1757 catalogReplacesBoxV1 stockByName catalogBagNeedsV1 '+
  'productionOtherCommitmentsV20261021 productionActiveCommitmentOrdersV136 '+
  'catalogReservedBagsV1 productionMissingRecipesV1757 productionUnresolvedLinesV148 '+
- 'normalizeOrderSearchV1928 stockTargetValueV135 stockMatchesLevelV1 '+
+ 'normalizeOrderSearchV1928 materialQueryV1 stockTargetValueV135 stockMatchesLevelV1 '+
  'purchaseStatusV135 purchaseIsTestVoidedV1770 purchaseForecastDayV1 validProductionActualDateV1'
 ).split(/\s+/).map(name=>{
  const start=html.indexOf('function '+name+'(');
@@ -147,4 +147,163 @@ test('Stock · ficheiros carregados no painel e incluídos na cache',()=>{
  for(const file of ['dashboard-supplies-v1.js','dashboard-supplies-v1.css']){
   assert.ok(html.includes('./'+file+'"')&&source('sw.js').includes('/'+file+'"'));
  }
+});
+
+const wax=(qty,extra={})=>({name:'Cera',unit:'g',qty,...extra});
+const purchase=(extra={})=>({id:'P',item:'Cera',baseUnit:'g',qty:80,status:'ordered',
+ date:'2026-12-24',expectedReceiptV1:today,...extra});
+const oneGram={V:[{item:'Cera',qty:1}]};
+const single=(id,change={})=>order(id,{items:[candle(1)],...change});
+
+test('Stock · a previsão e a primeira falta respeitam a tolerância da Produção',()=>{
+ for(const [qty,gap] of [[1,0],[0.999999999,0],[0.9999999989,1e-9],[0.99999996,4e-8]]){
+  const row=item(forecast([single('A')],{stock:[wax(qty)],productRecipes:oneGram}));
+  assert.deepEqual([row.gap,row.buy,row.firstGap],[gap,gap,gap?today:'']);
+  assert.equal(row.state==='gap',!!gap);
+ }
+});
+test('Stock · a tolerância do dia anterior não antecipa a primeira falta',()=>{
+ const row=item(forecast([single('A',{delivery:'2026-12-28'}),single('B')],
+  {stock:[wax(0.999999999)],productRecipes:oneGram,purchases:[purchase()]}));
+ assert.equal(row.firstGap,today);
+ assert.match(row.lines[0].when,/No dia da primeira falta/);
+ assert.equal(row.review,true);
+});
+test('Stock · as pequenas doses acumulam antes de determinar a falta',()=>{
+ const productRecipes={V:[{item:'Cera',qty:4e-10}]};
+ const row=item(forecast([single('A'),single('B'),single('C')],{productRecipes,stock:[wax(0)]}));
+ assert.equal(row.need,4e-10*3);
+ assert.deepEqual([row.gap,row.firstGap,row.buy],[1e-9,today,1e-9]);
+});
+test('Stock · o agregado segue a ordem da Produção mesmo se as entregas estiverem por outra ordem',()=>{
+ const orders=[0.1,0.2,0.3].map((n,i)=>single(String(i),{deliveryTime:(12-i)+':00',
+  technicalSnapshotV1757:{lines:[{index:0,code:'V',materialsCaptured:true,materials:[{item:'Cera',unit:'g',qtyPerUnit:n}]}]}}));
+ const row=item(forecast(orders,{stock:[wax(0.599999999)]}));
+ assert.equal(row.need,0.1+0.2+0.3);
+ assert.equal(row.gap,1e-9);assert.equal(row.firstGap,today);
+});
+test('Stock · sem data reserva primeiro em Todos, sem inventar prazo nem duplicar sacos',()=>{
+ const stock=[wax(100),{name:'Saco',qty:3,unit:'un'}];
+ const orders=[order('A',bags(2)),order('B',{delivery:'',...bags(2)})];
+ const ranged=forecast(orders,{stock});
+ assert.equal(item(ranged).need,100);
+ assert.equal(item(ranged).firstGap,'');
+ assert.equal(item(ranged,'Saco').gap,1);
+ for(const rows of [orders,[...orders].reverse()]){
+  const all=forecast(rows,{stock,purchases:[purchase()]},'9999-12-31');
+  const r=item(all);
+  assert.deepEqual([r.need,r.firstGap,r.gap,r.incoming,r.review,r.buy],[200,today,100,80,true,0]);
+  assert.match(r.lines[0].when,/No dia da primeira falta/);
+  assert.equal(item(all,'Saco').need,4);
+  assert.equal(item(all,'Saco').gap,1);
+ }
+ const undated=item(forecast([orders[1]],{stock:[wax(0)]},'9999-12-31'));
+ assert.equal(undated.firstGap,'');assert.equal(undated.gap,100);
+});
+test('Stock · diferencia receções anteriores, no dia e depois do prazo sem antecipar stock',()=>{
+ const tomorrow='2026-12-30';
+ const purchases=[today,tomorrow,'2026-12-31','2026-12-28',''].map((expectedReceiptV1,i)=>
+  purchase({expectedReceiptV1,id:'P'+i,qty:2}));
+ const row=item(forecast([order('A',{delivery:tomorrow})],{stock:[wax(30)],purchases},tomorrow));
+ assert.deepEqual([row.balance,row.gap,row.incoming,row.buy,row.review],[-70,70,10,0,true]);
+ assert.match(row.lines[0].when,/^Chegada prevista/);
+ assert.match(row.lines[1].when,/No dia da primeira falta/);
+ assert.match(row.lines[2].when,/Após a primeira falta/);
+ assert.match(row.lines[3].when,/Em atraso/);
+ assert.match(row.lines[4].when,/Sem previsão válida/);
+});
+test('Stock · espaços na referência não permitem duplicar compras por receber',()=>{
+ const row=item(forecast([order('A')],{stock:[wax(0)],purchases:[purchase(),purchase({id:' P '})]}));
+ assert.deepEqual([row.incoming,row.invalid,row.review,row.buy],[0,true,true,0]);
+ assert.match(row.warnings.join(' '),/referência da compra/);
+});
+test('Stock · uma fração por receber exige confirmação mesmo abaixo da precisão de apresentação',()=>{
+ const row=item(forecast([order('A')],{stock:[wax(10)],purchases:[purchase({qty:4e-10})]}));
+ assert.deepEqual([row.incoming,row.gap,row.review,row.buy],[4e-10,90,true,0]);
+});
+
+function panel(t,extra={}){
+ const {JSDOM}=require('jsdom');
+ const dom=new JSDOM('<p id="dashboardReadV1" data-confirmed="true"></p><div id="tabs"></div><div id="anchor"></div>',{runScripts:'outside-only'});
+ const w=dom.window,d=w.document,get=s=>d.querySelector(s);
+ t.after(()=>w.close());
+ const db={orders:[single('A')],productionRuns:[],purchases:[],stock:[wax(0)],productRecipes:oneGram,
+  products:[{name:'Vela',code:'V',manufactured:true}],...extra};
+ const before=structuredClone(db);
+ t.after(()=>assert.deepEqual(db,before));
+ Object.assign(w,{db,escapeHtml:v=>String(v)});
+ w.eval(helpers);
+ w.eval(source('dashboard-workshop-v1.js'));
+ w.eval(source('dashboard-supplies-v1.js'));
+ w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+ w.HTMLDialogElement.prototype.close=function(){this.open=false};
+ const view=w.aeMountSuppliesV1(get('#anchor'),get('#tabs'),()=>today);
+ view.panel.hidden=false;view.refresh();
+ return {w,get,read:()=>w.dispatchEvent(new w.Event('ae-stock-read-change'))};
+}
+test('Stock · uma leitura ativa ou pendente fecha a lista e exige nova confirmação antes de a usar',t=>{
+ const {w,get,read}=panel(t);
+ const list=get('[data-sp-list]'),dialog=get('#aeBuyDialog');
+ for(const flag of ['aeStockReadPendingV1','stockReadActiveV1']){
+  list.click();assert.equal(dialog.open,true);
+  get('[data-sp-check]').click();assert.ok(get('[data-sp-check]').checked);
+  read();assert.equal(dialog.open,true);assert.ok(get('[data-sp-check]').checked);
+  w[flag]=()=>true;read();
+  assert.equal(dialog.open,false);assert.equal(list.disabled,true);
+  assert.match(get('.sp-warnings').textContent,/Leitura por confirmar/);
+  assert.doesNotMatch(get('.sp-rows').textContent,/\d\s*g|Faltam|Disponível/);
+  w[flag]=()=>false;read();
+  assert.equal(list.disabled,false);list.click();
+  assert.equal(get('[data-sp-check]').checked,false);get('[data-sp-close]').click();
+ }
+ w.stockReadActiveV1=()=>{throw Error('Leitura indisponível')};
+ list.click();assert.equal(dialog.open,false);assert.equal(list.disabled,true);
+});
+test('Stock · uma receção pequena surge na revisão e impede uma compra repetida',t=>{
+ const {get}=panel(t,{purchases:[purchase({qty:4e-10})]});
+ get('[data-sp-list]').click();
+ assert.equal(get('[data-sp-check]'),null);
+ assert.match(get('.sp-review').textContent,/menos de 0,000000001\s*g a caminho/);
+});
+test('Stock · o resíduo de 0,1 + 0,2 não cria saldo livre e uma fração real continua visível',t=>{
+ const orders=[single('A')],productRecipes={V:[{item:'Cera',qty:0.3}]};
+ const r=item(forecast(orders,{stock:[wax(0.1+0.2)],productRecipes}));
+ assert.equal(r.balance,0);
+ assert.equal(r.state,'low');
+ const {get}=panel(t,{orders,productRecipes,stock:[wax(0.3000000004)]});
+ assert.match(get('.sp-left').textContent,/menos de 0,000000001\s*g/);
+});
+test('Stock · durante a leitura não anunciar zero faltas nem ocultar o material filtrado',t=>{
+ const {w,get,read}=panel(t);
+ const all=get('[data-sp-filter=all]'),gap=get('[data-sp-filter=gap]');
+ assert.equal(all.querySelector('small').textContent,'Material');
+ gap.click();
+ w.aeStockReadPendingV1=()=>true;read();
+ assert.equal(all.getAttribute('aria-pressed'),'true');
+ assert.equal(all.querySelector('b').textContent,'1');
+ for(const key of ['gap','pending','low']){
+  const b=get('[data-sp-filter='+key+']');
+  assert.equal(b.disabled,true);
+  assert.equal(b.querySelector('b').textContent,'—');
+ }
+ assert.ok(get('[data-sp-row="Cera"]'));
+ w.aeStockReadPendingV1=()=>false;read();
+ assert.equal(gap.disabled,false);
+ assert.equal(gap.querySelector('b').textContent,'1');
+ assert.equal(gap.getAttribute('aria-pressed'),'true');
+});
+test('Stock · a pesquisa de fornecedor mantém-se quando o filtro de faltas é retomado',t=>{
+ const stock=[wax(0,{preferredSupplier:'Armazém'}),{name:'Fita',unit:'cm',qty:5,preferredSupplier:'Armazém'},
+  {name:'Pavio',unit:'un',qty:0,preferredSupplier:'Outro'}];
+ const {w,get,read}=panel(t,{stock});
+ const field=get('#aeSupplySearch');
+ field.value='armazem';field.dispatchEvent(new w.Event('input'));
+ get('[data-sp-filter=gap]').click();
+ const names=()=>[...w.document.querySelectorAll('[data-sp-row]')].map(e=>e.dataset.spRow);
+ assert.deepEqual(names(),['Cera']);
+ w.stockReadActiveV1=()=>true;read();
+ assert.deepEqual(names(),['Cera','Fita']);
+ w.stockReadActiveV1=()=>false;read();
+ assert.equal(field.value,'armazem');assert.deepEqual(names(),['Cera']);
+ get('[data-sp-reset]').click();assert.equal(field.value,'');assert.equal(names().length,3);
 });
