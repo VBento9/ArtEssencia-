@@ -3921,3 +3921,192 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   }
  }
 }
+
+/* 1.9.361 · Produtos. A classificação ocupa todo o painel quando os filtros avançados estão fechados. */
+@media screen {
+ html:not(.business-account) .app #products {
+  & .products-tools-v1853 {grid-template-columns:minmax(0,1fr)}
+  & .products-filter-title-v1853 {font:600 var(--ae-value-size)/1.3 var(--ae-ui-font); color:#204b3c}
+  & .products-filter-group-v1853 {grid-template-columns:minmax(0,1fr); align-items:end}
+  & .products-search-actions-v1101 {gap:8px}
+  @container (19rem <= width < 29rem) {
+   & .products-filter-field-v1101 {
+    display:grid; grid-template-columns:6rem minmax(0,1fr); align-items:center; gap:6px;
+   }
+   & .products-hero .products-filter-field-v1101 > select {padding-inline:6px 2px}
+  }
+  @container (min-width:29rem) {
+   & .products-filter-group-v1853 {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .products-classification-v1101 #catalogClassificationProgressV191 {grid-column:1/-2}
+  }
+  @container (min-width:44rem) {
+   & .products-classification-v1101 {grid-template-columns:repeat(3,minmax(0,1fr))}
+   & .products-tools-v1853:has(.ae-bulk-trigger) #catalogClassificationProgressV191 {grid-column:1/-2; align-self:center}
+   & .products-hero > div:first-child:has(#aeOpenProductGrid:not([hidden])) {
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 12px;
+    & #aeOpenProductGrid {grid-area:1/2/3/3; align-self:center; margin:0}
+   }
+  }
+  @container (min-width:68rem) {
+   & .products-tools-v1853:has(.products-state-v1101:not([hidden])) {grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+  }
+
+  & .products-list-card .product-card-top h3 {font:650 var(--ae-value-size)/1.35 var(--ae-ui-font); color:#204b3c}
+  & .products-list-card .product-card-metrics {
+   display:flex; flex-wrap:wrap;
+   & > div {flex:1 1 auto; min-width:min(100%,5.5rem); padding:7px; background:#faf7f1}
+   & > div:has(.product-margin-warn) {background:#fff4df; border-color:#e9cf9d}
+  }
+  @container (width < 20rem) {
+   & .products-list-card .product-card-metrics > div {flex-basis:100%; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between}
+  }
+  & .product-secondary-menu .danger {background:#fff5f1; color:#982f1c; border-color:#d6a79b}
+  & .products-list-card .product-secondary-actions > summary {background:#f8f3ec}
+  & #aeProductsViews1997 .btn,
+  & #aeReviewWorkflow1995 :is(.btn,.ae-review-tabs button) {
+   font:650 var(--ae-label-size)/1.35 var(--ae-ui-font) !important;
+   min-height:44px; margin:0; padding:8px; overflow-wrap:anywhere; text-wrap:balance;
+  }
+  & #aeReviewWorkflow1995 {
+   container:product-review / inline-size; padding:10px;
+   & .ae-review-head h3 {font:500 1.25rem/1.22 var(--ae-title-font); color:#204b3c}
+   & :is(.ae-review-head p,.ae-review-item-info small,.ae-review-note,.ae-review-empty) {color:#624e41}
+   & :is(.ae-review-head p,.ae-review-item-info small,.ae-review-note,.ae-review-status,.ae-review-missing,.ae-review-progress-caption,.ae-review-empty,#aeReviewPage1995) {
+    font-size:var(--ae-note-size); line-height:1.4; overflow-wrap:anywhere;
+   }
+   & .ae-review-item-info strong {font-size:var(--ae-value-size); line-height:1.35; color:#204b3c}
+   & .ae-review-missing {padding:6px 8px; border-radius:8px; background:#fff4df; color:#71451e}
+   & .ae-review-search-label {font-size:var(--ae-label-size)}
+   & .ae-review-search-label input {min-height:44px; font-size:var(--ae-value-size)}
+   & .ae-review-item-actions {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}
+  }
+  @container product-review (width < 40rem) {
+   & .ae-review-head {flex-direction:column}
+   & .ae-review-head-actions, & .ae-review-tabs {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); width:100%}
+   & .ae-review-item {grid-template-columns:minmax(0,1fr)}
+  }
+  @container product-review (width < 27rem) {
+   & .ae-review-pagination {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); text-align:center}
+   & #aeReviewPage1995 {grid-area:1/1/2/-1}
+  }
+ }
+}
+
+/* 1.9.361 · Biblioteca de Fragrâncias. A contagem, os saldos e a utilização rápida acompanham o painel. */
+@media screen {
+ html:not(.business-account) .app #technicalLibrary {
+  & .fl-library-summary button {
+   display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center;
+   gap:4px; min-height:48px; padding:7px 9px;
+   & strong {font:650 1.25rem/1.2 var(--ae-ui-font); color:#204b3c}
+   & span {color:#553e30; font-weight:600; line-height:1.35}
+   &[aria-pressed=true] {border-color:#647f6a; background:#edf5ee; box-shadow:inset 0 0 0 1px #647f6a}
+  }
+  & .fl-library-controls {background:#faf7f1; padding:10px}
+  & .fl-filters label {gap:4px; color:#4b4036}
+  & .fl-library-viewbar {gap:6px; margin-top:9px}
+  & :is(.fl-library-controls,.ae-fl-card-v1) .btn,
+  & .fl-card-more summary {font:650 var(--ae-label-size)/1.35 var(--ae-ui-font); margin:0; text-wrap:balance}
+  & .fl-view-switch {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.55fr); width:15rem; min-width:0}
+  & .fl-view-switch .btn {padding:5px; background:#fffdf9; color:#644e40; min-width:0}
+  & .fl-view-switch .btn[aria-pressed=true] {background:#204b3c; color:#fffdf9}
+  & .fl-clear-filters {padding:6px 8px; background:#fffdf9; color:#624e41; border:1px solid #c8b7a3}
+  @container (21rem <= width < 26rem) {
+   & .fl-view-switch {flex:1}
+   & .fl-clear-filters {max-width:6.25rem; padding:4px}
+  }
+  @container (width < 21rem) {
+   & .fl-view-switch {flex:1 1 100%; min-width:0}
+   & .fl-clear-filters {width:100%}
+  }
+  @container (min-width:20.5rem) and (max-width:465px) {
+   & .fl-filters label:has(select) {display:grid; grid-template-columns:4.7rem minmax(0,1fr); align-items:center}
+  }
+  @container (min-width:466px) and (max-width:1000px) {
+   & .fl-filters label:first-child {grid-column:auto}
+  }
+
+  & .ae-fl-card-v1 {
+   container-type:inline-size;
+   & .fl-card-identity h3 {font:500 1.2rem/1.22 var(--ae-title-font); color:#204b3c; margin:4px 0 0; overflow-wrap:anywhere}
+   & .fl-family-label {display:inline-block; padding:3px 7px; margin:0; text-transform:none}
+   & .fl-card-identity p {margin:5px 0 0; color:#654e40}
+   & .fl-card-identity small {margin-top:4px}
+   & .fl-photo-slot {height:4.9rem; width:4.9rem; flex-basis:4.9rem}
+   & .fl-photo-slot span {padding:2px; margin:0; font-size:var(--ae-note-size); line-height:1.35}
+   & .fl-status-label {display:inline-block; margin:0 0 6px; padding:3px 9px}
+   &[data-status=unavailable] .fl-status-label {background:#f8ebd9; color:#6c471a}
+   & .fl-card-balance {font-variant-numeric:tabular-nums}
+   & .fl-card-balance small, & .fl-tank-reference {
+    color:#644e40; font-size:var(--ae-note-size); line-height:1.4; font-weight:400;
+   }
+   & .fl-card-balance > small {margin-top:3px}
+   & .fl-card-balance .fl-availability-detail {font-weight:600; color:#453c35; text-wrap:pretty}
+   & .fl-gauge {padding:8px; gap:9px}
+   & .fl-gauge > div:last-child {display:grid; min-width:0; gap:2px; overflow-wrap:anywhere}
+   & .fl-gauge br {display:none}
+   & .fl-gauge strong {font:650 1.25rem/1.25 var(--ae-ui-font); color:#204b3c}
+   & .fl-tank-reference {margin:0}
+   & .fl-quick-use {grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:end; gap:6px; padding:8px}
+   & .fl-quick-use .btn {align-self:end; padding:6px; width:100%; min-height:44px}
+   & .fl-card-primary {display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:7px}
+   & .fl-card-primary .btn {align-self:stretch; padding:7px}
+   & .fl-card-more summary {color:#604938; background:#f8f4ed; border-radius:9px}
+  }
+  @container (width < 17rem) {
+   & .ae-fl-card-v1 .fl-quick-use, & .ae-fl-card-v1 .fl-card-primary {grid-template-columns:minmax(0,1fr)}
+  }
+  @container (min-width:17rem) and (max-width:439px) {
+   & .fl-card-secondary {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+   & .fl-card-secondary .btn:first-child {grid-column:1/-1}
+  }
+  @container (min-width:36rem) {
+   & .ae-fl-card-v1 .fl-quick-use {grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+   & .fl-card-secondary {grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr))}
+  }
+  @container (min-width:54rem) {
+   & .ae-fl-card-v1 .fl-card-bottom {grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start}
+  }
+ }
+}
+
+/* 1.9.361 · O simulador de sacos abre diretamente no corpo do documento. */
+@media screen {
+ html:not(.business-account) body > #packagingSimulatorV1 {
+  font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  & header {border-bottom:1px solid #e6dbcd}
+  & header button {flex:none; white-space:nowrap}
+  & h2 {font:500 1.36rem/1.18 var(--ae-title-font); color:#204b3c; text-wrap:balance}
+  & h3 {font:500 1.24rem/1.25 var(--ae-title-font); color:#204b3c}
+  & h4 {font-size:var(--ae-value-size); color:#204b3c}
+  & p, & figure {font-size:var(--ae-note-size)}
+  & :is(button,label,summary,.ps-product,.ps-value) {font-size:var(--ae-label-size)}
+  & input, & select {font-size:var(--ae-value-size)}
+  & .ps-setup {gap:9px; container-type:inline-size}
+  & .ps-entry {grid-template-columns:minmax(5.85rem,1fr) minmax(0,1.4fr)}
+  & .ps-toggle {padding:6px 9px; background:#f4eee5; border-radius:10px}
+  & .ps-toggle input {flex:none; accent-color:#204b3c}
+  & .ps-product {grid-template-columns:minmax(0,1fr) auto; gap:5px 8px; padding:6px 0}
+  & .ps-product strong {grid-column:1/-1}
+  & .ps-product button {background:#fff5f1; color:#903823; border-color:#e1cfc3}
+  @container (min-width:20rem) {
+   & .ps-product {grid-template-columns:minmax(0,1fr) 4.5rem auto}
+   & .ps-product strong {grid-column:1}
+  }
+  & .ps-values {gap:4px}
+  & .ps-value {gap:1px 5px}
+  & .ps-value strong {text-align:right}
+  & .ps-value:last-child {padding:6px 8px; background:#f4eee5; color:#4f392e; font-weight:650; border-radius:8px}
+  & .ps-value:last-child:has(.ps-error) {background:#fff2ee; color:#942c17}
+  & .ps-plans h4 + .ps-ok, & p.ps-error:not(:empty), & p.ps-warn {
+   padding:5px 8px; border-radius:8px; background:#fff3dc;
+  }
+  & .ps-plans h4 + .ps-ok {background:#e9f2eb}
+  & p.ps-error:not(:empty) {background:#fff2ee}
+  & summary {padding:10px; background:#f7f2eb; border-radius:9px}
+  & figure {padding:10px 0; font-variant-numeric:tabular-nums}
+  @media (max-height:28rem) {
+   & header {position:static}
+  }
+ }
+}
