@@ -282,6 +282,57 @@ async function checkSeasonalForms(p,width,goScreen){
  assert.ok(loaded===await snapshot(),'Consultar o calendário ou a ficha da edição alterou os dados de ensaio');
 }
 
+async function checkSalesAndPurchases(p,width,goScreen){
+ const snapshot=()=>p.evaluate(()=>JSON.stringify([cart,db.orders,db.clients,db.quotes,db.purchases,db.stock,db.cash]));
+ const before=await snapshot();
+ const inspect=(selectors,values)=>inspectFormLayout(p,width,selectors,values);
+ const actions=async selector=>{
+  const buttons=p.locator(selector+':visible');
+  assert.ok(await buttons.evaluateAll(list=>list.length>0&&list.every(b=>
+   b.offsetWidth>=44&&b.offsetHeight>=44&&parseFloat(getComputedStyle(b).fontSize)>=14)),
+   'Legibilidade das ações em '+selector+' a '+width+' px');
+ };
+
+ await goScreen('sale');
+ await p.evaluate(()=>{renderPicker();renderCart()});
+ await actions('#sale .sale-hero-v1727 button');
+ assert.ok(await p.locator('#sale .sale-client-new-v19157').evaluate(e=>e.offsetHeight>=44));
+ await p.locator('#saleProductSearchV1754').fill('ENSAIO-P01');
+ assert.equal(await p.locator('#productPicker button').count(),1);
+ await inspect(['#sale .sale-hero-v1727','#sale .sale-picker-meta-v1754','#sale .sale-totalbox-v1727'],
+  {'#cartQty':'3','#saleFinalTotalV1813':'35,30 €'});
+ await p.locator('#sale .sale-clear-product-filters-v19165').click();
+ assert.equal(await p.locator('#saleProductSearchV1754').inputValue(),'');
+
+ await goScreen('clients');
+ await p.locator('#clientSearch').fill('ENSAIO-E001');
+ const cards=p.locator('#clientsCards > .client-card:not([hidden])');
+ assert.equal(await cards.count(),1);
+ assert.match(await cards.locator('.client-card-foot > span').innerText(),/Entrega da última encomenda · 30\/12\/2026 · 1 orçamento no histórico/);
+ await cards.locator('summary').click();
+ await actions('#clientsCards .client-actions button');
+ await inspect(['#clients .clients-hero','#clients .ae-clients-pages','#clientsCards > .client-card:not([hidden])']);
+ await cards.getByRole('button',{name:'Ver ficha',exact:true}).click();
+ await inspect(['#clientDetailBody .client-detail-grid'],{'#clientDetailBody .client-detail-grid > .mini:last-child strong':'21/12/2026'});
+ await p.locator('#clientDetailDialog > .card > div:first-child > .btn').click();
+ await p.locator('#clientSearch').fill('');
+ assert.equal(await cards.count(),8);
+
+ await goScreen('purchases');
+ await inspect(['#purchases .ae-purchases-pages','#purchasesBody tr:not([hidden])']);
+ await actions('#purchasesBody .purchase-actions button');
+ await p.locator('#purchasesBody tr:not([hidden]) .purchase-actions .primary').first().click();
+ const receipt=p.locator('#purchaseReceiptV1');
+ await receipt.locator('#receiptQtyV1').fill('85');
+ await receipt.locator('#receiptMoneyV1').selectOption('new');
+ await inspect(['#purchaseReceiptV1']);
+ assert.match(await receipt.locator('[role=status]').innerText(),/85 g.*37,25/s);
+ await receipt.locator('[type=button]').click();
+ await receipt.waitFor({state:'detached'});
+ assert.equal(await snapshot(),before,'A consulta ou o cancelamento da receção alterou os registos de ensaio');
+}
+
+
 async function checkProductLookup(p,width,goScreen){
  const snapshot=()=>p.evaluate(()=>JSON.stringify([db.products,db.orders,db.cash,db.stock,db.productionRuns,db.quotes]));
  const initial=await snapshot();
@@ -743,6 +794,7 @@ async function checkEntryPanels(p,width,goScreen){
     await goScreen(id);await fit(id);await checkModuleLayout(p,id,width);
     if(id==='orders'){const state=await p.evaluate(()=>{showOrder('ENSAIO-E001');return {unlocked,available:orderEditorAvailableV2(),open:orderDialog.open,order:!!dashboardUniqueOrderV1('ENSAIO-E001'),detail:orderDetail.innerHTML.length}});assert.ok(state.open&&state.detail>0,JSON.stringify(state));await p.locator('#orderDetail').waitFor({timeout:3000});await fit('orderDetail');}
    }
+   await checkSalesAndPurchases(p,width,goScreen);
    await checkFinancialViews(p,width,goScreen);
    await checkHistoryPanels(p,width,goScreen);
    await checkEntryPanels(p,width,goScreen);

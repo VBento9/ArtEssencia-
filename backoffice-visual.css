@@ -4110,3 +4110,242 @@ dialog.ae-edit-sheet>.ae-edit-frame{display:flex;flex-direction:column;min-heigh
   }
  }
 }
+
+/* 1.9.362 · Nova encomenda. Distinguir a ação sobre uma encomenda da gestão global da campanha. */
+@media screen {
+ html:not(.business-account) .app #sale {
+  & .sale-hero-v1727 > div {
+   width:100%; min-width:0; gap:7px; grid-template-columns:repeat(2,minmax(0,1fr));
+   & .section-title {background:none; padding:0; border:0; color:#204b3c}
+   & small {color:#624e41; font:400 var(--ae-note-size)/1.4 var(--ae-ui-font)}
+   & button.btn {font:650 var(--ae-label-size)/1.35 var(--ae-ui-font) !important; padding:7px; text-wrap:balance}
+  }
+  @container records (width < 30rem) {
+   & .sale-hero-v1727 > div:has(#aeOpenSales:not([hidden])) > button.primary {grid-column:1/-1}
+  }
+  @container records (min-width:30rem) {
+   & .sale-hero-v1727 > div:has(#aeOpenSales:not([hidden])) {grid-template-columns:repeat(3,minmax(0,1fr))}
+   & .sale-hero-v1727 > div:has(#aeOpenSales:not([hidden])) > button.primary {grid-column:auto}
+  }
+  @container records (min-width:55rem) {
+   & .sale-hero-v1727 > div {
+    grid-template-columns:minmax(0,1fr); grid-auto-columns:max-content; column-gap:10px;
+    & > .section-title {grid-area:1/1/2/2}
+    & > small {grid-area:2/1/3/2}
+    & > button.btn {grid-row:1/3; align-self:center; padding-inline:12px}
+   }
+   & .sale-hero-v1727 > div:has(#aeOpenSales:not([hidden])) {grid-template-columns:minmax(0,1fr)}
+  }
+  & .sale-client-v1727 .sale-client-new-v19157 {
+   min-height:44px; padding:5px 8px; border-radius:9px; background:#f6f1e9; cursor:pointer;
+   &:has(:checked) {background:#e8f3ec; color:#204b3c}
+   & input {accent-color:#204b3c}
+  }
+  & .sale-promo-v19165 {
+   & > .btnrow {margin-top:0 !important}
+   & > details {
+    margin-top:2px !important; border-radius:9px; background:#f7f1e8; padding-inline:10px;
+    & summary {font-weight:600; cursor:pointer}
+    & p {font:400 var(--ae-label-size)/1.45 var(--ae-ui-font); color:#624e41}
+    &[open] {padding-bottom:10px}
+   }
+  }
+  @container (min-width:19rem) and (max-width:38rem) {
+   & .sale-picker-meta-v1754 {
+    display:grid; grid-template-columns:minmax(0,1fr) 8.5rem; gap:4px 8px; align-items:center;
+    & span {overflow-wrap:anywhere}
+    & .btn {grid-area:1/2/3/3; padding:6px; text-wrap:balance}
+   }
+  }
+  & .sale-cart-side-v1754 .sale-totalbox-v1727 .mini {
+   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+   min-height:46px; gap:3px 6px; padding:9px 10px;
+   & span {font-weight:600}
+   & strong {flex:0 1 auto; min-width:0; width:auto; margin:0}
+  }
+ }
+}
+
+/* 1.9.362 · Venda direta. Manter o preço junto do artigo e a reposição junto da devolução. */
+@media screen {
+ html:not(.business-account) body > #directSalePOS {
+  & .btn {font-family:var(--ae-ui-font); font-weight:650; text-wrap:balance}
+  & .pos-catalog .pos-product {
+   display:flex; flex-flow:row wrap; align-content:space-between; align-items:center;
+   justify-content:space-between; gap:5px 8px; padding:9px;
+   & strong {flex:1 0 100%; font:650 var(--ae-label-size)/1.35 var(--ae-ui-font); min-width:0}
+   & small {min-width:0; flex:1 1 4rem; color:#614937}
+   & b {margin:0 0 0 auto; font-weight:700; overflow-wrap:anywhere; max-width:100%}
+  }
+  & .pos-line > span:nth-child(4) {font-weight:650; color:#204b3c}
+  & .pos-record {
+   display:grid; grid-template-columns:minmax(0,1fr); gap:4px 12px; overflow-wrap:anywhere;
+   & > strong {color:#204b3c}
+   &[data-status="Cancelado"] {background:#f5efe6}
+   &[data-status="Cancelado"] > strong {color:#75431e}
+   & > small {color:#624e41}
+   & > p {margin:2px 0}
+   & > .btn.danger {margin-top:5px; background:#fff5f1; color:#902e1b; border-color:#daa897}
+   & > .btn.danger:hover {background:#fbe2d7}
+  }
+  & .pos-refund {
+   grid-column:1/-1; margin:6px 0 0; padding:10px; font-size:var(--ae-label-size);
+   & h3 {color:#69381e; font:500 1.2rem/1.2 var(--ae-title-font)}
+   & p[role=status]:empty {display:none}
+   & p[role=status]:not(:empty) {padding:8px; background:#fffaf0; color:#70421d; border-radius:8px}
+   & .pos-confirm {display:flex; margin:6px 0; line-height:1.4}
+   & > div {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr))}
+   & .btn {margin:0; padding:7px}
+   & .danger:disabled {background:#e8e2d9; color:#655649; border-color:#d6cab9; opacity:1}
+  }
+  @container pos (min-width:39rem) {
+   & .pos-record {grid-template-columns:minmax(0,1fr) auto}
+   & .pos-record > :is(strong,p,small) {grid-column:1}
+   & .pos-record > .btn.danger {grid-area:1/2/4/3; align-self:center; max-width:14rem; margin:0}
+   & .pos-refund > div {grid-template-columns:auto auto; justify-content:end}
+   & .pos-refund .btn {padding-inline:16px}
+  }
+ }
+}
+
+/* 1.9.362 · Clientes. Os dados e as ações dependem da largura do cartão. */
+@media screen {
+ html:not(.business-account) .app #clients.ae-clients-compact {
+  & .clients-hero {gap:10px}
+  & .clients-hero > div:first-child {display:grid; gap:4px; justify-items:start}
+  & #aeOpenClientList {margin-top:3px}
+  @container (min-width:34rem) {
+   & .clients-hero > div:first-child:has(#aeOpenClientList:not([hidden])) {grid-template-columns:minmax(0,1fr) auto; gap:3px 12px}
+   & #aeOpenClientList {grid-area:1/2/3/3; align-self:center; margin:0}
+   & .clients-tools {grid-template-columns:minmax(0,1fr) minmax(13rem,32%)!important}
+   & .clients-tools > :is(input,select) {grid-column:auto}
+  }
+  & .ae-clients-pages {
+   gap:7px; padding:8px;
+   & :is(button,select) {font-size:var(--ae-label-size); padding:7px; min-height:44px}
+   & select {min-width:4rem; font-size:var(--ae-value-size)}
+   & :is(span,label) {font-size:var(--ae-note-size); min-width:0}
+  }
+  @container (width < 20.25rem) {
+   & .ae-clients-pages {display:grid; grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .ae-clients-pages span {grid-area:1/1/2/-1}
+   & .ae-clients-pages label {grid-column:1/-1; margin:0; justify-content:center}
+  }
+  & .clients-list-card .client-card {
+   container:client-card / inline-size;
+   & .client-info strong {font:650 var(--ae-value-size)/1.35 var(--ae-ui-font)!important; color:#204b3c; overflow-wrap:anywhere!important}
+   & .client-metrics {
+    grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    & > div {padding:6px!important}
+    & > div:last-child {grid-column:1/-1; display:flex; flex-flow:row wrap; align-items:center; justify-content:space-between; gap:5px}
+    & > div:nth-child(4) {background:#f4ede2; border-color:#ddcbb5; color:#52371f}
+    & strong {margin:0!important}
+   }
+   & .client-card-foot {display:block!important}
+   & .client-card-foot > span {display:block; padding:0; margin-bottom:7px; color:#624e41; text-wrap:pretty}
+   & .client-actions {display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:stretch}
+   & .client-actions :is(.btn,summary) {
+    font:600 var(--ae-label-size)/1.35 var(--ae-ui-font)!important; text-wrap:balance; padding:7px!important; margin:0;
+   }
+   & .client-actions details {display:block; grid-column:1/-1; min-width:0}
+   & .client-actions summary {width:100%; text-align:center; padding:11px 6px!important; color:#614937}
+   & .client-actions details[open]::details-content {display:flex; flex-wrap:wrap; gap:6px; margin-top:6px}
+   @supports not selector(details::details-content) {
+    & .client-actions details[open] .btn {margin:6px 6px 0 0}
+   }
+   & .client-actions details[open] .btn {flex:1 1 auto; max-width:100%}
+   & .client-actions details[open] .danger {flex-basis:100%!important; width:100%!important; max-width:100%!important; color:#922e1a; background:#fff3ee; border-color:#d6a79b}
+  }
+  @container client-card (width < 18rem) {
+   & .client-metrics > div {grid-column:1/-1; display:flex; flex-flow:row wrap; gap:4px; justify-content:space-between; align-items:center}
+   & .client-actions .btn {min-width:0}
+  }
+  @container client-card (width < 14.5rem) {
+   & .clients-list-card .client-card .client-actions {grid-template-columns:1fr}
+  }
+  @container client-card (min-width:30rem) {
+   & .clients-list-card .client-card .client-actions {grid-template-columns:auto minmax(0,1.4fr) minmax(0,1fr) auto}
+  }
+  @container client-card (min-width:32rem) {
+   & .clients-list-card .client-card .client-metrics {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+   & .clients-list-card .client-card .client-metrics > div:last-child {grid-column:auto; flex-direction:column; align-items:stretch; gap:1px}
+  }
+ }
+ html:not(.business-account) #clientDetailBody {
+  & .client-detail-grid > .mini {padding:8px; display:flex; flex-direction:column; justify-content:space-between; gap:3px; min-width:0; overflow-wrap:anywhere}
+  & .client-detail-grid > .mini:nth-child(4) {background:#f4ede2; border-color:#ddcbb5}
+  & .client-detail-grid > .mini strong {margin:0; color:#204b3c}
+  & .client-detail-section > h3 {color:#204b3c}
+  & .client-detail-section > .empty {padding:12px; font-size:var(--ae-label-size)}
+  & > .card {overflow-wrap:anywhere}
+  & > .card .btnrow {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6rem),1fr))}
+ }
+}
+
+/* 1.9.362 · Compras. Alinhar os valores no histórico e distinguir a receção do material do pagamento. */
+@media screen {
+ html:not(.business-account) .app #purchases.ae-purchases-compact {
+  & .purchase-list-card {
+   & .purchase-list-head .section-title {color:#204b3c}
+   & .purchase-list-head small {color:#624e41}
+   & .ae-purchases-pages .btn, & .purchase-table .purchase-actions .btn {
+    font:650 var(--ae-label-size)/1.35 var(--ae-ui-font); margin:0; min-height:44px;
+    padding:6px; white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+   }
+   & .ae-purchases-pages .btn:disabled {background:#f7f3ed; color:#766859; opacity:1}
+   & #purchasesBody .purchase-forecast-note {color:#844923; font-weight:550; margin-top:1px}
+   & #purchasesBody .badge {text-transform:none; letter-spacing:normal}
+  }
+  @container procurement (width < 18rem) {
+   & #aePurchasesToolbar {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & #aePurchasesToolbar button[aria-controls="purchasePlannerV1"] {grid-column:1/-1}
+  }
+  @container (width < 17rem) {
+   & .purchase-list-card .ae-purchases-pages {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 8px;
+    & span {grid-area:1/1/2/-1}
+   }
+   & .purchase-list-card #purchasesBody {
+    & td:is(:nth-child(1),:nth-child(2),:nth-child(7),:nth-child(8)):not([colspan]) {
+     grid-column:1/-1; display:flex; flex-wrap:wrap; gap:2px 6px; justify-content:space-between; align-items:baseline;
+    }
+    & .purchase-actions .btn.primary {flex-basis:100%}
+   }
+  }
+  @container (max-width:1220px) {
+   & .purchase-list-card #purchasesBody {
+    & tr {padding:10px; gap:7px 8px}
+    & td:not([colspan]) {background:transparent; color:#453c35; font-size:var(--ae-label-size)}
+    & td::before {color:#705946; margin-bottom:2px; font-weight:500}
+    & td:nth-child(3):not([colspan]) {font:650 var(--ae-value-size)/1.35 var(--ae-ui-font); color:#204b3c; padding:6px 0}
+    & td:is(:nth-child(4),:nth-child(5),:nth-child(6)) {background:#faf6ee; border-radius:8px; padding:6px; font-variant-numeric:tabular-nums}
+    & td:nth-child(5) {background:#edf5ee}
+    & td:nth-child(9) {margin-top:auto; padding-top:8px}
+   }
+  }
+  @container (21rem <= width < 480px) {
+   & .purchase-list-card #purchasesBody {
+    & tr {grid-template-columns:repeat(6,minmax(0,1fr))}
+    & td:is(:nth-child(1),:nth-child(2),:nth-child(7),:nth-child(8)):not([colspan]) {grid-column:span 3}
+    & td:is(:nth-child(4),:nth-child(5),:nth-child(6)) {grid-column:span 2}
+   }
+  }
+  @container (width < 21rem) {
+   & .purchase-list-card #purchasesBody {
+    & td:nth-child(4) {grid-column:1/-1; display:flex; flex-wrap:wrap; gap:2px 6px; justify-content:space-between}
+    & td:nth-child(4) small {flex-basis:100%}
+   }
+  }
+ }
+ html:not(.business-account) body dialog#purchaseReceiptV1[open] {
+  background:#fffdf9; color:#453c35;
+  & form {gap:7px}
+  & h2 {color:#204b3c}
+  & h2+p {font:600 var(--ae-label-size)/1.4 var(--ae-ui-font); color:#573d2c; padding:8px 10px; background:#f6eee3; border-radius:9px}
+  & label {font-weight:600; margin-top:3px}
+  & :is(input,select) {border:1px solid #c8b7a3; color:#453c35; background:#fff; border-radius:9px; padding:7px}
+  & p[role=status] {font-size:var(--ae-label-size); color:#71451e; background:#fff4df; border-radius:9px; padding:8px 10px}
+  & .ae-edit-actions {padding-block:7px; background:#fffdf9}
+  & .ae-edit-actions .btn {padding:7px; margin:0}
+ }
+}

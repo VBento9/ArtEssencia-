@@ -96,6 +96,9 @@ const {stageSale}=require('../direct-sale-pos');
    }
    assert.equal(await pos.locator('#posFinish').isDisabled(),true);
    await pos.getByRole('button',{name:'Histórico de vendas diretas'}).click();
+   const record=pos.locator('.pos-record');
+   assert.equal(await record.getAttribute('data-status'),'Entregue');
+   assert.match(await record.locator('strong').first().innerText(),/15,00\s*€ · Paga/);
    if(estimate)assert.match(await pos.innerText(),/Estimativa pela ficha técnica/);
    page.once('dialog',d=>d.accept());await pos.getByRole('button',{name:'Anular e registar devolução'}).click();
    await page.waitForFunction(()=>db.cash.length===2);
@@ -103,6 +106,8 @@ const {stageSale}=require('../direct-sale-pos');
    r=await page.evaluate(()=>({o:db.orders[0],cash:db.cash,stored:JSON.parse(localStorage.getItem(KEY)).cash}));
    assert.equal(r.o.status,'Cancelado');assert.equal(r.o.paid,0);assert.equal(r.cash.length,2);assert.equal(r.cash[1].type,'Saída');assert.equal(r.cash[1].value,15);assert.equal(r.stored.length,2);
    assert.equal(await pos.getByRole('button',{name:'Anular e registar devolução'}).count(),0);
+   assert.equal(await record.getAttribute('data-status'),'Cancelado');
+   assert.match(await record.locator('strong').first().innerText(),/· Anulada$/);
    assert.equal(await pos.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
    await page.evaluate(()=>lockNow());
    assert.equal(await pos.evaluate(e=>e.open),false);

@@ -15,7 +15,7 @@ const declarations=('euro escapeHtml escapeAttr calcOrder catalogReplacesBoxV1 k
  'normalizePhone customerPhoneKey validCustomerPhone validCustomerEmail normText orderQueryV1 materialQueryV1 normalizeOrderSearchV1928 '+
  'receivablesPositionV19223 renderReceivablesOverviewV19223 orderFilterDateV1882 orderPageRowsV1928 setOrdersView orderStatusClass '+
  'orderDeliverySortKeyV1940 isOrderHistoryV1882 isOrderProduced renderOrders detailHistoryTableV1 showClientDetail clientCommunicationHistoryV171 '+
- 'clientOrdersForCommunicationV172 clientRecordsV1 clientAmountV1 renderClients').split(/\s+/).map(extract);
+ 'clientOrdersForCommunicationV172 clientRecordsV1 clientAmountV1 recordDateLabelPT renderClients').split(/\s+/).map(extract);
 const shared=[...declarations,range('const clientLinksBeforeAutoV1=', 'function ensureClientsFromOrders()'),
  range('function orderPaymentPositionV19164(', 'function renderOrders(){'),
  range('const ORDER_TERMINAL_STATUSES_V1882=', 'function isOrderHistoryV1882('),
@@ -96,6 +96,14 @@ test('Clientes · homónimos, contactos e referências antigas não misturam com
  assert.equal(el.clientDetailDialog.open,true);
  assert.match(el.clientDetailBody.innerHTML,/ENC-01/);
  assert.doesNotMatch(el.clientDetailBody.innerHTML,/ENC-02|SEM-REF/);unchanged();
+});
+test('Clientes · distinguir a entrega no cartão da data da encomenda na ficha',()=>{
+ const {ctx,el,unchanged}=setup([order('DATAS',{created:'2026-12-29'})]);
+ ctx.renderClients();ctx.showClientDetail(person.id);
+ assert.match(el.clientsCards.innerHTML,/Entrega da última encomenda · 03\/01\/2027/);
+ assert.match(el.clientDetailBody.innerHTML,/Última encomenda<\/span><strong>29\/12\/2026/);
+ assert.equal(ctx.recordDateLabelPT(''),'—');
+ unchanged();
 });
 test('Clientes · sem valor confirmado o saldo não é zero',()=>{
  const {ctx,el,unchanged}=setup([order('INC',{paid:null})]);
