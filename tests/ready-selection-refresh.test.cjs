@@ -13,17 +13,23 @@ class Option{
  set selected(on){if(on)this.parent.selectedIndex=this.parent.options.indexOf(this)}
 }
 function element(tag){
- const fields=new Map();
+ const fields=new Map();let text="";
  return {tagName:tag.toUpperCase(),children:[],dataset:{},classList:{contains:()=>false},
   options:[],selectedIndex:0,parentElement:{},valueAsNumber:1,
   setAttribute(){},focus(){},showModal(){this.open=true},
-  append(n){this.children.push(n)},
+  // Como no DOM, o texto inclui os descendentes e é substituído ao limpar o resumo.
+  get textContent(){return text+this.children.map(n=>typeof n==='string'?n:n.textContent).join('')},
+  set textContent(value){text=String(value??'');this.children=[]},
+  append(...nodes){this.children.push(...nodes)},
   add(o){o.parent=this;this.options.push(o)},
   get length(){return this.options.length},
   get value(){return this.options[this.selectedIndex]?.value||''},
   set value(v){this.selectedIndex=this.options.findIndex(o=>o.value===v)},
   get selectedOptions(){return this.options.slice(this.selectedIndex,this.selectedIndex+1)},
-  replaceChildren(...items){this.children=[];this.options=[];this.selectedIndex=0;for(const o of items)this.add(o)},
+  replaceChildren(...items){
+   this.textContent='';this.options=[];this.selectedIndex=0;
+   for(const n of items)if(n instanceof Option)this.add(n);else this.append(n);
+  },
   get childElementCount(){return this.children.length},
   querySelector(k){if(!fields.has(k))fields.set(k,element(k));return fields.get(k)}
  };
@@ -61,6 +67,7 @@ test('Reservas · atualizar stock atualiza os artigos por fabricar e exige revis
  const {field,get,change,refresh,db}=await open();
  change(0,'code','V');field('Make').onclick();change(1,'code','F');
  assert.match(field('Summary').textContent,/Total 15\.00/);
+ assert.match(field('Summary').textContent,/Recebido 0\.00 .*Falta 15\.00/);
  Object.assign(db.products[1],{name:'Peça branca',price:12});
  db.products.push({code:'N',name:'Nova peça',price:4});
  await refresh();

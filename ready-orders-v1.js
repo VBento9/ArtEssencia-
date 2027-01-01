@@ -77,7 +77,7 @@
      <p id="roEligibility" role="status" tabindex="-1"></p>
      <details id="roComparison" hidden>
       <summary>Comparar inventário e reserva</summary>
-      <p>O inventário local mostra o saldo após reservas. A Cloud confirma a quantidade elegível por opção, tendo em conta lotes, lojas e outros compromissos. Confere o histórico em Stock › Produtos acabados.</p>
+      <p>O saldo local desconta as reservas. A Cloud considera também lotes, lojas e outros compromissos. Histórico em Stock › Produtos acabados.</p>
       <ul></ul>
      </details>
      <div id="roLines"></div>
@@ -182,7 +182,7 @@
     options.get(r.code).push(r);
    }
    eligible=rows.some(r=>r.free>0&&usable(byCode.get(r.code)));
-   $('roEligibility').textContent=eligible?'Escolhe uma peça para ver a quantidade elegível para reserva.':
+   $('roEligibility').textContent=eligible?'Escolhe uma peça para consultar o saldo por fragrância.':
     rows.some(r=>r.free>0&&byCode.get(r.code)===null)?duplicate:
     rows.some(r=>r.free>0)?'Há opções na Cloud, mas as fichas correspondentes estão indisponíveis neste dispositivo. Revê os produtos.':
     'Sem peças elegíveis para reserva neste momento. Verifica os lotes e a distribuição em Produtos acabados.';
@@ -197,14 +197,27 @@
     const x=inventory.get(code);
     if(!x?.available&&!x?.reserved&&!options.has(code))continue;
     const line=el('li'),p=byCode.get(code),choices=options.get(code);
-    line.append(el('strong',[p?.name,code].filter(Boolean).join(' · ')),
-     el('div',x?'Físico '+(x.physical??x.available)+' · Reservado '+(x.reserved||0)+' · Livre '+x.available+' no inventário local':
-      'Sem registo no inventário local.'));
-    const detail=p===null?duplicate:!usable(p)?'Ficha indisponível neste dispositivo.':
-     !choices?'Sem opção confirmada para reserva. Confere a ficha e os lotes.':
-     'Elegível na Cloud · '+choices.map(r=>(r.name||'Sem fragrância')+' · '+r.free).join(' / ');
-    line.append(el('div',detail));
-    if(notes?.has(code))line.append(el('div',notes.get(code),'ro-note'));
+    const local=el('div',null,'ro-local');
+    local.append(el('strong',[p?.name,code].filter(Boolean).join(' · ')));
+    if(x){
+     const stock=el('div','Físico '+(x.physical??x.available)+' · Reservado '+(x.reserved||0)+' · ');
+     stock.append(el('b','Livre '+x.available),' no inventário local');
+     local.append(stock);
+    }else local.append(el('div','Sem registo no inventário local.'));
+    if(notes?.has(code))local.append(el('div',notes.get(code),'ro-note'));
+    const detail=el('div',null,'ro-options');
+    if(p===null||!usable(p)||!choices){
+     detail.append(el('span',p===null?duplicate:!usable(p)?'Ficha indisponível neste dispositivo.':
+      'Sem opção confirmada para reserva. Confere a ficha e os lotes.','ro-unavailable'));
+    }else{
+     detail.append(el('span','Elegível na Cloud','ro-caption'));
+     for(const r of choices){
+      const option=el('span',(r.name||'Sem fragrância')+' · ',r.free?'ro-option':'ro-option ro-empty');
+      option.append(el('b',r.free));
+      detail.append(option);
+     }
+    }
+    line.append(local,detail);
     list.append(line);
    }
    comparison.hidden=!list.childElementCount;
@@ -301,7 +314,8 @@
      const item={code:p.code,name:p.name,price:Number(p.price),qty,fulfillment:card.dataset.mode,fragrance:x.name,fragranceSelectionV1:[]};
      if(ready){
       const key=JSON.stringify([p.code,x.id]),n=(needed.get(key)||0)+qty;needed.set(key,n);
-      balance.textContent='Nesta opção · Físico '+x.physical+' · Reservado '+x.reserved+' · Livre '+x.free+' para reserva na Cloud';
+      balance.append('Nesta opção · Físico '+x.physical+' · Reservado '+x.reserved+' · ',
+       el('b','Livre '+x.free),' para reserva na Cloud');
       if(n>x.free)throw Error('O pedido de '+n+' excede o stock livre de '+x.free+'.');
       item.fragranceLibraryPolicyV1='already_accounted';item.readyStockTracked=true;
       if(x.id)item.fragranceSelectionV1=[{id:x.id,name:x.name,qty}];
@@ -330,8 +344,16 @@
    input.disabled=!partial;input.parentElement.hidden=!partial;
    const {total,paid,errors}=calculate();
    input.max=Math.max(0,(total-1)/100).toFixed(2);
-   $('roSummary').textContent=errors.length?'Revê os artigos e o pagamento.':
-    'Total '+money(total)+' · Recebido '+money(paid)+' · Falta '+money(total-paid);
+   const summary=$('roSummary');
+   if(errors.length)summary.textContent='Revê os artigos e o pagamento.';
+   else{
+    const amount=(label,n)=>{
+     const part=el('span',label+' ');
+     part.append(el('b',money(n)));
+     return part;
+    };
+    summary.replaceChildren(amount('Total',total),' ',amount('Recebido',paid),' ',amount('Falta',total-paid));
+   }
    msg('');
   }
   $('roMore').onclick=()=>{dirty=true;add('ready')};
