@@ -101,7 +101,7 @@ test('mesma peça e quantidade com outra fragrância não confirmam o mesmo stoc
   {readyStockTracked:true,code:'A',qty:1,fragranceSelectionV1:[{id,qty:1}]}]}]);
  assert.notEqual(signature('Figo'),signature('Coco'));
 });
-test('o resumo e o detalhe de stock descontam as outras encomendas uma única vez',()=>{
+function setupProductionStock(){
  const nodes={productionSummary:{},productionStockCheck:{}};
  const c=setup([]);
  Object.assign(c,{
@@ -110,8 +110,13 @@ test('o resumo e o detalhe de stock descontam as outras encomendas uma única ve
   productionReadyOnlyV1:()=>false,productionMissingRecipesV1757:()=>[],productionUnresolvedLinesV148:()=>[],
   productionOrderNeedsV12632:o=>({Cera:o.grams}),stockByName:name=>c.db.stock.find(x=>x.name===name)
  });
- vm.runInNewContext(['productionOtherCommitmentsV20261021','productionFmtQtyV12632','renderProduction'].map(read).join('\n'),c);
+ vm.runInNewContext(['productionOtherCommitmentsV20261021','productionFmtQtyV12632','productionStockIssueV1','renderProduction'].map(read).join('\n'),c);
+ return {c,nodes};
+}
+test('o resumo e o detalhe de stock descontam as outras encomendas uma única vez',()=>{
+ const {c,nodes}=setupProductionStock();
  for(const [stock,prior,need,free,ok] of [[100,60,50,40,false],[110,60,50,50,true],
+   [19.999,0,20,19.999,false],[30,10.0004,20,19.9996,false],[0.3,0,0.1+0.2,0.3,true],
    [100,130,50,0,false],[50,27.3,22.7,22.7,true],[50,27.3,22.71,22.7,false],[50,0,50,50,true]]){
   c.db.stock=[{name:'Cera',unit:'g',qty:stock}];
   c.db.orders=[order('Lote',{items:[],grams:need}),order('Outra',{items:[],delivery:'2027-01-01',grams:prior})];
@@ -119,9 +124,46 @@ test('o resumo e o detalhe de stock descontam as outras encomendas uma única ve
   c.renderProduction();
   const line=nodes.productionStockCheck.innerHTML;
   const amounts=Array.from(line.matchAll(/([\d,]+)&nbsp;g/g),m=>Number(m[1].replace(',','.')));
-  assert.deepEqual(amounts,[need,prior,free]);
+  assert.deepEqual(amounts,[Number(need.toFixed(9)),prior,free]);
   assert.ok(line.includes(ok?'>OK</span>':'>FALTA</span>'));
-  assert.ok(nodes.productionSummary.innerHTML.includes(ok?'>OK</strong>':'>1 falta(s)</strong>'));
+  assert.ok(nodes.productionSummary.innerHTML.includes(ok?'>OK</strong>':'>1 falta</strong>'));
   assert.equal(JSON.stringify(c.db),before);
  }
+});
+test('a precisão das quantidades preserva faltas pequenas e omite o ruído de cálculo',()=>{
+ const {c}=setupProductionStock();
+ for(const [v,expected] of [[0,'0'],[20,'20'],[0.1+0.2,'0,30'],[1.20,'1,20'],[19.9996,'19,9996'],
+  [20-19.999,'0,001'],[20-19.9996,'0,0004'],[2e-9,'0,000000002'],[1e-10,'menos de 0,000000001'],
+  [null,'—'],['','—'],[Infinity,'—']])assert.equal(c.productionFmtQtyV12632(v),expected);
+});
+test('um registo ausente ou inválido não equivale a zero em stock',()=>{
+ const {c,nodes}=setupProductionStock();
+ c.db.orders=[order('Lote',{items:[],grams:20})];
+ for(const qty of [undefined,null,'','  ',-1,'erro',NaN,Infinity,false,[],0,'0']){
+  c.db.stock=qty===undefined?[]:[{name:'Cera',unit:'g',qty}];
+  const before=structuredClone(c.db);
+  c.renderProduction();
+  const line=nodes.productionStockCheck.innerHTML,summary=nodes.productionSummary.innerHTML;
+  if(qty===0||qty==='0'){
+   assert.match(line,/Disponível <strong>0&nbsp;g/);
+   assert.match(line,/>FALTA</);
+   assert.match(summary,/>1 falta</);
+  }else{
+   assert.match(line,/Disponível <strong>—/);
+   assert.match(line,/>REVER</);
+   assert.match(line,qty===undefined?/Material não encontrado/:/Stock inválido/);
+   assert.match(summary,/>1 por confirmar</);
+  }
+  assert.deepEqual(c.db,before);
+ }
+});
+test('o resumo separa materiais em falta de registos por confirmar',()=>{
+ const {c,nodes}=setupProductionStock();
+ c.db.orders=[order('Lote',{items:[]})];
+ c.db.stock=[{name:'Cera',unit:'g',qty:0},{name:'Pavio',unit:'un',qty:1}];
+ c.productionOrderNeedsV12632=()=>({Cera:20,Pavio:2,Corante:0.0004});
+ c.renderProduction();
+ assert.match(nodes.productionSummary.innerHTML,/>2 faltas · 1 por confirmar</);
+ assert.equal(nodes.productionStockCheck.innerHTML.match(/>FALTA</g).length,2);
+ assert.equal(nodes.productionStockCheck.innerHTML.match(/>REVER</g).length,1);
 });

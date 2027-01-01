@@ -139,8 +139,8 @@ function materialPreview(orderId,expanded,onToggle){
    const list=node('div','','ae-material-list');
    for(const [name,raw] of needs){
     const qty=Number(raw);if(!Number.isFinite(qty)||qty<=0)continue;
-    const st=stockByName(name),rawStock=st?.qty,stock=Number(rawStock),reserved=Number(commitments[name]||0);
-    const valid=!!st&&rawStock!==null&&rawStock!==undefined&&String(rawStock).trim()!==''&&Number.isFinite(stock)&&stock>=0&&Number.isFinite(reserved)&&reserved>=0;
+    const st=stockByName(name),stock=Number(st?.qty),reserved=Number(commitments[name]??0);
+    const issue=productionStockIssueV1(st,reserved),valid=!issue;
     const available=valid?Math.max(0,stock-reserved):null,shortage=valid?Math.max(0,qty-available):null;
     const unit=displayUnitV1(st?.unit),fmt=n=>productionFmtQtyV12632(n)+(unit?' '+unit:' · unidade por confirmar');
     const row=node('section','','ae-material-row');row.append(node('strong',name));
@@ -149,8 +149,7 @@ function materialPreview(orderId,expanded,onToggle){
      const field=node('div','');field.append(node('dt',label),node('dd',value));values.append(field);
     }
     row.append(values);
-    if(!st)row.append(node('p','Material não encontrado no Stock.','ae-material-warning'));
-    else if(!valid)row.append(node('p','Stock inválido: verifica o registo deste material.','ae-material-warning'));
+    if(issue)row.append(node('p',issue,'ae-material-warning'));
     else if(shortage>1e-9)row.append(node('p','Em falta: '+fmt(shortage),'ae-material-warning'));
     list.append(row);
    }
