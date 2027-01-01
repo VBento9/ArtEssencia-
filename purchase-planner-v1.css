@@ -82,7 +82,7 @@
   background:#fffdf9;box-shadow:none;font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
 
   & > .rp-heading {
-   margin:calc(-1 * var(--rp-pad)) calc(-1 * var(--rp-pad)) 12px;
+   margin:calc(-1 * var(--rp-pad)) calc(-1 * var(--rp-pad)) 8px;
    background:linear-gradient(112deg,#183d32,#285e4c);color:#fffaf0;border-radius:15px 15px 0 0;
    padding:10px var(--rp-pad);display:grid;grid-template-columns:1fr minmax(6rem,max-content);
    & h3 {font:500 clamp(1.25rem,3cqi,1.55rem)/1.2 var(--ae-title-font);color:inherit;text-wrap:balance}
@@ -94,7 +94,7 @@
   }
   & button:not(:disabled):hover {background:#f2e7d6;color:#4b3324}
   & .rp-controls {
-   grid-template-columns:minmax(0,1fr);gap:8px 12px;margin:12px 0;
+   grid-template-columns:minmax(0,1fr);gap:6px 10px;margin:9px 0;
    & .rp-check {grid-column:1/-1}
    & .rp-check input {accent-color:#204b3c}
    & button:disabled {background:#f6f1e9;color:#736454;opacity:1;border-color:#e4d8c8}
@@ -105,11 +105,17 @@
    font-variant-numeric:tabular-nums;color:#3f3026;
   }
   & :is(p,small,.rp-notes,.rp-balances,.rp-state) {font-size:var(--ae-note-size);line-height:1.4}
-  & .rp-notes {padding-inline:10px}
+  /* O tamanho fixo em layout-refinement.css não deve anular a ampliação no telemóvel. */
+  & :is(select,input:not([type=checkbox])) {font-size:max(16px,1rem)!important}
+  & .rp-controls label:not(.rp-check) {gap:3px 6px}
+  & .rp-notes {margin-top:7px;padding-inline:9px}
+  & .rp-notes summary {padding-block:10px}
+  & .rp-notes ul {margin:0 0 8px;padding-inline-start:15px}
+  & .rp-hint {margin-top:6px}
   & .rp-notes li + li {margin-top:5px}
-  & .rp-rule {padding:8px 10px;border-radius:0 7px 7px 0}
+  & .rp-rule {margin:7px 0 4px;padding:6px 9px;border-radius:0 7px 7px 0}
   & .rp-total {
-   margin:12px 0 0;padding:11px 12px;border-radius:10px;
+   margin:8px 0 0;padding:9px 11px;border-radius:10px;
    background:#204b3c;color:#fffaf0;font:630 var(--ae-value-size)/1.4 var(--ae-ui-font);
    font-variant-numeric:tabular-nums;text-wrap:balance;
   }
@@ -120,7 +126,7 @@
    & h4 {font:500 1.125rem/1.2 var(--ae-title-font);color:#493728}
    & span {color:#204b3c;font-weight:650}
   }
-  & .rp-item {grid-template-columns:minmax(0,1fr);align-items:start;padding:12px;gap:10px 18px}
+  & .rp-item {grid-template-columns:minmax(0,1fr);align-items:start;padding:10px;gap:8px 16px}
   & .rp-info {container:balances / inline-size}
   & .rp-info .rp-heading {
    align-items:baseline;gap:6px 10px;
@@ -134,9 +140,11 @@
    & b {font-weight:650;line-height:1.25}
    & span:nth-child(3) b {color:#204b3c}
   }
-  & .rp-receipts {border:0;padding:0}
+  & .rp-receipts {margin-top:6px;border:0;padding:0}
   & .rp-receipts .rp-notes {border:0;border-left:3px solid #d59c5c;border-radius:5px}
-  & .rp-receipts ul {padding-bottom:9px;margin-bottom:0}
+  & .rp-receipts ul {list-style:none;padding:0 0 7px;margin:0}
+  & .rp-receipts li + li {border-top:1px solid #ead9c5;padding-top:5px}
+  & .rp-receipts .rp-notes summary {color:#713d0c}
   & .rp-edit {
    grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:6px 10px;
    padding:10px;background:#edf5ee;border:1px solid #cddfcf;border-radius:11px;
@@ -152,13 +160,20 @@
    &:has(.rp-warning) {background:#fff5ee;border-color:#e4c7b9}
   }
   @container restock (max-width:16rem) {
-   & > .rp-heading,& .rp-edit {grid-template-columns:minmax(0,1fr)}
+   & > .rp-heading {grid-template-columns:minmax(0,1fr)}
    & > .rp-heading .btn {max-width:100%}
+   & .rp-edit {
+    padding:8px;gap:4px 8px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    & .rp-cost {font-size:var(--ae-value-size);text-align:right}
+    & small:nth-child(3),& small:nth-child(4) {grid-column:1/-1;text-align:left}
+   }
+  }
+  @container restock (width < 13rem) {
+   & .rp-edit {grid-template-columns:minmax(0,1fr)}
    & .rp-edit .rp-cost {justify-content:start;min-height:0}
-   & .rp-edit small:nth-child(4) {text-align:left}
   }
   @container balances (width < 13rem) {
-   & .rp-balances {grid-template-columns:minmax(0,1fr)}
+   & .rp-balances {grid-template-columns:minmax(0,1fr);gap:4px;padding-block:6px}
   }
   @container balances (width < 13rem) or (19.75rem <= width < 28rem) {
    & .rp-balances span {flex-flow:row wrap;justify-content:space-between}
@@ -166,10 +181,10 @@
   @container balances (min-width:28rem) {
    & .rp-balances {grid-template-columns:repeat(4,minmax(0,1fr))}
   }
-  @container restock (min-width:18.75rem) and (max-width:28.99rem) {
+  @container restock (18.75rem <= width < 26rem) {
    & .rp-controls > label:not(.rp-check) {grid-template-columns:6rem minmax(0,1fr);align-items:center}
   }
-  @container restock (min-width:29rem) {
+  @container restock (min-width:26rem) {
    & .rp-controls {grid-template-columns:repeat(2,minmax(0,1fr))}
    & .rp-controls .rp-check {grid-column:auto}
   }

@@ -278,13 +278,13 @@
   }
   if(risks.length){
    const lines=risks.map(r=>{
-    const when=r.due?'Entrega até '+ptDate(r.due):'Sem data de entrega';
-    const reason=r.sameDay?' A receção está prevista para o próprio dia.':r.after?' A próxima receção está prevista para depois da entrega.':'';
-    return when+' · '+r.ids.join(', ')+' · Falta por garantir '+q(r.missing,row.unit)+'.'+reason;
+    const when=r.due?'Até '+ptDate(r.due):'Sem data de entrega';
+    const reason=r.sameDay?' Receção prevista no próprio dia.':r.after?' Próxima receção após a entrega.':'';
+    return when+' · '+r.ids.join(', ')+' · Por garantir '+q(r.missing,row.unit)+'.'+reason;
    });
    const detail=listNotes(lines,'Prazos em risco');
    detail.open=true;
-   notes.append(detail,el('small','rp-warning',entries.length?'Confirma a chegada com o fornecedor antes de repetir a compra.':'Sem compras a receber para este artigo.'));
+   notes.append(detail,el('small','rp-warning',entries.length?'Confirma a receção com o fornecedor antes de voltar a comprar.':'Sem compras a receber para este artigo.'));
   }
   return notes;
  }
@@ -338,9 +338,9 @@
   const total=el('div','rp-total');total.setAttribute('role','status');
   const result=el('div','rp-results'),hint=el('small','rp-hint');
   controls.append(query,supplier.label,view.label,mode.label,incoming,reset);
-  host.append(controls,hint,total,result);
+  host.append(controls,total,hint,result);
   if(data.rows.some(row=>row.schedule))hint.before(el('p','rp-rule',
-   'A data de entrega serve de limite para planear a produção. Só contam as receções previstas antes desse dia e sem atraso. O cálculo dá prioridade às encomendas sem data.'));
+   'Prazos · Só contam receções sem atraso e anteriores à entrega. Encomendas sem data têm prioridade.'));
   if(data.fragrances.length){
    const notes=listNotes(data.fragrances,'Fragrâncias a rever na Biblioteca');
    notes.querySelector('summary').after(el('p','','Todos os aromas, sem aplicar os filtros da lista. As doses por aroma ficam fora do total para evitar contar novamente a fragrância da ficha técnica.'));
@@ -348,16 +348,16 @@
   }
   function draw(){
    const rule=mode.select.value;
-   hint.textContent=({minimum:'Ao atingir o mínimo, repõe até ao objetivo. Sem objetivo definido, usa o dobro do mínimo, como em Stock.',
-    orders:'Cobre apenas as quantidades em falta para as encomendas em aberto.',
+   hint.textContent=({minimum:'Ao atingir o mínimo, repõe até ao objetivo. Se não o definires, usa o dobro do mínimo.',
+    orders:'Cobre apenas as faltas das encomendas em aberto.',
     target:'Completa todos os objetivos, mesmo acima do mínimo.'})[rule]+
-    (check.checked?' Para evitar compras repetidas, a sugestão desconta tudo o que já está encomendado, mesmo sem prazo confirmado.':' Simulação sem entradas. Confirma o que já encomendaste antes de voltar a comprar.');
+    (check.checked?' Desconta todas as compras a receber, mesmo sem prazo confirmado.':' Sem entradas. Revê as compras pendentes antes de encomendar.');
    const name=supplier.select.value===''?'':names[Number(supplier.select.value)]||null;
    const grouped=groups(data.rows.map(row=>suggest(row,check.checked,rule)),search.value,name,view.select.value);
    const visible=grouped.flatMap(g=>g[1]);
    result.replaceChildren();
    const update=()=>{
-    total.textContent='Na lista visível · '+summary(totals(visible));
+    total.textContent='Lista visível · '+summary(totals(visible));
     reset.disabled=!edits.size;
    };
    for(const [supplierName,rows] of grouped){
@@ -404,7 +404,7 @@
     stamp=next;
     const header=el('div','rp-heading');
     header.append(el('h3','','Plano de reposição'),button('Atualizar saldos',()=>refresh()));
-    host.replaceChildren(header,el('p','','Todas as encomendas em aberto, incluindo caixas e sacos. Estimativa sem portes. Simular não regista compras nem altera o stock. Ao mudar o cálculo ou fechar, as quantidades voltam à sugestão.'));
+    host.replaceChildren(header,el('p','','Encomendas em aberto, com caixas e sacos. Estimativa sem portes. Simular não altera compras nem stock. Fechar ou mudar o cálculo repõe as sugestões.'));
     if(changed)host.append(el('p','rp-warning','Os dados mudaram. Recalculámos a lista e as quantidades.'));
     if(data.alerts.length){
      const alerts=listNotes(data.alerts,'Dados a confirmar');alerts.open=true;host.append(alerts);
