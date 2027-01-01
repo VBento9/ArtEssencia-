@@ -50,3 +50,43 @@ test('Uma saída ligada não pode ser substituída nem aplicada a outra compra',
 test('Quantidades inválidas não produzem movimentos',()=>{
  for(const qty of [NaN,0,-1,1.5,11,Infinity]){const s=state();assert.throws(()=>receipt(s,'p',qty,'new'));assert.equal(s.cash.length,0)}
 });
+test('Receção · conversões antigas de 0,29 m, 0,07 m e 1,001 kg aceitam a quantidade apresentada',()=>{
+ for(const [unit,entered,factor,qty] of [['cm',.29,100,29],['cm',.07,100,7],['g',1.001,1000,1001]]){
+  const s=state();s.stock[0].unit=unit;
+  Object.assign(s.purchases[0],{baseUnit:unit,purchaseUnit:unit==='g'?'kg':'m',qty:entered*factor,purchaseQtyEntered:entered,total:19.99});
+  receipt(s,'p',qty,'new');
+  assert.equal(s.stock[0].qty,qty);assert.equal(s.purchases[0].qty,qty);
+  assert.equal(s.purchases[0].status,'received');assert.deepEqual(s.cash.map(c=>c.value),[19.99]);
+ }
+});
+test('Receção · não arredondar uma diferença real nem permitir restos de meia unidade',()=>{
+ for(const [unit,due,wanted] of [['g',28.999999999,29],['un',1.5,1],['un',1.5,1.5]]){
+  const s=state();s.stock[0].unit=unit;Object.assign(s.purchases[0],{baseUnit:unit,qty:due});
+  const before=structuredClone(s);
+  assert.throws(()=>receipt(s,'p',wanted,'new'));assert.deepEqual(s,before);
+ }
+});
+test('Receção · impedir movimentos sobre referências ambíguas, valores incompletos ou saldos inválidos',()=>{
+ for(const mutate of [s=>s.purchases.push({...s.purchases[0],id:' p '}),
+  s=>s.stock.push({...s.stock[0],name:'caixas'}),s=>s.stock[0].qty=null,s=>s.stock[0].unitCost=-1,
+  s=>s.purchases[0].total='',s=>s.purchases[0].total=1.005,s=>s.purchases[0].total=-.001,
+  s=>s.cash.push(payment({value:20.001}))]){
+  const s=state();mutate(s);const before=structuredClone(s);
+  assert.throws(()=>receipt(s,'p',4,s.cash.length?'c':'new'));assert.deepEqual(s,before);
+ }
+});
+test('Receção · o cálculo da margem usa o novo custo sem alterar o stock original antes de gravar',()=>{
+ const original=state(),pending=structuredClone(original);
+ const context={...f,db:original,window:{ArtEssenciaMarginImpactV20261202:{impact:({stock,costFor})=>{
+  assert.equal(stock[0].unitCost,2);assert.equal(costFor(),2);return [];
+ }}}};
+ Object.assign(context,{productUsableV1803:()=>false,productCostBreakdownV110:()=>context.db.stock[0].unitCost,pricingSalePriceV1744:()=>0});
+ vm.runInNewContext(src.slice(src.indexOf('function purchaseStatusV135('),src.indexOf('function updatePurchasePreview()')),context);
+ const initial=original.stock;
+ context.receiptChangesV1(pending,'p',10,'new');
+ assert.equal(original.stock,initial);assert.equal(initial[0].unitCost,0);
+ assert.equal(pending.stock[0].unitCost,2);
+ context.window.ArtEssenciaMarginImpactV20261202.impact=()=>{throw Error('Ensaio')};
+ assert.throws(()=>context.receiptChangesV1(state(),'p',10,'new'),/Ensaio/);
+ assert.equal(original.stock,initial);assert.equal(initial[0].unitCost,0);
+});

@@ -95,7 +95,8 @@ function installPurchaseForm(w){
  const use=['displayUnitV1','displayQuantityV1','materialQueryV1','purchaseForecastDayV1','purchaseForecastFormV1','purchaseForecastNoteV1','validProductionActualDateV1',
   'purchaseStatusV135','purchaseIsTestVoidedV1770','stockByName','normalizeBaseUnitV120','purchaseUnitsForBaseV120',
   'convertToBaseV120','fillPurchaseUnitSelectV120','syncPurchaseUnitV120','updatePurchasePreview','refreshStockSelectors',
-  'purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
+  'purchaseCleanQtyV1','purchaseNumberV1','purchaseCentsV1','purchaseStockV1','purchaseUniqueV1','purchasePriorV1',
+  'stockGoPurchase','stockRecommendedBuyV135','purchaseProjectionV1','purchaseDraftV1','formatUnitCostV145','purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
   'savePurchase','purchaseProofV1','receiptManualCashV1','receiptAmountsV1','receiptChangesV1',
   'receivePurchaseV135','recordDateLabelPT','renderPurchases','escapeHtml','relClone','operationalCloudSnapshotV139','operationalCloudRowSnapshotV1858'];
  const source=use.map(name=>{
@@ -270,4 +271,136 @@ test('Plano · reservar espaço para saldos longos sem perder algarismos',async 
  assert.match(get('.rp-balances.rp-long b').textContent,/1234,999999999 g/);
  db.stock[0].qty=200;get('#purchasePlannerV1 .rp-heading button').click();
  assert.equal(get('.rp-balances.rp-long'),null);
+});
+async function purchaseForm(t){
+ const ui=await setup(t),{w,get,db}=ui,messages=installPurchaseForm(w);
+ const set=(name,unit,qty,total,status='received')=>{
+  get('#purchaseItem').value=name;w.syncPurchaseUnitV120(unit);
+  get('#purchaseQty').value=qty;get('#purchaseTotal').value=total;
+  get('#purchaseDate').value='2090-04-20';get('#purchaseStatus').value=status;w.updatePurchasePreview();
+ };
+ const preview=key=>get('#purchasePreview'+key).textContent;
+ db.stock[0].unitCost=.045;
+ return {...ui,set,preview,messages};
+}
+test('Compras · corrigir uma receção substitui a quantidade e o custo apenas uma vez',async t=>{
+ const {w,get,db,set,preview}=await purchaseForm(t);
+ set('Cera','kg','.5','5');w.savePurchase();
+ assert.equal(db.stock[0].qty,700);assert.equal(db.stock[0].unitCost,.02);
+ w.editPurchase(db.purchases[0].id);
+ assert.equal(preview('After'),'700 g');assert.equal(preview('AvgCost'),'0,02 €/g');
+ get('#purchaseQty').value='0.6';w.updatePurchasePreview();
+ assert.equal(preview('Current'),'700 g');assert.equal(preview('After'),'800 g');
+ assert.equal(preview('AvgCost'),'0,0175 €/g');assert.equal(preview('UnitCost'),'0,008333 €/g');
+ w.savePurchase();
+ assert.equal(db.stock[0].qty,800);assert.equal(db.stock[0].unitCost,.0175);
+ assert.equal(db.purchases.length,1);assert.deepEqual(db.cash.map(c=>c.value),[5]);
+ assert.match(get('#purchasesBody').textContent,/0,0175 €\/g/);
+ for(const key of ['Current','After','AvgCost','UnitCost','ConvertedV120'])assert.equal(preview(key),'—');
+});
+test('Compras · voltar a Encomendada retira a entrada anterior da previsão e repõe o saldo ao guardar',async t=>{
+ const {w,db,set,preview}=await purchaseForm(t);
+ set('Cera','kg','.5','5');w.savePurchase();w.editPurchase(db.purchases[0].id);
+ set('Cera','g','600','5','ordered');
+ assert.equal(preview('Current'),'700 g');assert.equal(preview('After'),'200 g (aguarda receção)');
+ assert.equal(preview('AvgCost'),'0,0175 €/g (previsto)');
+ w.savePurchase();assert.equal(db.stock[0].qty,200);assert.equal(db.stock[0].unitCost,.045);
+ assert.equal(db.cash.length,0);assert.equal(db.purchases[0].qty,600);
+});
+test('Compras · uma correção para outro material desconta a entrada apenas no artigo original',async t=>{
+ const {w,db,set,preview}=await purchaseForm(t);
+ set('Cera','kg','.5','5');w.savePurchase();w.editPurchase(db.purchases[0].id);
+ set('Caixa','un','3','1.50');assert.equal(preview('After'),'3 un.');
+ w.savePurchase();
+ assert.equal(db.stock[0].qty,200);assert.equal(db.stock[1].qty,3);
+ assert.deepEqual(db.cash.map(c=>c.value),[1.5]);assert.equal(db.purchases.length,1);
+});
+test('Compras · valores omissos, negativos ou com frações de cêntimo não são gratuitos',async t=>{
+ const {w,db,set,get,preview,messages}=await purchaseForm(t);
+ const before=JSON.stringify(db);
+ for(const status of ['received','ordered'])for(const total of ['',-1,'1.005','3e-3','999999999999999']){
+  set('Cera','g','5',total,status);
+  assert.equal(preview('UnitCost'),'—');assert.equal(preview('AvgCost'),'—');
+  w.savePurchase();assert.equal(JSON.stringify(db),before);
+  assert.match(messages.at(-1),/valor total/);assert.equal(get('#purchaseQty').value,'5');
+ }
+ set('Cera','g','5','0');w.savePurchase();
+ assert.equal(db.stock[0].qty,205);assert.equal(db.purchases[0].total,0);assert.equal(db.cash.length,0);
+});
+test('Compras · permitir frações de peso e volume e exigir peças inteiras em ambos os estados',async t=>{
+ const {w,db,set,preview,messages}=await purchaseForm(t);
+ for(const status of ['received','ordered']){
+  set('Caixa','un','1.5','1',status);w.savePurchase();
+  assert.equal(preview('After'),'—');assert.match(messages.at(-1),/inteiro/);
+  assert.equal(db.stock[1].qty,0);assert.equal(db.purchases.length,0);assert.equal(db.cash.length,0);
+ }
+ set('Cera','kg','0.0000004','19.99');w.savePurchase();
+ assert.equal(db.purchases[0].qty,.0004);assert.deepEqual(db.cash.map(c=>c.value),[19.99]);
+ db.stock[1].unit='ml';set('Caixa','l','.00025','1');w.savePurchase();
+ assert.equal(db.stock[1].qty,.25);
+});
+test('Compras · valores inválidos durante a edição não revertem a receção nem apagam a saída de Caixa',async t=>{
+ const {w,db,set,get}=await purchaseForm(t);
+ set('Cera','g','25','12');w.savePurchase();w.editPurchase(db.purchases[0].id);
+ const saved=JSON.stringify(db);
+ get('#purchaseTotal').value='';w.savePurchase();assert.equal(JSON.stringify(db),saved);
+ get('#purchaseTotal').value='12.01';db.stock[0].qty=20;
+ const before=JSON.stringify(db);w.savePurchase();assert.equal(JSON.stringify(db),before);
+ assert.equal(get('#purchaseNote').value,'');assert.equal(w.editingPurchaseId,db.purchases[0].id);
+});
+test('Compras · uma falha ao gravar conserva o rascunho e o saldo anterior para repetir sem duplicar',async t=>{
+ const {w,get,db,set,messages}=await purchaseForm(t);
+ set('Cera','g','25','12');w.savePurchase();w.editPurchase(db.purchases[0].id);
+ set('Cera','g','30','13');
+ const before=JSON.stringify(db),save=w.save;
+ w.save=()=>false;w.savePurchase();
+ assert.equal(JSON.stringify(db),before);assert.equal(get('#purchaseQty').value,'30');
+ assert.match(messages.at(-1),/Não foi possível guardar/);assert.equal(w.editingPurchaseId,db.purchases[0].id);
+ w.save=save;w.savePurchase();
+ assert.equal(db.stock[0].qty,230);assert.equal(db.purchases.length,1);assert.deepEqual(db.cash.map(c=>c.value),[13]);
+});
+test('Compras · identificação ambígua, saldo inválido ou conversão impossível impedem a gravação',async t=>{
+ const {db,w,set,preview}=await purchaseForm(t);
+ for(const qty of ['',null,'abc',-1,Infinity]){
+  db.stock[0].qty=qty;set('Cera','g','5','2');w.savePurchase();assert.equal(preview('Current'),'—');
+ }
+ db.stock[0].qty=200;set('Cera','kg','1e308','2');w.savePurchase();
+ db.stock.push({...db.stock[0],name:' CERA '});set('Cera','g','5','2');w.savePurchase();
+ assert.equal(db.stock[0].qty,200);assert.equal(db.purchases.length,0);assert.equal(db.cash.length,0);
+});
+test('Compras · atualizar o histórico preserva o artigo e a unidade do fornecedor até cancelar',async t=>{
+ const {db,w,get,set,preview}=await purchaseForm(t);
+ set('Cera','kg','.5','5');w.savePurchase();w.editPurchase(db.purchases[0].id);
+ get('#purchaseSearch').value='teste';w.renderPurchases();
+ assert.equal(get('#purchaseItem').value,'Cera');assert.equal(get('#purchaseUnitV120').value,'kg');
+ assert.equal(preview('After'),'700 g');
+ w.cancelPurchaseEdit();assert.equal(get('#purchaseItem').value,'');
+ for(const key of ['Current','After','AvgCost','UnitCost','ConvertedV120'])assert.equal(preview(key),'—');
+});
+test('Stock → Compras · uma nova preparação não herda o total nem substitui uma correção em curso',async t=>{
+ const {w,get,db,set,messages}=await purchaseForm(t);
+ set('Cera','kg','.5','5');w.savePurchase();w.editPurchase(db.purchases[0].id);
+ get('#purchases .purchase-form-card').hidden=true;
+ w.stockGoPurchase(1);await new Promise(r=>setTimeout(r,110));
+ assert.match(messages.at(-1),/rascunho/);assert.equal(get('#purchaseItem').value,'Cera');
+ assert.equal(get('#purchaseUnitV120').value,'kg');assert.equal(get('#purchaseTotal').value,'5');
+ w.cancelPurchaseEdit();db.stock[1].min=2;w.stockGoPurchase(1);await new Promise(r=>setTimeout(r,110));
+ assert.equal(get('#purchaseItem').value,'Caixa');assert.equal(get('#purchaseQty').value,'4');
+ assert.equal(get('#purchaseTotal').value,'');assert.equal(w.editingPurchaseId,null);
+});
+test('Compras · falha de sincronização depois da escrita local não permite repetir a saída',async t=>{
+ const {db,w,get,set,messages}=await purchaseForm(t);
+ set('Cera','g','25','12');
+ let writes=0;
+ w.save=(scope,intent,result)=>{
+  w.localStorage.setItem(w.KEY,JSON.stringify(db));
+  writes++;result.persisted=true;return false;
+ };
+ w.savePurchase();
+ assert.match(messages.at(-1),/Não repitas/);
+ assert.equal(get('#purchaseQty').value,'');
+ w.savePurchase();
+ assert.equal(writes,1);assert.equal(db.stock[0].qty,225);
+ assert.equal(db.purchases.length,1);assert.deepEqual(db.cash.map(c=>c.value),[12]);
+ assert.equal(JSON.stringify(db),w.localStorage.getItem(w.KEY));
 });

@@ -25,7 +25,7 @@ function fixture(){
  const quota=fixture();
  let scheduled=0;
  Object.assign(quota.c,{cloudApplying:false,renderAfterSaveV1800:()=>{},scheduleCloudPushV1860:()=>scheduled++});
- const saveStart=html.indexOf("function save(scope='all',editorIntent=null){"),saveEnd=html.indexOf('function saveFromCloud()',saveStart);
+ const saveStart=html.indexOf("function save(scope='all',editorIntent=null,writeResult=null){"),saveEnd=html.indexOf('function saveFromCloud()',saveStart);
  assert.ok(saveStart>=0&&saveEnd>saveStart,'Current save function must be extracted for quota recovery test');
  vm.runInContext(html.slice(saveStart,saveEnd),quota.c);
  quota.c.db.orders.push({id:'DEMO-PAID',source:'online_store',paid:17});
@@ -44,6 +44,18 @@ function fixture(){
  assert.equal(restored.orders.find(o=>o.id==='DEMO-PAID').paid,17);
  assert.equal(quota.c.historyCopyV1.seen,quota.c.historyCopyV1(restored));
  console.log('PASS: quota failure is visible, preserves memory, schedules sync, protects closing and supports retry.');
+ // A falha no marcador depois da cópia local não permite repetir a compra.
+ const late=fixture(),receipt={persisted:false};
+ Object.assign(late.c,{cloudApplying:false,renderAfterSaveV1800:()=>{}});
+ vm.runInContext(html.slice(saveStart,saveEnd),late.c);
+ late.c.db.purchases=[{id:'P1',qty:25,total:12}];
+ const write=late.c.localStorage.setItem;
+ late.c.localStorage.setItem=(k,v)=>{if(k===late.c.REL_DIRTY)throw Error('QuotaExceededError');write(k,v)};
+ assert.equal(late.c.save('all',null,receipt),false);
+ assert.equal(receipt.persisted,true);
+ assert.equal(late.c.parseLocal(late.c.KEY).purchases[0].total,12);
+ assert.ok(late.els.has('localSaveRecoveryV1926'));
+ console.log('PASS: a failed sync marker after a local write reports the persisted purchase.');
  const x=fixture();
  // O histórico usa o mesmo formatador de quantidades que o Stock e as Compras.
  const unitStart=html.indexOf('function displayUnitV1('),unitEnd=html.indexOf('function reportPromoKey(',unitStart);

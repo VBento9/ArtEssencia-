@@ -128,7 +128,7 @@ const saveApp=new vm.Script([
  appSlice('function stableStringify(','// Backoffice-only production transaction'),
  appSlice('function productTabSnapshotV1(','function sharedProductV1('),
  appSlice('function relOrderKey(', '// ArtEssencia V1.7.53'),
- appSlice("function save(scope='all',editorIntent=null)",'function saveFromCloud(')
+ appSlice("function save(scope='all',editorIntent=null,writeResult=null)",'function saveFromCloud(')
 ].join('\n'));
 function realSave(failKey){
  const f=fixture(),{w}=f;
