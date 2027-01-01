@@ -18,7 +18,7 @@ if ((waxPreview || todayPreview || modulesPreview) && process.env.VERCEL==='1') 
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
   run(['scripts/check_pwa_release_versions.cjs']);
   const tests=[
-    ...(waxPreview?['wax-melt-boxes','wax-melt-card','wax-melt-orders','wax-melt-order-save','wax-melt-order-ui','wax-melt-preparation','fragrance-ledger','fragrance-linked-consumption']:[]),
+    ...(waxPreview?['wax-melt-boxes','wax-melt-card','wax-melt-orders','wax-melt-order-save','wax-melt-order-ui','wax-melt-sync','wax-melt-production','wax-melt-preparation','fragrance-ledger','fragrance-linked-consumption']:[]),
     'pending-conversion','quote-pdf-pagination',
     'backoffice-typography-v1','stock-products-orders-responsive-contract','financial-responsive-layout',
     'backoffice-phase5-responsive-contract','backoffice-phase6-responsive-contract',

@@ -21,6 +21,8 @@ const code=new vm.Script([
  'relClone','relOrderFingerprint','relDate','relDue','relOrderKey','relOrderPendingSet','relSaveOrderPending',
  'relMarkOrderPending','relClearOrderPending','relIsOrderPending','storedOrderV1','orderNumberConflictV1',
  'persistOrderConfirmationV1','syncSingleOrderToCloud','syncOrderBusinessStateV1757',
+ 'usesWaxOrderSyncV1','checkWaxOrderBaseV1','waxOrderConflictV1','writeWaxOrderV1',
+ 'relOrderShadowMap','relShadowRememberOrder',
  'productionLineIgnoredV148','productionProductForLineV130','productManufacturedV130','stockByName',
  'productionRecipeForOrderLineV1757','captureOrderTechnicalSnapshotV1757','orderSnapshotLineV1757',
  'productionOrderNeedsV12632','orderPackagingStockNeedV1757','productionStockIssueV1',
@@ -53,13 +55,15 @@ function fixture(count=1){
  const remote=[],warnings=[],warn=msg=>warnings.push(msg);
  const cloud={from(table){
   assert(['orders','clients'].includes(table));
-  return {async upsert(row){
+  const write=async row=>{
    if(table==='orders'){
     if(cloud.fail)return {error:Error('Ensaio de falha de envio')};
     remote.push(structuredClone(row));cloud.onWrite?.();
    }
-   return {error:null};
-  }};
+   return {error:null,data:[structuredClone(row)]};
+  };
+  const request=row=>({eq(){return this},select(){return write(row)}});
+  return {upsert:write,insert:request,update:request};
  }};
  const c={
   db,cart,FragranceLedger:ledger,WaxMeltBoxes:adapter,localStorage:storage,KEY:'local',
@@ -72,8 +76,8 @@ function fixture(count=1){
   $:k=>({value:values[k]}),document:{getElementById:k=>k==='saleSaveIssueV1'?null:{value:values[k]}},
   save(){storage.setItem('local',JSON.stringify(db));return true},showOrder:noop,confirm:()=>true,
   navigator:{onLine:true},REL_TABLES:{orders:'orders',clients:'clients'},productionBlockedV1926:()=>false,
-  cloudClient:cloud,bindOrderRidFromCloud:async()=>true,reconcilePromoOrderBeforeWriteV1:async()=>false,
-  relShadowRememberOrder:noop,orderWritesV1:0,sendFailureV1:null,cloudErrText:e=>e.message,
+  cloudClient:cloud,bindOrderRidFromCloud:async()=>remote.at(-1),reconcilePromoOrderBeforeWriteV1:async()=>false,
+  REL_ORDER_SHADOW:'shadow',orderWritesV1:0,sendFailureV1:null,cloudErrText:e=>e.message,
   scheduleRelationalSync:noop,pushOperationalCloudStateV139:noop
  };
  code.runInNewContext(c);

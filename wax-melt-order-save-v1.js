@@ -3,8 +3,10 @@
  'use strict';
  function begin(order,readOnly=false){
   const editor=orderDialog.aeOrderEditor,owner=cloudUser?.id,lock=lockRevisionV1;
-  const before=JSON.stringify(order);
-  let committed=false;
+  // O JSON relacional pode devolver as mesmas chaves noutra ordem.
+  const content=value=>value===undefined?'':stableStringify(JSON.parse(JSON.stringify(value)));
+  const before=content(order);
+  let committed=false,storedBefore;
   function check(){
    if(committed||!owner||cloudUser?.id!==owner||lockRevisionV1!==lock||!orderEditorAvailableV2()||
       localAccountMismatchV1()||!editor||editor!==orderDialog.aeOrderEditor||!orderDialog.open||
@@ -14,9 +16,10 @@
       productionBlockedV1926())
     throw Error('Confirma primeiro a sincronização ou a operação pendente.');
    const shared=JSON.parse(localStorage.getItem(KEY)||'null');
-   if(dashboardUniqueOrderV1(order.id)!==order||JSON.stringify(order)!==before||
-      JSON.stringify(storedOrderV1(order,shared))!==before)
+   const stored=storedOrderV1(order,shared);
+   if(dashboardUniqueOrderV1(order.id)!==order||content(order)!==before||content(stored)!==before)
     throw Error('A encomenda mudou. Reabre a ficha antes de continuar.');
+   storedBefore=JSON.stringify(stored);
    if(order.voidedAt||order.promoReconciliationPending||['online_store','direct_sale'].includes(order.source))
     throw Error('Confirma a origem e o estado da encomenda.');
    if(readOnly){
@@ -34,10 +37,10 @@
      throw Error('O estado da encomenda não permite editar a distribuição.');
     // O cálculo usa db. Nunca o aplicar a compromissos ou fichas mais recentes de outro separador.
     for(const key of ['orders','productionRuns','stock','products','productRecipes','packaging']){
-     if(JSON.stringify(shared[key])!==JSON.stringify(db[key]))
+     if(content(shared[key])!==content(db[key]))
       throw Error('As encomendas, as fichas ou o stock mudaram. Atualiza os dados antes de continuar.');
     }
-    if(JSON.stringify(shared.settings?.manualFragranceLibraryV1)!==JSON.stringify(db.settings?.manualFragranceLibraryV1))
+    if(content(shared.settings?.manualFragranceLibraryV1)!==content(db.settings?.manualFragranceLibraryV1))
      throw Error('As fragrâncias mudaram. Atualiza os dados antes de continuar.');
    }
    return true;
@@ -66,7 +69,7 @@
     const meta={...cloudMeta(),pendingOwnerV1:owner,dirty:true,verified:false,productOnlyV19107:false,localChangedAt:new Date().toISOString()};
     prepare(CLOUD_META,()=>localStorage.setItem(CLOUD_META,JSON.stringify(meta)));
     check();
-    persistOrderConfirmationV1(order,revised,before);
+    persistOrderConfirmationV1(order,revised,storedBefore);
    }catch(error){
     let restored=true;
     for(const [key,prior,written] of undo.reverse()){

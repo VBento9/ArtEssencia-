@@ -6755,7 +6755,48 @@ window.addEventListener('beforeunload',event=>{if(localSaveFailedV1926||producti
 window.addEventListener('load',()=>{if(productionPendingV1926())productionOverlayV1926('Existe uma conclusão por confirmar. A sincronização está suspensa até verificar o resultado na Cloud.',true)});
 function productionComparableV1926(value,kind='order'){
  const keys=kind==='product'?['code','name','manufactured']:['id','status','items','technicalSnapshotV1757','box','boxes','delivery'];
+ // Duas distribuições diferentes podem ter os mesmos totais por fragrância.
+ if(kind==='order'&&value.waxMeltProductCodeV1)keys.push('waxMeltProductCodeV1','thematicBoxes');
  const data={};for(const key of keys)if(value[key]!==undefined)data[key]=value[key];return stableStringify(data);
+}
+function verifyWaxProductionReceiptV1(pending,data){
+ const {p_run:sent,p_orders:orders}=pending.args,state=data.state.data;
+ const fail=()=>{throw Error('Falta confirmar a produção das caixas e os respetivos consumos. Volta a verificar a mesma operação.')};
+ const runs=state.productionRuns.filter(r=>r.id===sent.id),run=runs[0];
+ if(runs.length!==1||!Array.isArray(run.orders)||run.orders.length!==orders.length||
+    data.orders.length!==orders.length||!Array.isArray(state.stock)||!Array.isArray(state.stockMoves)||
+    !Array.isArray(state.settings?.manualFragranceLibraryV1)||!Array.isArray(run.fragranceAuditV1))fail();
+ for(const {id,data:before} of orders){
+  const row=data.orders.find(r=>r.id===id),after=row?.data;
+  if(!after||after.id!==before.id||after._rid&&after._rid!==id||!run.orders.includes(before.id)||
+     row.status!==after.status||!['Pronta','Entregue'].includes(after.status))fail();
+  const code=before.waxMeltProductCodeV1;
+  if(!code)continue;
+  const lineIndex=before.items.findIndex(i=>i.code===code),line=before.items[lineIndex];
+  const audit=run.fragranceAuditV1.filter(a=>a.orderId===before.id&&a.lineIndex===lineIndex);
+  if(!line||code!==after.waxMeltProductCodeV1||before.box!==after.box||before.boxes!==after.boxes||
+     stableStringify(after.thematicBoxes)!==stableStringify(before.thematicBoxes)||
+     run.orderMaterials?.[before.id]?.[before.box]!==before.boxes||
+     audit.length!==1||audit[0].productCode!==code||
+     stableStringify(audit[0].fragranceSelectionV1)!==stableStringify(line.fragranceSelectionV1))fail();
+  globalThis.WaxMeltCard.validate(after);
+  // Numa repetição o saldo atual pode ter mudado. Conferir os movimentos da sessão.
+  for(const choice of line.fragranceSelectionV1){
+   const refs=state.settings.manualFragranceLibraryV1.filter(f=>f.id===choice.id);
+   const movement='linked:production:'+run.id+':'+id+':'+lineIndex+':'+choice.id;
+   const hits=refs[0]?.movements?.filter(m=>m.id===movement);
+   if(refs.length!==1||hits?.length!==1||hits[0].type!=='consumption'||
+      hits[0].delta!==-Math.round(choice.qty*choice.quantityPerUnit*1000))fail();
+  }
+ }
+ const moves=state.stockMoves.filter(m=>m.productionRunId===sent.id&&m.type==='production');
+ for(const [item,qty] of Object.entries(sent.materials)){
+  const hits=moves.filter(m=>m.item===item);
+  const stock=state.stock.filter(s=>s.name===item);
+  if(stock.length!==1||!Number.isFinite(stock[0].qty)||
+     hits.length!==1||!Number.isFinite(hits[0].qty)||Math.abs(hits[0].qty-qty)>1e-8||
+     !Number.isFinite(run.materials?.[item])||Math.abs(run.materials[item]-qty)>1e-8)fail();
+ }
 }
 function productionSessionV2(){
  return {owner:typeof cloudUser!=='undefined'?cloudUser?.id:null,review:typeof productionReviewGenerationV2==='undefined'?0:productionReviewGenerationV2};
@@ -6829,6 +6870,9 @@ async function reverseCatalogProductionV1(run){
 }
 async function completeProductionAtomicV1926(run,orders){
  if(productionBlockedV1926())return;
+ if(orders.some(o=>o.waxMeltProductCodeV1)&&run.fragranceContractV1!==true)
+  return toast('Confirma a ligação das fragrâncias antes de concluir as caixas.');
+ const reviewed=orders.map(o=>o.waxMeltProductCodeV1?productionComparableV1926(o):null);
  const session=productionSessionV2();
  if(navigator.onLine===false)return toast('Liga a internet para concluir a produção com segurança');
  if(cloudBusy||cloudPushRunning||cloudHydrating||!cloudStartupDone)return toast('Aguarda a sincronização antes de concluir a produção');
@@ -6848,7 +6892,13 @@ async function completeProductionAtomicV1926(run,orders){
    cloudLogMsg('Conclusão de produção bloqueada antes da transação · divergência operacional: '+fields.join(', '));
    throw new Error('O stock ou as fichas técnicas mudaram. Recebe os dados da Cloud antes de concluir. Campos: '+fields.join(', ')+'.');
   }
-  const snapshots=orders.map(order=>{const row=remoteOrders.find(r=>r.id===order._rid);if(!row||productionComparableV1926(row.data)!==productionComparableV1926(order))throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');return row});
+  const snapshots=orders.map((order,index)=>{
+   const row=remoteOrders.find(r=>r.id===order._rid),current=productionComparableV1926(order);
+   if(!row||productionComparableV1926(row.data)!==current||
+      reviewed[index]&&(current!==reviewed[index]||!db.orders.includes(order)||row.data._rid&&row.data._rid!==row.id))
+    throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');
+   return row;
+  });
   const used=new Map();for(const order of orders)for(const line of order.items||[]){if(productionLineIgnoredV148(line))continue;const product=productionProductForLineV130(line);const row=remoteProducts.find(r=>r.id===product?._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(product,'product'))throw new Error('Um produto mudou ou ainda não está sincronizado. Recebe os dados da Cloud.');used.set(row.id,row)}
   const pending={userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
   // Persist before issuing the RPC: a lost response/restart must reuse this id.
@@ -6958,6 +7008,8 @@ async function resumeProductionV1926(firstSaleId='',firstReversalId=''){
      pending.orderIds.length!==data.orders.length||pending.orderIds.some(id=>!data.orders.some(r=>r.id&&r.data?.id===id&&r.status===r.data.status)))
     throw new Error('Falta confirmar a anulação de toda a sessão.');
   }else if(pending.kind==='ready_sale'?!data.orders.some(r=>r.id===pending.args.p_order._rid):!data.state.data.productionRuns?.some(r=>r.id===pending.args.p_run.id))throw new Error('Resposta incompleta. É necessário verificar novamente.');
+  if(!pending.kind&&pending.args.p_orders?.some(r=>r.data?.waxMeltProductCodeV1))
+   verifyWaxProductionReceiptV1(pending,data);
   committed=true;
   // Apply only the authoritative transaction response; never optimistically consume stock.
   CLOUD_OPERATIONAL_KEYS_V139.forEach(key=>{if(data.state.data[key]!==undefined)db[key]=relClone(data.state.data[key])});
@@ -17100,6 +17152,25 @@ async function consumeProduction(confirmation=null){
  if(productionPendingV1926())return resumeProductionV1926();
  const d=prodDate.value||productionLisbonTodayV1(),selection=productionSelectionV2(d),ords=selection.orders;
  if(!ords.length)return toast(selection.reason||'Sem encomendas em produção para concluir');
+ // Rever a composição gravada sem recalcular a ficha com preços ou receitas mais recentes.
+ for(const order of ords){
+  if(!order.waxMeltProductCodeV1&&!order.thematicBoxes?.some?.(b=>b?.waxMeltDosesV1))continue;
+  try{
+   if(!order.waxMeltProductCodeV1||!globalThis.WaxMeltCard?.validate)
+    throw Error('Confirma a ligação entre o artigo e as caixas.');
+   globalThis.WaxMeltCard.validate(order);
+   const index=order.items.findIndex(i=>i.code===order.waxMeltProductCodeV1);
+   const line=order.items[index],product=productionProductForLineV130(line);
+   const frozen=orderSnapshotLineV1757(order,line,index);
+   if(productionLineIgnoredV148(line)||product?.code!==line.code||!productManufacturedV130(product)||
+      !frozen?.materialsCaptured||!frozen.manufactured||frozen.code!==line.code||frozen.qty!==line.qty||
+      !globalThis.FragranceLedger?.recipeFragrance(frozen.materials,db.stock))
+    throw Error('Confirma o artigo e a ficha técnica das doses antes de concluir a produção.');
+   const pack=stockByName(order.box);
+   if(!pack||pack.unit!=='un'||pack.name!==order.box||productionOrderNeedsV12632(order)[order.box]!==order.boxes)
+    throw Error('Confirma a embalagem no Stock e a quantidade de caixas.');
+  }catch(error){return toast('Produção bloqueada · '+order.id+' · '+error.message)}
+ }
  const bagProblem=ords.some(o=>o.catalogExtrasV1)&&catalogBagProblemV1(ords);if(bagProblem)return toast(bagProblem);
  const unresolved=productionUnresolvedLinesV148(ords);if(unresolved.length)return toast('Produção bloqueada — produto não encontrado no catálogo: '+unresolved.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const products=new Map();ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name,cur=products.get(key)||{p,name:p?.name||line.name||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);products.set(key,cur)}));const manufactured=[...products.values()].filter(x=>x.p&&productManufacturedV130(x.p)),missing=productionMissingRecipesV1757(ords);if(missing.length)return toast('Produção bloqueada — falta a ficha técnica de: '+missing.map(x=>x.name+' ('+x.orderId+')').join(' · '));
@@ -20374,6 +20445,14 @@ function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
  const cfg=map[kind];
  if(!cfg)return false;
  const arr=db[cfg.key]||[];
+ const existingOrder=kind==='orders'&&arr.find(o=>o._rid===row.id||row.data?.id&&o.id===row.data.id);
+ const waxEvent=kind==='orders'&&(existingOrder?.waxMeltProductCodeV1||row.data?.waxMeltProductCodeV1);
+ if(waxEvent){
+   if(existingOrder&&(relIsOrderPending(existingOrder)||existingOrder._rid!==row.id))return false;
+   if(eventType!=='DELETE'&&(!row.data?.waxMeltProductCodeV1||existingOrder&&existingOrder.id!==row.data.id))return false;
+   if(row.data?._rid&&row.data._rid!==row.id||row.user_id&&row.user_id!==cloudUser?.id)return false;
+   try{checkWaxLocalOrdersV1()}catch{return false}
+ }
 
  if(eventType==='DELETE'){
    const rid=row.id;
@@ -20410,6 +20489,25 @@ function mergeRemoteRelationalRow(kind,row,eventType='UPDATE'){
  let target=arr.find(x=>x?._rid===row.id);
  if(!target&&cfg.table==='product'&&base.code)target=arr.find(x=>String(x?.code)===String(base.code));
  if(!target&&base.id)target=arr.find(x=>String(x?.id)===String(base.id));
+ if(waxEvent){
+   // Ignorar um aviso antigo entregue depois de um mais recente na mesma sessão.
+   const received=mergeRemoteRelationalRow.receivedWax??=new WeakMap();
+   const stamp=Date.parse(row.updated_at);
+   if(target&&received.has(target)&&(!Number.isFinite(stamp)||stamp<=received.get(target)))return false;
+   if(target&&relOrderFingerprint(target)===relOrderFingerprint(base)){
+    if(Number.isFinite(stamp))received.set(target,stamp);
+    return false;
+   }
+   // Gravar a linha completa. Um campo retirado noutro dispositivo não deve reaparecer.
+   const orders=target?arr.map(o=>o===target?base:o):[...arr,base];
+   const stored=JSON.parse(localStorage.getItem(KEY)||'null');
+   localStorage.setItem(KEY,JSON.stringify({...(stored||db),orders}));
+   db.orders=orders;
+   if(Number.isFinite(stamp))received.set(base,stamp);
+   relShadowRememberOrder(base);
+   renderAll();
+   return true;
+ }
  // Desfazer uma classificação pode remover uma chave que Object.assign conservaria.
  const removed=cfg.table==='product'&&target?
   ['catalogNavigationV1','catalogGroupV191','catalogSubgroupV191'].filter(k=>Object.hasOwn(target,k)&&!Object.hasOwn(base,k)):[];
@@ -22406,15 +22504,76 @@ function requireOrderDetailsV1(data,local){
 async function bindOrderRidFromCloud(order,u){
  if(!order?.id||!u||!cloudClient)throw Error('Referência da encomenda por verificar.');
  const number=order.id,rid=order._rid;
- // Ler só os dois identificadores. Uma coincidência parcial também é um conflito.
- let q=cloudClient.from(REL_TABLES.orders).select('id,number:data->>id').eq('user_id',u.id);
+ // Uma distribuição pode mudar sem alterar os totais. Ler a versão completa apenas nesse percurso.
+ const guarded=order.waxMeltProductCodeV1||globalThis.WaxMeltBoxes&&usesWaxOrderSyncV1(order);
+ const columns=guarded?'id,number:data->>id,data,updated_at':'id,number:data->>id,waxCode:data->>waxMeltProductCodeV1';
+ let q=cloudClient.from(REL_TABLES.orders).select(columns).eq('user_id',u.id);
  q=rid?q.or('id.eq.'+JSON.stringify(String(rid))+',data->>id.eq.'+JSON.stringify(String(number))):
    q.contains('data',{id:number});
  const {data,error}=await q.limit(2);
  if(error)throw error;
  if(cloudUser?.id!==u.id||order.id!==number||order._rid!==rid)throw Error('A conta ou a referência da encomenda mudou durante a verificação.');
  requireOrderIdentityV1(order,data);
+ if(!order.waxMeltProductCodeV1&&(data[0]?.waxCode||data[0]?.data?.waxMeltProductCodeV1))
+  throw waxOrderConflictV1(order);
+ if(guarded&&data[0]?.data&&data[0].data._rid==null)data[0].data._rid=data[0].id;
  return data[0]||null;
+}
+
+function usesWaxOrderSyncV1(order){
+ if(order.waxMeltProductCodeV1)return true;
+ if(order.source==='online_store'||order.source==='direct_sale')return false;
+ // Também proteger uma ficha aberta antes de outro dispositivo associar as caixas.
+ return order.items?.some(line=>{
+  if(!line?.code||line.fulfillment==='ready')return false;
+  const product=db.products?.find(p=>p.code===line.code);
+  if(!product)return !!line.fragranceSelectionV1?.length;
+  return product.manufactured!==false&&(product.productionType==='wax_melt'||
+   globalThis.productProductionTypeV130?.(product)==='wax_melt');
+ });
+}
+function checkWaxLocalOrdersV1(){
+ const shared=JSON.parse(localStorage.getItem(KEY)||'null');
+ const stored=shared?.orders||[],live=db.orders||[];
+ // Uma gravação da lista inteira não pode repor os outros pedidos de um separador antigo.
+ const wax=stored.find(o=>o.waxMeltProductCodeV1)||live.find(o=>o.waxMeltProductCodeV1);
+ if(!wax)return;
+ if(stored.length!==live.length)throw waxOrderConflictV1(wax);
+ const byNumber=new Map(stored.map(o=>[o.id,o]));
+ for(const order of live){
+  if(relOrderFingerprint(byNumber.get(order.id))!==relOrderFingerprint(order))throw waxOrderConflictV1(order);
+ }
+}
+function waxOrderConflictV1(order){
+ return Object.assign(Error('A encomenda '+order.id+' mudou noutro dispositivo ou falta confirmar a versão guardada. A edição local continua pendente. Revê as duas versões antes de continuar.'),{code:'WAX_ORDER_CONFLICT'});
+}
+function checkWaxOrderBaseV1(order,remote){
+ const shadow=relOrderShadowMap(),known=shadow['rid:'+order._rid]||shadow['id:'+order.id];
+ if(!remote){
+  if(known)throw waxOrderConflictV1(order);
+  return;
+ }
+ if(remote.id!==order.id||remote._rid!==order._rid)throw waxOrderConflictV1(order);
+ const fingerprint=relOrderFingerprint(remote);
+ if(fingerprint!==relOrderFingerprint(order)&&(!known||known!==fingerprint))throw waxOrderConflictV1(order);
+}
+async function writeWaxOrderV1(row,remote){
+ const order=row.data;
+ checkWaxOrderBaseV1(order,remote?.data);
+ if(remote&&(!remote.data||!remote.updated_at||remote.id!==row.id))throw waxOrderConflictV1(order);
+ // Se só se perdeu a resposta, basta confirmar o que já foi guardado.
+ if(remote&&stableStringify(remote.data)===stableStringify(order))return {data:[remote]};
+ if(remote&&Date.parse(row.updated_at)===Date.parse(remote.updated_at))
+  row.updated_at=new Date(Date.parse(row.updated_at)+1).toISOString();
+ const table=cloudClient.from(REL_TABLES.orders);
+ const query=remote?table.update(row).eq('user_id',row.user_id).eq('id',row.id)
+   .eq('data->>id',order.id).eq('updated_at',remote.updated_at):table.insert(row);
+ const response=await query.select('id,data');
+ if(response.error)return response;
+ const saved=response.data;
+ if(!Array.isArray(saved)||saved.length!==1||saved[0]?.id!==row.id||
+    stableStringify(saved[0].data)!==stableStringify(order))throw waxOrderConflictV1(order);
+ return response;
 }
 
 async function reconcilePromoOrderBeforeWriteV1(order,user,priorOrder){
@@ -22526,7 +22685,10 @@ async function syncSingleOrderToCloud(order){
    throw Error('A encomenda anterior mudou noutro separador ou a sessão mudou. Fila preservada.');
   return previous;
  };
- let priorOrder=JSON.stringify(checkHistory());
+ let priorOrder=JSON.stringify(checkHistory()),waxRemote=null;
+ const guardWax=!!order.waxMeltProductCodeV1||globalThis.WaxMeltBoxes&&usesWaxOrderSyncV1(order);
+ if(guardWax&&(!priorOrder||relOrderFingerprint(JSON.parse(priorOrder))!==relOrderFingerprint(order)))
+  throw waxOrderConflictV1(order);
  // Um número público pode coincidir entre sessões. A criação com voucher
  // já tem um identificador fixo, que também identifica a reserva no servidor.
  if(order.promoReconciliationPending?.newOrder){
@@ -22535,7 +22697,7 @@ async function syncSingleOrderToCloud(order){
  }else if(order.source==='online_store'){
    if(!order.id||!order._rid||!await bindOrderRidFromCloud(order,u))
     throw Error('A encomenda anterior não foi confirmada na Cloud. Edição local preservada.');
- }else if(order.id)await bindOrderRidFromCloud(order,u);
+ }else if(order.id)waxRemote=await bindOrderRidFromCloud(order,u);
  globalThis.requireLocalAccountV1?.(u);
  if(!order._rid){
    relUuid(order);
@@ -22544,6 +22706,7 @@ async function syncSingleOrderToCloud(order){
  if(historicalOrder)checkHistory();
  if(await reconcilePromoOrderBeforeWriteV1(order,u,priorOrder))return true;
  globalThis.requireLocalAccountV1?.(u);
+ if(guardWax)checkWaxOrderBaseV1(order,waxRemote?.data);
 
  if(historicalOrder)checkHistory();
  const client=order.source==='direct_sale'?null:((db.clients||[]).find(c=>c.id===order.clientId)||
@@ -22576,7 +22739,10 @@ async function syncSingleOrderToCloud(order){
  // Uma venda de origem online pode ter sido apagada noutro dispositivo
  // entre a consulta e a escrita. Atualizar apenas a mesma linha existente.
  const historical=row.data.source==='online_store';
- const {error,data:written}=historical
+ if(guardWax&&(sourceClient!==cloudClient||cloudUser?.id!==u.id||
+    JSON.stringify(checkHistory())!==priorOrder||!db.orders.includes(order)))
+  throw waxOrderConflictV1(order);
+ const {error,data:written}=guardWax?await writeWaxOrderV1(row,waxRemote):historical
   ?await cloudClient.from(REL_TABLES.orders).update(row).eq('user_id',u.id).eq('id',row.id)
     .eq('data->>source','online_store').eq('data->>id',row.data.id).select('id')
   :await cloudClient.from(REL_TABLES.orders).upsert(row,{onConflict:'id'});
@@ -22592,6 +22758,7 @@ async function syncSingleOrderToCloud(order){
  // Uma resposta a um envio antigo não confirma as edições feitas durante o pedido.
  const current=db.orders.find(x=>x.id===order.id);
  if(current!==order||relOrderFingerprint(current)!==relOrderFingerprint(row.data)){
+   if(guardWax&&current===order&&cloudUser?.id===u.id)relShadowRememberOrder(row.data);
    if(current)relMarkOrderPending(current);
    throw new Error('Encomenda editada durante o envio. A versão mais recente continua por sincronizar.');
  }
@@ -22628,7 +22795,7 @@ async function syncOrderBusinessStateV1757(order,reason='atualização'){
  }catch(e){
   localStorage.setItem(REL_DIRTY,'1');
   setCloudMeta({dirty:true,verified:false,conflict:false});
-  sendFailureV1=e?.code==='ORDER_NUMBER_TAKEN'?e.message:'O envio da encomenda ficou incompleto.';
+  sendFailureV1=['ORDER_NUMBER_TAKEN','WAX_ORDER_CONFLICT'].includes(e?.code)?e.message:'O envio da encomenda ficou incompleto.';
   cloudLogMsg('Sincronização do ciclo da encomenda pendente · '+(order?.id||'')+' · '+cloudErrText(e));
   renderCloudUI();
   scheduleRelationalSync();
@@ -22691,7 +22858,7 @@ async function syncPendingOrdersOnly(showToast=false){
      }catch(e){
        if(cloudUser?.id!==u.id||globalThis.localAccountMismatchV1?.(u))return false;
        localStorage.setItem(REL_DIRTY,'1');
-       if(e?.code==='ORDER_NUMBER_TAKEN')sendFailureV1=e.message;
+       if(e?.code==='ORDER_NUMBER_TAKEN'||e?.code==='WAX_ORDER_CONFLICT')sendFailureV1=e.message;
        else if(order.promoReconciliationPending?.newOrder)promoSyncFailureV1(e);
        else sendFailureV1='Não foi possível confirmar as encomendas.';
        setCloudMeta({dirty:true,verified:false});
@@ -23000,8 +23167,12 @@ async function relationalSyncCore(showToast=false){
  if(!navigator.onLine){localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false});if(showToast)operationWarning('Sem internet — dados guardados localmente');return false}
  cloudBusy=true;renderCloudUI();
  try{
+   const saveReferences=()=>{
+    if(globalThis.WaxMeltBoxes)checkWaxLocalOrdersV1();
+    localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
+   };
    (db.clients||[]).forEach(relUuid);(db.products||[]).forEach(relUuid);(db.quotes||[]).forEach(relUuid);
-   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
+   saveReferences();
 
    // Products and pending orders have dedicated write paths. This comparison
    // uses only customers, quotes and deletion records.
@@ -23010,7 +23181,7 @@ async function relationalSyncCore(showToast=false){
    ]);
    if(cloudUser?.id!==u.id)throw new Error('Sessão alterada antes do envio');
    db.quotes=quoteDeletionFilterV19189(db.quotes,deletedQuoteIds);
-   localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
+   saveReferences();
 
    const clientRows=(db.clients||[]).filter(c=>!isQuarantinedProductClient(c)).map(c=>({
      id:relUuid(c),user_id:u.id,name:c.name||'',phone:c.phone||null,email:c.email||null,notes:c.notes||null,
@@ -23069,16 +23240,17 @@ async function relationalSyncCore(showToast=false){
    clearConfirmedProductEditsV19102(productsToWriteV19100);
    const pendingOrders=relOrderPendingSet();
    // Confirmar promoções e atualizar vendas anteriores sem recriar uma ficha eliminada.
-   for(const order of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.source==='online_store'||o.campaignPromo||o.promoReconciliationPending))){
+   const wax=o=>o.waxMeltProductCodeV1||globalThis.WaxMeltBoxes&&usesWaxOrderSyncV1(o);
+   for(const order of db.orders.filter(o=>relIsOrderPending(o,pendingOrders)&&(o.source==='online_store'||o.campaignPromo||o.promoReconciliationPending||wax(o)))){
      await syncSingleOrderToCloud(order);
    }
-   const ordersToSync=db.orders.filter(o=>o.source!=='online_store'&&relIsOrderPending(o,relOrderPendingSet()));
+   const ordersToSync=db.orders.filter(o=>o.source!=='online_store'&&!wax(o)&&relIsOrderPending(o,relOrderPendingSet()));
    // A resolução manual de conflitos também pode chegar diretamente ao envio em lote.
    for(const order of ordersToSync)await bindOrderRidFromCloud(order,u);
    if(cloudUser?.id!==u.id)throw Error('Sessão alterada antes do envio das encomendas.');
    if(ordersToSync.some(o=>!o._rid)){
      ordersToSync.forEach(relUuid);
-     localStorage.setItem(KEY,JSON.stringify(withSharedProductsV1(db,{keepSharedStockAndRecipes:true})));
+     saveReferences();
    }
    const orderRows=ordersToSync.map(o=>{
      const cc=calcOrder(o);
@@ -23143,7 +23315,7 @@ async function relationalSyncCore(showToast=false){
  }catch(e){
    localStorage.setItem(REL_DIRTY,'1');
    setCloudMeta({dirty:true,conflict:!!cloudConflict,verified:false});
-   if(e?.code==='ORDER_NUMBER_TAKEN')sendFailureV1=e.message;
+   if(e?.code==='ORDER_NUMBER_TAKEN'||e?.code==='WAX_ORDER_CONFLICT')sendFailureV1=e.message;
    cloudLogMsg('Falha V10 ao guardar: '+cloudErrText(e));
    if(showToast)toast('Falha V10 — dados mantidos no dispositivo');
    return false
@@ -23314,6 +23486,8 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
      for(const local of localOrders){
        const numbered=remoteByNumber.get(local.id),identified=local._rid&&remoteByUuid.get(local._rid);
        const queued=relIsOrderPending(local,pending),remote=identified||numbered;
+       if(queued&&(local.waxMeltProductCodeV1||remote?.waxMeltProductCodeV1||globalThis.WaxMeltBoxes&&usesWaxOrderSyncV1(local)))
+        checkWaxOrderBaseV1(local,remote);
        if(!remote)continue;
        // Uma encomenda manual não pode substituir uma venda anterior, mesmo
        // quando não há edições locais na fila e só um identificador coincide.
@@ -23390,7 +23564,7 @@ async function relationalHydrateCore(initial=false,allowLocalOverwriteV19102=fal
    }
    return true
  }catch(e){
-   if(cloudUser?.id===u.id&&e?.code==='ORDER_NUMBER_TAKEN')sendFailureV1=e.message;
+   if(cloudUser?.id===u.id&&['ORDER_NUMBER_TAKEN','WAX_ORDER_CONFLICT'].includes(e?.code))sendFailureV1=e.message;
    else if(cloudUser?.id===u.id)noteCloudReadErrorV1(u,e);
    try{setCloudMeta({verified:false})}catch(err){if(err?.name!=='QuotaExceededError'&&err?.code!==22)throw err}
    cloudLogMsg('Falha ao restaurar Cloud: '+cloudErrText(e));

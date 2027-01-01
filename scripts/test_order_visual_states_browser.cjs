@@ -34,7 +34,8 @@ const assert=require('node:assert/strict');
    });
    await page.waitForFunction(()=>document.querySelector('#ordersCards article[data-ae-order-state="ready-unpaid"]'));
    const expected={
-    FEITA:['created','due'],
+    // Um pedido sem sinal só entra nos valores a cobrar após confirmação.
+    FEITA:['created','unknown'],
     CONFIRMADA:['confirmed','due'],
     PRODUCAO:['production','paid'],
     PRONTA:['ready-unpaid','due'],
@@ -45,6 +46,10 @@ const assert=require('node:assert/strict');
     const card=page.locator('#ordersCards article.order-card').filter({has:page.locator('[data-order-open="'+id+'"]')});
     assert.equal(await card.getAttribute('data-ae-order-state'),state,id+' cartão');
     assert.equal(await card.getAttribute('data-ae-payment-state'),payment,id+' pagamento cartão');
+    if(id==='FEITA'||id==='CONFIRMADA'){
+     const label=await card.locator('.ae-order-fact.is-due b').textContent();
+     assert.equal(label,id==='FEITA'?'Pedido por confirmar':'Sem recebimento registado',id+' indicação de pagamento');
+    }
     const row=page.locator('#ordersBody tr').filter({has:page.locator('[data-order-open="'+id+'"]')});
     assert.equal(await row.getAttribute('data-ae-order-state'),state,id+' tabela');
     assert.equal(await row.getAttribute('data-ae-payment-state'),payment,id+' pagamento tabela');
