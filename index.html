@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.377">
+<meta name="artessencia-version" content="1.9.378">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.377';
+const APP_VERSION='1.9.378';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12868,11 +12868,13 @@ function focusDeliveryPaymentV12631(id){
  setTimeout(()=>{
    const el=document.getElementById('orderDeliveryPaymentSection');
    if(el){
-     try{el.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){el.scrollIntoView()}
      const dlg=document.getElementById('orderDialog');
-     if(dlg&&typeof dlg.scrollTo==='function'&&el.offsetTop!=null){
-       try{dlg.scrollTo({top:Math.max(0,el.offsetTop-18),behavior:'smooth'})}catch(e){}
-     }
+     const header=dlg?.querySelector(':scope > .card > div:first-child');
+     // A altura do cabeçalho fixo depende da referência e da escala do texto.
+     if(header&&typeof dlg.scrollTo==='function'){
+       const top=dlg.scrollTop+el.getBoundingClientRect().top-header.getBoundingClientRect().bottom-12;
+       dlg.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+     }else el.scrollIntoView({block:'start'});
      const select=document.getElementById('deliveryPayMethod');
      if(select)try{select.focus({preventScroll:true})}catch(e){}
    }
@@ -13248,7 +13250,8 @@ function showOrder(id){
  const currentPayment=isOnline&&(!o.payment||o.payment==='A definir')?'Por definir':(o.payment||payOptions[0]);
  const currentBox=o.box||'';
  const boxOptions=[...new Set([currentBox,...(db.packaging||[]).map(p=>p.name)].filter(Boolean))];
- const deliveredInfo=o.status==='Entregue'?`<div class="section-title">Conclusão</div><div class="soft-note" style="line-height:1.65"><strong>Encomenda entregue ✅</strong><br><strong>Data/hora:</strong> ${escapeHtml(deliveryStampV1(o.deliveredAt))}<br><strong>Saldo:</strong> ${escapeHtml(receiptLabel)}</div>`:'';
+ const balanceAfterDelivery=o.status==='Entregue'&&remaining>0.001;
+ const deliveredInfo=o.status==='Entregue'&&!balanceAfterDelivery?`<div class="section-title">Conclusão</div><div class="soft-note" style="line-height:1.65"><strong>Encomenda entregue ✅</strong><br><strong>Data/hora:</strong> ${escapeHtml(deliveryStampV1(o.deliveredAt))}<br><strong>Saldo:</strong> ${escapeHtml(receiptLabel)}</div>`:'';
  const onlineInfo=isOnline&&!o.sourceCatalogRequestId?`<div class="section-title">Dados da encomenda original</div>
  <div class="soft-note" style="line-height:1.65">
  <strong>Origem:</strong> Encomenda anterior<br>
@@ -13297,9 +13300,20 @@ function showOrder(id){
    <div class="field"><label>&nbsp;</label><button class="btn" onclick="receiveOnlinePaymentPartial('${o.id}')">Pagamento parcial</button></div>
  </div>`:settled?'<div class="badge ok" style="margin-top:10px">Pagamento integral recebido</div>':''}
  `:''}
- ${(o.status==='Pronta'||(o.status==='Entregue'&&remaining>0.001))?`<div class="section-title" id="orderDeliveryPaymentSection">${o.status==='Pronta'?'Entrega e pagamento':'Saldo após entrega'}</div>
- <div class="soft-note" style="line-height:1.6"><strong>Total:</strong> ${euro(c.total)} · <strong>Pago:</strong> ${receivedText} · <strong>Falta:</strong> ${dueText}</div>
- ${remaining>0.001?`<div class="form-grid" style="margin-top:10px"><div class="field"><label>Meio de pagamento</label><select id="deliveryPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label>${o.status==='Pronta'?`<button class="btn primary" onclick="settleOrderAndDeliver('${o.id}')">Receber ${dueText} e entregar</button>`:`<button class="btn primary" data-full-balance="1" onclick="registerOrderPayment('${o.id}',true)">Receber saldo ${dueText}</button>`}</div>${o.status==='Pronta'?`<div class="field"><label>&nbsp;</label><button class="btn" onclick="deliverWithBalance('${o.id}')">Entregar com saldo pendente</button></div>`:''}</div>`:(o.status==='Pronta'&&remaining!==null?`<div class="btnrow"><button class="btn primary" onclick="confirmOrderDeliveryV2('${o.id}')">Registar entrega</button></div>`:'')}
+ ${(o.status==='Pronta'||balanceAfterDelivery)?`<div class="section-title" id="orderDeliveryPaymentSection">${o.status==='Pronta'?'Entrega e pagamento':'Saldo após entrega'}</div>
+ ${balanceAfterDelivery?`<p class="delivery-payment-date">Encomenda entregue · ${escapeHtml(deliveryStampV1(o.deliveredAt))}</p>`:''}
+ <dl class="delivery-payment-totals">
+  <div><dt>Total</dt><dd><strong>${euro(c.total)}</strong></dd></div>
+  <div><dt>Pago</dt><dd><strong>${receivedText}</strong></dd></div>
+  <div class="${remaining>0.001?'is-due':settled?'is-paid':''}"><dt>Falta</dt><dd><strong>${dueText}</strong></dd></div>
+ </dl>
+ ${remaining>0.001?`<div class="delivery-payment-controls">
+  <label for="deliveryPayMethod">Meio de pagamento</label>
+  <select id="deliveryPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select>
+  ${o.status==='Pronta'?`<button type="button" class="btn primary" onclick="settleOrderAndDeliver('${o.id}')">Receber <span>${dueText}</span> e entregar</button>
+   <button type="button" class="btn delivery-with-balance" onclick="deliverWithBalance('${o.id}')">Entregar com saldo pendente</button>`:
+   `<button type="button" class="btn primary" data-full-balance="1" onclick="registerOrderPayment('${o.id}',true)">Receber saldo <span>${dueText}</span></button>`}
+ </div>`:(o.status==='Pronta'&&remaining!==null?`<div class="delivery-payment-controls"><button type="button" class="btn primary" onclick="confirmOrderDeliveryV2('${o.id}')">Registar entrega</button></div>`:'')}
  `:''}
  <div class="section-title">Dados da encomenda</div><div class="form-grid">
  <div class="field span2"><label>Cliente</label><input id="detailClient" value="${escapeHtml(o.client||'')}"></div><div class="field"><label>Contacto</label><input id="detailContact" value="${escapeHtml(o.contact||'')}"></div><div class="field"><label>Entrega</label><input id="detailDelivery" type="date" value="${o.delivery||''}" ${(produced||o.status==='Entregue')?'disabled':''}></div>
