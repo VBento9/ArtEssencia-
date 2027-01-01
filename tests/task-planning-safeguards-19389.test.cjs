@@ -220,3 +220,79 @@ for(const concurrent of [false,true])test('Planeamento · receção perdida apó
   assert.equal(group('request').querySelectorAll('article').length,1);
  }
 });
+
+for(const [action,change] of [
+ ['Iniciar','conclusão'],['Iniciar','arquivo'],['Eliminar tarefa','alteração de notas']
+])test('Planeamento · '+action+' durante Atualizar preserva '+change+' de outro dispositivo',async t=>{
+ const {w,click,card,get,changeRemote}=await start(t);
+ const id='pedido-0',initial=await get(id);
+ const payload=change==='arquivo'?{deleted_at:'2027-01-01T10:00:00Z'}:
+  {data:{...initial.data,details:'Notas atualizadas no segundo dispositivo',
+   ...(change==='conclusão'?{status:'concluida',completed_at:'2027-01-01T10:00:00Z'}:{})}};
+ await changeRemote(id,payload);
+ const changed=await get(id);
+ // Suspender só a primeira leitura, sem depender de temporizadores ou da rede.
+ let release,waiting=false;
+ const gate=new Promise(resolve=>{release=resolve});
+ const from=w.cloudClient.from.bind(w.cloudClient);
+ w.cloudClient.from=name=>{
+  const query=from(name),range=query.range.bind(query);
+  query.range=async(...args)=>{
+   if(!waiting){waiting=true;await gate}
+   return range(...args);
+  };
+  return query;
+ };
+ click('Atualizar');
+ await tick();
+ try{
+  assert.ok(waiting,'A atualização deve estar pendente ao acionar o cartão');
+  const current=card(initial.data.title);
+  if(action==='Eliminar tarefa')current.querySelector('summary').click();
+  click(action,current);
+ }finally{release()}
+ await tick();await tick();
+ assert.deepEqual(await get(id),changed,'A ação no cartão antigo não pode substituir a revisão do outro dispositivo');
+});
+
+test('Planeamento · um cartão substituído após Atualizar não pode executar cliques antigos',async t=>{
+ const {click,card,changeRemote,get,state}=await start(t);
+ const id='pedido-0',old=await get(id);
+ const stale=card(old.data.title);
+ await changeRemote(id,{data:{...old.data,details:'Notas recentes'}});
+ const other=await get(id);
+ click('Atualizar');await tick();
+ assert.equal(stale.isConnected,false);
+ click('Iniciar',stale);await tick();
+ assert.deepEqual(await get(id),other);
+ assert.deepEqual(state.writes,[]);
+ click('Iniciar',card(old.data.title));await tick();
+ const after=await get(id);
+ assert.equal(after.data.status,'em_curso');
+ assert.equal(after.data.details,'Notas recentes');
+ assert.deepEqual(state.writes,['update']);
+});
+
+test('Planeamento · uma atualização que falha desbloqueia a lista e mantém a tarefa em edição',async t=>{
+ const {w,d,click,edit,field,get,save,state}=await start(t);
+ const original=await edit(),root=d.getElementById('aeTaskManagerV2');
+ const from=w.cloudClient.from.bind(w.cloudClient);
+ w.cloudClient.from=name=>{
+  const query=from(name);
+  query.range=async()=>{throw Error('Falha de leitura no ensaio')};
+  return query;
+ };
+ click('Atualizar');
+ const locked=root.inert;
+ await tick();
+ assert.equal(locked,true);
+ assert.equal(root.inert,false);
+ assert.equal(root.getAttribute('aria-busy'),'false');
+ assert.equal(field('O que fazer?').value,'Rascunho do primeiro dispositivo');
+ assert.deepEqual(state.writes,[]);
+ assert.deepEqual(await get('pedido-0'),original);
+ w.cloudClient.from=from;
+ await save();
+ assert.equal((await get('pedido-0')).data.title,'Rascunho do primeiro dispositivo');
+ assert.equal(root.inert,false);
+});

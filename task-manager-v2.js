@@ -12,7 +12,13 @@ const seeded=[
  {id:'ae-routine-daily-priorities-v2',title:'Rever prioridades, prazos e tarefas do dia',category:'Gestão',estimate_min:5}
 ];
 const $=id=>document.getElementById(id),node=(tag,cls,txt)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n};
-const button=(label,click,cls='')=>{const b=node('button','btn '+cls,label);b.type='button';b.addEventListener('click',click);return b};
+const button=(label,click,cls='')=>{
+ const b=node('button','btn '+cls,label);b.type='button';
+ b.addEventListener('click',event=>{
+  if(b.isConnected&&!busy&&!refreshing)click(event);
+ });
+ return b;
+};
 const select=(opts,current)=>{const s=node('select','ae-tm-select');opts.forEach(([value,label])=>{const o=node('option','',label);o.value=value;s.append(o)});s.value=current;return s};
 const dateParts=()=>Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:TZ,day:'2-digit',month:'2-digit',year:'numeric'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>[p.type,p.value]));
 const today=()=>{const p=dateParts();return p.year+'-'+p.month+'-'+p.day};
@@ -127,6 +133,8 @@ function nextOccurrence(anchor,freq,after){
 async function upsert(user,record,unique=false,opened=null){
  const now=new Date().toISOString(),payload={...record,updatedAt:now};
  const existing=rows.find(r=>r.record_id===record.id);
+ // As tarefas novas usam inserção única. Uma ação de edição nunca recria uma tarefa removida.
+ if(!existing&&!unique&&record.kind==='task')throw Error('A tarefa deixou de estar disponível. Atualiza a lista.');
  // O formulário representa a versão lida ao abrir, mesmo após um refresh.
  if(opened&&(!existing||user!==opened.owner||record.id!==opened.id||!opened.version||existing.client_updated_at!==opened.version)){
   throw Error('A tarefa foi alterada ou eliminada noutro dispositivo. Copia as alterações que quiseres conservar e volta a abrir a tarefa.');
@@ -209,6 +217,13 @@ async function generate(user){
 function clearAccount(){
  owner=null;rows=[];loaded=false;editor=null;detailTaskId=null;editions=[];filterText='';resetTaskPages();
 }
+function syncBusy(){
+ if(!root)return;
+ const pending=busy||!!refreshing;
+ root.classList.toggle('busy',pending);
+ root.inert=pending;
+ root.setAttribute('aria-busy',String(pending));
+}
 async function refresh(){
  if(refreshing)return refreshing;
  refreshing=(async()=>{
@@ -221,15 +236,15 @@ async function refresh(){
    if(await generate(user))rows=await getAll(user);
    loaded=true;message='';render();return true;
   }catch(e){message='Cloud: '+String(e.message||e);render();return false;}
-  finally{refreshing=null}
+  finally{refreshing=null;syncBusy()}
  })();
+ syncBusy();
  return refreshing;
 }
 async function mutate(fn){
- if(busy||!loaded)return;const expectedOwner=owner;busy=true;render();
+ // Uma ação da lista anterior não pode ser executada com a revisão recém-lida.
+ if(busy||refreshing||!loaded)return;const expectedOwner=owner;busy=true;render();
  try{
-  // Uma leitura iniciada antes da gravação nunca deve substituir o estado recém-gravado.
-  if(refreshing)await refreshing;
   const user=await session();
   if(!expectedOwner||expectedOwner!==user||owner!==user){
    if(owner!==user)clearAccount();
@@ -397,7 +412,7 @@ function taskDetails(){
   const submit=node('button','btn','Guardar nova data');submit.type='submit';
   schedule.append(date.wrap,submit);
   schedule.onsubmit=event=>{
-   event.preventDefault();const chosen=date.input.value;
+   event.preventDefault();if(!schedule.isConnected)return;const chosen=date.input.value;
    if(!valid(chosen))return;
    if(valid(task.due_date)&&chosen>task.due_date&&
     !window.confirm('A data prevista fica depois do prazo final. Queres continuar?'))return;
@@ -680,7 +695,7 @@ function renderRules(){
 function render(){
  if(!root)return;
  root.replaceChildren();top();
- root.classList.toggle('busy',busy);root.inert=busy;
+ syncBusy();
  if(!loaded){body.append(node('p','ae-tm-empty',message||'A ligar à Cloud para carregar as tarefas…'));return;}
  if(message){const notice=node('p','ae-tm-info',message);notice.setAttribute('role','status');body.append(notice)}
  if(editor)body.append(editor);
