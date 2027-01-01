@@ -92,7 +92,7 @@ test('Distingue a receção no próprio dia da quantidade a comprar e identifica
 function installPurchaseForm(w){
  // Exercitar o formulário existente e a cópia integral de purchases nos dois sentidos da Cloud.
  const keys=html.match(/const CLOUD_OPERATIONAL_KEYS_V139=\[[^\n]+/)[0];
- const use=['materialQueryV1','purchaseForecastDayV1','purchaseForecastFormV1','purchaseForecastNoteV1','validProductionActualDateV1',
+ const use=['displayUnitV1','displayQuantityV1','materialQueryV1','purchaseForecastDayV1','purchaseForecastFormV1','purchaseForecastNoteV1','validProductionActualDateV1',
   'purchaseStatusV135','purchaseIsTestVoidedV1770','stockByName','normalizeBaseUnitV120','purchaseUnitsForBaseV120',
   'convertToBaseV120','fillPurchaseUnitSelectV120','syncPurchaseUnitV120','updatePurchasePreview','refreshStockSelectors',
   'purchaseCanReverse','reversePurchaseEffects','editPurchase','cancelPurchaseEdit','applyPurchaseEffectsV135',
@@ -112,7 +112,7 @@ function installPurchaseForm(w){
   editingPurchaseId:null,uid:prefix=>prefix+'-'+(++id),
   todayISO:()=>'2090-04-24',productionLisbonTodayV1:()=>'2090-04-24',
   ensureBaseUnitsV120:()=>{},ensureRecordIds:()=>{},materialMarginImpactCaptureV20261202:()=>[],
-  euro:v=>v+' €',displayQuantityV1:(n,u)=>n+' '+u,scrollTo:()=>{},confirm:()=>true,
+  euro:v=>v+' €',scrollTo:()=>{},confirm:()=>true,
   save:()=>w.renderPurchases(),toast:m=>messages.push(m)});
  w.eval(keys+'\n'+source);
  w.renderPurchases();return messages;
@@ -173,4 +173,65 @@ test('Editar compra antiga sem data, limpar a previsão e receber pelo seletor d
  confirmReceipt(w,get);
  assert.equal(db.purchases[0].expectedReceiptV1,'2090-04-26');assert.equal(db.purchases[0].receivedDate,'2090-04-24');
  assert.equal(db.stock[0].qty,225);assert.equal(db.cash.length,1);
+});
+test('Compras · o stock só aumenta na previsão de receção, sem perder casas decimais',async t=>{
+ const {w,get,db}=await setup(t);installPurchaseForm(w);
+ db.stock[0].qty=19.9996;
+ const before=JSON.stringify(db);
+ get('#purchaseItem').value='Cera';w.syncPurchaseUnitV120('kg');
+ get('#purchaseQty').value='0.0000004';get('#purchaseTotal').value='1';
+ get('#purchaseStatus').value='ordered';w.updatePurchasePreview();
+ assert.equal(get('#purchasePreviewCurrent').textContent,'19,9996 g');
+ assert.equal(get('#purchasePreviewAfter').textContent,'19,9996 g (aguarda receção)');
+ assert.equal(get('#purchasePreviewConvertedV120').textContent,'0,0004 g');
+ get('#purchaseStatus').value='received';w.updatePurchasePreview();
+ assert.equal(get('#purchasePreviewAfter').textContent,'20 g');
+ db.stock[0].qty=.1;w.syncPurchaseUnitV120('g');get('#purchaseQty').value='0.2';w.updatePurchasePreview();
+ assert.equal(get('#purchasePreviewAfter').textContent,'0,3 g');
+ db.stock[0].qty=19.9996;
+ assert.equal(JSON.stringify(db),before);
+});
+test('Reposição · uma falta inferior a um milionésimo mantém o valor real e a sugestão de compra',async t=>{
+ const {w,get,db,toggle,host,change}=await setup(t);
+ db.purchases=[];db.stock=[{name:'Cera',unit:'g',qty:19.99999996,unitCost:.01,min:0}];
+ w.productionCommittedNeedsV136=()=>({Cera:20});
+ const before=JSON.stringify(db);
+ toggle.click();
+ assert.match(host.textContent,/19,99999996 g/);
+ assert.match(host.textContent,/Faltam hoje 0,00000004 g/);
+ assert.equal(get('.rp-edit input').value,'0,001');
+ assert.match(get('.rp-after').textContent,/0,00099996 g/);
+ change(get('.rp-edit input'),'0');
+ assert.match(get('.rp-after').textContent,/Ainda faltam 0,00000004 g/);
+ assert.equal(JSON.stringify(db),before);
+});
+test('Receção · a quantidade residual e a lista mantêm as nove casas sem alterar a Caixa',async t=>{
+ const {w,get,db,change}=await setup(t);installPurchaseForm(w);
+ db.purchases.push({id:'ENS-1',item:'Cera',baseUnit:'g',qty:20.000000004,total:2.5,status:'ordered',date:'2090-04-20'});
+ const before=JSON.stringify(db);
+ w.renderPurchases();
+ assert.match(get('#purchasesBody').textContent,/20,000000004 g/);
+ w.receivePurchaseV135('ENS-1');
+ change(get('#receiptQtyV1'),'20');
+ assert.match(get('#purchaseReceiptV1 [role=status]').textContent,/Fica por receber 0,000000004 g/);
+ get('#purchaseReceiptV1 [type=button]').click();
+ assert.equal(JSON.stringify(db),before);assert.equal(db.cash.length,0);
+});
+test('Histórico · a equivalência de uma compra encomendada não é stock disponível',async t=>{
+ const {w,get,db}=await setup(t);installPurchaseForm(w);
+ const purchase={id:'ENS-2',item:'Cera',qty:20,purchaseQtyEntered:.02,purchaseUnit:'kg',
+   baseUnit:'g',total:1,date:'2090-04-20',status:'ordered'};
+ db.purchases.push(purchase);
+ const cell=()=>{w.renderPurchases();return get('#purchasesBody tr').cells[3]};
+ assert.equal(cell().querySelector('small').textContent,'Por receber · 20 g');
+ assert.doesNotMatch(cell().textContent,/no stock/i);
+ purchase.status='received';
+ assert.equal(cell().querySelector('small').textContent,'Equivalente · 20 g');
+ purchase.purchaseUnit='g';purchase.purchaseQtyEntered=20;
+ assert.equal(cell().textContent,'20 g');
+ purchase.status='ordered';
+ assert.equal(cell().querySelector('small').textContent,'Por receber');
+ assert.equal(cell().textContent.match(/20 g/g).length,1);
+ purchase.testVoidedV1770=true;assert.doesNotMatch(cell().textContent,/Por receber/);
+ assert.equal(db.stock[0].qty,200);assert.equal(db.cash.length,0);
 });

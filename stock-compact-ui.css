@@ -633,3 +633,41 @@
   html dialog#readyStockDialog[open] > header h2 {font-size:1.18rem;line-height:1.12}
  }
 }
+
+/* 1.9.383 · Manter os algarismos juntos quando as quantidades têm mais casas decimais. */
+@media screen {
+ @container (width > 1120px) {
+  .app #stock .stock-list-card .stock-table {
+   table-layout:auto;
+   & th:nth-child(n+2):nth-child(-n+6) {width:auto}
+   & tbody td:nth-child(6) strong {white-space:nowrap}
+   & tbody td:is(:nth-child(2),:nth-child(4),:nth-child(5),:nth-child(6)) {
+    overflow-wrap:normal;word-break:normal;padding-inline:5px;
+   }
+  }
+ }
+ @container (16.75rem <= width < 30rem) and (width <= 1120px) {
+  .app #stock .stock-list-card .stock-table tbody tr:has(.ae-stock-row-tools .ae-stock-more) {
+   grid-template-columns:repeat(auto-fit,minmax(min(100%,7.25rem),1fr));
+   & td:first-child {grid-column:1/-1}
+   & td:nth-child(2), & td:nth-child(9) {grid-column:auto;grid-row:auto}
+  }
+ }
+ @container (width < 16.75rem) {
+  .app #stock .stock-list-card .stock-table tbody tr td:not(:first-child,:last-child,[colspan]) {
+   grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 6px;
+   &::before {margin:0}
+   & small {flex-basis:100%}
+  }
+ }
+ html dialog#stockDialog[open] {
+  & #stockHistoryDetail tbody td:nth-child(3) {text-wrap:balance}
+  @container movements (width < 16.5rem) {
+   & .mini:nth-child(-n+2) {
+    grid-column:1/-1;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:3px 8px;
+   }
+   & #stockHistoryDetail tbody td:nth-child(3) {grid-column:1/-1}
+   & #stockHistoryDetail tbody td:nth-child(4) {grid-column:1/-1;text-align:left}
+  }
+ }
+}

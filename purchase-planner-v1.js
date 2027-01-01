@@ -9,7 +9,7 @@
  const EPS=1e-9;
  const cmp=(a,b)=>a.localeCompare(b,'pt-PT',{numeric:true});
  const unique=a=>[...new Set(a)];
- const q=(n,unit)=>n.toLocaleString('pt-PT',{maximumFractionDigits:6})+' '+(unit==='un'?'un.':unit);
+ const q=(n,unit)=>n.toLocaleString('pt-PT',{maximumFractionDigits:9})+' '+(unit==='un'?'un.':unit);
  const euros=new Intl.NumberFormat('pt-PT',{style:'currency',currency:'EUR'});
  const price=cents=>cents==null?'Por orçamentar':euros.format(cents/100);
  const unitCost=(value,unit)=>value.toLocaleString('pt-PT',{minimumFractionDigits:2,maximumFractionDigits:6})+' €/'+(unit==='un'?'un.':unit);

@@ -90,6 +90,17 @@ test('a confirmação noutro separador não atualiza as vendas em memória neste
  assert.equal(await s.check(),true);assert.equal(s.aeStockReadPendingV1(),false);
 });
 
+// A leitura do histórico pede a contagem exata. Sem esse pedido o serviço
+// não devolve uma contagem, mesmo para uma lista vazia.
+function historyRpc(rows){
+ return (name,params,options)=>{
+  assert.equal(name,'artessencia_get_online_orders_v1');
+  return {abortSignal:async()=>{
+   const data=typeof rows==='function'?rows():rows;
+   return {data,count:options?.count==='exact'?data?.length:null,error:null};
+  }};
+ };
+}
 function historyFixture(){
  const s=setup(),noop=()=>{};
  function part(start,end){
@@ -116,17 +127,14 @@ function historyFixture(){
   todayISO:()=> '2026-01-01',save:x=>s.localStorage.setItem(s.KEY,JSON.stringify(x||s.db)),
   stored:()=>JSON.parse(s.localStorage.getItem(s.KEY))
  });
- s.cloudClient.rpc=name=>{
-  assert.equal(name,'artessencia_get_online_orders_v1');
-  return {abortSignal:async()=>({data:[],error:null})};
- };
+ s.cloudClient.rpc=historyRpc([]);
  vm.runInContext([
   part('function stableStringify(', 'function dataFingerprint('),
   part('async function hydrateOperationalCloudStartupV1755(', 'function cloudLocalChangedMsV1739('),
   part('async function cloudStartup(', 'function relUuid('),
   part('async function pullOnlineOrders(', 'async function relFetchAll('),
   part('function relIsOrderPending(', 'function relShadowRememberOrders('),
-  part('function requireDistinctOrderRowsV1(', 'async function bindOrderRidFromCloud('),
+  part('function orderNumberConflictV1(', 'async function bindOrderRidFromCloud('),
   part('function withSharedProductsV1(', "document.addEventListener('input',e=>{"),
   part('function operationalLocalPendingV1949(', 'function applyOperationalCloudRowSafelyV1949('),
   part('async function reconcilePromoOrderBeforeWriteV1(', 'async function syncOrderBusinessStateV1757('),
@@ -140,10 +148,10 @@ test('o arranque confirma o stock anterior apenas depois do histórico válido',
  const s=historyFixture();
  s.stockCheckV1(s.cloudUser).beforeWrite(3);
  let protectedDuringRead=false;
- s.cloudClient.rpc=()=>({abortSignal:async()=>{
+ s.cloudClient.rpc=historyRpc(()=>{
   protectedDuringRead=s.aeStockReadPendingV1();
-  return {data:[],error:null};
- }});
+  return [];
+ });
  assert.equal(await s.cloudStartup(),true);
  assert.equal(protectedDuringRead,true);
  assert.equal(s.aeStockReadPendingV1(),false);
@@ -155,15 +163,20 @@ test('a receção relacional seguida de histórico inválido mantém a venda loc
  const before=JSON.stringify(s.db);
  s.localStorage.setItem(s.KEY,before);
  s.stockCheckV1(s.cloudUser).beforeWrite(5);
- const ok=s.cloudClient.rpc;
- s.cloudClient.rpc=()=>({abortSignal:async()=>({data:null,error:null})});
+ s.cloudClient.rpc=historyRpc(null);
  assert.equal(await s.cloudStartup(),false);
  assert.equal(s.localStorage.getItem(s.KEY),before);
  assert.equal(s.db.orders.length,1);
  assert.equal(s.aeStockReadPendingV1(),true);
  assert.match(s.cloudValidationFailureV19131,/Histórico/);
- s.cloudClient.rpc=ok;
+ // Uma lista vazia não comprova a venda já guardada.
+ s.cloudClient.rpc=historyRpc([]);
+ assert.equal(await s.check(),false);
+ assert.equal(s.aeStockReadPendingV1(),true);
+ assert.equal(s.localStorage.getItem(s.KEY),before);
+ s.cloudClient.rpc=historyRpc([{id:'ens1',data:{id:'ENS-1',source:'online_store'}}]);
  assert.equal(await s.check(),true);
+ assert.deepEqual(s.stored().orders.map(o=>o.id),['ENS-1']);
  assert.equal(s.aeStockReadPendingV1(),false);
  assert.equal(s.cloudValidationFailureV19131,'');
 });
@@ -172,7 +185,7 @@ test('uma ligação substituída durante a consulta não pode alterar o históri
  const s=historyFixture();
  s.db.orders.push({id:'ENS-2',source:'online_store'});
  s.localStorage.setItem(s.KEY,JSON.stringify(s.db));
- s.cloudClient.rpc=()=>({abortSignal:async()=>{s.cloudClient={};return {data:[],error:null}}});
+ s.cloudClient.rpc=historyRpc(()=>{s.cloudClient={};return []});
  assert.equal(await s.pullOnlineOrders(false),false);
  assert.equal(s.db.orders.length,1);
  assert.equal(JSON.parse(s.localStorage.getItem(s.KEY)).orders.length,1);
@@ -195,7 +208,7 @@ test('uma venda sem identificador ou repetida não pode substituir o histórico 
   const before=JSON.stringify(s.db);
   s.localStorage.setItem(s.KEY,before);
   s.stockCheckV1(s.cloudUser).beforeWrite(6);
-  s.cloudClient.rpc=()=>({abortSignal:async()=>({data,error:null})});
+  s.cloudClient.rpc=historyRpc(data);
   assert.equal(await s.cloudStartup(),false);
   assert.equal(s.localStorage.getItem(s.KEY),before);
   assert.equal(JSON.stringify(s.db),before);
@@ -224,7 +237,7 @@ test('histórico adiado se falta uma encomenda local ou a edição pendente vem 
 test('uma venda válida reconciliada duas vezes conserva uma única cópia',async()=>{
  const s=historyFixture();
  const data=[{id:'hist-1',data:{id:'ENS-6',created:'2026-01-15'}}];
- s.cloudClient.rpc=()=>({abortSignal:async()=>({data,error:null})});
+ s.cloudClient.rpc=historyRpc(data);
  for(let attempt=0;attempt<2;attempt++){
   assert.equal(await s.pullOnlineOrders(false),true);
   assert.equal(s.db.orders.length,1);
@@ -253,14 +266,14 @@ test('a leitura do histórico não repõe a nota antiga numa encomenda com o mes
 test('depois de confirmada a edição concorrente, é possível validar o histórico sem forçar a Cloud',async()=>{
  const s=historyFixture(),ok=s.cloudClient.rpc;
  s.stockCheckV1(s.cloudUser).beforeWrite(8);
- s.cloudClient.rpc=()=>({abortSignal:async()=>{
+ s.cloudClient.rpc=historyRpc(()=>{
   const latest=s.stored();
   latest.products.push({code:'F-1'});
   latest.productRecipes['F-1']=[];
   s.save(latest);
   s.setCloudMeta({dirty:true});
-  return {data:[],error:null};
- }});
+  return [];
+ });
  assert.equal(await s.cloudStartup(),false);
  assert.equal(s.aeStockReadPendingV1(),true);
  s.setCloudMeta({dirty:false,verified:true});
@@ -310,8 +323,11 @@ test('uma falha de armazenamento durante a receção do histórico mantém memó
  s.db.orders.push({id:'ENS-7',_rid:'ens7',source:'online_store'});
  s.save();
  const before=s.stored();
- s.localStorage.setItem=()=>{throw Error('Sem espaço')};
+ s.cloudClient.rpc=historyRpc([{id:'ens7',data:{id:'ENS-7',source:'online_store'}}]);
+ let writes=0;
+ s.localStorage.setItem=()=>{writes++;throw Error('Sem espaço')};
  assert.equal(await s.pullOnlineOrders(false),false);
+ assert.equal(writes,1);
  assert.deepEqual(s.stored(),before);
  assert.deepEqual(s.db.orders,before.orders);
 });
@@ -362,4 +378,23 @@ test('uma resposta relacional de uma ligação substituída não chega ao armaze
  assert.equal(await s.relationalHydrateCore(true),false);
  assert.deepEqual(s.stored(),before);
  assert.equal(s.db.clients.length,0);
+});
+test('um histórico sem contagem exata ou incompleto mantém a disponibilidade por confirmar',async()=>{
+ for(const count of [undefined,null,0,2]){
+  const s=historyFixture();
+  const data=[{id:'hist-8',data:{id:'ENS-8',created:'2026-01-15'}}];
+  s.stockCheckV1(s.cloudUser).beforeWrite(9);
+  const before=s.localStorage.getItem(s.KEY);
+  const log=[];s.cloudLogMsg=message=>log.push(message);
+  s.cloudClient.rpc=()=>({abortSignal:async()=>({data,count,error:null})});
+  assert.equal(await s.check(),false);
+  assert.match(s.cloudValidationFailureV19131,/Histórico de vendas por confirmar/);
+  assert.match(log.join(' '),/incompleta ou sem contagem/);
+  assert.equal(s.aeStockReadPendingV1(),true);
+  assert.equal(s.localStorage.getItem(s.KEY),before);
+  s.cloudClient.rpc=historyRpc(data);
+  assert.equal(await s.check(),true);
+  assert.equal(s.aeStockReadPendingV1(),false);
+  assert.deepEqual(s.stored().orders.map(o=>o.id),['ENS-8']);
+ }
 });
