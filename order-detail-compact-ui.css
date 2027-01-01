@@ -483,3 +483,90 @@
   & .btn:focus-visible{outline:3px solid #46745f;outline-offset:2px}
  }
 }
+
+/* Ficha de encomenda · novo recebimento, movimentos e correção do total. */
+@media screen {
+ #orderDialog #orderDetail .order-receipts {
+  container:receipts / inline-size;
+  color:var(--order-ink);font:400 var(--ae-label-size)/1.4 var(--ae-ui-font);
+  overflow-wrap:anywhere;font-variant-numeric:tabular-nums;
+  & .receipt-fields,& .field {
+   display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+   gap:10px;margin:0;
+  }
+  & .field {gap:4px;padding:0;min-width:0}
+  & .field label {color:#543d2d;font:600 var(--ae-label-size)/1.35 var(--ae-ui-font);margin:0}
+  & :is(input,select,button.btn){
+   box-sizing:border-box;min-width:0;width:100%;min-height:44px;margin:0;
+   border-radius:10px;padding:9px 10px;box-shadow:none;
+  }
+  & :is(input,select) {
+   color:#342b23;background:#fff;border:1px solid #cbbba8;
+   font:400 var(--ae-value-size)/1.35 var(--ae-ui-font)!important;
+  }
+  & .order-field-error {font:600 var(--ae-label-size)/1.4 var(--ae-ui-font)}
+  & :is(.order-field-error:empty,button[hidden],.order-form-actions:not(:has(button:not([hidden])))){display:none}
+  & .order-form-actions {
+   display:grid;grid-column:1/-1;grid-template-columns:minmax(max-content,1fr) minmax(0,1.7fr);
+   gap:8px;position:static;background:none;border:0;padding:0;margin:0;
+  }
+  & button.btn {
+   padding-inline:9px;white-space:normal;text-wrap:balance;
+   font:600 var(--ae-label-size)/1.35 var(--ae-ui-font)!important;
+  }
+  & button.btn.primary {color:white;background:#204b3c;border:1px solid #204b3c}
+  & button:enabled:hover{filter:brightness(.94)}
+  & :is(input,select,button):focus-visible{outline:3px solid #46745f;outline-offset:2px}
+  & #orderMovementsTitle {margin:18px 0 6px;color:var(--order-ink);font:500 1.17rem/1.3 var(--ae-title-font)}
+  & .receipt-list {padding:0;margin:0;list-style:none}
+  & .receipt-list li {
+   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 9px;
+   align-items:baseline;padding:10px 0;margin:0;border-top:1px solid var(--order-line);
+  }
+  & .receipt-kind {font-weight:650}
+  & .receipt-amount {font-size:var(--ae-value-size);font-weight:700;text-align:right}
+  & .is-in .receipt-amount {color:#204b3c}
+  & .is-out .receipt-amount {color:#963616}
+  & .receipt-method,& .receipt-date,& .receipt-empty {color:#635144}
+  & .receipt-method,& .receipt-date {grid-column:1/-1}
+  & .receipt-date {font-size:var(--ae-note-size)}
+  & .receipt-empty {margin:16px 0 12px}
+  & .receipt-correction {
+   display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:center;
+   margin-top:4px;padding:10px 12px;background:#f5eee4;border-radius:11px;
+  }
+  & .receipt-correction>div {display:flex;align-items:baseline;justify-content:space-between;gap:3px 12px;flex-wrap:wrap}
+  & .receipt-correction strong {font-size:var(--ae-value-size);font-weight:700}
+  & .receipt-correction .btn {color:#784124;background:var(--order-paper);border:1px solid #cfb294}
+  @container receipts (max-width:12rem) {
+   & .order-form-actions {grid-template-columns:minmax(0,1fr)}
+   & .receipt-list li {grid-template-columns:minmax(0,1fr)}
+   & .receipt-amount {text-align:left}
+  }
+  @container receipts (min-width:12.01rem) and (max-width:18.99rem){
+   & .receipt-list li {padding-block:7px;column-gap:5px}
+   & .receipt-method,& .receipt-date {font-size:var(--ae-note-size)}
+   & .receipt-method {grid-column:1/-1}
+   & .receipt-correction {padding:8px;gap:7px}
+   & .order-form-actions .btn {padding-inline:6px}
+  }
+  @container receipts (min-width:19rem){
+   & .receipt-list li {grid-template-columns:minmax(0,1fr) minmax(0,auto)}
+   & .receipt-method {grid-column:1}
+   & .receipt-date {grid-column:2;text-align:right}
+  }
+  @container receipts (min-width:23rem){
+   & .receipt-fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+   & .receipt-correction {grid-template-columns:minmax(0,1fr) auto}
+   & .receipt-correction>div {justify-content:flex-start}
+  }
+  @container receipts (min-width:34rem){
+   & .order-form-actions {grid-template-columns:auto auto;justify-content:end}
+   & .order-form-actions .btn {padding-inline:19px}
+   & .receipt-list li {grid-template-columns:1.2fr 1.15fr 1.3fr minmax(7.5rem,auto);gap:10px}
+   & .receipt-method {grid-column:2;grid-row:1}
+   & .receipt-date {grid-column:3;grid-row:1;text-align:left}
+   & .receipt-amount {grid-column:4;grid-row:1}
+  }
+ }
+}

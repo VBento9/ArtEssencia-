@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.378">
+<meta name="artessencia-version" content="1.9.379">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.378';
+const APP_VERSION='1.9.379';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -13223,6 +13223,29 @@ function confirmOrderDeliveryV2(id){
  if(!confirm('Registar entrega de '+id+' a '+order.client+'?\nNão será lançado nenhum recebimento.'))return;
  setOrderStatus(id,'Entregue');
 }
+// Histórico apenas para consulta. O total da encomenda pode incluir recebimentos
+// antigos sem movimento discriminado e não é recalculado a partir desta lista.
+function orderPaymentHistoryHtmlV1(history){
+ if(!Array.isArray(history)||!history.length)return '<p class="receipt-empty">Sem movimentos detalhados.</p>';
+ const rows=history.slice().reverse().map(entry=>{
+  const raw=entry?.amount,negative=typeof raw==='number'?raw<0:typeof raw==='string'&&raw.trim().startsWith('-');
+  const magnitude=typeof raw==='number'?Math.abs(raw):typeof raw==='string'?raw.trim().replace(/^[+-]/,''):null;
+  const cents=globalThis.aeDailyCashV1?.money(magnitude);
+  const known=Number.isSafeInteger(cents),outgoing=known&&negative&&cents>0;
+  const amount=known?(outgoing?'−':cents>0?'+':'')+euro(cents/100):'A confirmar';
+  const type=entry?.type==='correction'?'Correção':outgoing?'Saída':entry?.source==='quote'?'Sinal do orçamento':
+   known&&cents>0?'Recebimento':'Movimento';
+  const method=String(entry?.method||'').trim()||'Meio por confirmar';
+  const stamp=deliveryStampV1(entry?.date||entry?.localDate);
+  return `<li class="${outgoing?'is-out':known&&cents>0?'is-in':''}">
+   <span class="receipt-kind">${type}</span>
+   <strong class="receipt-amount">${escapeHtml(amount)}</strong>
+   <span class="receipt-method">${escapeHtml(method)}</span>
+   <span class="receipt-date">${stamp==='—'?'Data por confirmar':escapeHtml(stamp)}</span>
+  </li>`;
+ });
+ return '<h3 id="orderMovementsTitle">Movimentos</h3><ol class="receipt-list" aria-labelledby="orderMovementsTitle">'+rows.join('')+'</ol>';
+}
 function showOrder(id){
  if(!orderEditorAvailableV2())return;
  const o=dashboardUniqueOrderV1(id);
@@ -13326,7 +13349,19 @@ function showOrder(id){
  ${!promoLineLock&&!o.promoReconciliationPending?.newOrder&&!produced&&['Pedido','Confirmada'].includes(String(o.status||'Pedido'))&&o.source!=='online_store'&&!o.voidedAt?`<div class="ae-existing-order-add-entry-v19160"><button type="button" class="btn primary" data-existing-order-add-v19160="${escapeAttr(o.id)}">+ Adicionar artigos</button><small>Antes de iniciar a produção · mantém a encomenda e os pagamentos</small></div>`:''}
  ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" aria-label="Quantidade de ${escapeAttr(i.name||'artigo')}" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
  <div class="totalbox"><div class="mini"><span>${o.promoReconciliationPending?.newOrder?'Total provisório':'Encomenda'}</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${receivedText}</strong></div><div class="mini"><span>Por receber</span><strong>${dueText}</strong></div><div class="mini"><span>Margem</span><strong>${c.missingCost?'N/D':pct(c.margin)}</strong></div></div>
- <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Valor recebido (€)</label><input id="detailNewPaid" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="order-form-actions span2"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Rever recebimento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
+ <div class="section-title">Pagamentos</div>
+ <div class="order-receipts">
+  <div class="receipt-fields">
+   <div class="field"><label for="detailNewPaid">Valor recebido (€)</label><input id="detailNewPaid" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ex.: 25,00"></div>
+   <div class="field"><label for="detailPayMethod">Meio de pagamento</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="order-form-actions"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button type="button" class="btn primary" onclick="registerOrderPayment('${o.id}')">Rever recebimento</button></div>
+  </div>
+  ${orderPaymentHistoryHtmlV1(o.paymentHistory)}
+  <div class="receipt-correction">
+   <div><span>Total recebido</span><strong>${receivedText}</strong></div>
+   <button type="button" class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button>
+  </div>
+ </div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
  <div class="section-title">Anulação / eliminação</div><div class="soft-note">${o.status==='Cancelado'?'Esta encomenda está anulada e não entra nos resultados. ':''}${produced?'Produção já concluída: se anular, o stock consumido é mantido.':'Ainda não existe produção concluída.'}${canDeleteTestOrder(o)?'<br><strong>Modo Testes:</strong> podes limpar esta encomenda WEB mesmo concluída/paga. A app remove o Caixa associado e, se a produção for exclusiva desta encomenda, repõe o stock consumido.':''}</div><div class="btnrow">${o.status!=='Cancelado'?`<button class="btn danger" onclick="voidOrder('${o.id}')">Anular encomenda</button>`:''}${canDeleteTestOrder(o)?`<button class="btn danger test-clean-btn" onclick="deleteTestOrder('${o.id}')">🧪 Eliminar encomenda de teste</button>`:`<button class="btn danger" onclick="deleteOrder('${o.id}')">${canDeleteOrder(o)?'Eliminar':'Eliminar definitivamente'}</button>`}</div>`;
  const pickupUI=window.ArtEssenciaOrderPickupNoticeUI;
