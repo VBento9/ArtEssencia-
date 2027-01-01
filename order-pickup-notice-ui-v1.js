@@ -7,19 +7,23 @@
   if(!api||(!api.eligible(order)&&!(order?.status==='Entregue'&&order.pickupNoticeV1)))return;
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
   const section=el('section');section.dataset.pickupNotice='v1';
-  const trigger=el('button','Avisar cliente / combinar levantamento','btn primary');trigger.type='button';
-  const title=el('div','Aviso de levantamento','section-title');
-  section.append(title);
-  const tracking=el('div',null,'soft-note');section.append(tracking);
+  const trigger=el('button','Avisar cliente','btn pickup-trigger');trigger.type='button';
+  const header=el('div',null,'pickup-heading');
+  const state=el('strong'),appointment=el('div',null,'pickup-appointment');
+  header.append(el('div','Aviso de levantamento','section-title'),state,appointment);
+  const tracking=el('div',null,'pickup-tracking');
+  section.append(header);
+  const displayDate=value=>String(value||'').replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$3/$2/$1');
   const labels={por_combinar:'Por combinar',aguardar_resposta:'A aguardar resposta',agendado:'Agendado',concluido:'Concluído'};
   const trackingStatus=el('div');trackingStatus.setAttribute('role','status');
   function renderTracking(){
    tracking.replaceChildren();
    const current=ctx.getOrder(),t=api.tracking(current);
-   tracking.append(el('strong','Levantamento: '+labels[t.state]));
-   if(t.place&&t.date&&t.time)tracking.append(el('div',t.place+' · '+t.date+' · '+t.time));
+   state.textContent=labels[t.state];state.dataset.state=t.state;
+   appointment.textContent=t.place&&t.date&&t.time?[displayDate(t.date),t.time,t.place].join(' · '):'';
    if(api.eligible(current)){
-    const controls=el('div',null,'form-grid');tracking.append(controls);
+    const notice=el('div',null,'pickup-channel'),controls=el('div',null,'pickup-booking');
+    tracking.append(notice,controls);
     function control(label,type,value){
      const wrap=el('label',null,'field');wrap.append(el('span',label));
      const n=el('input');n.type=type;n.value=value||'';if(type==='text')n.maxLength=200;wrap.append(n);controls.append(wrap);return n;
@@ -29,10 +33,9 @@
     const h=control('Hora confirmada','time',t.time);
     const chLabel=el('label',null,'field');chLabel.append(el('span','Canal do aviso'));
     const channel=el('select');for(const name of ['WhatsApp Business','Email','Outro']){const opt=el('option',name);opt.value=name;channel.append(opt)}
-    chLabel.append(channel);controls.append(chLabel);
-    const row=el('div',null,'btnrow');tracking.append(row);
+    chLabel.append(channel);notice.append(chLabel);
     function action(text,event,options,confirmText){
-     const btn=el('button',text,'btn');btn.type='button';row.append(btn);
+     const btn=el('button',text,'btn');btn.type='button';
      btn.addEventListener('click',()=>{
       if(!root.confirm(confirmText))return;
       try{
@@ -48,33 +51,41 @@
     }
     const sent=action('Registar aviso enviado','notice_confirmed',()=>({channel:channel.value}),'Confirmas que já avisaste o cliente por este canal?');
     sent.disabled=t.state==='agendado';
-    action('Confirmar agendamento','appointment_confirmed',()=>({place:p.value,date:d.value,time:h.value}),'Confirmas que o cliente acordou este local, data e hora?');
+    notice.append(sent);
+    controls.append(action('Confirmar agendamento','appointment_confirmed',()=>({place:p.value,date:d.value,time:h.value}),'Confirmas que o cliente acordou este local, data e hora?'));
     const reset=action('Voltar a combinar','reset',()=>({}),'Desmarcar o levantamento e voltar a combinar?');
     reset.disabled=t.state==='por_combinar';
+    reset.classList.add('pickup-reset');tracking.append(reset);
    }
    if(t.history.length){
-    const details=el('details');details.append(el('summary','Histórico de levantamento ('+t.history.length+')'));
+    const details=el('details');details.append(el('summary','Histórico ('+t.history.length+')'));
     const list=el('ul');
     for(const entry of t.history.slice().reverse()){
      const name={notice_confirmed:'Aviso confirmado',appointment_confirmed:'Agendamento confirmado',reset:'Voltar a combinar'}[entry.event]||'Registo';
      const at=new Date(entry.at);
-     list.append(el('li',(Number.isFinite(at.getTime())?at.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}):'Data indisponível')+' · '+name+[entry.channel,entry.place,entry.date,entry.time].filter(Boolean).map(x=>' · '+x).join('')));
+     const item=el('li'),stamp=Number.isFinite(at.getTime())?at.toLocaleString('pt-PT',{timeZone:'Europe/Lisbon'}):'Data indisponível';
+     item.append(el('strong',name),el('span',stamp,'pickup-stamp'));
+     const day=displayDate(entry.date);
+     const when=[day&&'Levantamento a '+day,entry.time&&'às '+entry.time].filter(Boolean).join(' ');
+     const info=[entry.channel,when,entry.place].filter(Boolean);
+     if(info.length)item.append(el('span',info.join(' · ')));
+     list.append(item);
     }
     details.append(list);tracking.append(details);
    }
    tracking.append(trackingStatus);
   }
   renderTracking();
-  if(!api.eligible(order)){container.append(section);return}
-  section.append(trigger);
-  const panel=el('div',null,'soft-note');panel.hidden=true;panel.style.marginTop='8px';section.append(panel);
-  const fields=el('div',null,'form-grid');panel.append(fields);
-  function input(label,placeholder,max,span){
-   const wrap=el('label',null,'field'+(span?' span2':''));
+  if(!api.eligible(order)){section.append(tracking);container.append(section);return}
+  const panel=el('div',null,'pickup-draft');panel.hidden=true;
+  header.append(trigger);section.append(panel,tracking);
+  const fields=el('div',null,'pickup-proposal');panel.append(el('strong','Proposta para o cliente'),fields);
+  function input(label,placeholder,max){
+   const wrap=el('label',null,'field');
    wrap.append(el('span',label));
    const control=el('input');control.type='text';control.placeholder=placeholder;control.maxLength=max;wrap.append(control);fields.append(wrap);return control;
   }
-  const place=input('Local de levantamento','Por combinar',200,true);
+  const place=input('Local de levantamento','Por combinar',200);
   const slot1=input('Primeiro horário','Opcional',100);
   const slot2=input('Segundo horário','Opcional',100);
   const generate=el('button','Atualizar mensagem','btn');generate.type='button';panel.append(generate);
@@ -82,15 +93,18 @@
   const subject=el('input');subject.type='text';subject.maxLength=250;subjectLabel.append(subject);panel.append(subjectLabel);
   const msgLabel=el('label',null,'field');msgLabel.append(el('span','Mensagem editável'));
   const msg=el('textarea');msg.rows=8;msg.maxLength=2000;msgLabel.append(msg);panel.append(msgLabel);
-  const recipient=el('div',null,'muted');panel.append(recipient);
-  const note=el('div','Abrir o WhatsApp não confirma o envio. Confirma a conta Business antes de enviar.','muted');panel.append(note);
+  const recipient=el('div',null,'pickup-recipient');panel.append(recipient);
+  const note=el('div','No WhatsApp, confirma a conta Business e envia a mensagem manualmente.','pickup-hint');panel.append(note);
   const status=el('div');status.setAttribute('role','status');status.setAttribute('aria-live','polite');panel.append(status);
-  const actions=el('div',null,'btnrow');panel.append(actions);
+  const actions=el('div',null,'pickup-actions');panel.append(actions);
   function button(label,fn){const b=el('button',label,'btn');b.type='button';b.addEventListener('click',fn);actions.append(b);return b}
   let busy=false,emailAttempted=false,draftEdited=false,shown=null;
   function refreshRecipient(){
    shown=ctx.getRecipients();
-   recipient.textContent='WhatsApp: '+(shown.phone||'Sem contacto')+' · Email: '+(shown.email||'Sem email');
+   recipient.replaceChildren();
+   for(const [name,value] of [['WhatsApp',shown.phone||'Sem contacto'],['Email',shown.email||'Sem email']]){
+    const line=el('div');line.append(el('strong',name),el('span',value));recipient.append(line);
+   }
    wa.disabled=!shown.phone;email.disabled=busy||emailAttempted||!shown.email;
   }
   function check(channel){
