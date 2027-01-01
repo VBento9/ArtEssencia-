@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.386">
+<meta name="artessencia-version" content="1.9.387">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -4513,9 +4513,9 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <div class="form-grid purchase-form purchase-main-grid-v1722">
         <div class="field purchase-supplier-v1722"><label for="purchaseSupplier">Fornecedor</label><input id="purchaseSupplier" placeholder="Nome do fornecedor"></div>
         <div class="field purchase-item-v1722"><label for="purchaseItem">Artigo</label><select id="purchaseItem" onchange="syncPurchaseUnitV120();updatePurchasePreview()"></select></div>
-        <div class="field"><label id="purchaseQtyLabel">Quantidade comprada</label><input id="purchaseQty" type="number" step="0.01" oninput="updatePurchasePreview()"></div>
+        <div class="field"><label id="purchaseQtyLabel">Quantidade comprada</label><input id="purchaseQty" type="number" required min="0" step="any" oninput="updatePurchasePreview()"></div>
         <div class="field"><label for="purchaseUnitV120">Unidade da compra</label><select id="purchaseUnitV120" onchange="updatePurchasePreview()"><option value="">Selecionar artigo primeiro</option></select></div>
-        <div class="field"><label for="purchaseTotal">Valor total €</label><input id="purchaseTotal" type="number" step="0.01" oninput="updatePurchasePreview()"></div>
+        <div class="field"><label for="purchaseTotal">Valor total €</label><input id="purchaseTotal" type="number" required min="0" step="0.01" oninput="updatePurchasePreview()"></div>
         <div class="field"><label for="purchaseStatus">Estado</label><select id="purchaseStatus" onchange="updatePurchasePreview()"><option value="received">Recebida — entra já em stock</option><option value="ordered">Encomendada — aguarda receção</option></select></div>
         <div class="field"><label for="purchaseMethod">Pagamento</label><select id="purchaseMethod"><option>Dinheiro</option><option>MB Way</option><option>Transferência</option><option>Cartão</option><option>Outro</option></select></div>
         <div class="field"><label for="purchaseDate">Data</label><input id="purchaseDate" type="date" onchange="updatePurchasePreview()"></div>
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.386';
+const APP_VERSION='1.9.387';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7532,7 +7532,7 @@ function persistManualMovementV1(changes){
  return true;
 }
 
-function save(scope='all',editorIntent=null){
+function save(scope='all',editorIntent=null,writeResult=null){
  if(globalThis.localAccountMismatchV1?.()){checkLocalAccountGateV1();return false}
  let persisted=false,hasChanges=false;
  const undo=[];
@@ -7567,6 +7567,8 @@ function save(scope='all',editorIntent=null){
    localStorage.setItem(KEY,serialized);
   }
   persisted=true;
+  // Uma falha nos marcadores de sincronização já não desfaz a escrita local.
+  if(writeResult)writeResult.persisted=true;
   if(!editorIntent)historyCopyV1.seen=historyCopyV1(candidate);
   if(!boxesOnly&&typeof rememberTabProductsV1==='function')rememberTabProductsV1(candidate);
   localSaveFailedV1926=false;document.getElementById('localSaveRecoveryV1926')?.remove();
@@ -11890,7 +11892,12 @@ function refreshStockSelectors(){
   if(selected&&db.stock.some(x=>x.name===selected))moveStockItem.value=selected;
   describeStockMovementV1();
  }
- if(document.getElementById('purchaseItem'))purchaseItem.innerHTML=opts
+ const article=document.getElementById('purchaseItem');
+ if(article){
+  const selected=article.value;
+  article.innerHTML=opts;
+  if(selected&&db.stock.some(x=>x.name===selected))article.value=selected;
+ }
 }
 function moveStock(){const [review=false,approved=null]=arguments;
  if((globalThis.orderEditorAvailableV2&&!orderEditorAvailableV2())||globalThis.localAccountMismatchV1?.())return;
@@ -11986,6 +11993,12 @@ function stockGoPurchase(i){
  if(!x)return;
  if(typeof go==='function')go('purchases');
  setTimeout(()=>{
+   // Preparar uma compra nova não deve reescrever uma correção ou aproveitar o total de outro rascunho.
+   if(editingPurchaseId||['purchaseSupplier','purchaseQty','purchaseTotal','purchaseNote','purchaseForecastV1'].some(id=>document.getElementById(id)?.value)){
+    const editor=document.querySelector('#aePurchasesToolbar button[aria-expanded]:not([aria-controls])');
+    if(editor?.getAttribute('aria-expanded')==='false')editor.click();
+    return toast('Há uma compra em edição. O rascunho foi mantido.');
+   }
    const candidates=['purchaseItem','purchaseStockItem','buyItem','purchaseName'];
    for(const id of candidates){
      const el=document.getElementById(id);
@@ -12000,9 +12013,9 @@ function stockGoPurchase(i){
      }
    }
    const rec=stockRecommendedBuyV135(x);
-   const q=document.getElementById('purchaseQty');if(q&&rec>0)q.value=String(rec);
+   const q=document.getElementById('purchaseQty');if(q)q.value=rec>0?String(purchaseCleanQtyV1(rec)):'';
    const u=document.getElementById('purchaseUnitV120');if(u&&x.unit){u.value=x.unit;u.dispatchEvent(new Event('change'))}
-   const sup=document.getElementById('purchaseSupplier');if(sup&&x.preferredSupplier)sup.value=x.preferredSupplier;
+   const sup=document.getElementById('purchaseSupplier');if(sup)sup.value=x.preferredSupplier||'';
    const st=document.getElementById('purchaseStatus');if(st)st.value='ordered';
    updatePurchasePreview();
    toast('Compra preparada: '+x.name+(rec>0?' · '+displayQuantityV1(rec,x.unit):'') );
@@ -13785,10 +13798,16 @@ function voidTestPurchaseFinancialV1770(id){
  r.testVoidedV1770=true;r.testVoidedAtV1770=new Date().toISOString();r.testVoidedReasonV1770='Limpeza de dados de teste com movimentos de stock posteriores';
  save();renderAll();toast(removed?'Compra de teste retirada das contas e da Caixa':'Compra de teste marcada como anulada nas contas')
 }
-function materialMarginImpactCaptureV20261202(item,before,after){
+function materialMarginImpactCaptureV20261202(item,before,after,stock){
  const api=window.ArtEssenciaMarginImpactV20261202;if(!api)return [];
  const products=(db.products||[]).filter(productUsableV1803),recipes=Object.fromEntries(products.map(p=>[p.code,recipeLinesForCodeV1805(p.code)]));
- return api.impact({item,before,after,products,recipes,stock:db.stock||[],costFor:productCostBreakdownV110,targetFor:p=>pricingProductMarginPctV1745(p)/100,recommendedFor:pricingSalePriceV1744});
+ // O cálculo síncrono dos custos lê db.stock. Numa receção em preparação,
+ // usar os saldos calculados e repor sempre a referência original antes de gravar.
+ const original=db.stock;
+ try{
+  if(stock)db.stock=stock;
+  return api.impact({item,before,after,products,recipes,stock:db.stock||[],costFor:productCostBreakdownV110,targetFor:p=>pricingProductMarginPctV1745(p)/100,recommendedFor:pricingSalePriceV1744});
+ }finally{db.stock=original}
 }
 function renderMaterialMarginImpactV20261202(){
  const el=document.getElementById('materialMarginImpactRowsV20261202'),count=document.getElementById('materialMarginImpactCountV20261202'),api=window.ArtEssenciaMarginImpactV20261202;if(!el||!api)return;
@@ -13799,26 +13818,92 @@ function renderMaterialMarginImpactV20261202(){
  el.innerHTML=events.slice(0,10).map(e=>'<details><summary>'+escapeHtml(e.item||'')+' · '+escapeHtml(String(e.date||'').slice(0,10))+' · '+e.rows.length+' produto(s)</summary>'+e.rows.map(r=>'<p><strong>'+escapeHtml(r.name||r.code||'')+'</strong> · '+escapeHtml(labels[r.status]||'Por rever')+'<br>Custo: '+fmt(r.costBefore)+' → '+fmt(r.costAfter)+' · PVP à data: '+fmt(r.price)+'<br>Margem: '+percent(r.marginBefore)+' → '+percent(r.marginAfter)+' · Objetivo: '+percent(r.target)+' · PVP sugerido: '+fmt(r.suggestedPrice)+'</p>').join('')+'</details>').join('')||'<p class="muted">Ainda não existem movimentos com impacto calculado.</p>';
  if(events.length>10)el.insertAdjacentHTML('beforeend','<p class="muted">Apresentam-se os 10 movimentos mais recentes; os restantes permanecem no histórico.</p>');
 }
+// Não arredondar uma quantidade real. Corrigir só resíduos binários de conversões como 0,29 m → 29 cm.
+function purchaseCleanQtyV1(n){
+ if(!Number.isFinite(n))return n;
+ const rounded=Number(n.toFixed(9));
+ return rounded>0&&Math.abs(rounded-n)<=Number.EPSILON*Math.abs(n)*4?rounded:n;
+}
+function purchaseNumberV1(value){
+ return (typeof value==='number'||typeof value==='string'&&value.trim())&&Number.isFinite(Number(value))&&Number(value)>=0;
+}
+function purchaseCentsV1(value){
+ if(!purchaseNumberV1(value))return null;
+ const text=String(value).trim();
+ if(!/^(?:\d+(?:\.\d{0,2}0*)?|\.\d{1,2}0*)$/.test(text))return null;
+ const [whole,fraction='']=text.split('.');
+ const cents=Number(whole+fraction.padEnd(2,'0').slice(0,2));
+ return Number.isSafeInteger(cents)&&cents/100===Number(value)&&Math.round(Number(value)*100)===cents?cents:null;
+}
+function purchaseStockV1(state,name){
+ const key=String(name??'').trim().toLocaleLowerCase('pt-PT');
+ if(!key)return null;
+ const matches=state.stock.filter(x=>String(x?.name??'').trim().toLocaleLowerCase('pt-PT')===key);
+ const x=matches[0];
+ return matches.length===1&&x.name===name&&['g','ml','cm','un'].includes(x.unit)&&purchaseNumberV1(x.qty)&&
+  purchaseNumberV1(x.unitCost??0)?x:null;
+}
+function purchaseUniqueV1(state,id){
+ const key=String(id??'').trim();
+ return !!key&&state.purchases.filter(p=>String(p?.id??'').trim()===key).length===1;
+}
+function purchasePriorV1(x,old){
+ const current=Number(x.qty),cost=Number(x.unitCost??0);
+ if(!old||old.item!==x.name||purchaseStatusV135(old)!=='received')return {qty:current,cost};
+ const qty=current-Number(old.qty),value=current*cost-Number(old.total);
+ return {qty,cost:qty>0?Math.max(0,value/qty):0};
+}
+function purchaseProjectionV1(prior,qty,total){
+ const after=prior.qty+qty,value=prior.qty*prior.cost+total;
+ if(!Number.isFinite(after)||after<=prior.qty||!Number.isFinite(value/after)||!Number.isFinite(total/qty))return null;
+ return {after,average:value/after};
+}
+function purchaseDraftV1(){
+ const item=document.getElementById('purchaseItem').value,x=purchaseStockV1(db,item);
+ const old=editingPurchaseId?db.purchases.find(p=>p.id===editingPurchaseId):null;
+ if(!x)return {error:'Seleciona um artigo de stock com nome, unidade, saldo e custo válidos.'};
+ if(editingPurchaseId&&(!old||!purchaseUniqueV1(db,editingPurchaseId)))return {x,error:'Confirma a referência da compra no histórico.'};
+ if(old&&purchaseStatusV135(old)==='received'){
+  const source=purchaseStockV1(db,old.item);
+  if(!source||old.baseUnit&&old.baseUnit!==source.unit||!purchaseNumberV1(old.qty)||Number(old.qty)<=0||
+     Number(old.qty)>Number(source.qty)||!purchaseNumberV1(old.total))
+   return {x,error:'Confirma o saldo e a unidade do artigo original antes de corrigir a compra.'};
+ }
+ const prior=purchasePriorV1(x,old);
+ const input=document.getElementById('purchaseQty'),price=document.getElementById('purchaseTotal');
+ const purchaseQtyEntered=input.valueAsNumber,purchaseUnit=document.getElementById('purchaseUnitV120').value;
+ const q=purchaseCleanQtyV1(convertToBaseV120(purchaseQtyEntered,purchaseUnit,x.unit));
+ if(!Number.isFinite(q)||q<=0)return {x,field:input,error:'Indica uma quantidade positiva numa unidade compatível.'};
+ if(x.unit==='un'&&!Number.isSafeInteger(purchaseQtyEntered))return {x,field:input,error:'Indica um número inteiro de unidades.'};
+ const cents=purchaseCentsV1(price.value),total=cents===null?null:cents/100;
+ const projection=purchaseProjectionV1(prior,q,total??0);
+ if(!projection)return {x,field:input,error:'Confirma a quantidade e o custo. Não é possível calcular o novo saldo.'};
+ const status=document.getElementById('purchaseStatus').value;
+ const draft={item,x,old,prior,purchaseQtyEntered,purchaseUnit,q,total,status,...projection};
+ if(total===null)return {...draft,field:price,error:'Indica o valor total em euros e cêntimos. Se não houve custo, indica 0.'};
+ if(!['ordered','received'].includes(status))return {x,error:'Confirma o estado da compra.'};
+ return draft;
+}
 function applyPurchaseEffectsV135(rec,state=db){
  const x=state.stock.find(x=>x.name===rec.item);if(!x)throw new Error('Artigo de stock não encontrado');
  const q=Number(rec.qty)||0,total=Number(rec.total)||0,previousAvgUnitCost=Number(x.unitCost)||0,oldValue=(Number(x.qty)||0)*previousAvgUnitCost,newQty=(Number(x.qty)||0)+q,newValue=oldValue+total;
  const previousRawCost=x.unitCost;
  x.qty=newQty;x.unitCost=newQty?newValue/newQty:previousAvgUnitCost;
  rec.status='received';rec.receivedDate=rec.receivedDate||rec.date||todayISO();rec.receivedAt=new Date().toISOString();rec.previousAvgUnitCost=previousAvgUnitCost;rec.newAvgUnitCost=Number(x.unitCost)||0;rec.unitCost=q?total/q:0;rec.costUpdatedAt=new Date().toISOString();
- rec.marginImpactV20261202=materialMarginImpactCaptureV20261202(rec.item,previousRawCost,x.unitCost);
+ rec.marginImpactV20261202=materialMarginImpactCaptureV20261202(rec.item,previousRawCost,x.unitCost,state.stock);
  if(rec.supplier&&!x.preferredSupplier)x.preferredSupplier=rec.supplier;
  state.costMeta[rec.item]={packQty:q,purchaseQty:rec.purchaseQtyEntered,purchaseUnit:rec.purchaseUnit,packPrice:total,updated:new Date().toISOString(),source:'Compra / custo médio'};
  if(!rec.cashId&&total>0){rec.cashId=uid('CASH');state.cash.push({id:rec.cashId,date:rec.receivedDate||rec.date||todayISO(),type:'Despesa',desc:'Compra - '+rec.item,method:rec.method||'Outro',value:total,source:'purchase',purchaseId:rec.id})}
 }
 function savePurchase(){
- ensureBaseUnitsV120();const item=purchaseItem.value,x=db.stock.find(s=>s.name===item),purchaseQtyEntered=+purchaseQty.value||0,purchaseUnit=document.getElementById('purchaseUnitV120')?.value||(x?.unit||'un'),q=x?convertToBaseV120(purchaseQtyEntered,purchaseUnit,x.unit):null,total=+purchaseTotal.value||0,status=document.getElementById('purchaseStatus')?.value==='ordered'?'ordered':'received';if(!item||!x||!q||q<=0||total<0)return toast('Selecione artigo, quantidade, unidade e valor válidos');
- const old=editingPurchaseId?db.purchases.find(p=>p.id===editingPurchaseId):null;
- if(editingPurchaseId&&!old)return cancelPurchaseEdit();
+ const draft=purchaseDraftV1();
+ if(draft.error){draft.field?.focus();return toast(draft.error)}
+ const {item,x,old,purchaseQtyEntered,purchaseUnit,q,total,status}=draft;
  if(!old&&status==='received'&&total>0&&typeof receiptManualCashV1==='function'&&
     receiptManualCashV1(db,[Math.round(total*100)]).length&&
     !confirm('Há saídas de Caixa deste valor. Confirmas uma NOVA despesa de '+euro(total)+'? Se já pagaste, cancela, guarda como Encomendada e usa Receber para associar a saída existente.'))return;
  if(old?.status==='ordered'&&status==='received'){
-  if(old.item!==item||Number(old.qty)!==q||Number(old.total)!==total||(old.supplier||'')!==purchaseSupplier.value.trim()||
+  if(old.item!==item||purchaseCleanQtyV1(Number(old.qty))!==q||Number(old.total)!==total||(old.supplier||'')!==purchaseSupplier.value.trim()||
      (old.method||purchaseMethod.value)!==purchaseMethod.value||(old.note||'')!==purchaseNote.value||old.date!==purchaseDate.value)
    return toast('Guarda primeiro as alterações no estado Encomendada e usa Receber no histórico.');
   return receivePurchaseV135(old.id);
@@ -13828,25 +13913,64 @@ function savePurchase(){
  if(status==='ordered'&&(field?.validity?.badInput||expected&&(!purchaseForecastDayV1(expected)||expected<date))){
   field?.focus();return toast('A previsão de receção deve ser uma data válida igual ou posterior à data da encomenda.');
  }
+ // Preparar a correção sem tocar nos saldos originais. Uma falha de gravação
+ // mantém os valores anteriores e o rascunho para nova tentativa.
+ const previous={stock:db.stock,cash:db.cash,purchases:db.purchases,costMeta:db.costMeta};
+ const changes={stock:db.stock.map(s=>s===x||s.name===old?.item?{...s}:s),cash:db.cash.slice(),
+  purchases:db.purchases.slice(),costMeta:{...db.costMeta}};
  if(old){
   if(purchaseIsTestVoidedV1770(old)||!purchaseCanReverse(old))return toast('Esta compra já tem movimentos posteriores. Para preservar o histórico, faça um ajuste de stock/caixa em vez de a reescrever.');
-  reversePurchaseEffects(old,false);db.purchases=db.purchases.filter(x=>x.id!==editingPurchaseId)
+  reversePurchaseEffects(old,true,changes);
  }
  const rec={id:editingPurchaseId||uid('PUR'),cashId:null,date,supplier:purchaseSupplier.value.trim(),item,qty:q,purchaseQtyEntered,purchaseUnit,baseUnit:x.unit,total,unitCost:q?total/q:0,status,method:purchaseMethod.value,note:purchaseNote.value,orderedAt:old?.orderedAt||new Date().toISOString()};
  if(expected)rec.expectedReceiptV1=expected;
  if(status==='received'){
   if(old?.status==='ordered')rec.receivedDate=todayISO();
   else if(old?.receivedDate&&(old.expectedReceiptV1||old.receivedDate!==old.date))rec.receivedDate=old.receivedDate;
-  applyPurchaseEffectsV135(rec);
+  applyPurchaseEffectsV135(rec,changes);
   if(old?.status==='received'&&old.receivedAt)rec.receivedAt=old.receivedAt;
  }
- db.purchases.push(rec);editingPurchaseId=null;save();cancelPurchaseEdit();toast(status==='received'?'Compra recebida; stock, caixa e custos recalculados':'Compra registada como encomendada; o stock só muda quando for recebida')
+ changes.purchases.push(rec);
+ Object.assign(db,changes);
+ const result={persisted:false};
+ if(save('all',null,result)===false){
+  if(result.persisted){
+   cancelPurchaseEdit();
+   return toast('Compra guardada neste dispositivo. Não repitas a compra. Confirma a sincronização.');
+  }
+  Object.assign(db,previous);
+  return toast('Não foi possível guardar a compra. O formulário foi mantido.');
+ }
+ cancelPurchaseEdit();toast(status==='received'?'Compra recebida; stock, caixa e custos recalculados':'Compra registada como encomendada; o stock só muda quando for recebida')
 }
-function reversePurchaseEffects(rec,removeRecord=true){if(purchaseStatusV135(rec)==='received'){const x=stockByName(rec.item);if(x){const curQty=Number(x.qty)||0,curVal=curQty*(Number(x.unitCost)||0),newQty=curQty-(Number(rec.qty)||0),newVal=curVal-(Number(rec.total)||0);x.qty=newQty;x.unitCost=newQty>0?Math.max(0,newVal/newQty):0}if(rec.cashId)db.cash=db.cash.filter(c=>c.id!==rec.cashId);else{const idx=db.cash.findIndex(c=>c.source==='purchase'&&c.purchaseId===rec.id);if(idx>=0)db.cash.splice(idx,1)}}if(removeRecord)db.purchases=db.purchases.filter(p=>p.id!==rec.id)}
+function reversePurchaseEffects(rec,removeRecord=true,state=db){
+ if(purchaseStatusV135(rec)==='received'){
+  const x=state.stock.find(x=>x.name===rec.item);
+  if(x){
+   const prior=purchasePriorV1(x,rec);
+   x.qty=prior.qty;x.unitCost=prior.cost;
+  }
+  if(rec.cashId)state.cash=state.cash.filter(c=>c.id!==rec.cashId);
+  else{
+   const idx=state.cash.findIndex(c=>c.source==='purchase'&&c.purchaseId===rec.id);
+   if(idx>=0)state.cash.splice(idx,1);
+  }
+ }
+ if(removeRecord)state.purchases=state.purchases.filter(p=>p.id!==rec.id);
+}
 function editPurchase(id){const r=db.purchases.find(x=>x.id===id);if(!r)return;
+ if(!purchaseUniqueV1(db,id))return toast('Confirma a referência da compra no histórico.');
  if(r.receiptGroupV1||r.receiptProofV1||r.status==='ordered'&&!purchaseCanReverse(r))return toast('Há parcelas ou pagamentos associados. Usa Receber para a quantidade em falta e preserva o histórico.');
  if(purchaseIsTestVoidedV1770(r))return toast('Compra de teste anulada nas contas: não pode ser editada.');editingPurchaseId=id;purchaseSupplier.value=r.supplier||'';purchaseItem.value=r.item;syncPurchaseUnitV120(r.purchaseUnit||r.baseUnit||stockByName(r.item)?.unit||'un');purchaseQty.value=r.purchaseQtyEntered??r.qty;purchaseTotal.value=r.total;purchaseMethod.value=r.method||'Dinheiro';if(document.getElementById('purchaseStatus'))purchaseStatus.value=purchaseStatusV135(r);purchaseDate.value=r.date||todayISO();purchaseNote.value=r.note||'';purchaseForecastFormV1(r.expectedReceiptV1||'');updatePurchasePreview();purchaseSaveBtn.textContent='Guardar correção';purchaseCancelBtn.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'})}
-function cancelPurchaseEdit(clear=true){editingPurchaseId=null;if(clear){purchaseSupplier.value='';purchaseQty.value='';purchaseTotal.value='';purchaseNote.value='';purchaseDate.value=todayISO();if(document.getElementById('purchaseStatus'))purchaseStatus.value='received';purchaseForecastFormV1('')}purchaseSaveBtn.textContent='Guardar compra';purchaseCancelBtn.classList.add('hidden')}
+function cancelPurchaseEdit(clear=true){
+ editingPurchaseId=null;
+ if(clear){
+  purchaseSupplier.value='';purchaseItem.value='';purchaseQty.value='';purchaseTotal.value='';purchaseNote.value='';
+  purchaseDate.value=todayISO();purchaseStatus.value='received';purchaseForecastFormV1('');
+  syncPurchaseUnitV120();updatePurchasePreview();
+ }
+ purchaseSaveBtn.textContent='Guardar compra';purchaseCancelBtn.classList.add('hidden');
+}
 function voidPurchase(id){const r=db.purchases.find(x=>x.id===id);if(!r)return;
  if(r.receiptGroupV1||r.receiptProofV1||r.status==='ordered'&&!purchaseCanReverse(r))return toast('Há parcelas ou pagamentos associados. Confere o histórico antes de corrigir.');
  if(!destructiveDeleteAllowedV1420('a compra'))return;if(purchaseIsTestVoidedV1770(r))return toast('Esta compra de teste já está anulada nas contas.');if(!purchaseCanReverse(r)){if(!isBusinessModeV1420())return voidTestPurchaseFinancialV1770(id);return toast('Esta compra já tem movimentos posteriores. Não é seguro revertê-la automaticamente.');}if(!confirm(purchaseStatusV135(r)==='ordered'?'Eliminar esta compra encomendada?':'Anular esta compra? O stock e a saída de caixa serão revertidos.'))return;reversePurchaseEffects(r,true);save();toast(purchaseStatusV135(r)==='ordered'?'Compra encomendada eliminada':'Compra anulada e efeitos revertidos')}
@@ -13859,7 +13983,7 @@ function purchaseProofV1(r,state=db){
  if(linked.length!==1||!c?.id||r.cashId&&c.id!==r.cashId||c.purchaseId&&c.purchaseId!==r.id||
    !['Despesa','Saída'].includes(c.type)||c.orderId||c.quoteId||c.source&&!['manual','purchase'].includes(c.source)||
    state.cash.filter(x=>x.id===c.id).length!==1||
-   Math.round(Number(c.value)*100)!==(r.prepaidCentsV1??Math.round(Number(r.total)*100))||
+   purchaseCentsV1(c.value)!==(r.prepaidCentsV1??purchaseCentsV1(r.total))||
    state.purchases.some(p=>p.id!==r.id&&p.cashId===c.id&&(!r.receiptGroupV1||p.receiptGroupV1!==r.receiptGroupV1)))throw Error(err);
  return c;
 }
@@ -13867,12 +13991,14 @@ function receiptManualCashV1(state,cents){
  const used=new Set(state.purchases.map(p=>p.cashId).filter(Boolean));
  return state.cash.filter(c=>c.id&&!used.has(c.id)&&!c.orderId&&!c.quoteId&&!c.purchaseId&&
   (!c.source||c.source==='manual')&&['Despesa','Saída'].includes(c.type)&&Number(c.value)>0&&
-  cents.includes(Math.round(Number(c.value)*100)));
+  cents.includes(purchaseCentsV1(c.value)));
 }
 function receiptAmountsV1(r,qty,unit){
- const due=Number(r.qty),cents=Math.round(Number(r.total)*100);
+ const due=unit==='un'?Number(r.qty):purchaseCleanQtyV1(Number(r.qty)),cents=purchaseCentsV1(r.total);
+ if(!purchaseNumberV1(r.qty)||unit==='un'&&!Number.isSafeInteger(due)||cents===null)
+  throw Error('Confirma a quantidade e o valor total da compra antes de receber.');
  if(!Number.isFinite(due)||!Number.isFinite(qty)||qty<=0||qty>due||
-    unit==='un'&&!Number.isInteger(qty)||!Number.isSafeInteger(cents)||cents<0)
+    unit==='un'&&!Number.isSafeInteger(qty))
   throw Error('Indica a quantidade recebida, até ao total em falta.');
  const left=Number((due-qty).toFixed(9));
  if(qty<due&&!left)throw Error('Confere a precisão da quantidade.');
@@ -13881,12 +14007,14 @@ function receiptAmountsV1(r,qty,unit){
 }
 function receiptChangesV1(state,id,qty,choice){
  const r=state.purchases.find(p=>p.id===id);
- if(!r||!id||state.purchases.filter(p=>p.id===id).length!==1||r.status!=='ordered'||purchaseIsTestVoidedV1770(r))
+ if(!r||!purchaseUniqueV1(state,id)||r.status!=='ordered'||purchaseIsTestVoidedV1770(r))
   throw Error('A compra mudou. Verifica o histórico.');
- const st=state.stock.find(x=>x.name===r.item);
- if(!st||state.stock.filter(x=>x.name===r.item).length!==1||r.baseUnit&&st.unit!==r.baseUnit)
+ const st=purchaseStockV1(state,r.item);
+ if(!st||r.baseUnit&&st.unit!==r.baseUnit)
   throw Error('Verifica o artigo e a unidade no Stock.');
+ if(st.unit!=='un')qty=purchaseCleanQtyV1(qty);
  const {left,cents,batch}=receiptAmountsV1(r,qty,st.unit);
+ if(!purchaseProjectionV1(purchasePriorV1(st),qty,batch/100))throw Error('Confirma o saldo e a quantidade recebida.');
  const proof=purchaseProofV1(r,state);
  let payment=proof;
  if(!proof&&choice!=='new'){
@@ -13919,7 +14047,9 @@ function receiptChangesV1(state,id,qty,choice){
 function receivePurchaseV135(id){
  const r=db.purchases.find(p=>p.id===id);
  if(!r||r.status!=='ordered'||purchaseIsTestVoidedV1770(r)||document.getElementById('purchaseReceiptV1'))return;
- const st=stockByName(r.item);if(!st)return toast('O artigo já não existe no Stock');
+ const st=purchaseStockV1(db,r.item);
+ if(!st||r.baseUnit&&st.unit!==r.baseUnit)return toast('Confirma o artigo, o saldo e a unidade no Stock.');
+ if(!purchaseUniqueV1(db,id))return toast('Confirma a referência da compra no histórico.');
  const snapshot=()=>JSON.stringify([db.purchases,db.cash,db.stock,db.costMeta]);
  let proof,before,stored;
  try{
@@ -13938,13 +14068,14 @@ function receivePurchaseV135(id){
  const choice=form.querySelector('#receiptChoiceV1');
  form.querySelector('p').textContent=r.item+' · Por receber '+displayQuantityV1(r.qty,st.unit)+' · '+euro(r.total);
  form.querySelector('label').textContent='Quantidade recebida ('+st.unit+')';
- amount.max=String(r.qty);amount.min=st.unit==='un'?'1':'0';amount.step=st.unit==='un'?'1':'any';amount.value=String(r.qty);
+ amount.max=String(purchaseCleanQtyV1(Number(r.qty)));amount.min=st.unit==='un'?'1':'0';amount.step=st.unit==='un'?'1':'any';amount.value=amount.max;
  const label=c=>[c.date,c.desc,c.method,euro(c.value)].filter(Boolean).join(' · ');
  function preview(){
   const selected=money.value;money.replaceChildren();submit.disabled=true;
   choice.hidden=true;choice.textContent='';
   try{
-   const {left,cents,batch}=receiptAmountsV1(r,amount.valueAsNumber,st.unit);
+   const entered=amount.valueAsNumber;
+   const {left,cents,batch}=receiptAmountsV1(r,st.unit==='un'?entered:purchaseCleanQtyV1(entered),st.unit);
    const add=(name,key)=>{const o=document.createElement('option');o.textContent=name;o.value=key;money.append(o)};
    money.disabled=!!proof||!batch;
    if(proof)add('Já pago · '+label(proof),proof.id);
@@ -13987,10 +14118,16 @@ function receivePurchaseV135(id){
 function updatePurchasePreview(){
  purchaseForecastFormV1();
  const sel=document.getElementById('purchaseItem'),qtyInput=document.getElementById('purchaseQty'),totalInput=document.getElementById('purchaseTotal'),label=document.getElementById('purchaseQtyLabel'),cur=document.getElementById('purchasePreviewCurrent'),aft=document.getElementById('purchasePreviewAfter'),unitCostEl=document.getElementById('purchasePreviewUnitCost'),avgCostEl=document.getElementById('purchasePreviewAvgCost'),convertedEl=document.getElementById('purchasePreviewConvertedV120');
- if(!sel||!qtyInput||!totalInput||!label||!cur||!aft||!unitCostEl||!avgCostEl)return;const x=stockByName(sel.value||''),base=x?.unit||'',purchaseUnit=document.getElementById('purchaseUnitV120')?.value||base,entered=Number(qtyInput.value)||0,qty=x?convertToBaseV120(entered,purchaseUnit,base):0,total=Number(totalInput.value)||0,current=x?(Number(x.qty)||0):0,incomingUnitCost=qty>0?total/qty:0,after=current+(qty||0),oldUnitCost=x?(Number(x.unitCost)||0):0,avg=after>0?(current*oldUnitCost+total)/after:0;
- const pending=document.getElementById('purchaseStatus')?.value==='ordered';label.textContent='Quantidade comprada';cur.textContent=x?displayQuantityV1(current,base):'—';
- aft.textContent=x&&qty!==null?(pending?cur.textContent+' (aguarda receção)':displayQuantityV1(after,base)):'—';
- unitCostEl.textContent=qty>0?euro(incomingUnitCost)+' / '+base:'—';avgCostEl.textContent=x&&qty>0?(pending?euro(avg)+' / '+base+' (previsto)':euro(avg)+' / '+base):'—';if(convertedEl)convertedEl.textContent=x&&qty!==null?displayQuantityV1(qty,base):'—'
+ if(!sel||!qtyInput||!totalInput||!label||!cur||!aft||!unitCostEl||!avgCostEl)return;
+ const {x,q,total,status,prior,after,average}=purchaseDraftV1();
+ const unit=x?.unit,pending=status==='ordered';
+ qtyInput.step=unit==='un'?'1':'any';
+ label.textContent='Quantidade comprada';
+ cur.textContent=x?displayQuantityV1(x.qty,unit):'—';
+ aft.textContent=q?(pending?displayQuantityV1(prior.qty,unit)+' (aguarda receção)':displayQuantityV1(after,unit)):'—';
+ if(convertedEl)convertedEl.textContent=q?displayQuantityV1(q,unit):'—';
+ unitCostEl.textContent=q&&total!=null?formatUnitCostV145(total/q,unit):'—';
+ avgCostEl.textContent=q&&total!=null?formatUnitCostV145(average,unit)+(pending?' (previsto)':''):'—';
 }
 function renderPurchases(){
  if(!document.getElementById('purchasesBody'))return;
@@ -14034,6 +14171,7 @@ function renderPurchases(){
 
  const forecastToday=productionLisbonTodayV1();
  // A conversão para a unidade de stock não representa o saldo físico do artigo.
+ const costText=(n,x)=>purchaseNumberV1(n)?escapeHtml(formatUnitCostV145(n,displayUnitV1(x.baseUnit||stockByName(x.item)?.unit))):'—';
  const quantityCell=x=>{
   const base=displayQuantityV1(x.qty,x.baseUnit||stockByName(x.item)?.unit);
   const entered=x.purchaseQtyEntered==null?base:displayQuantityV1(x.purchaseQtyEntered,x.purchaseUnit);
@@ -14047,7 +14185,7 @@ function renderPurchases(){
    <td>${escapeHtml(x.item||'—')}</td>
    <td>${quantityCell(x)}</td>
    <td><strong>${euro(x.total)}</strong></td>
-   <td>${purchaseStatusV135(x)==='received'&&Number.isFinite(Number(x.newAvgUnitCost))?`${euro(x.previousAvgUnitCost||0)} → <strong>${euro(x.newAvgUnitCost||0)}</strong>`:euro(x.unitCost)}</td>
+   <td>${purchaseStatusV135(x)==='received'&&purchaseNumberV1(x.newAvgUnitCost)?`${costText(x.previousAvgUnitCost,x)} → <strong>${costText(x.newAvgUnitCost,x)}</strong>`:costText(x.unitCost,x)}</td>
    <td>${purchaseIsTestVoidedV1770(x)?'<span class="badge warn">ANULADA · TESTE</span>':`<span class="badge ${purchaseStatusV135(x)==='ordered'?'warn':'ok'}">${purchaseStatusV135(x)==='ordered'?'ENCOMENDADA':'RECEBIDA'}</span>`}</td>
    <td><span class="badge">${escapeHtml(x.method||'—')}</span>${x.receiptGroupV1?'<small>Receção por parcelas</small>':''}${x.receiptProofV1?'<small>Pagamento já registado</small>':''}</td>
    <td><div class="purchase-actions">${purchaseIsTestVoidedV1770(x)?'<span class="cash-locked">Fora das contas · stock preservado</span>':`${purchaseStatusV135(x)==='ordered'?`<button class="btn primary" onclick="receivePurchaseV135('${x.id}')">Receber</button>`:''}<button class="btn" onclick="editPurchase('${x.id}')">Editar</button><button class="btn danger" onclick="voidPurchase('${x.id}')">${purchaseCanReverse(x)?(purchaseStatusV135(x)==='ordered'?'Eliminar':'Anular'):'Retirar das contas'}</button>`}</div></td>
