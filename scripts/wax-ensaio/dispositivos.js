@@ -50,6 +50,11 @@ function sentByMe(n){return role===(n===2?'B':'A')}
 function show(){
  if(stop||closed)return;
  clearTimeout(timeout);
+ if(role==='limpeza'){
+  $('next').textContent=confirmed?'Confere os 12 algarismos antes de remover. As outras tentativas ficam intactas.':
+   'Verifica a referência. Para procurar outra, volta a abrir a página.';
+  return;
+ }
  if(step){
   const [a,b]=db.orders[0].thematicBoxes.map(v=>v.waxMeltDosesV1.map(d=>d.qty));
   $('boxes').textContent='Coco + Peónia Exótica\nCaixa 1 · '+a.join(' + ')+' doses\nCaixa 2 · '+b.join(' + ')+' doses';
@@ -109,6 +114,7 @@ function reference(input){
  if(!/^\d{12}$/.test(ref))return false;
  code=ref;rid='e437a001-0000-4000-8000-'+code;
  $('token').textContent=ref.match(/.{4}/g).join(' ');
+ $('confirm').textContent='Confirmar remoção · '+ref.slice(-4);
  return true;
 }
 async function start(which){
@@ -149,12 +155,12 @@ async function read(){
 }
 async function inspect(){
  if(closed||busy||!cloudUser||!code||role==='B')return;
- busy=true;$('confirm').hidden=true;
+ busy=true;confirmed=null;$('confirm').hidden=true;
  try{
   const row=await read();
-  if(!row){message('Sem pedido identificado com estes marcadores. Confere a referência antes de sair.',true);return}
+  if(!row){message('Sem pedido identificado para a referência terminada em '+code.slice(-4)+'. Confere a referência antes de sair.',true);return}
   confirmed=row;
-  $('confirm').hidden=false;message('Pedido de ensaio encontrado. Confirma a remoção só depois de guardar os resultados.');
+  $('confirm').hidden=false;message('Pedido de ensaio terminado em '+code.slice(-4)+'. Guarda os resultados antes de remover apenas este pedido.');
  }catch{message('Limpeza bloqueada. Não foi possível confirmar a referência e o conteúdo.',true)}
  finally{busy=false;show()}
 }
@@ -172,8 +178,12 @@ async function clean(){
   if(after.error||after.data!==null)throw Error();
   removed=true;
   $('clean').hidden=true;$('action').hidden=true;$('next').textContent='Termina a sessão nos dois aparelhos.';
-  log('Limpeza confirmada.');message('O pedido fictício foi removido e a ausência foi confirmada.');
- }catch{message('Limpeza por confirmar. Guarda a referência e volta a verificar o pedido.',true)}
+  log('Limpeza confirmada. Referência terminada em '+code.slice(-4)+'.');
+  message('O pedido fictício terminado em '+code.slice(-4)+' foi removido e a ausência foi confirmada. Esta confirmação só se aplica a esta referência.');
+ }catch{
+  $('next').textContent='Guarda a referência e volta a verificar o pedido.';
+  message('Limpeza por confirmar para a referência terminada em '+code.slice(-4)+'.',true);
+ }
  finally{busy=false;confirmed=null}
 }
 async function signOut(){
@@ -185,7 +195,7 @@ async function signOut(){
   try{await client.removeAllChannels()}catch{}
   const result=await client.auth.signOut({scope:'local'});
   if(result.error)throw Error();
-  message('Sessão terminada neste aparelho.');
+  message('Sessão terminada neste aparelho.'+(removed?' Remoção confirmada apenas para a referência terminada em '+code.slice(-4)+'.':''));
  }catch{message('Não foi possível confirmar a saída. Fecha este separador.',true)}
  finally{cache.clear();cloudUser=null;cloudClient=null;client=null}
 }

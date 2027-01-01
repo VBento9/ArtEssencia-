@@ -85,13 +85,17 @@
    if(active!==s)return;check();
    const grid=node('div',null,'wm-pages');
    pages.forEach((canvas,i)=>{canvas.setAttribute('aria-label',i?'Verso do cartão':'Frente do cartão');grid.append(canvas)});
-   s.url=URL.createObjectURL(pdf);
-   const link=node('a','Guardar PDF A6','wm-primary');
-   link.setAttribute('data-wm-download','');link.href=s.url;
-   link.download='Cartao_A6_'+order.id.replace(/[^\w-]/g,'_')+'.pdf';
-   link.addEventListener('click',e=>{
-    try{check()}catch(err){e.preventDefault();close();if(typeof toast==='function')toast(err.message)}
-   });
+   // Expor a ligação só depois da última conferência. Uma ligação fixa
+   // também permitiria guardar o PDF pelo menu de contexto sem verificar.
+   const link=button('Guardar PDF A6','wm-download',()=>{
+    if(active!==s)return;
+    try{check()}catch(err){close();throw err}
+    const file=node('a');
+    file.download='Cartao_A6_'+order.id.replace(/[^\w-]/g,'_')+'.pdf';
+    file.href=s.url??=URL.createObjectURL(pdf);
+    file.hidden=true;s.bottom.append(file);
+    try{file.click()}finally{file.remove()}
+   },'wm-primary');
    s.body.append(grid);
    s.status.textContent='Duas páginas de 105 × 148 mm. Imprime a 100% e confere o alinhamento das faces.';
    s.bottom.append(link);link.focus();

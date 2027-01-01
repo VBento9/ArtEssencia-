@@ -66,6 +66,14 @@
     // Usar a distribuição guardada mesmo depois de consumir materiais ou alterar a receita.
     if(!order.waxMeltProductCodeV1||!['Pedido','Confirmada','Confirmado','Em produção','Produção','Pronta','Entregue'].includes(order.status))
      throw Error('Esta encomenda não permite imprimir o cartão.');
+    // A impressão volta a passar nesta guarda na abertura, no fim da
+    // preparação e antes da descarga. Não confundir outras filas com esta.
+    let pending;
+    const unreadable=()=>Error('Confirma a fila de encomendas antes de imprimir o cartão.');
+    try{pending=JSON.parse(localStorage.getItem(REL_ORDER_PENDING)??'[]')}catch{throw unreadable()}
+    if(!Array.isArray(pending)||pending.some(k=>typeof k!=='string'||!/^(rid|id):.+/.test(k)))throw unreadable();
+    if(relIsOrderPending(order,new Set(pending)))
+     throw Error('Há alterações desta encomenda por sincronizar. Confirma a sincronização antes de imprimir o cartão.');
     root.WaxMeltCard.validate(order);
    }else{
     if(orderDraftV2().length)throw Error('Guarda ou cancela a edição da encomenda antes de distribuir as doses.');

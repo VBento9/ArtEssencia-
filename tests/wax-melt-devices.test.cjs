@@ -19,7 +19,7 @@ test('Página só no ramo protegido com destino de teste e configuração públi
  for(const [,js] of html.matchAll(/<script>([\s\S]*?)<\/script>/g))assert.ok(html.includes('sha256-'+require('node:crypto').createHash('sha256').update(js).digest('base64')));
 });
 function suite(t){
- const s={events:[],writes:[],reads:0,logouts:[],errors:[],row:null};
+ const s={events:[],writes:[],reads:0,logouts:[],errors:[],row:null,rows:new Map()};
  function profile(opts={}){
   const who={id:'ficticio',app_metadata:{artessencia_promo_test:true}};
   const api={
@@ -42,15 +42,22 @@ function suite(t){
      if(change==='update'||change==='delete')assert.ok(f.updated_at);
      if(!change&&f['data->>id']||change==='delete')assert.ok(f['data->trial437->>ref']);
      if(change==='delete')assert.ok(f.data&&f.total===20&&f.subtotal===20&&f.order_date==='2090-02-01'&&f.notes===null&&f.client_id===null&&f.due_at===null);
+     const key=change==='insert'?body.id:f.id;
+     s.row=s.rows.get(key)??null;
      const matches=s.row&&Object.entries(f).every(([k,v])=>{
       const actual=k==='data->>id'?s.row.data.id:k==='data->trial437->>ref'?s.row.data.trial437.ref:
        k==='data'?JSON.stringify(s.row.data):s.row[k];
       return actual===v;
      });
-     if(!change){s.reads++;return {data:matches?structuredClone(s.row):null}}
+     if(!change){
+      s.reads++;
+      if(s.failCheck&&!f['data->>id'])return {data:null,error:{code:'timeout'}};
+      return {data:matches?structuredClone(s.row):null};
+     }
      if(change==='insert'?!!s.row:!matches)return {data:[],error:{code:'conflict'}};
      const row=structuredClone(change==='delete'?s.row:body);
      s.row=change==='delete'?null:row;
+     if(s.row)s.rows.set(key,row);else s.rows.delete(key);
      s.writes.push(change);
      if(s.row)setImmediate(()=>{
       for(const {fn,rule} of s.events){
@@ -70,6 +77,7 @@ function suite(t){
   const dom=new JSDOM(html,{url:'https://'+(opts.host||env.VERCEL_URL)+'/dispositivos.html',runScripts:'dangerously',
    pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
     w.confirm=()=>true;
+    if(opts.ref)w.crypto.getRandomValues=values=>{values.set(opts.ref);return values};
     w.supabase={createClient(url,key,{auth}){
      if(url!==env.UIUX_ISOLATED_SUPABASE_URL||key!==env.UIUX_ISOLATED_SUPABASE_PUBLISHABLE_KEY||auth.persistSession||auth.detectSessionInUrl||auth.autoRefreshToken)throw Error();
      return api;
@@ -80,10 +88,11 @@ function suite(t){
   const act=async id=>{if($(id).hidden||$(id).disabled)throw Error('Indisponível '+id+' · '+$('state').textContent);$(id).click();await wait();await wait()};
   return {w,$,act,opts,async login(){$('email').value='teste@example.invalid';$('pass').value='valor-ficticio';await act('enter');assert.equal($('pass').value,'')}};
  }
- async function pair(){
-  const a=profile(),b=profile();await a.login();await b.login();
+ async function pair(ref){
+  const count=s.events.length;
+  const a=profile({ref}),b=profile();await a.login();await b.login();
   await a.act('create');b.$('ref').value=a.$('token').textContent;await b.act('join');
-  assert.equal(s.events.length,4);assert.ok(s.events.every(e=>e.kind==='postgres_changes'&&e.rule.table===table&&e.rule.filter.startsWith('id=eq.e437a001-')));
+  assert.equal(s.events.length,count+4);assert.ok(s.events.every(e=>e.kind==='postgres_changes'&&e.rule.table===table&&e.rule.filter.startsWith('id=eq.e437a001-')));
   return {a,b};
  }
  t.after(()=>assert.deepEqual(s.errors,[]));
@@ -141,4 +150,49 @@ test('Limpeza recuperável por referência após perder a sessão',async t=>{
  const ref=a.$('token').textContent;await a.act('exit');
  const x=profile();await x.login();x.$('ref').value=ref;await x.act('recover');await x.act('confirm');
  assert.equal(s.row,null);assert.deepEqual(s.writes,['insert','delete']);
+});
+test('Duas provas completas · a confirmação identifica a tentativa removida e a outra pode ser recuperada',async t=>{
+ const {pair,profile,s}=suite(t);
+ async function complete(last){
+  const {a,b}=await pair([1234,5678,last]);
+  await a.act('action');await b.act('action');await a.act('action');
+  assert.match(b.$('events').textContent,/Receção automática 3\/3/);
+  assert.equal(a.$('boxes').textContent,b.$('boxes').textContent);
+  return a;
+ }
+ const first=await complete(12),ref=first.$('token').textContent;
+ await first.act('exit');
+ const second=await complete(4321);
+ assert.equal(s.rows.size,2);
+ await second.act('clean');
+ assert.match(second.$('state').textContent,/4321/);
+ assert.match(second.$('confirm').textContent,/4321/);
+ await second.act('confirm');
+ assert.match(second.$('state').textContent,/4321.*ausência/);
+ assert.match(second.$('events').textContent,/4321/);
+ assert.equal(s.rows.size,1);
+ assert.equal([...s.rows.values()][0].data.trial437.ref,ref.replaceAll(' ',''));
+ await second.act('exit');assert.match(second.$('state').textContent,/4321/);
+ const x=profile();await x.login();x.$('ref').value=ref;await x.act('recover');
+ assert.match(x.$('next').textContent,/12 algarismos/);
+ assert.match(x.$('confirm').textContent,/0012/);
+ assert.ok(x.$('action').hidden);
+ await x.act('confirm');assert.match(x.$('state').textContent,/0012.*ausência/);
+ assert.equal(s.rows.size,0);
+});
+test('Recuperação com referência diferente · sem remoção nem indicação de escuta',async t=>{
+ const {pair,profile,s}=suite(t),{a}=await pair([1234,5678,12]);
+ await a.act('action');
+ const x=profile();await x.login();x.$('ref').value='1234 5679 0012';await x.act('recover');
+ assert.match(x.$('state').textContent,/Sem pedido.*0012/);
+ assert.doesNotMatch(x.$('next').textContent,/ligação|escuta/i);
+ assert.ok(x.$('confirm').hidden);x.$('confirm').click();await wait();
+ assert.equal(s.rows.size,1);assert.deepEqual(s.writes,['insert']);
+});
+test('Apenas uma consulta de ausência bem-sucedida confirma a limpeza',async t=>{
+ const {pair,s}=suite(t),{a}=await pair([1234,5678,12]);
+ await a.act('action');await a.act('clean');s.failCheck=true;await a.act('confirm');
+ assert.equal(s.rows.size,0);assert.match(a.$('state').textContent,/por confirmar.*0012/);
+ assert.doesNotMatch(a.$('events').textContent,/Limpeza confirmada/);
+ await a.act('exit');assert.doesNotMatch(a.$('state').textContent,/Remoção confirmada/);
 });

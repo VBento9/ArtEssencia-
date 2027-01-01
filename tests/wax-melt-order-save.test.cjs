@@ -15,7 +15,7 @@ const script=new vm.Script([
  'waxOrderWithDosesV1','waxOrderBoxesV1','dashboardUniqueOrderV1','isOrderProduced',
  'stableStringify','parseLocal','storedOrderV1','orderNumberConflictV1','persistOrderConfirmationV1',
  'localAccountMismatchV1','localOwnerV1','cloudMeta','relMarkOrderPending','relSaveOrderPending',
- 'relOrderPendingSet','relOrderKey','knownLineCostV20261202','orderSnapshotLineV1757',
+ 'relOrderPendingSet','relIsOrderPending','relOrderKey','knownLineCostV20261202','orderSnapshotLineV1757',
  'productionOrderNeedsV12632','productionStockIssueV1','productionOtherCommitmentsV20261021',
  'productionActiveCommitmentOrdersV136','orderAlreadyProducedIds','productionLineIgnoredV148',
  'productionProductForLineV130','productManufacturedV130','productionRecipeForOrderLineV1757',
@@ -165,4 +165,36 @@ test('Uma falha de atualização do ecrã não permite repetir a operação já 
  assert.equal(f.events[0],'fila');assert.match(f.events[1],/guardada/);
  assert.deepEqual(f.local().orders[0],structuredClone(next));
  assert.throws(()=>edit.commit(next));
+});
+
+for(const key of ['rid:R1','id:FICT-001'])test('Cartão A6 · confirmar a fila do próprio pedido em cada verificação · '+key,()=>{
+ const f=setup(),print=f.begin(true);
+ assert.equal(print.check(),true);
+ const queue=JSON.stringify(['rid:R0',key]);
+ f.data.set('pending',queue);
+ assert.throws(()=>print.check(),/sincronizar/);
+ assert.throws(()=>f.begin(true),/sincronizar/);
+ assert.equal(f.data.get('pending'),queue);
+ f.data.set('pending','["rid:R0"]');
+ assert.equal(f.begin(true).check(),true);
+});
+test('Cartão A6 · uma fila ilegível não pode ser tratada como uma fila vazia',()=>{
+ const f=setup();
+ for(const raw of ['{','null','{}','[null]','["rid:"]']){
+  f.data.set('pending',raw);
+  assert.throws(()=>f.begin(true),/fila/);
+  assert.equal(f.data.get('pending'),raw);
+ }
+ f.data.delete('pending');
+ assert.equal(f.begin(true).check(),true);
+});
+test('Cartão A6 · uma nova distribuição aguarda confirmação e invalida o cartão anterior',()=>{
+ const f=setup(),before=f.begin(true);
+ const edit=f.begin();edit.commit(f.revise());
+ assert.throws(()=>before.check(),/mudou/);
+ assert.throws(()=>f.begin(true),/sincronizar/);
+ f.data.set('pending','["rid:R0"]');
+ assert.throws(()=>before.check(),/mudou/);
+ assert.equal(f.begin(true).check(),true);
+ assert.equal(f.row.thematicBoxes[0].waxMeltDosesV1[0].qty,2);
 });

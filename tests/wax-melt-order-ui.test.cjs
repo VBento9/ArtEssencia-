@@ -171,3 +171,37 @@ test('Uma terceira edição obriga a ler de novo sem confirmar a versão vista a
  assert(!one('[data-wm-resolve]'));assert(!one('[data-wm-close]').disabled);
  assert.deepEqual(calls,['local']);
 });
+
+test('Cartão A6 · uma pendência antes ou durante a preparação nunca expõe a descarga',async t=>{
+ const {ui,w,one}=simulate(t);
+ let finish,rendered=0,pending=true;
+ w.WaxMeltCard={render:()=>{rendered++;return new Promise(resolve=>{finish=resolve})}};
+ const check=()=>{if(pending)throw Error('Encomenda pendente')};
+ await assert.rejects(ui.card({id:'ENSAIO-1'},check),/pendente/);
+ assert.equal(rendered,0);assert(!one('dialog'));
+ pending=false;
+ const task=ui.card({id:'ENSAIO-1'},check);
+ pending=true;finish({pages:[],pdf:{}});await task;
+ assert(!one('[data-wm-download]'));assert.match(one('.wm-state').textContent,/pendente/);
+});
+test('Cartão A6 · a ligação só é criada para a versão conferida no momento de guardar',async t=>{
+ const {ui,w,one}=simulate(t);
+ const saved=[],opened=[],revoked=[],warnings=[];
+ w.URL.createObjectURL=()=>{opened.push(true);return 'blob:ensaio'};
+ w.URL.revokeObjectURL=url=>revoked.push(url);
+ w.HTMLAnchorElement.prototype.click=function(){saved.push([this.href,this.download,this.isConnected])};
+ w.WaxMeltCard={render:async()=>({pages:[],pdf:{}})};
+ w.toast=msg=>warnings.push(msg);
+ let current=true;
+ const check=()=>{if(!current)throw Error('Pedido alterado')};
+ await ui.card({id:'ENSAIO-1'},check);
+ const save=one('[data-wm-download]');
+ assert.equal(save.tagName,'BUTTON');assert(!one('a[href]'));assert.equal(opened.length,0);
+ save.click();
+ assert.deepEqual(saved,[['blob:ensaio','Cartao_A6_ENSAIO-1.pdf',true]]);
+ assert(!one('a[href]'));assert.equal(opened.length,1);
+ current=false;save.click();
+ assert.deepEqual(warnings,['Pedido alterado']);assert.deepEqual(revoked,['blob:ensaio']);
+ assert(!one('dialog'));assert.equal(saved.length,1);assert.equal(opened.length,1);
+ current=true;save.click();assert.equal(saved.length,1);
+});
