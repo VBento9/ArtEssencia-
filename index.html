@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.376">
+<meta name="artessencia-version" content="1.9.380">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6680,7 +6680,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.376';
+const APP_VERSION='1.9.380';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -12868,11 +12868,13 @@ function focusDeliveryPaymentV12631(id){
  setTimeout(()=>{
    const el=document.getElementById('orderDeliveryPaymentSection');
    if(el){
-     try{el.scrollIntoView({behavior:'smooth',block:'start'})}catch(e){el.scrollIntoView()}
      const dlg=document.getElementById('orderDialog');
-     if(dlg&&typeof dlg.scrollTo==='function'&&el.offsetTop!=null){
-       try{dlg.scrollTo({top:Math.max(0,el.offsetTop-18),behavior:'smooth'})}catch(e){}
-     }
+     const header=dlg?.querySelector(':scope > .card > div:first-child');
+     // A altura do cabeçalho fixo depende da referência e da escala do texto.
+     if(header&&typeof dlg.scrollTo==='function'){
+       const top=dlg.scrollTop+el.getBoundingClientRect().top-header.getBoundingClientRect().bottom-12;
+       dlg.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+     }else el.scrollIntoView({block:'start'});
      const select=document.getElementById('deliveryPayMethod');
      if(select)try{select.focus({preventScroll:true})}catch(e){}
    }
@@ -13221,6 +13223,29 @@ function confirmOrderDeliveryV2(id){
  if(!confirm('Registar entrega de '+id+' a '+order.client+'?\nNão será lançado nenhum recebimento.'))return;
  setOrderStatus(id,'Entregue');
 }
+// Histórico apenas para consulta. O total da encomenda pode incluir recebimentos
+// antigos sem movimento discriminado e não é recalculado a partir desta lista.
+function orderPaymentHistoryHtmlV1(history){
+ if(!Array.isArray(history)||!history.length)return '<p class="receipt-empty">Sem movimentos detalhados.</p>';
+ const rows=history.slice().reverse().map(entry=>{
+  const raw=entry?.amount,negative=typeof raw==='number'?raw<0:typeof raw==='string'&&raw.trim().startsWith('-');
+  const magnitude=typeof raw==='number'?Math.abs(raw):typeof raw==='string'?raw.trim().replace(/^[+-]/,''):null;
+  const cents=globalThis.aeDailyCashV1?.money(magnitude);
+  const known=Number.isSafeInteger(cents),outgoing=known&&negative&&cents>0;
+  const amount=known?(outgoing?'−':cents>0?'+':'')+euro(cents/100):'A confirmar';
+  const type=entry?.type==='correction'?'Correção':outgoing?'Saída':entry?.source==='quote'?'Sinal do orçamento':
+   known&&cents>0?'Recebimento':'Movimento';
+  const method=String(entry?.method||'').trim()||'Meio por confirmar';
+  const stamp=deliveryStampV1(entry?.date||entry?.localDate);
+  return `<li class="${outgoing?'is-out':known&&cents>0?'is-in':''}">
+   <span class="receipt-kind">${type}</span>
+   <strong class="receipt-amount">${escapeHtml(amount)}</strong>
+   <span class="receipt-method">${escapeHtml(method)}</span>
+   <span class="receipt-date">${stamp==='—'?'Data por confirmar':escapeHtml(stamp)}</span>
+  </li>`;
+ });
+ return '<h3 id="orderMovementsTitle">Movimentos</h3><ol class="receipt-list" aria-labelledby="orderMovementsTitle">'+rows.join('')+'</ol>';
+}
 function showOrder(id){
  if(!orderEditorAvailableV2())return;
  const o=dashboardUniqueOrderV1(id);
@@ -13248,7 +13273,8 @@ function showOrder(id){
  const currentPayment=isOnline&&(!o.payment||o.payment==='A definir')?'Por definir':(o.payment||payOptions[0]);
  const currentBox=o.box||'';
  const boxOptions=[...new Set([currentBox,...(db.packaging||[]).map(p=>p.name)].filter(Boolean))];
- const deliveredInfo=o.status==='Entregue'?`<div class="section-title">Conclusão</div><div class="soft-note" style="line-height:1.65"><strong>Encomenda entregue ✅</strong><br><strong>Data/hora:</strong> ${escapeHtml(deliveryStampV1(o.deliveredAt))}<br><strong>Saldo:</strong> ${escapeHtml(receiptLabel)}</div>`:'';
+ const balanceAfterDelivery=o.status==='Entregue'&&remaining>0.001;
+ const deliveredInfo=o.status==='Entregue'&&!balanceAfterDelivery?`<div class="section-title">Conclusão</div><div class="soft-note" style="line-height:1.65"><strong>Encomenda entregue ✅</strong><br><strong>Data/hora:</strong> ${escapeHtml(deliveryStampV1(o.deliveredAt))}<br><strong>Saldo:</strong> ${escapeHtml(receiptLabel)}</div>`:'';
  const onlineInfo=isOnline&&!o.sourceCatalogRequestId?`<div class="section-title">Dados da encomenda original</div>
  <div class="soft-note" style="line-height:1.65">
  <strong>Origem:</strong> Encomenda anterior<br>
@@ -13297,9 +13323,20 @@ function showOrder(id){
    <div class="field"><label>&nbsp;</label><button class="btn" onclick="receiveOnlinePaymentPartial('${o.id}')">Pagamento parcial</button></div>
  </div>`:settled?'<div class="badge ok" style="margin-top:10px">Pagamento integral recebido</div>':''}
  `:''}
- ${(o.status==='Pronta'||(o.status==='Entregue'&&remaining>0.001))?`<div class="section-title" id="orderDeliveryPaymentSection">${o.status==='Pronta'?'Entrega e pagamento':'Saldo após entrega'}</div>
- <div class="soft-note" style="line-height:1.6"><strong>Total:</strong> ${euro(c.total)} · <strong>Pago:</strong> ${receivedText} · <strong>Falta:</strong> ${dueText}</div>
- ${remaining>0.001?`<div class="form-grid" style="margin-top:10px"><div class="field"><label>Meio de pagamento</label><select id="deliveryPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>&nbsp;</label>${o.status==='Pronta'?`<button class="btn primary" onclick="settleOrderAndDeliver('${o.id}')">Receber ${dueText} e entregar</button>`:`<button class="btn primary" data-full-balance="1" onclick="registerOrderPayment('${o.id}',true)">Receber saldo ${dueText}</button>`}</div>${o.status==='Pronta'?`<div class="field"><label>&nbsp;</label><button class="btn" onclick="deliverWithBalance('${o.id}')">Entregar com saldo pendente</button></div>`:''}</div>`:(o.status==='Pronta'&&remaining!==null?`<div class="btnrow"><button class="btn primary" onclick="confirmOrderDeliveryV2('${o.id}')">Registar entrega</button></div>`:'')}
+ ${(o.status==='Pronta'||balanceAfterDelivery)?`<div class="section-title" id="orderDeliveryPaymentSection">${o.status==='Pronta'?'Entrega e pagamento':'Saldo após entrega'}</div>
+ ${balanceAfterDelivery?`<p class="delivery-payment-date">Encomenda entregue · ${escapeHtml(deliveryStampV1(o.deliveredAt))}</p>`:''}
+ <dl class="delivery-payment-totals">
+  <div><dt>Total</dt><dd><strong>${euro(c.total)}</strong></dd></div>
+  <div><dt>Pago</dt><dd><strong>${receivedText}</strong></dd></div>
+  <div class="${remaining>0.001?'is-due':settled?'is-paid':''}"><dt>Falta</dt><dd><strong>${dueText}</strong></dd></div>
+ </dl>
+ ${remaining>0.001?`<div class="delivery-payment-controls">
+  <label for="deliveryPayMethod">Meio de pagamento</label>
+  <select id="deliveryPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select>
+  ${o.status==='Pronta'?`<button type="button" class="btn primary" onclick="settleOrderAndDeliver('${o.id}')">Receber <span>${dueText}</span> e entregar</button>
+   <button type="button" class="btn delivery-with-balance" onclick="deliverWithBalance('${o.id}')">Entregar com saldo pendente</button>`:
+   `<button type="button" class="btn primary" data-full-balance="1" onclick="registerOrderPayment('${o.id}',true)">Receber saldo <span>${dueText}</span></button>`}
+ </div>`:(o.status==='Pronta'&&remaining!==null?`<div class="delivery-payment-controls"><button type="button" class="btn primary" onclick="confirmOrderDeliveryV2('${o.id}')">Registar entrega</button></div>`:'')}
  `:''}
  <div class="section-title">Dados da encomenda</div><div class="form-grid">
  <div class="field span2"><label>Cliente</label><input id="detailClient" value="${escapeHtml(o.client||'')}"></div><div class="field"><label>Contacto</label><input id="detailContact" value="${escapeHtml(o.contact||'')}"></div><div class="field"><label>Entrega</label><input id="detailDelivery" type="date" value="${o.delivery||''}" ${(produced||o.status==='Entregue')?'disabled':''}></div>
@@ -13312,7 +13349,20 @@ function showOrder(id){
  ${!promoLineLock&&!o.promoReconciliationPending?.newOrder&&!produced&&['Pedido','Confirmada'].includes(String(o.status||'Pedido'))&&o.source!=='online_store'&&!o.voidedAt?`<div class="ae-existing-order-add-entry-v19160"><button type="button" class="btn primary" data-existing-order-add-v19160="${escapeAttr(o.id)}">+ Adicionar artigos</button><small>Antes de iniciar a produção · mantém a encomenda e os pagamentos</small></div>`:''}
  ${o.items.map((i,ix)=>(produced||promoLineLock)?`<div class="cart-row" style="grid-template-columns:1fr 90px 100px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong></div>`:`<div class="cart-row" style="grid-template-columns:1fr 90px 100px 74px"><span>${escapeHtml(i.name||'')}${directOrderLineInstructionsV19158(i).length?`<small class="muted" style="display:block;margin-top:3px;line-height:1.4">${directOrderLineInstructionsV19158(i).map(escapeHtml).join(' · ')}</small>`:''}</span><input type="number" aria-label="Quantidade de ${escapeAttr(i.name||'artigo')}" min="1" value="${Number(i.qty)||1}" onchange="editOrderQty('${o.id}',${ix},this.value)"><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeOrderItem('${o.id}',${ix})">Remover</button></div>`).join('')}
  <div class="totalbox"><div class="mini"><span>${o.promoReconciliationPending?.newOrder?'Total provisório':'Encomenda'}</span><strong>${euro(c.total)}</strong></div><div class="mini"><span>Recebido</span><strong>${receivedText}</strong></div><div class="mini"><span>Por receber</span><strong>${dueText}</strong></div><div class="mini"><span>Margem</span><strong>${c.missingCost?'N/D':pct(c.margin)}</strong></div></div>
- <div class="section-title">Pagamentos</div><div class="form-grid"><div class="field"><label>Valor recebido (€)</label><input id="detailNewPaid" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ex.: 25,00"></div><div class="field"><label>Meio</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div><div class="order-form-actions span2"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button class="btn primary" onclick="registerOrderPayment('${o.id}')">Rever recebimento</button></div></div><div class="soft-note" style="margin-top:10px">${(o.paymentHistory||[]).length?'<strong>Histórico:</strong><br>'+(o.paymentHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,10)} · ${x.method||'—'} · ${euro(x.amount||0)}`).join('<br>'):'Ainda sem pagamentos detalhados registados.'}</div><div class="btnrow"><button class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button></div>
+ <div class="section-title">Pagamentos</div>
+ <div class="order-receipts">
+  <div class="receipt-fields">
+   <div class="field"><label for="detailNewPaid">Valor recebido (€)</label><input id="detailNewPaid" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="Ex.: 25,00"></div>
+   <div class="field"><label for="detailPayMethod">Meio de pagamento</label><select id="detailPayMethod">${['Dinheiro','MB Way','Transferência','Outro'].map(v=>`<option ${v===o.payment?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="order-form-actions"><button type="button" class="btn" onclick="resetOrderFieldsV2(this)">Cancelar</button><button type="button" class="btn primary" onclick="registerOrderPayment('${o.id}')">Rever recebimento</button></div>
+  </div>
+  ${orderPaymentHistoryHtmlV1(o.paymentHistory)}
+  <div class="receipt-correction">
+   <div><span>Total recebido</span><strong>${receivedText}</strong></div>
+   <button type="button" class="btn" onclick="correctOrderPaid('${o.id}')">Corrigir total recebido</button>
+   <small id="orderCorrectionError" class="order-field-error" role="alert"></small>
+  </div>
+ </div>
  <div class="section-title">Histórico de estados</div><div class="soft-note">${(o.statusHistory||[]).length?(o.statusHistory||[]).slice().reverse().map(x=>`${String(x.date||'').slice(0,16).replace('T',' ')} · ${x.from||'—'} → ${x.to||'—'}`).join('<br>'):'Ainda sem alterações de estado registadas.'}</div>
  <div class="section-title">Anulação / eliminação</div><div class="soft-note">${o.status==='Cancelado'?'Esta encomenda está anulada e não entra nos resultados. ':''}${produced?'Produção já concluída: se anular, o stock consumido é mantido.':'Ainda não existe produção concluída.'}${canDeleteTestOrder(o)?'<br><strong>Modo Testes:</strong> podes limpar esta encomenda WEB mesmo concluída/paga. A app remove o Caixa associado e, se a produção for exclusiva desta encomenda, repõe o stock consumido.':''}</div><div class="btnrow">${o.status!=='Cancelado'?`<button class="btn danger" onclick="voidOrder('${o.id}')">Anular encomenda</button>`:''}${canDeleteTestOrder(o)?`<button class="btn danger test-clean-btn" onclick="deleteTestOrder('${o.id}')">🧪 Eliminar encomenda de teste</button>`:`<button class="btn danger" onclick="deleteOrder('${o.id}')">${canDeleteOrder(o)?'Eliminar':'Eliminar definitivamente'}</button>`}</div>`;
  const pickupUI=window.ArtEssenciaOrderPickupNoticeUI;
@@ -13539,7 +13589,56 @@ function registerOrderPayment(id,fullBalance=false){
  };
  document.body.append(d);d.showModal();window.aeFitEditorV1?.(d);
 }
-function correctOrderPaid(id){const o=db.orders.find(x=>x.id===id);if(!o)return;if(o.source==='direct_sale')return openDirectSalePOS(id);const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0),raw=prompt('Corrigir total recebido da encomenda '+id+' (0 a '+euro(total)+'):',String(current.toFixed(2)).replace('.',','));if(raw===null)return;const value=Number(String(raw).replace(',','.'));if(!Number.isFinite(value)||value<0||value>total+0.001)return toast('Valor inválido');const delta=value-current;if(Math.abs(delta)<0.001)return toast('O valor recebido mantém-se.');if(!confirm('Corrigir o total recebido de '+id+' para '+euro(value)+'?\n'+(delta<0?'Saída':'Entrada')+' na Caixa de '+euro(Math.abs(delta))+'.'))return;if(o.items?.some(i=>i.fulfillment==='ready'))return window.readyOrderActionV1(o,'correct',delta,o.payment||'Outro');const payment={id:uid('PAY'),date:new Date().toISOString(),amount:delta,method:o.payment||'Outro',type:'correction',note:'Correção do total recebido'};o.paid=value;o.paymentHistory=o.paymentHistory||[];o.paymentHistory.push(payment);if(Math.abs(delta)>0.001){db.cash=db.cash||[];db.cash.push({id:uid('CASH'),date:todayISO(),type:delta>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,method:payment.method,value:Math.abs(delta),source:'order_payment_correction',orderId:o.id,paymentId:payment.id})}if(save()===false){orderDialog.close();return}queueOrderBusinessSyncV1757(o,'correção de pagamento');showOrder(id);toast('Total recebido corrigido')}
+function correctOrderPaid(id){
+ const o=db.orders.find(x=>x.id===id);
+ if(!o)return;
+ if(o.source==='direct_sale')return openDirectSalePOS(id);
+ const editor=orderDialog.aeOrderEditor;
+ if(editor&&!editor.valid(id))return;
+ const hint=document.getElementById('orderCorrectionError');
+ if(hint)hint.textContent='';
+ const warn=message=>{
+  if(!hint)return toast(message);
+  hint.textContent=message;
+  hint.scrollIntoView({block:'nearest'});
+ };
+ if(o.promoReconciliationPending?.newOrder)return warn('Confirma o voucher antes de corrigir o total.');
+ // O texto introduzido segue as regras da Caixa. Os valores já guardados
+ // têm também de ser legíveis pela ficha e pelas operações de peças prontas.
+ const money=globalThis.aeDailyCashV1?.money;
+ const total=money?.(calcOrder(o).total),current=money?.(o.paid);
+ if(!Number.isSafeInteger(total)||!Number.isSafeInteger(current)||!Number.isFinite(Number(o.paid)))
+  return warn('Confirma o valor da encomenda e o total já recebido antes de corrigir.');
+ const status=o.status,method=o.payment||'Outro';
+ const raw=prompt('Corrigir total recebido da encomenda '+id+' (0 a '+euro(total/100)+').\nIndica o novo total com até duas casas decimais.',(current/100).toFixed(2).replace('.',','));
+ if(raw===null)return;
+ if(!raw.trim())return warn('Indica o novo total recebido. Para passar a zero, escreve 0.');
+ const next=money(raw);
+ if(!Number.isSafeInteger(next)||money(next/100)!==next)
+  return warn('Usa até duas casas decimais, como em 7,55. Não incluas sinais nem símbolos.');
+ if(next>total)return warn('O total recebido não pode ultrapassar '+euro(total/100)+'.');
+ const deltaCents=next-current;
+ if(!deltaCents)return toast('O valor recebido mantém-se.');
+ const value=next/100,delta=deltaCents/100;
+ if(money(Math.abs(delta))!==Math.abs(deltaCents))return warn('Não foi possível apurar a diferença ao cêntimo.');
+ if(!confirm('Corrigir o total recebido de '+id+' para '+euro(value)+'?\n'+(delta<0?'Saída':'Entrada')+' na Caixa de '+euro(Math.abs(delta))+'.'))return;
+ if(editor&&!editor.valid(id))return;
+ if(db.orders.find(x=>x.id===id)!==o||o.status!==status||o.promoReconciliationPending?.newOrder||
+    money(o.paid)!==current||money(calcOrder(o).total)!==total||(o.payment||'Outro')!==method)
+  return warn('A encomenda mudou. Revê o saldo antes de confirmar.');
+ if(o.items?.some(i=>i.fulfillment==='ready'))return window.readyOrderActionV1(o,'correct',delta,method);
+ const payment={id:uid('PAY'),date:new Date().toISOString(),amount:delta,method,type:'correction',note:'Correção do total recebido'};
+ o.paid=value;
+ o.paymentHistory=o.paymentHistory||[];
+ o.paymentHistory.push(payment);
+ db.cash=db.cash||[];
+ db.cash.push({id:uid('CASH'),date:todayISO(),type:delta>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,
+  method,value:Math.abs(delta),source:'order_payment_correction',orderId:o.id,paymentId:payment.id});
+ if(save()===false){orderDialog.close();return}
+ queueOrderBusinessSyncV1757(o,'correção de pagamento');
+ showOrder(id);
+ toast('Total recebido corrigido');
+}
 async function deleteProduct(code){
  const p=findProductByCodeV147(code);if(!p)return;
  const usedInOrders=db.orders.some(o=>(o.items||[]).some(i=>productCodeKeyV147(i.code)===productCodeKeyV147(p.code)));
