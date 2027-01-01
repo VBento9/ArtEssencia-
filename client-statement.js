@@ -173,33 +173,37 @@
    const read=only=>snapshot(clientId,orderId,only);
    let state=read(false),busy=false,sent=false,prepared=null;
    const d=document.createElement('dialog');d.id='aeStatement';d.setAttribute('aria-label','Extrato de conta');
-   d.style.cssText='width:min(640px,95vw);max-height:90dvh;overflow:auto;padding:18px;border:0;border-radius:16px;color:#39291f;background:#fffdf9;overflow-wrap:anywhere';
    function el(parent,tag,value){
      const x=document.createElement(tag);if(value!=null)x.textContent=value;parent.append(x);return x;
    }
    function button(parent,title,fn){
      const b=el(parent,'button',title);b.className='btn';b.type='button';b.onclick=fn;return b;
    }
-   const close=button(d,'Fechar',()=>d.close());close.style.float='right';
-   el(d,'h2','Extrato de conta');el(d,'strong',state.name+' · '+state.day);
+   const header=el(d,'div');header.className='statement-head';
+   el(header,'h2','Extrato de conta');
+   button(header,'Fechar',()=>d.close());
+   const identity=el(d,'div');identity.className='statement-owner';
+   el(identity,'strong',state.name);el(identity,'span',state.day);
    el(d,'p','Inclui apenas saldos confirmados deste cliente. O filtro da Caixa não limita o extrato.');
-   const options=el(d,'div');
+   const options=el(d,'div');options.className='statement-options';
    function check(label){
-     const l=el(options,'label');l.style.cssText='display:flex;align-items:center;gap:8px;min-height:40px';
-     const x=el(l,'input');x.type='checkbox';x.style.cssText='width:20px;height:20px;flex:none';
-     l.append(label);x.onchange=()=>{try{validate();state=read(only.checked);render()}catch(e){blocked(e)}};
+     const l=el(options,'label');
+     const x=el(l,'input');x.type='checkbox';
+     el(l,'span',label);x.onchange=()=>{try{validate();state=read(only.checked);render()}catch(e){blocked(e)}};
      return x;
    }
    const only=check('Só entregues'),mb=state.mb&&check('Incluir MB WAY · '+state.mb),iban=state.iban&&check('Incluir IBAN · '+state.iban);
+   const paymentEntry=el(d,'div');paymentEntry.className='statement-pay';
    const note=el(d,'p'),preview=el(d,'div'),contacts=el(d,'p'),actions=el(d,'div'),status=el(d,'p');
    status.setAttribute('role','status');
-   preview.style.cssText='white-space:pre-wrap;line-height:1.55;border:1px solid #d5c7be;border-radius:10px;padding:12px;background:white';
-   actions.style.cssText='display:flex;flex-wrap:wrap;gap:8px';
+   preview.className='statement-preview';
+   actions.className='statement-actions';
+   function clearActions(){paymentEntry.replaceChildren();actions.replaceChildren()}
    function payment(){return [mb?.checked?'MB WAY · '+state.mb:'',iban?.checked?'IBAN · '+state.iban:''].filter(Boolean)}
    function validate(){
      if(!d.open||JSON.stringify(read(state.onlyDelivered))!==JSON.stringify(state))throw Error('Os dados mudaram. Fecha e volta a abrir o extrato.');
    }
-   function blocked(e){status.textContent=e.message;actions.replaceChildren();preview.textContent='';contacts.textContent='';options.hidden=true}
+   function blocked(e){status.textContent=e.message;clearActions();preview.textContent='';contacts.textContent='';options.hidden=true}
    function action(title,fn){
      return button(actions,title,async()=>{
        if(busy)return;
@@ -212,26 +216,26 @@
    }
    function paymentForm(){
      const baseline=localStorage.getItem(KEY);
-     options.hidden=true;preview.hidden=true;contacts.hidden=true;actions.replaceChildren();status.textContent='';
+     options.hidden=true;preview.hidden=true;contacts.hidden=true;clearActions();status.textContent='';
      const area=el(d,'section');area.id='aeBatchPayment';
-     note.textContent='Seleciona as encomendas e indica o que recebeste. O pagamento não muda o estado de entrega.';
+     note.textContent='Seleciona as encomendas e revê as parcelas em euros. O pagamento não altera o estado da entrega.';
      el(area,'h3','Registar pagamento');
-     const toolbar=el(area,'div');toolbar.style.cssText=actions.style.cssText;
-     const list=el(area,'div'),summary=el(area,'p');
-     const amount=el(area,'input');
+     const toolbar=el(area,'div');toolbar.className='payment-selection';
+     const list=el(area,'div'),summary=el(area,'p');summary.className='payment-subtotal';
+     const fieldsBox=el(area,'div');fieldsBox.className='payment-fields';
+     const amountBox=el(fieldsBox,'div'),methodBox=el(fieldsBox,'div');
      function numberInput(x,label){
        x.setAttribute('aria-label',label);x.inputMode='decimal';x.placeholder='0,00';x.autocomplete='off';
-       x.style.cssText='max-width:100%;min-width:0;width:100%;min-height:44px;font-size:16px';
      }
-     numberInput(amount,'Valor recebido');
-     const amountLabel=el(area,'label','Valor recebido (€)');amountLabel.htmlFor=amount.id='aePaymentAmount';amount.before(amountLabel);
-     const shortcuts=el(area,'div');shortcuts.style.cssText=actions.style.cssText+';margin:10px 0';
-     el(area,'label','Meio de pagamento').htmlFor='aePaymentMethod';
-     const method=el(area,'select');method.id='aePaymentMethod';method.style.cssText='width:100%;min-height:44px';
+     el(amountBox,'label','Valor recebido (€)').htmlFor='aePaymentAmount';
+     const amount=el(amountBox,'input');amount.id='aePaymentAmount';numberInput(amount,'Valor recebido');
+     el(methodBox,'label','Meio de pagamento').htmlFor='aePaymentMethod';
+     const method=el(methodBox,'select');method.id='aePaymentMethod';
      method.add(new Option('Selecionar meio…',''));methods.forEach(m=>method.add(new Option(m,m)));
-     el(area,'p','A repartição começa pelas entregues, depois pelas prontas e pelas restantes, por data dentro de cada grupo. Podes editar as parcelas. Metade arredonda para o cêntimo acima.');
+     const shortcuts=el(area,'div');shortcuts.className='payment-shortcuts';
+     el(area,'p','Primeiro as entregues, depois as prontas e as restantes, por data em cada grupo. Podes ajustar as parcelas. «Metade» arredonda para o cêntimo acima.');
      const result=el(area,'strong');result.setAttribute('aria-live','polite');
-     const buttons=el(area,'div');buttons.style.cssText=actions.style.cssText+';margin-top:12px';
+     const buttons=el(area,'div');buttons.className='payment-confirm';
      function back(){
        area.remove();options.hidden=false;preview.hidden=false;contacts.hidden=false;render();d.scrollTop=0;
      }
@@ -241,10 +245,11 @@
      const sortDay=r=>r.day==='—'?'99999999':r.day.split('/').reverse().join('');
      const fields=state.rows.slice().sort((a,b)=>rank[a.group]-rank[b.group]||
        sortDay(a).localeCompare(sortDay(b))||a.ref.localeCompare(b.ref)).map(row=>{
-       const item=el(list,'div');item.style.cssText='border-bottom:1px solid #dbcdbd;padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,30%);gap:8px;align-items:center';
-       const label=el(item,'label'),select=el(label,'input');select.type='checkbox';select.style.cssText='width:20px;height:20px;vertical-align:middle';
-       label.append(' '+row.ref+' · '+row.status+' · '+row.day);
-       el(label,'div','Em falta '+money(row.due));
+       const item=el(list,'div');item.className='payment-order';
+       const label=el(item,'label'),select=el(label,'input');select.type='checkbox';
+       el(label,'strong',row.ref);
+       el(label,'small',row.status+' · '+row.day);
+       el(label,'span','Em falta '+money(row.due));
        const right=el(item,'div'),part=el(right,'input');numberInput(part,'Parcela '+row.ref);
        const after=el(right,'small');select.onchange=reset;part.oninput=review;
        return {row,select,part,after};
@@ -276,7 +281,7 @@
          f.after.textContent=valid?'Fica '+money(f.row.due-n):'Verifica a parcela';
          if(valid&&n){parts.push({ref:f.row.ref,value:n});sum+=n}
        }
-       summary.textContent='Selecionado '+money(selected)+' · Parcelas (€)';
+       summary.textContent='Total selecionado · '+money(selected);
        if(!selected)error='Escolhe pelo menos uma encomenda.';
        else if(!value||value>selected)error='Indica um valor positivo até '+money(selected)+', com até duas casas decimais.';
        else if(!error&&sum!==value)error='A soma das parcelas é '+money(sum)+'. Ajusta até '+money(value)+'.';
@@ -311,7 +316,7 @@
      reset();d.scrollTop=0;
    }
    function render(){
-     prepared=null;actions.replaceChildren();status.textContent='';
+     prepared=null;clearActions();status.textContent='';
      note.textContent=state.conflict?'Há encomendas sem identificação segura. Confirma os dados em Clientes antes de partilhar.':'Data de entrega ou, na sua ausência, de criação.';
      contacts.textContent='';
      if(state.conflict){preview.textContent='Revê a associação das encomendas antes de gerar o documento.';return}
@@ -319,7 +324,8 @@
      const message=lines(state,payment());
      preview.textContent=message;
      contacts.textContent='WhatsApp · '+(state.phone||'Sem contacto único válido')+'   |   Email · '+(state.email||'Sem contacto único válido');
-     button(actions,'Registar pagamento',()=>{try{validate();paymentForm()}catch(e){blocked(e)}}).classList.add('primary');
+     el(paymentEntry,'strong','Saldo pendente '+money(state.totals.due));
+     button(paymentEntry,'Registar pagamento',()=>{try{validate();paymentForm()}catch(e){blocked(e)}}).classList.add('primary');
      const build=async()=>{
        const blob=await pdf(state,payment());validate();
        prepared=new File([blob],'ArtEssencia_Extrato_'+todayISO()+'.pdf',{type:'application/pdf'});
