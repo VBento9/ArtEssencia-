@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.395">
+<meta name="artessencia-version" content="1.9.396">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.395';
+const APP_VERSION='1.9.396';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -19333,7 +19333,18 @@ async function previewManagementReport(){
  setTimeout(()=>URL.revokeObjectURL(u),60000);
 }
 
-function quoteCalc(q){const sub=(q.items||[]).reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0);let disc=0;const type=q.discountType||((Number(q.discount)||0)>0?'fixed':'none'),value=Math.max(0,Number(q.discountValue??q.discount)||0);if(type==='percent')disc=Math.min(sub,sub*Math.min(100,value)/100);else if(type==='fixed')disc=Math.min(sub,value);const total=Math.max(0,sub-disc);return{sub,disc,total,discountType:type,discountValue:value}}
+function quoteCalc(q){
+ const sub=(q.items||[]).reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0);
+ const type=q.discountType||((Number(q.discount)||0)>0?'fixed':'none');
+ const value=Math.max(0,Number(q.discountValue??q.discount)||0);
+ // Arredondar o preço final uma única vez. O desconto é a diferença exata.
+ const gross=Math.round(sub*100);
+ const basisPoints=Math.round(Math.min(100,value)*100);
+ const net=type==='percent'?Math.round(gross*(10000-basisPoints)/10000)
+  :type==='fixed'?gross-Math.round(value*100):gross;
+ const total=Math.max(0,net);
+ return {sub,disc:Math.max(0,gross-total)/100,total:total/100,discountType:type,discountValue:value};
+}
 function quoteDepositPct(q){if(q.paymentTerms==='100_upfront')return 100;if(q.paymentTerms==='50_50')return 50;const v=Number(q.depositPct);return Math.min(100,Math.max(0,Number.isFinite(v)?v:50))}
 function quoteDepositRequired(q){return quoteCalc(q).total*quoteDepositPct(q)/100}
 function quoteBalanceDueDate(q){if(!q.eventDate)return'';const d=new Date(q.eventDate+'T12:00:00');if(Number.isNaN(d.getTime()))return'';d.setDate(d.getDate()-Math.max(0,Number(q.balanceDays)||0));return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -19359,10 +19370,44 @@ function quoteInitialTextV1(q){
  return quoteAmountTextV1(quoteInitialAmountV1(quoteCalc(q).total,quoteDepositPct(q)));
 }
 function quoteReceivedV1(q){
- const raw=q.depositPaid===undefined?0:q.depositPaid;
- if(typeof raw!=='number'&&!(typeof raw==='string'&&raw.trim()))return null;
- const value=Number(raw),amount=Math.round(value*100);
- return value>=0&&Number.isSafeInteger(amount)&&Math.abs(value*100-amount)<1e-6?amount/100:null;
+ const cents=raw=>{
+  if(typeof raw!=='number'&&!(typeof raw==='string'&&raw.trim()))return null;
+  const value=Number(raw),amount=Math.round(value*100);
+  return value>=0&&Number.isSafeInteger(amount)&&Math.abs(value*100-amount)<1e-6?amount:null;
+ };
+ const paid=cents(q.depositPaid===undefined?0:q.depositPaid);
+ if(paid===null||q.paymentHistory!=null&&!Array.isArray(q.paymentHistory))return null;
+ // Um orçamento antigo pode ter sinal anterior ao histórico detalhado.
+ let recorded=0;
+ const ids=new Set();
+ for(const movement of q.paymentHistory||[]){
+  const id=String(movement?.id||'').trim(),amount=cents(movement?.amount);
+  if(amount===null||id&&ids.has(id))return null;
+  if(id)ids.add(id);
+  recorded+=amount;
+  if(recorded>paid)return null;
+ }
+ return paid/100;
+}
+// A Caixa pode ainda não ter recuperado todos os sinais. Um movimento já
+// presente tem de corresponder a um único pagamento do próprio orçamento.
+function quoteCashMatchesV1(q){
+ if(!q.id||(db.quotes||[]).filter(row=>row?.id===q.id).length!==1
+   ||(db.orders||[]).some(order=>order?.sourceQuoteId===q.id))return false;
+ const money=globalThis.aeDailyCashV1?.money;
+ if(!money||!Array.isArray(db.cash??[]))return false;
+ const history=new Map((q.paymentHistory||[]).filter(p=>p.id).map(p=>[String(p.id).trim(),p]));
+ const matched=new Set();
+ for(const row of db.cash||[]){
+  if(!row)continue;
+  const id=String(row.paymentId||'').trim(),payment=history.get(id);
+  if(row.quoteId!==q.id&&(!payment||!['quote_payment','order_payment'].includes(row.source)))continue;
+  if(!payment||row.paymentId!==payment.id||matched.has(id)||row.quoteId!==q.id||row.orderId
+    ||row.source!=='quote_payment'||row.type!=='Entrada'||payment.type==='correction'
+    ||money(row.value)===null||money(row.value)!==money(Number(payment.amount)))return false;
+  matched.add(id);
+ }
+ return true;
 }
 function quoteOpenBalanceDateV1(q){
  return quoteDepositPct(q)===100?'':quoteBalanceDueDate({...q,balanceDays:q.balanceDays??3});
@@ -19476,7 +19521,7 @@ function focusQuoteEditor(){
  title.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
 function editQuoteV1279(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;if(q.orderId)return toast('Este orçamento já foi convertido em encomenda');clearQuoteForm();editingQuoteIdV1279=id;currentEventRequestV1277=q.eventRequestId||null;currentEventRequestedQtyV1279=Math.max(0,Number(q.eventRequestedQty)||0);currentEventLeadDecisionV1283=q.eventLeadDecision?{...q.eventLeadDecision}:null;const qtyGuardEditV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardEditV1280)qtyGuardEditV1280.dataset.requestedQty=String(currentEventRequestedQtyV1279);quoteClient.value=q.client||'';quoteContact.value=q.contact||'';if(document.getElementById('quoteEmail'))quoteEmail.value=q.email||'';quoteEventDate.value=q.eventDate||'';quoteValidUntil.value=q.validUntil||'';quoteCart=(q.items||[]).map(x=>({...x}));eventQtyDifferenceReasonV1282=String(q.eventQtyDifferenceReason||'');allowDifferentEventQtyV1279=!!q.allowDifferentEventQty&&!!eventQtyDifferenceReasonV1282;confirmedEventQtySignatureV1282=allowDifferentEventQtyV1279?String(q.eventQtyOverrideSignature||quoteEventQtySignatureV1282(currentEventRequestedQtyV1279,quoteCountedQtyV1279())):'';quoteNotes.value=q.notes||'';quotePaymentTerms.value=q.paymentTerms||'50_50';document.getElementById('quoteDepositPct').value=quoteDepositPct(q);quoteBalanceDays.value=q.balanceDays??3;quotePaymentMethod.value=q.paymentMethod||'MB Way';syncPackagingSelect();if(document.getElementById('quoteBox'))quoteBox.value=q.box||'';if(document.getElementById('quoteBoxes'))quoteBoxes.value=Math.max(1,Number(q.boxes)||1);if(document.getElementById('quoteDiscountType'))quoteDiscountType.value=quoteCalc(q).discountType;if(document.getElementById('quoteDiscount'))quoteDiscount.value=quoteCalc(q).discountValue;syncQuotePaymentFields(true);focusQuoteEditor();toast('Orçamento carregado para edição. Ao guardar, o mesmo orçamento será atualizado.')}
-function renderQuoteCart(){const el=document.getElementById('quoteCart');if(!el)return;el.innerHTML=quoteCart.length?quoteCart.map((i,n)=>`<div class="cart-row" style="grid-template-columns:1fr 80px 100px 80px"><span>${escapeHtml(i.name||'')}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeQuoteLine(${n})">Remover</button></div>`).join(''):'<div class="empty">Adicione produtos ou linhas personalizadas.</div>';const sub=quoteCart.reduce((a,i)=>a+i.qty*i.price,0),type=document.getElementById('quoteDiscountType')?.value||'none',raw=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),disc=type==='percent'?Math.min(sub,sub*Math.min(100,raw)/100):type==='fixed'?Math.min(sub,raw):0,total=Math.max(0,sub-disc),terms=document.getElementById('quotePaymentTerms')?.value||'50_50',dp=terms==='100_upfront'?100:terms==='50_50'?50:Math.min(100,Math.max(0,Number(document.getElementById('quoteDepositPct')?.value)||0));if(document.getElementById('quoteSubtotal'))quoteSubtotal.textContent=euro(sub);if(document.getElementById('quoteDiscountView'))quoteDiscountView.textContent=type==='percent'?`${raw.toLocaleString('pt-PT')}% · ${euro(disc)}`:euro(disc);if(document.getElementById('quoteSavingView'))quoteSavingView.textContent=euro(disc);if(document.getElementById('quoteTotal'))quoteTotal.textContent=euro(total);if(document.getElementById('quoteDepositView'))quoteDepositView.textContent=quoteAmountTextV1(quoteInitialAmountV1(total,dp));const hint=document.getElementById('quoteDiscountHint'),sg=quoteDiscountSuggestionV1277();if(hint)hint.innerHTML=sg?`Sugestão para esta quantidade: <b>${sg}%</b>. É apenas uma referência — aplica somente se a margem permitir. <button class="btn" style="padding:5px 9px;margin-left:6px" onclick="quoteDiscountType.value='percent';quoteDiscount.value=${sg};renderQuoteCart()">Aplicar ${sg}%</button>`:'Sem sugestão automática para esta quantidade. Podes aplicar manualmente % ou €.'};renderQuoteEventQtyGuardV1279()
+function renderQuoteCart(){const el=document.getElementById('quoteCart');if(!el)return;el.innerHTML=quoteCart.length?quoteCart.map((i,n)=>`<div class="cart-row" style="grid-template-columns:1fr 80px 100px 80px"><span>${escapeHtml(i.name||'')}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeQuoteLine(${n})">Remover</button></div>`).join(''):'<div class="empty">Adicione produtos ou linhas personalizadas.</div>';const type=document.getElementById('quoteDiscountType')?.value||'none',raw=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),{sub,disc,total}=quoteCalc({items:quoteCart,discountType:type,discountValue:raw}),terms=document.getElementById('quotePaymentTerms')?.value||'50_50',dp=terms==='100_upfront'?100:terms==='50_50'?50:Math.min(100,Math.max(0,Number(document.getElementById('quoteDepositPct')?.value)||0));if(document.getElementById('quoteSubtotal'))quoteSubtotal.textContent=euro(sub);if(document.getElementById('quoteDiscountView'))quoteDiscountView.textContent=type==='percent'?`${raw.toLocaleString('pt-PT')}% · ${euro(disc)}`:euro(disc);if(document.getElementById('quoteSavingView'))quoteSavingView.textContent=euro(disc);if(document.getElementById('quoteTotal'))quoteTotal.textContent=euro(total);if(document.getElementById('quoteDepositView'))quoteDepositView.textContent=quoteAmountTextV1(quoteInitialAmountV1(total,dp));const hint=document.getElementById('quoteDiscountHint'),sg=quoteDiscountSuggestionV1277();if(hint)hint.innerHTML=sg?`Sugestão para esta quantidade: <b>${sg}%</b>. É apenas uma referência — aplica somente se a margem permitir. <button class="btn" style="padding:5px 9px;margin-left:6px" onclick="quoteDiscountType.value='percent';quoteDiscount.value=${sg};renderQuoteCart()">Aplicar ${sg}%</button>`:'Sem sugestão automática para esta quantidade. Podes aplicar manualmente % ou €.'};renderQuoteEventQtyGuardV1279()
 function clearQuoteForm(){document.getElementById('quoteEditorTitle').textContent='Criar orçamento';quoteCart=[];currentEventRequestV1277=null;editingQuoteIdV1279=null;currentEventRequestedQtyV1279=0;currentEventLeadDecisionV1283=null;allowDifferentEventQtyV1279=false;eventQtyDifferenceReasonV1282='';confirmedEventQtySignatureV1282='';closeQuoteQtyDifferenceV1282();const qtyGuardV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardV1280)qtyGuardV1280.dataset.requestedQty='0';['quoteClient','quoteContact','quoteEmail','quoteEventDate','quoteValidUntil','quoteNotes','quoteUnitPrice','quoteFreeDesc','quoteFreePrice','quoteFreeCost'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});if(document.getElementById('quoteDiscountType'))quoteDiscountType.value='none';if(document.getElementById('quoteDiscount'))quoteDiscount.value=0;if(document.getElementById('quotePaymentTerms'))quotePaymentTerms.value='50_50';if(document.getElementById('quoteDepositPct'))document.getElementById('quoteDepositPct').value=50;if(document.getElementById('quoteBalanceDays'))quoteBalanceDays.value=3;if(document.getElementById('quotePaymentMethod'))quotePaymentMethod.value='MB Way';if(document.getElementById('quoteBoxes'))quoteBoxes.value=1;syncPackagingSelect();syncQuotePaymentFields();renderQuoteCart()}
 function nextQuoteIdV148(){const y=new Date().getFullYear(),prefix='ORC-'+y+'-',used=new Set((db.quotes||[]).map(q=>String(q?.id||'').trim().toUpperCase()));let n=1;while(used.has((prefix+String(n).padStart(4,'0')).toUpperCase()))n++;return prefix+String(n).padStart(4,'0')}
 function validateQuoteLinesV148(){if(!quoteCart.length)return 'Adicione pelo menos uma linha';for(const line of quoteCart){const qty=Number(line?.qty),price=Number(line?.price);if(!Number.isFinite(qty)||qty<=0)return 'Existe uma linha com quantidade inválida';if(!Number.isFinite(price)||price<0)return 'Existe uma linha com preço inválido';if(line?.type==='free'){if(!String(line?.name||'').trim())return 'Existe uma linha personalizada sem descrição';continue}const code=String(line?.code||'').trim();if(!code||!(db.products||[]).some(p=>String(p?.code||'').trim().toLowerCase()===code.toLowerCase()))return 'Existe um produto inexistente ou inválido no orçamento'}return ''}
@@ -19487,7 +19532,7 @@ function saveQuote(){if(!quoteClient.value.trim())return operationWarning('Indiq
  const balanceDays=terms==='100_upfront'?0:Number(dayField?.value);
  if(terms!=='100_upfront'&&(!String(dayField?.value??'').trim()||!Number.isSafeInteger(balanceDays)||balanceDays<0))
   return operationWarning('Indique os dias antes do evento. Use 0 para o próprio dia.');
- const dtype=document.getElementById('quoteDiscountType')?.value||'none',dvalue=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),sub=quoteCart.reduce((a,i)=>a+(Number(i.qty)||0)*(Number(i.price)||0),0),damount=dtype==='percent'?Math.min(sub,sub*Math.min(100,dvalue)/100):dtype==='fixed'?Math.min(sub,dvalue):0;
+ const dtype=document.getElementById('quoteDiscountType')?.value||'none',dvalue=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),pricing=quoteCalc({items:quoteCart,discountType:dtype,discountValue:dvalue}),damount=pricing.disc;
  let editing=null;
  if(editingQuoteIdV1279){
   const found=(db.quotes||[]).filter(q=>q.id===editingQuoteIdV1279);
@@ -19497,17 +19542,39 @@ function saveQuote(){if(!quoteClient.value.trim())return operationWarning('Indiq
    return operationWarning('Este orçamento já foi convertido em encomenda.');
   const received=quoteReceivedV1(editing);
   if(received===null)return operationWarning('Confirma o valor já recebido antes de editar este orçamento.');
-  if(received>Math.max(0,sub-damount)+0.001)return toast('O total do orçamento não pode ficar abaixo do valor já recebido');
+  if(received>pricing.total)return toast('O total do orçamento não pode ficar abaixo do valor já recebido');
  }
  const clientId=upsertClientFromOrder(quoteClient.value.trim(),qPhone,qEmail);const eventRequestId=currentEventRequestV1277;db.quotes=db.quotes||[];const payload={clientId,client:quoteClient.value.trim(),contact:quoteContact.value.trim(),email:qEmail,eventDate:quoteEventDate.value,validUntil:quoteValidUntil.value,items:quoteCart.map(x=>x?.type==='free'?({...x}):({...ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134(x,'quote_save_v1783'),'quote_save_v1783')})),discount:damount,discountType:dtype,discountValue:dvalue,notes:quoteNotes.value.trim(),eventRequestId:eventRequestId||null,eventRequestedQty:Math.max(0,Number(currentEventRequestedQtyV1279)||0),allowDifferentEventQty:qtyDifferentV1282,eventQtyDifferenceReason:qtyDifferentV1282?eventQtyDifferenceReasonV1282.trim():'',eventQtyOverrideSignature:qtyDifferentV1282?quoteEventQtySignatureV1282(requestedQtyV1280,countedQtyV1280):'',eventLeadDecision:currentEventLeadDecisionV1283?{...currentEventLeadDecisionV1283}:null,paymentTerms:terms,depositPct:dp,balanceDays,paymentMethod:quotePaymentMethod.value||'MB Way',box:document.getElementById('quoteBox')?.value||'',boxes:(document.getElementById('quoteBox')?.value||'')?Math.max(1,Number(document.getElementById('quoteBoxes')?.value)||1):0,boxCostSnapshot:(()=>{const pk=(db.packaging||[]).find(p=>p.name===(document.getElementById('quoteBox')?.value||''));return pk?Number(pk.cost)||0:0})()};const qtyHistoryNoteV1282=qtyDifferentV1282?`Diferença de quantidade confirmada: ${countedQtyV1280}/${requestedQtyV1280}. ${eventQtyDifferenceReasonV1282.trim()}`:'',leadHistoryNoteV1283=currentEventLeadDecisionV1283?.action==='exception_accepted'?`Exceção de antecedência: ${currentEventLeadDecisionV1283.available}/${currentEventLeadDecisionV1283.required} dias. ${currentEventLeadDecisionV1283.reason}`:'';if(editing){const q=editing;if(q.box===payload.box&&q.boxCostSnapshot!=null)payload.boxCostSnapshot=q.boxCostSnapshot;Object.assign(q,payload);q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:q.status||'Rascunho',from:q.status||'Rascunho',to:q.status||'Rascunho',source:'edit',note:['Orçamento editado',qtyHistoryNoteV1282,leadHistoryNoteV1283].filter(Boolean).join(' · ')});save();clearQuoteForm();go('quotes');toast('Orçamento atualizado com sucesso.');return}const id=nextQuoteIdV148();db.quotes.push({id,...payload,status:'Rascunho',created:todayISO(),orderId:null,depositPaid:0,paymentHistory:[],statusHistory:[{date:new Date().toISOString(),status:'Rascunho',source:'create',note:[qtyHistoryNoteV1282,leadHistoryNoteV1283].filter(Boolean).join(' · ')}]});save();if(eventRequestId)setEventRequestStatusV1276(eventRequestId,'converted');clearQuoteForm();go('quotes');toast('Orçamento guardado. Já podes gerar PDF e enviar ao cliente.')}
 
 function setQuoteStatus(id,status){const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId)return;const previous=q.status||'Rascunho';if(previous===status)return;if(status==='Recusado'){const reason=prompt('Motivo da recusa (opcional): preço, data, apenas consulta, desistência, outra opção...',q.refusalReason||'');if(reason===null){renderQuotes();return}q.refusalReason=reason.trim()}q.status=status;q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status,from:previous,to:status,source:'manual',reason:status==='Recusado'?(q.refusalReason||''):''});save();toast('Estado atualizado')}
-function registerQuotePayment(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId)return;const c=quoteCalc(q),current=Math.max(0,Number(q.depositPaid)||0),remaining=Math.max(0,c.total-current),raw=prompt(`Novo pagamento para ${q.id}
-Total: ${euro(c.total)}
+function registerQuotePayment(id){
+ const q=(db.quotes||[]).find(x=>x.id===id);
+ if(!q||q.orderId||pendingQuoteConversions.has(id))return;
+ if(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926)return toast('Confirma a gravação pendente antes de registar outro pagamento.');
+ const total=quoteCalc(q).total,current=quoteReceivedV1(q);
+ const totalCents=Math.round(total*100),money=globalThis.aeDailyCashV1?.money;
+ if(current===null||!money||!Number.isSafeInteger(totalCents)||current>total)
+  return toast('Confirma o total e os recebimentos deste orçamento antes de continuar.');
+ if(!quoteCashMatchesV1(q))return toast('Confere os sinais deste orçamento com os movimentos da Caixa antes de receber.');
+ const received=Math.round(current*100),remaining=totalCents-received;
+ if(!remaining)return toast('Este orçamento já está pago.');
+ const raw=prompt(`Novo pagamento para ${q.id}
+Total: ${euro(total)}
 Já recebido: ${euro(current)}
-Em falta: ${euro(remaining)}
+Em falta: ${euro(remaining/100)}
 
-Indique o valor recebido agora:`,String(remaining.toFixed(2)).replace('.',','));if(raw===null)return;const amount=Number(String(raw).replace(',','.'));if(!Number.isFinite(amount)||amount<=0||amount>remaining+0.001)return toast('Valor inválido');const payment={id:uid('PAY'),date:new Date().toISOString(),amount,method:q.paymentMethod||'MB Way',type:'payment'};q.depositPaid=current+amount;q.paymentHistory=q.paymentHistory||[];q.paymentHistory.push(payment);addQuotePaymentCash(q,payment);save();toast('Pagamento registado no orçamento e no Caixa: '+euro(amount))}
+Indique o valor recebido agora:`,(remaining/100).toFixed(2).replace('.',','));
+ if(raw===null)return;
+ const cents=money(raw);
+ if(!Number.isSafeInteger(cents)||cents<=0||cents>remaining||money(cents/100)!==cents)
+  return toast('Indica um valor entre 0,01 € e '+euro(remaining/100)+', com até duas casas decimais.');
+ const payment={id:uid('PAY'),date:new Date().toISOString(),amount:cents/100,method:q.paymentMethod||'MB Way',type:'payment'};
+ q.depositPaid=(received+cents)/100;
+ q.paymentHistory=q.paymentHistory||[];q.paymentHistory.push(payment);
+ addQuotePaymentCash(q,payment);
+ if(save()===false)return;
+ toast('Pagamento de '+euro(payment.amount)+' registado no orçamento e na Caixa.');
+}
 
 function quoteMessage(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return'';const c=quoteCalc(q),lines=(q.items||[]).map(i=>`${i.qty}x ${i.name} — ${euro(i.qty*i.price)}`),req=quoteInitialTextV1(q),due=quoteOpenBalanceDateV1(q);return `Olá ${q.client||''}!\n\nSegue o orçamento ${q.id} da ${db.settings.businessName||'ArtEssencia'}${q.eventDate?' para o evento de '+q.eventDate:''}:\n${lines.join('\n')}\n${quoteCalc(q).disc?`Desconto${q.discountType==='percent'?' ('+Number(q.discountValue||0).toLocaleString('pt-PT')+'%)':''}: ${euro(quoteCalc(q).disc)}\n`:''}${q.box?`Embalagem: ${q.box} × ${Math.max(1,Number(q.boxes)||1)}\n`:''}Total: ${euro(c.total)}${q.validUntil?'\nVálido até: '+q.validUntil:''}\n\nPagamento: ${quotePaymentLabel(q)}.\nPara confirmar/reservar: ${req}${due?'\nSaldo restante até: '+due:''}.${q.paymentMethod?'\nMeio previsto: '+q.paymentMethod+'.':''}${db.settings.businessPhone?'\nMB WAY: '+db.settings.businessPhone:''}${db.settings.iban?'\nIBAN: '+db.settings.iban:''}${q.notes?'\n\nObservações: '+q.notes:''}\n\nA data/produção só fica confirmada após receção do pagamento inicial definido. Obrigado!`}
 function quoteEmailV1277(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;const email=(q.email||'').trim();if(!email)return toast('Este orçamento não tem email do cliente');const subject=`Orçamento ${q.id} · ${db.settings.businessName||'ArtEssencia'}`,body=quoteMessage(id)+'\n\nO PDF pode ser partilhado pelo botão “Partilhar PDF”.';window.location.href=`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;if(q.status==='Rascunho'){const prev=q.status;q.status='Enviado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Enviado',from:prev,to:'Enviado',source:'email'});save()}}
@@ -19642,10 +19709,14 @@ function quotePdfLines(q){const c=quoteCalc(q),lines=['ArtEssencia ATELIÊ ARTES
 const pendingQuoteConversions=new Set();
 async function convertQuoteToOrder(id){
  const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId||pendingQuoteConversions.has(id))return;
+ if(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926)return toast('Confirma a gravação pendente antes de converter o orçamento.');
  if(q.status!=='Aceite')return toast('Marque primeiro o orçamento como Aceite');
  if(!q.eventDate)return toast('Defina a data do evento/entrega no orçamento antes de converter em encomenda');
- const required=quoteDepositRequired(q),paid=Math.max(0,Number(q.depositPaid)||0),target=quoteCalc(q).total;
- if(paid+0.001<required)return toast(`Pagamento insuficiente para confirmar. Necessário: ${quoteInitialTextV1(q)} · registado: ${euro(paid)}`);
+ const target=quoteCalc(q).total,paid=quoteReceivedV1(q),required=quoteInitialAmountV1(target,quoteDepositPct(q));
+ if(paid===null||required===null||target<=0||paid>target)
+  return toast('Confirma o total e os recebimentos deste orçamento antes da conversão.');
+ if(!quoteCashMatchesV1(q))return toast('Confere os sinais deste orçamento com os movimentos da Caixa antes de converter.');
+ if(paid<required)return toast(`Pagamento insuficiente para confirmar. Necessário: ${quoteInitialTextV1(q)} · registado: ${euro(paid)}`);
  if(!confirm(`Converter ${q.id} em encomenda?
 
 Cliente: ${q.client||'—'}
@@ -19662,13 +19733,14 @@ O orçamento ficará ligado à nova encomenda e deixa de poder ser alterado.`))r
  if(!user||!cloudClient)return toast('Entre na Cloud para converter o orçamento.');
  const oid=await nextManualOrderId();
  if(!(db.quotes||[]).includes(q)||JSON.stringify(q)!==confirmedQuote)return toast('O orçamento mudou. Reveja os dados antes de converter.');
+ if(!quoteCashMatchesV1(q)||(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926))return toast('Confere a gravação e os movimentos da Caixa antes de converter.');
  const missing=(q.items||[]).find(item=>item.type!=='free'&&!db.products.some(product=>product.code===item.code));
  if(missing)return toast('Reveja o artigo no orçamento antes de converter: '+(missing.name||missing.code));
  const items=[];(q.items||[]).forEach((i,n)=>{if(i.type==='free'){items.push({code:'ORC-EXTRA-'+String(n+1).padStart(2,'0'),name:i.name,qty:Number(i.qty)||1,price:Number(i.price)||0,cost:Number(i.cost)||0,type:'quote_extra'})}else{const p=db.products.find(x=>x.code===i.code);if(p){const baseSnap=Number.isFinite(Number(i.cost))?{cost:Number(i.cost)||0,costSnapshotAt:i.costSnapshotAt||q.created||new Date().toISOString(),costSnapshotSource:i.costSnapshotSource||'quote',...(i.costBreakdownSnapshotV1769?{costBreakdownSnapshotV1769:{...i.costBreakdownSnapshotV1769}}:{})}:productCostSnapshotV134(p,'quote_conversion_fallback');const snap=ensureLineDetailedCostSnapshotV1769({code:i.code,name:i.name,...baseSnap},i.costBreakdownSnapshotV1769?'quote_snapshot_v1783':'quote_conversion_legacy_v1783');items.push({code:i.code,name:i.name,qty:Number(i.qty)||1,price:Number(i.price)||0,...snap})}}});
  if(!items.length)return toast('O orçamento não tem linhas convertíveis');
  const qdisc=quoteCalc(q).disc;if(qdisc>0)items.push({code:'ORC-DESCONTO',name:'Desconto do orçamento',qty:1,price:-Math.abs(qdisc),cost:0,type:'quote_discount'});
  const current=items.reduce((a,i)=>a+i.qty*i.price,0),roundAdjust=Math.round((target-current)*100)/100;if(Math.abs(roundAdjust)>0.009)items.push({code:'ORC-AJUSTE',name:'Ajuste do orçamento',qty:1,price:roundAdjust,cost:0,type:'quote_adjustment'});
- const newOrder={id:oid,clientId:q.clientId,client:q.client,contact:q.contact,delivery:q.eventDate||'',payment:q.paymentMethod||'MB Way',box:q.box||'',boxCostSnapshot:q.boxCostSnapshot!=null?Number(q.boxCostSnapshot)||0:((db.packaging||[]).find(p=>p.name===(q.box||''))?.cost||0),boxes:q.box?Math.max(1,Number(q.boxes)||1):0,paid:Math.min(paid,target),status:'Confirmada',created:todayISO(),items,sourceQuoteId:q.id,notes:q.notes||'',quotePaymentTerms:q.paymentTerms,quoteBalanceDue:quoteBalanceDueDate(q),paymentHistory:(q.paymentHistory||[]).map(x=>({...x,source:'quote'})),statusHistory:[{date:new Date().toISOString(),from:'—',to:'Confirmada',status:'Confirmada',source:'quote_conversion',quoteId:q.id}]};
+ const newOrder={id:oid,clientId:q.clientId,client:q.client,contact:q.contact,delivery:q.eventDate||'',payment:q.paymentMethod||'MB Way',box:q.box||'',boxCostSnapshot:q.boxCostSnapshot!=null?Number(q.boxCostSnapshot)||0:((db.packaging||[]).find(p=>p.name===(q.box||''))?.cost||0),boxes:q.box?Math.max(1,Number(q.boxes)||1):0,paid,status:'Confirmada',created:todayISO(),items,sourceQuoteId:q.id,notes:q.notes||'',quotePaymentTerms:q.paymentTerms,quoteBalanceDue:quoteBalanceDueDate(q),paymentHistory:(q.paymentHistory||[]).map(x=>({...x,source:'quote'})),statusHistory:[{date:new Date().toISOString(),from:'—',to:'Confirmada',status:'Confirmada',source:'quote_conversion',quoteId:q.id}]};
  captureOrderTechnicalSnapshotV1757(newOrder,false);
  const {data,error}=await cloudClient.rpc('artessencia_convert_quote_once_v1',{
    p_account:user.id,p_quote:JSON.parse(confirmedQuote),p_order:newOrder
