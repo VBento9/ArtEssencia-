@@ -187,3 +187,166 @@ test('Um valor ambíguo não é zero e não permite confirmar uma diferença inv
   assert.match(w.notice,/valor/);assert.equal(w.promptObserved,undefined);
  });
 });
+
+// A passagem da ficha para o livro usa os cálculos da aplicação em memória.
+{
+ const vm=require('node:vm'),api=require('../daily-cash-v1.js');
+ function section(first,next){
+  const i=html.indexOf('function '+first+'('),j=html.indexOf('function '+next+'(',i+1);
+  assert.ok(i>=0&&j>i,first);
+  return html.slice(i,j);
+ }
+ const code=[
+  section('productionLisbonTodayV1','validProductionActualDateV1'),
+  section('directSaleCashRecordV19190','settleOrderAndDeliver'),
+  section('artessenciaGatewaySettingsV12621','orderGatewaySummaryV12621')
+ ].join('\n');
+ const stamp='2027-06-30T23:15:00Z',day='2027-07-01';
+ const payment=(changes={})=>({id:'ENS-A',amount:3.01,method:'MB Way',type:'payment',date:stamp,...changes});
+ const correction=()=>payment({id:'ENS-B',type:'correction',amount:-0.11});
+ function setup(){
+  let n=0;
+  const db={cash:[],orders:[]};
+  const c=vm.createContext({db,aeDailyCashV1:api,uid:()=>String(++n),todayISO:()=> '2027-07-14'});
+  vm.runInContext(code,c);
+  return c;
+ }
+ function net(c,date){
+  const result=api.summary(c.db.cash,date,true);
+  assert.equal(result.ok,true,result.issues.join(' '));
+  return result.net;
+ }
+ for(const [title,fn] of [['Encomenda','addOrderPaymentCash'],['Orçamento','addQuotePaymentCash']]){
+  test(title+' · o recebimento às 00h15 em Lisboa entra no novo mês uma única vez',()=>{
+   const c=setup(),p=payment(),before=structuredClone(p);
+   c[fn]({id:'T'},p);c[fn]({id:'T'},p);
+   assert.deepEqual(p,before);
+   assert.equal(c.db.cash.length,1);
+   assert.equal(c.db.cash[0].date,day);
+   assert.equal(net(c,day),301);
+   assert.equal(net(c,'2027-06-30'),0);
+  });
+ }
+ test('Caixa · datas civis e instantes com desfasamento explícito têm interpretações distintas',()=>{
+  const rows=[
+   ['2027-07-01','2027-07-01'],
+   ['2027-07-01T00:30:00+02:00','2027-06-30'],
+   ['2027-06-30T20:30:00-03:00','2027-07-01'],
+   ['2027-01-31T23:15:00Z','2027-01-31']
+  ];
+  for(const [date,expected] of rows){
+   const c=setup();c.addOrderPaymentCash({id:'T'},payment({date}));
+   assert.equal(c.db.cash[0].date,expected,date);
+  }
+ });
+ test('Caixa · os limites de verão e inverno seguem a mudança de hora em Lisboa',()=>{
+  const rows=[
+   ['2027-03-27T23:30:00Z','2027-03-27'],
+   ['2027-03-28T23:30:00Z','2027-03-29'],
+   ['2027-10-30T23:30:00Z','2027-10-31'],
+   ['2027-10-31T23:30:00Z','2027-10-31']
+  ];
+  for(const [date,expected] of rows){
+   const c=setup();c.addQuotePaymentCash({id:'Q'},payment({date}));
+   assert.equal(c.db.cash[0].date,expected,date);
+  }
+ });
+ test('Caixa · a comissão e a respetiva entrada ficam no mesmo dia local',()=>{
+  const c=setup(),order={id:'T',source:'online_store'},p=payment();
+  c.addOrderPaymentCash(order,p);c.addGatewayFeeCashV12621(order,p);
+  assert.equal(c.db.cash.length,2);
+  const fee=c.db.cash.find(row=>row.source==='gateway_fee');
+  assert.equal(fee.paymentId,p.id);
+  assert.equal(fee.date,day);
+  assert.equal(net(c,day),301-api.amountCents(fee));
+  assert.equal(net(c,'2027-06-30'),0);
+ });
+ for(const startup of [false,true]){
+  test('Caixa · a recuperação respeita o dia do recebimento e da correção'+(startup?' antes de carregar a Caixa diária':''),()=>{
+   const c=setup(),history=[payment(),correction()],before=structuredClone(history);
+   c.db.orders.push({id:'T',paid:2.90,paymentHistory:history});
+   if(startup)delete c.aeDailyCashV1;
+   assert.equal(c.ensureOrderPaymentCashLedger(c.db),2);
+   c.aeDailyCashV1=api;
+   assert.equal(c.ensureOrderPaymentCashLedger(c.db),0);
+   assert.deepEqual(history,before);
+   assert.deepEqual(c.db.cash.map(x=>[x.type,x.date,x.value]),[['Entrada',day,3.01],['Saída',day,.11]]);
+   assert.equal(net(c,day),290);
+   assert.equal(net(c,'2027-06-30'),0);
+  });
+ }
+ test('Caixa · uma data histórica registada não é substituída ao consultar ou reconstruir',()=>{
+  const c=setup(),p=payment(),o={id:'T',paid:3.01,paymentHistory:[p]};
+  c.db.orders.push(o);
+  c.db.cash.push({id:'EXISTENTE',date:'2027-06-30',type:'Entrada',method:p.method,source:'order_payment',orderId:o.id,paymentId:p.id,value:3.01});
+  const before=structuredClone(c.db);
+  c.addOrderPaymentCash(o,p);
+  assert.equal(c.ensureOrderPaymentCashLedger(c.db),0);
+  assert.deepEqual(c.db,before);
+ });
+ test('Venda direta · preserva a data escolhida e as referências do pagamento e da devolução',()=>{
+  const c=setup(),localDate='2027-06-28';
+  c.db.orders.push({id:'T',source:'direct_sale',paid:2.90,paymentHistory:[payment({localDate}),{...correction(),localDate}]});
+  assert.equal(c.ensureOrderPaymentCashLedger(c.db),2);
+  assert.equal(c.ensureOrderPaymentCashLedger(c.db),0);
+  assert.deepEqual(c.db.cash.map(x=>[x.id,x.date]),[['CASH-ENS-A',localDate],['CASH-ENS-B',localDate]]);
+  assert.equal(net(c,localDate),290);
+  assert.equal(net(c,day),0);
+ });
+}
+
+{
+ const vm=require('node:vm'),api=require('../daily-cash-v1.js');
+ function section(start,end){
+  const i=html.indexOf(start),j=html.indexOf(end,i+1); assert.ok(i>=0&&j>i,start);return html.slice(i,j);
+ }
+ const code=[section('function quoteCalc(','function quoteStatusOptions('),section('async function convertQuoteToOrder(','function showQuoteHistory('),
+  section('function calcOrder(','function catalogReplacesBoxV1('),section('function orderReceiptDisplayV1(','function nextOrderControlV2('),
+  section('function directSaleCashRecordV19190(','function deliverWithBalance('),
+  section('function renderCash(){','function mergeDuplicateClients(')].join('\n');
+ async function extract(price){
+  let n=0;
+  const quote={id:'Q',paymentMethod:'MB Way',eventDate:'2027-07-12',status:'Aceite',paymentTerms:'50_50',
+   depositPaid:5,paymentHistory:[{id:'P',date:'2027-07-01',type:'payment',amount:5,method:'MB Way'}],
+   items:[{type:'free',name:'Ensaio',qty:1,price,cost:2}],discountType:'percent',discountValue:10};
+  const db={cash:[],orders:[],quotes:[quote]},messages=[];
+  const c=vm.createContext({db,aeDailyCashV1:api,uid:()=>String(++n),todayISO:()=> '2027-07-14',
+   knownLineCostV20261202:()=>true,pendingQuoteConversions:new Set(),euro:n=>n.toFixed(2),toast:m=>messages.push(m),
+   confirm:()=>true,navigator:{onLine:true},cloudUser:{id:'local'},nextManualOrderId:()=> 'E',
+   cloudClient:{rpc:(_,{p_quote,p_order})=>({data:{quote:{...p_quote,orderId:p_order.id},order:p_order}})},
+   captureOrderTechnicalSnapshotV1757(){},save:()=>true,showOrder(){},go(){},queueOrderBusinessSyncV1757(){},
+   document:{getElementById:()=>({value:''}),documentElement:{classList:{contains:()=>true}}},
+   isOrderProduced:()=>true,setOrderStatus:()=>true,businessAccountMode:true,ensureRecordIds(){},cashBody:{},cashKpis:{},
+   materialQueryV1:()=>()=>true,escapeHtml:String
+  });
+  vm.runInContext(code,c);await c.convertQuoteToOrder('Q');
+  const o=db.orders[0];assert.ok(o,messages.join(' '));o.status='Pronta';
+  const shown=c.orderReceiptDisplayV1(o,c.calcOrder(o).total).remaining;
+  c.settleOrderAndDeliver('E');
+  c.renderCash();
+  const receipt=db.cash.at(-1),month=api.summary(db.cash,receipt.date,true);
+  assert.equal(receipt.value,o.paymentHistory.at(-1).amount);assert.equal(o.paid,5+shown);
+  return [shown,receipt.value,month.ok,c.cashKpis.innerHTML.includes('Por confirmar')];
+ }
+ test('Desconto de 10% em 10,00 € · controlo',async()=>assert.deepEqual(await extract(10),[4,4,true,false]));
+ test('Desconto de 10% em 10,01 € · receber e entregar deve guardar o valor apresentado',async()=>assert.deepEqual(await extract(10.01),[4.01,4.01,true,false]));
+}
+
+test('Receber o saldo com desconto usa os cêntimos da ficha e uma confirmação única',()=>{
+ const {window:w}=new JSDOM('<input id="detailNewPaid" type="number" step="0.01"><select id="deliveryPayMethod"><option>MB Way</option></select>',{runScripts:'outside-only'});
+ try{
+  const o={id:'O',paid:5,status:'Pronta',paymentHistory:[],client:'Ensaio'};
+  let saves=0;
+  Object.assign(w,{db:{cash:[],orders:[o]},orderDialog:{open:true},calcOrder:()=>({total:9.009}),
+   uid:k=>k+'-E',save:()=>{saves++;return true},showOrder(){},toast(){},queueOrderBusinessSyncV1757(){},
+   orderFieldErrorV2:(_,message)=>assert.fail(message),euro:v=>v.toFixed(2).replace('.',',')});
+  w.HTMLDialogElement.prototype.showModal=function(){this.open=true};
+  w.HTMLDialogElement.prototype.close=function(){this.open=false};
+  w.eval(read('daily-cash-v1.js'));w.eval(extract('function directSaleCashRecordV19190(','function correctOrderPaid('));
+  w.registerOrderPayment(o.id,true);
+  const dialog=w.document.querySelector('#orderReceiptReview');
+  assert.match(dialog.textContent,/4,01/);assert.equal(w.db.cash.length,0);
+  for(let i=0;i<2;i++)dialog.querySelector('form').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  assert.deepEqual([o.paid,o.paymentHistory[0].amount,w.db.cash[0].value,saves,w.db.cash.length],[9.01,4.01,4.01,1,1]);
+ }finally{w.close()}
+});

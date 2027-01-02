@@ -13185,7 +13185,10 @@ function artessenciaGatewayFeeV12621(amount,method){
 function addGatewayFeeCashV12621(o,payment){
  if(!o||o.source!=='online_store'||!payment)return;const fee=artessenciaGatewayFeeV12621(payment.amount,payment.method);if(!fee)return;
  payment.gatewayFee=fee;o.gatewayFees=o.gatewayFees||[];o.gatewayFees.push({paymentId:payment.id,date:payment.date,...fee});
- db.cash=db.cash||[];if(!db.cash.some(c=>c.source==='gateway_fee'&&c.paymentId===payment.id))db.cash.push({id:uid('CASH'),date:String(payment.date||new Date().toISOString()).slice(0,10),type:'Despesa',desc:'Comissão pagamento online '+o.id+' · '+payment.method,method:'Gateway',value:fee.total,source:'gateway_fee',orderId:o.id,paymentId:payment.id,gateway:fee.gateway});
+ // Sem o módulo diário, manter o instante completo para a leitura em Lisboa.
+ const stamp=payment.date||new Date().toISOString();
+ const date=globalThis.aeDailyCashV1?.dayOf(stamp)??stamp;
+ db.cash=db.cash||[];if(!db.cash.some(c=>c.source==='gateway_fee'&&c.paymentId===payment.id))db.cash.push({id:uid('CASH'),date,type:'Despesa',desc:'Comissão pagamento online '+o.id+' · '+payment.method,method:'Gateway',value:fee.total,source:'gateway_fee',orderId:o.id,paymentId:payment.id,gateway:fee.gateway});
 }
 function orderGatewaySummaryV12621(o){
  const rows=Array.isArray(o?.gatewayFees)?o.gatewayFees:[];
@@ -13747,6 +13750,15 @@ function reservationPaymentDayV1(payment){
  const instant=new Date(stamp.replace(' ','T'));
  return Number.isFinite(instant.getTime())?productionLisbonTodayV1(instant):'';
 }
+// O livro guarda datas civis. Converter o instante antes de perder o fuso.
+// No arranque, o módulo diário pode ainda não ter sido executado.
+function cashMovementDayV1(stamp){
+ const raw=String(stamp||'').trim();
+ if(globalThis.aeDailyCashV1?.dayOf)return globalThis.aeDailyCashV1.dayOf(raw);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return reservationPaymentDayV1({localDate:raw});
+ if(/[T ]/.test(raw)&&/(Z|[+-]\d{2}:?\d{2})$/.test(raw))return reservationPaymentDayV1({date:raw});
+ return reservationPaymentDayV1({localDate:raw.slice(0,10)});
+}
 function ensureOrderPaymentCashLedger(target){
  const d=target||db;d.cash=Array.isArray(d.cash)?d.cash:[];d.orders=Array.isArray(d.orders)?d.orders:[];
  let added=0;
@@ -13784,7 +13796,7 @@ function ensureOrderPaymentCashLedger(target){
     represented+=amount;
     if(Math.abs(amount)<=0.005)return;
     const correction=d.cash.find(c=>c.paymentId===p.id&&c.source==='order_payment_correction');
-    if(!correction){d.cash.push({id:uid('CASH'),date:String(p.date||o.created||todayISO()).slice(0,10),type:amount>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,method:p.method||o.payment||'Outro',value:Math.abs(amount),source:'order_payment_correction',orderId:o.id,paymentId:p.id});added++;}
+    if(!correction){d.cash.push({id:uid('CASH'),date:cashMovementDayV1(p.date||o.created||todayISO()),type:amount>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,method:p.method||o.payment||'Outro',value:Math.abs(amount),source:'order_payment_correction',orderId:o.id,paymentId:p.id});added++;}
     return;
    }
    if(amount<=0)return;represented+=amount;
@@ -13798,26 +13810,32 @@ function ensureOrderPaymentCashLedger(target){
     }
     return;
    }
-   d.cash.push({id:uid('CASH'),date:String(p.date||o.created||todayISO()).slice(0,10),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente'),method:p.method||o.payment||'Outro',value:amount,source:'order_payment',orderId:o.id,paymentId:p.id});added++;
+   d.cash.push({id:uid('CASH'),date:cashMovementDayV1(p.date||o.created||todayISO()),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente'),method:p.method||o.payment||'Outro',value:amount,source:'order_payment',orderId:o.id,paymentId:p.id});added++;
   });
   const current=Math.max(0,Number(o.paid)||0),legacy=Math.max(0,current-represented),pid='LEGACY-'+String(o.id||uid('ORD')),legacyEntry=d.cash.find(c=>c.source==='order_payment'&&c.paymentId===pid);
-  if(legacy>0.005){if(legacyEntry)legacyEntry.value=legacy;else{d.cash.push({id:uid('CASH'),date:String(o.created||o.delivery||todayISO()).slice(0,10),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente')+' · legado',method:o.payment||'Outro',value:legacy,source:'order_payment',orderId:o.id,paymentId:pid,legacy:true});added++;}}
+  if(legacy>0.005){if(legacyEntry)legacyEntry.value=legacy;else{d.cash.push({id:uid('CASH'),date:cashMovementDayV1(o.created||o.delivery||todayISO()),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente')+' · legado',method:o.payment||'Outro',value:legacy,source:'order_payment',orderId:o.id,paymentId:pid,legacy:true});added++;}}
   else if(legacyEntry)d.cash=d.cash.filter(c=>c!==legacyEntry);
  });
  return added;
 }
 function addQuotePaymentCash(q,payment){
+ // Sem o módulo diário, manter o instante completo para a leitura em Lisboa.
+ const stamp=payment.date||new Date().toISOString();
+ const date=globalThis.aeDailyCashV1?.dayOf(stamp)??stamp;
  db.cash=db.cash||[];
  if(db.cash.some(c=>c.paymentId===payment.id&&(c.source==='quote_payment'||c.source==='order_payment')))return;
- db.cash.push({id:uid('CASH'),date:String(payment.date||new Date().toISOString()).slice(0,10),type:'Entrada',desc:'Pagamento orçamento '+q.id+' · '+(q.client||'Cliente'),method:payment.method||q.paymentMethod||'Outro',value:Number(payment.amount)||0,source:'quote_payment',quoteId:q.id,paymentId:payment.id});
+ db.cash.push({id:uid('CASH'),date,type:'Entrada',desc:'Pagamento orçamento '+q.id+' · '+(q.client||'Cliente'),method:payment.method||q.paymentMethod||'Outro',value:Number(payment.amount)||0,source:'quote_payment',quoteId:q.id,paymentId:payment.id});
 }
 
 function addOrderPaymentCash(o,payment){
+ // Sem o módulo diário, manter o instante completo para a leitura em Lisboa.
+ const stamp=payment.date||new Date().toISOString();
+ const date=globalThis.aeDailyCashV1?.dayOf(stamp)??stamp;
  db.cash=db.cash||[];
  if(db.cash.some(c=>c.source==='order_payment'&&c.paymentId===payment.id))return;
  db.cash.push({
    id:uid('CASH'),
-   date:String(payment.date||new Date().toISOString()).slice(0,10),
+   date,
    type:'Entrada',
    desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente'),
    method:payment.method||'Outro',
@@ -13829,21 +13847,25 @@ function addOrderPaymentCash(o,payment){
 }
 function settleOrderAndDeliver(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
- const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0),remaining=Math.max(0,total-current);
+ const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0);
+ // A ficha mostra a diferença dos dois montantes já em cêntimos.
+ const totalCents=Math.round(total*100),paidCents=Math.round(current*100);
+ if(!Number.isSafeInteger(totalCents)||!Number.isSafeInteger(paidCents)||totalCents<0)return toast('Confirma o total e os recebimentos antes de continuar.');
+ const remaining=Math.max(0,totalCents-paidCents)/100;
  if(remaining<=0.001){setOrderStatus(id,'Entregue');return}
  const method=document.getElementById('deliveryPayMethod')?.value||'Dinheiro';
  if(o.status!=='Pronta'||(!isOrderProduced(id)&&!(o.items?.some(i=>i.fulfillment==='ready')&&productionReadyOnlyV1(o))))return viewOrderProductionV1915(id);
  if(!confirm('Receber e entregar '+id+' a '+o.client+'?\nEntrada na Caixa de '+euro(remaining)+' · '+method+'. A encomenda fica entregue.'))return;
  if(o.items?.some(i=>i.fulfillment==='ready'))return window.readyOrderActionV1(o,'collect',remaining,method);
  const payId=uid('PAY'),payment={id:payId,date:new Date().toISOString(),amount:remaining,method,type:'payment',note:'Pagamento no ato da entrega'};
- o.paid=current+remaining;o.payment=method;o.paymentHistory=o.paymentHistory||[];o.paymentHistory.push(payment);addOrderPaymentCash(o,payment);
+ o.paid=totalCents/100;o.payment=method;o.paymentHistory=o.paymentHistory||[];o.paymentHistory.push(payment);addOrderPaymentCash(o,payment);
  if(save()===false){orderDialog.close();return}
  if(setOrderStatus(id,'Entregue')!==true)return;
  queueOrderBusinessSyncV1757(o,'pagamento na entrega');toast('Pagamento recebido e encomenda entregue');
 }
 function deliverWithBalance(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
- const remaining=Math.max(0,calcOrder(o).total-(Number(o.paid)||0));
+ const remaining=Math.max(0,Math.round(calcOrder(o).total*100)-Math.round((Number(o.paid)||0)*100))/100;
  if(remaining>0.001&&!confirm('Ainda faltam '+euro(remaining)+'. Confirmar entrega com saldo pendente?'))return;
  setOrderStatus(id,'Entregue');
 }
@@ -13854,10 +13876,14 @@ function registerOrderPayment(id,fullBalance=false){
  const o=db.orders.find(x=>x.id===id),field=document.getElementById('detailNewPaid');
  if(!o||!field||document.getElementById('orderReceiptReview'))return;
  if(o.promoReconciliationPending?.newOrder)return toast('Confirma primeiro o voucher. O recebimento anterior mantém-se.');
- const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0),remaining=Math.max(0,total-current);
+ const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0);
+ // A ficha mostra a diferença dos dois montantes já em cêntimos.
+ const totalCents=Math.round(total*100),paidCents=Math.round(current*100);
+ if(!Number.isSafeInteger(totalCents)||!Number.isSafeInteger(paidCents)||totalCents<0)return toast('Confirma o total e os recebimentos antes de continuar.');
+ const remaining=Math.max(0,totalCents-paidCents)/100;
  const methodField=document.getElementById(fullBalance?'deliveryPayMethod':'detailPayMethod');
  const amount=fullBalance?remaining:field.valueAsNumber,method=methodField?.value||o.payment||'Outro';
- if(!Number.isFinite(amount)||(!fullBalance&&!field.validity.valid)||amount<=0||amount>remaining+0.001)
+ if(!Number.isFinite(amount)||(!fullBalance&&!field.validity.valid)||amount<=0||amount>remaining||Math.round(amount*100)/100!==amount)
   return orderFieldErrorV2(field,remaining>0?'Indica um valor entre 0,01 € e '+euro(remaining)+', com até duas casas decimais.':'Não há saldo por receber.');
  const d=document.createElement('dialog');d.id='orderReceiptReview';d.className='ae-edit-dialog ae-edit-sheet';d.setAttribute('aria-labelledby','orderReceiptTitle');
  d.innerHTML='<form class="ae-edit-frame"><div class="ae-edit-scroll"><h2 id="orderReceiptTitle">Registar recebimento na Caixa</h2><p data-order></p><strong data-entry></strong><p data-balance></p></div><div class="ae-edit-actions"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn primary">Registar recebimento</button></div></form>';
@@ -13879,7 +13905,7 @@ function registerOrderPayment(id,fullBalance=false){
   }
   if(now.items?.some(i=>i.fulfillment==='ready'))return window.readyOrderActionV1(now,'pay',amount,method);
   const payment={id:uid('PAY'),date:new Date().toISOString(),amount,method,type:'payment'};
-  now.paid=current+amount;now.payment=method;now.paymentHistory=now.paymentHistory||[];now.paymentHistory.push(payment);addOrderPaymentCash(now,payment);
+  now.paid=(paidCents+Math.round(amount*100))/100;now.payment=method;now.paymentHistory=now.paymentHistory||[];now.paymentHistory.push(payment);addOrderPaymentCash(now,payment);
   if(save()===false){
    suspendOrderEditorV2(el=>el.id!=='detailNewPaid'&&el.id!=='detailPayMethod');
    document.querySelector('#localSaveRecoveryV1926 button:last-child')?.focus();return
@@ -13932,7 +13958,7 @@ function correctOrderPaid(id){
  o.paymentHistory=o.paymentHistory||[];
  o.paymentHistory.push(payment);
  db.cash=db.cash||[];
- db.cash.push({id:uid('CASH'),date:todayISO(),type:delta>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,
+ db.cash.push({id:uid('CASH'),date:globalThis.aeDailyCashV1?.dayOf?.(payment.date)||todayISO(),type:delta>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,
   method,value:Math.abs(delta),source:'order_payment_correction',orderId:o.id,paymentId:payment.id});
  if(save()===false){orderDialog.close();return}
  queueOrderBusinessSyncV1757(o,'correção de pagamento');
