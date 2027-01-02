@@ -296,3 +296,14 @@ test('Retoma · a gravação de um orçamento não reativa um pedido arquivado',
  const d=device();await d.fromEvent();d.event.status='dismissed';d.save();await tick();
  assert.equal(d.event.status,'dismissed');
 });
+
+test('Orçamentos · o editor não altera um pedido com a conversão pendente',()=>{
+ const s=fixture();s.save();const id=s.db.quotes[0].id;
+ s.c.editQuoteV1279(id);s.field.quoteNotes.value='Edição concorrente';
+ const before=structuredClone(s.db),writes=s.c.saves;
+ vm.runInContext('pendingQuoteWritesV1.add(db.quotes[0].id)',s.c);
+ s.save();assert.deepEqual(structuredClone(s.db),before);assert.equal(s.c.saves,writes);
+ assert.equal(s.field.quoteNotes.value,'Edição concorrente');
+ vm.runInContext('pendingQuoteWritesV1.delete(db.quotes[0].id)',s.c);
+ s.save();assert.equal(s.db.quotes[0].notes,'Edição concorrente');
+});
