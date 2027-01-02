@@ -74,8 +74,18 @@ function init(){
   if(id&&(!old||oldSnapshot!==editCash.original)){
    window.showCashSaveIssueV1('O movimento mudou. Confere a lista de movimentos e reabre a edição antes de corrigir.');return;
   }
-  const delta=(type,n)=>(type==='Entrada'?1:-1)*Math.round(Number(n)*100);
-  const type=fields.type,change=delta(type,amount)-(old?delta(old.type,old.value):0);
+  if(!fields.date||!fields.method||!fields.type){
+   window.showCashSaveIssueV1('Confirma a data, o tipo e o meio do movimento.');return;
+  }
+  const previous=old?manualCashCentsV1(old):0;
+  if(previous==null||old&&!['Entrada','Saída','Despesa'].includes(old.type)){
+   window.showCashSaveIssueV1('Confirma o valor e o tipo do movimento original.');return;
+  }
+  const signed=(type,cents)=>type==='Entrada'?cents:-cents;
+  const type=fields.type,change=signed(type,Math.round(amount*100))-(old?signed(old.type,previous):0);
+  if(!Number.isSafeInteger(change)){
+   window.showCashSaveIssueV1('O valor da correção excede o limite permitido.');return;
+  }
   const describe=(type,n)=>type+' · '+euro(n);
   const dialog=document.createElement('dialog');dialog.id='cashReviewDialog';dialog.className='ae-edit-dialog ae-edit-sheet';
   dialog.setAttribute('aria-labelledby','cashReviewTitle');
@@ -84,7 +94,7 @@ function init(){
   const line=text=>{const el=document.createElement('p');el.textContent=text;content.append(el)};
   line([fields.desc,fields.method].filter(Boolean).join(' · '));
   line('Data · '+fields.date.split('-').reverse().join('/'));
-  if(old)line('Antes · '+describe(old.type,old.value));
+  if(old)line('Antes · '+describe(old.type,previous/100));
   line((old?'Depois · ':'')+describe(type,amount));
   line(change?(change>0?'O saldo aumenta em ':'O saldo diminui em ')+euro(Math.abs(change)/100)+'.':'O saldo mantém-se.');
   const actions=document.createElement('div');actions.className='ae-edit-actions';

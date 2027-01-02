@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.394">
+<meta name="artessencia-version" content="1.9.395">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -5756,7 +5756,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="field"><label for="cashDate">Data</label><input id="cashDate" type="date"></div>
         <div class="field"><label for="cashType">Tipo</label><select id="cashType"><option>Entrada</option><option>Despesa</option><option>Saída</option></select></div>
         <div class="field cash-desc-v1723"><label for="cashDesc">Descrição</label><input id="cashDesc" placeholder="Ex.: venda balcão, eletricidade, transporte…"></div>
-        <div class="field"><label for="cashMethod">Meio</label><select id="cashMethod"><option>Dinheiro</option><option>MB Way</option><option>Transferência</option><option>Outro</option></select></div>
+        <div class="field"><label for="cashMethod">Meio</label><select id="cashMethod"><option>Dinheiro</option><option>MB Way</option><option>Transferência</option><option>Cartão</option><option>Multibanco</option><option>Outro</option></select></div>
         <div class="field"><label for="cashValue">Valor €</label><input id="cashValue" type="number" step="0.01"></div>
         <div class="field cash-action-v1723"><label>&nbsp;</label><div class="cash-form-actions-v1723"><button class="btn hidden" id="cashCancelBtn" onclick="cancelCashEdit()">Cancelar edição</button><button class="btn primary" id="cashSaveBtn" onclick="addCash()">Registar movimento</button></div></div>
       </div>
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.394';
+const APP_VERSION='1.9.395';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9250,8 +9250,15 @@ function dashboardOrderCostComponentsV1769(order){
 }
 function dashboardCashPeriodV1769(){
  const y=+(document.getElementById('dashYear')?.value||new Date().getFullYear()),m=+(document.getElementById('dashMonth')?.value||0);let incoming=0,outgoing=0;
- for(const x of (db.cash||[])){const d=new Date((globalThis.aeDailyCashV1?.dayOf(x.date)||String(x.date||'').slice(0,10))+'T12:00:00');if(!Number.isFinite(d.getTime())||d.getFullYear()!==y||(m&&d.getMonth()+1!==m))continue;const v=Math.max(0,Number(x.value)||0);if(x.type==='Entrada')incoming+=v;else outgoing+=v}
- return {incoming,outgoing,balance:incoming-outgoing};
+ const api=globalThis.aeDailyCashV1;
+ for(const x of (db.cash||[])){
+  const day=api?api.dayOf(x.date):String(x.date||'').slice(0,10);
+  if(!day||Number(day.slice(0,4))!==y||m&&Number(day.slice(5,7))!==m)continue;
+  const cents=api?.amountCents?api.amountCents(x):Math.round(Number(x.value)*100);
+  if(!Number.isSafeInteger(cents)||cents<0)return {incoming:null,outgoing:null,balance:null};
+  if(x.type==='Entrada')incoming+=cents;else outgoing+=cents;
+ }
+ return {incoming:incoming/100,outgoing:outgoing/100,balance:(incoming-outgoing)/100};
 }
 function dashboardProfitabilityV1769(){
  const orders=filteredOrders();let sales=0,paid=0,materials=0,labor=0,fixed=0,other=0,legacyOrders=0,productionActual=0,missingOrders=0,varianceOrders=0,materialVariance=0,observedPlanned=0,observedRecorded=0;
@@ -12170,12 +12177,20 @@ function addCash(){
  if(!Number.isFinite(input.value)||input.value<=0||cashValue.validity?.stepMismatch){
   operationWarning('Indica um valor positivo com até duas casas decimais.');return false;
  }
+ if(!input.date||!input.method||!input.type){
+  operationWarning('Confirma a data, o tipo e o meio do movimento.');return false;
+ }
  let rows;
  if(editingCashId){
   const current=db.cash.find(x=>x.id===editingCashId);
   if(!current||JSON.stringify(current)!==editCash.original||!manualCashAllowedV1(current)){
    operationWarning('O movimento mudou. Confere a lista de movimentos antes de corrigir.');return false;
   }
+  if(manualCashCentsV1(current)==null){
+   operationWarning('Confirma o valor original antes de corrigir o movimento.');return false;
+  }
+  // Uma edição da quantia não deve apagar a hora original do registo.
+  if(globalThis.aeDailyCashV1?.dayOf(current.date)===input.date)input.date=current.date;
   rows=db.cash.map(x=>x===current?{...current,...input}:x);
  }else rows=[...db.cash,{id:uid('CASH'),...input,source:'manual'}];
  if(!persistCashRowsV1(rows)){
@@ -12189,8 +12204,16 @@ function cashEditorReadyV1(){
  return (typeof orderEditorAvailableV2!=='function'||orderEditorAvailableV2())&&!globalThis.localAccountMismatchV1?.()&&
    (typeof localSaveFailedV1926==='undefined'||!localSaveFailedV1926);
 }
+function manualCashCentsV1(row){
+ const api=globalThis.aeDailyCashV1;
+ if(api?.amountCents)return api.amountCents(row);
+ const cents=Math.round(Number(row.value)*100);
+ return Number.isSafeInteger(cents)&&cents>=0?cents:null;
+}
 function manualCashFieldsV1(){
- return {date:cashDate.value||todayISO(),type:cashType.value,desc:cashDesc.value.trim(),method:cashMethod.value,value:Number(cashValue.value)};
+ const api=globalThis.aeDailyCashV1,date=cashDate.value||(editingCashId?'':todayISO());
+ const cents=manualCashCentsV1({value:cashValue.value});
+ return {date:api?api.dayOf(date):date,type:cashType.value,desc:cashDesc.value.trim(),method:cashMethod.value,value:cents==null?NaN:cents/100};
 }
 function persistCashRowsV1(rows){
  if(typeof persistManualMovementV1==='function')return persistManualMovementV1({cash:rows});
@@ -12211,7 +12234,11 @@ function editCash(id){
  if(!cashEditorReadyV1()||document.getElementById('cashReviewDialog')?.open)return;
  const x=db.cash.find(x=>x.id===id);if(!x||!manualCashAllowedV1(x))return;
  editingCashId=id;editCash.original=JSON.stringify(x);
- cashDate.value=x.date||todayISO();cashType.value=x.type;cashDesc.value=x.desc||'';cashMethod.value=x.method||'Dinheiro';cashValue.value=x.value;
+ const api=globalThis.aeDailyCashV1,cents=manualCashCentsV1(x);
+ cashDate.value=api?api.dayOf(x.date):x.date||'';
+ cashType.value=x.type;cashDesc.value=x.desc||x.description||'';
+ cashMethod.value=api?api.methodOf(x):x.method||'';
+ cashValue.value=cents==null?'':String(cents/100);
  cashSaveBtn.textContent='Guardar correção';cashCancelBtn.classList.remove('hidden');window.scrollTo({top:0,behavior:'smooth'});
 }
 function cancelCashEdit(clear=true){
@@ -12224,7 +12251,9 @@ function deleteCash(id){
  const x=db.cash.find(x=>x.id===id);if(!x||!manualCashAllowedV1(x))return;
  if(editingCashId===id||document.getElementById('cashReviewDialog')?.open)return operationWarning('Guarda ou cancela a edição antes de eliminar este movimento.');
  const account=typeof cloudUser==='undefined'?null:cloudUser?.id;
- if(!confirm('Eliminar movimento de Caixa?\n'+(x.desc||x.type)+' · '+euro(x.value)+'\nO saldo '+(x.type==='Entrada'?'diminui':'aumenta')+' em '+euro(x.value)+'.'))return;
+ const cents=manualCashCentsV1(x);
+ if(cents==null||!['Entrada','Saída','Despesa'].includes(x.type))return operationWarning('Confirma o valor e o tipo antes de eliminar este movimento.');
+ if(!confirm('Eliminar movimento de Caixa?\n'+(x.desc||x.description||x.type)+' · '+euro(cents/100)+'\nO saldo '+(x.type==='Entrada'?'diminui':'aumenta')+' em '+euro(cents/100)+'.'))return;
  if(!cashEditorReadyV1()||(typeof cloudUser!=='undefined'&&account!==cloudUser?.id)||!db.cash.includes(x))return;
  if(!persistCashRowsV1(db.cash.filter(row=>row!==x)))return operationWarning('Não foi possível guardar. O movimento mantém-se na Caixa.');
  toast('Movimento eliminado');
@@ -12290,24 +12319,32 @@ function renderCash(){
  if(!businessAccountMode)renderReceivablesOverviewV19223();
  ensureRecordIds();
  ensureOrderPaymentCashLedger(db);
- const saleEntries=db.cash.filter(x=>['order_payment','quote_payment'].includes(x.source)&&x.type==='Entrada').reduce((s,x)=>s+(Number(x.value)||0),0);
- const saleCorrectionsIn=db.cash.filter(x=>x.source==='order_payment_correction'&&x.type==='Entrada').reduce((s,x)=>s+(Number(x.value)||0),0);
- const saleCorrectionsOut=db.cash.filter(x=>x.source==='order_payment_correction'&&x.type!=='Entrada').reduce((s,x)=>s+(Number(x.value)||0),0);
- const salesNet=saleEntries+saleCorrectionsIn-saleCorrectionsOut;
- const ei=db.cash.filter(x=>x.type==='Entrada'&&!['order_payment','quote_payment','order_payment_correction'].includes(x.source)).reduce((s,x)=>s+(Number(x.value)||0),0);
- const out=db.cash.filter(x=>x.type!=='Entrada').reduce((s,x)=>s+(Number(x.value)||0),0);
- const balance=saleEntries+saleCorrectionsIn+ei-out;
-
+ const daily=globalThis.aeDailyCashV1;
+ const read=x=>daily?.amountCents?daily.amountCents(x):Math.round(Number(x.value)*100);
+ let sales=0,refunds=0,other=0,out=0,valid=true;
+ for(const x of db.cash){
+   const amount=read(x);
+   if(!Number.isSafeInteger(amount)||amount<0||!['Entrada','Saída','Despesa'].includes(x.type)){valid=false;break}
+   if(x.type==='Entrada'){
+     if(['order_payment','quote_payment','order_payment_correction'].includes(x.source))sales+=amount;
+     else other+=amount;
+   }else{
+     out+=amount;
+     if(x.source==='order_payment_correction')refunds+=amount;
+   }
+ }
+ const gross=sales+other;
+ valid=valid&&Number.isSafeInteger(gross)&&Number.isSafeInteger(out);
+ const display=cents=>valid?euro(cents/100):'Por confirmar';
  cashKpis.innerHTML=[
-   ['Recebimentos líquidos',euro(salesNet),'Vendas e sinais após correções'],
-   ['Outras entradas',euro(ei),'Movimentos fora das vendas'],
-   ['Saídas totais',euro(out),saleCorrectionsOut?'Incluem '+euro(saleCorrectionsOut)+' em devoluções e correções':'Incluem devoluções e correções'],
-   ['Saldo global',euro(balance),'Entradas brutas '+euro(saleEntries+saleCorrectionsIn+ei)+' − saídas '+euro(out)]
+   ['Recebimentos líquidos',display(sales-refunds),'Vendas e sinais após correções'],
+   ['Outras entradas',display(other),'Movimentos fora das vendas'],
+   ['Saídas totais',display(out),valid&&refunds?'Incluem '+display(refunds)+' em devoluções e correções':'Incluem devoluções e correções'],
+   ['Saldo global',display(gross-out),valid?'Entradas brutas '+display(gross)+' − saídas '+display(out):'Revê os movimentos de Caixa']
  ].map(([l,v,n])=>`<div class="card kpi cash-kpi"><div class="label">${l}</div><div class="value">${v}</div><small>${n}</small></div>`).join('');
 
  const month=document.documentElement.classList.contains('business-account') ? document.getElementById('accountCashMonth').value : '';
  const matchMovement=materialQueryV1(document.getElementById('cashSearch')?.value);
- const daily=globalThis.aeDailyCashV1;
  const type=document.getElementById('cashTypeFilter')?.value||'all';
  const method=document.getElementById('cashMethodFilter')?.value||'all';
 
@@ -12330,14 +12367,14 @@ function renderCash(){
    const origin=viaPurchase?'Compra':x.source==='gateway_fee'?'Comissão':viaOrder?'Encomenda':viaQuote?'Orçamento':'Manual';
    const originClass=viaPurchase?'warn':(viaOrder||viaQuote)?'ok':'';
    const sign=x.type==='Entrada'?'+':'−';
-   const movementDay=daily?.dayOf(x.date)||x.date||'—';
+   const movementDay=daily?.dayOf(x.date)||x.date||'—',amount=read(x);
    const valueClass=x.type==='Entrada'?'cash-value-in':'cash-value-out';
    return `<tr>
      <td>${escapeHtml(movementDay)}</td>
      <td><span class="badge ${x.type==='Entrada'?'ok':'warn'}">${escapeHtml(x.type||'—')}</span></td>
      <td><strong>${escapeHtml(x.desc||x.description||'—')}</strong></td>
-     <td>${escapeHtml(x.method||'—')}</td>
-     <td><strong class="${valueClass}">${sign} ${euro(x.value)}</strong></td>
+     <td>${escapeHtml(daily?.methodOf(x)||x.method||'—')}</td>
+     <td><strong class="${valueClass}">${Number.isSafeInteger(amount)?sign+' '+euro(amount/100):'Por confirmar'}</strong></td>
      <td><span class="badge ${originClass}">${origin}</span></td>
      <td>${viaPurchase?'<span class="cash-locked">Gerido em Compras</span>':viaOrder?'<span class="cash-locked">Gerido em Encomendas</span>':viaQuote?'<span class="cash-locked">Gerido em Orçamentos</span>':`<div class="cash-actions"><button class="btn" onclick="editCash('${x.id}')">Editar</button><button class="btn danger" onclick="deleteCash('${x.id}')">Apagar</button></div>`}</td>
    </tr>`;
@@ -13148,7 +13185,10 @@ function artessenciaGatewayFeeV12621(amount,method){
 function addGatewayFeeCashV12621(o,payment){
  if(!o||o.source!=='online_store'||!payment)return;const fee=artessenciaGatewayFeeV12621(payment.amount,payment.method);if(!fee)return;
  payment.gatewayFee=fee;o.gatewayFees=o.gatewayFees||[];o.gatewayFees.push({paymentId:payment.id,date:payment.date,...fee});
- db.cash=db.cash||[];if(!db.cash.some(c=>c.source==='gateway_fee'&&c.paymentId===payment.id))db.cash.push({id:uid('CASH'),date:String(payment.date||new Date().toISOString()).slice(0,10),type:'Despesa',desc:'Comissão pagamento online '+o.id+' · '+payment.method,method:'Gateway',value:fee.total,source:'gateway_fee',orderId:o.id,paymentId:payment.id,gateway:fee.gateway});
+ // Sem o módulo diário, manter o instante completo para a leitura em Lisboa.
+ const stamp=payment.date||new Date().toISOString();
+ const date=globalThis.aeDailyCashV1?.dayOf(stamp)??stamp;
+ db.cash=db.cash||[];if(!db.cash.some(c=>c.source==='gateway_fee'&&c.paymentId===payment.id))db.cash.push({id:uid('CASH'),date,type:'Despesa',desc:'Comissão pagamento online '+o.id+' · '+payment.method,method:'Gateway',value:fee.total,source:'gateway_fee',orderId:o.id,paymentId:payment.id,gateway:fee.gateway});
 }
 function orderGatewaySummaryV12621(o){
  const rows=Array.isArray(o?.gatewayFees)?o.gatewayFees:[];
@@ -13710,6 +13750,15 @@ function reservationPaymentDayV1(payment){
  const instant=new Date(stamp.replace(' ','T'));
  return Number.isFinite(instant.getTime())?productionLisbonTodayV1(instant):'';
 }
+// O livro guarda datas civis. Converter o instante antes de perder o fuso.
+// No arranque, o módulo diário pode ainda não ter sido executado.
+function cashMovementDayV1(stamp){
+ const raw=String(stamp||'').trim();
+ if(globalThis.aeDailyCashV1?.dayOf)return globalThis.aeDailyCashV1.dayOf(raw);
+ if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return reservationPaymentDayV1({localDate:raw});
+ if(/[T ]/.test(raw)&&/(Z|[+-]\d{2}:?\d{2})$/.test(raw))return reservationPaymentDayV1({date:raw});
+ return reservationPaymentDayV1({localDate:raw.slice(0,10)});
+}
 function ensureOrderPaymentCashLedger(target){
  const d=target||db;d.cash=Array.isArray(d.cash)?d.cash:[];d.orders=Array.isArray(d.orders)?d.orders:[];
  let added=0;
@@ -13747,7 +13796,7 @@ function ensureOrderPaymentCashLedger(target){
     represented+=amount;
     if(Math.abs(amount)<=0.005)return;
     const correction=d.cash.find(c=>c.paymentId===p.id&&c.source==='order_payment_correction');
-    if(!correction){d.cash.push({id:uid('CASH'),date:String(p.date||o.created||todayISO()).slice(0,10),type:amount>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,method:p.method||o.payment||'Outro',value:Math.abs(amount),source:'order_payment_correction',orderId:o.id,paymentId:p.id});added++;}
+    if(!correction){d.cash.push({id:uid('CASH'),date:cashMovementDayV1(p.date||o.created||todayISO()),type:amount>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,method:p.method||o.payment||'Outro',value:Math.abs(amount),source:'order_payment_correction',orderId:o.id,paymentId:p.id});added++;}
     return;
    }
    if(amount<=0)return;represented+=amount;
@@ -13761,26 +13810,32 @@ function ensureOrderPaymentCashLedger(target){
     }
     return;
    }
-   d.cash.push({id:uid('CASH'),date:String(p.date||o.created||todayISO()).slice(0,10),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente'),method:p.method||o.payment||'Outro',value:amount,source:'order_payment',orderId:o.id,paymentId:p.id});added++;
+   d.cash.push({id:uid('CASH'),date:cashMovementDayV1(p.date||o.created||todayISO()),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente'),method:p.method||o.payment||'Outro',value:amount,source:'order_payment',orderId:o.id,paymentId:p.id});added++;
   });
   const current=Math.max(0,Number(o.paid)||0),legacy=Math.max(0,current-represented),pid='LEGACY-'+String(o.id||uid('ORD')),legacyEntry=d.cash.find(c=>c.source==='order_payment'&&c.paymentId===pid);
-  if(legacy>0.005){if(legacyEntry)legacyEntry.value=legacy;else{d.cash.push({id:uid('CASH'),date:String(o.created||o.delivery||todayISO()).slice(0,10),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente')+' · legado',method:o.payment||'Outro',value:legacy,source:'order_payment',orderId:o.id,paymentId:pid,legacy:true});added++;}}
+  if(legacy>0.005){if(legacyEntry)legacyEntry.value=legacy;else{d.cash.push({id:uid('CASH'),date:cashMovementDayV1(o.created||o.delivery||todayISO()),type:'Entrada',desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente')+' · legado',method:o.payment||'Outro',value:legacy,source:'order_payment',orderId:o.id,paymentId:pid,legacy:true});added++;}}
   else if(legacyEntry)d.cash=d.cash.filter(c=>c!==legacyEntry);
  });
  return added;
 }
 function addQuotePaymentCash(q,payment){
+ // Sem o módulo diário, manter o instante completo para a leitura em Lisboa.
+ const stamp=payment.date||new Date().toISOString();
+ const date=globalThis.aeDailyCashV1?.dayOf(stamp)??stamp;
  db.cash=db.cash||[];
  if(db.cash.some(c=>c.paymentId===payment.id&&(c.source==='quote_payment'||c.source==='order_payment')))return;
- db.cash.push({id:uid('CASH'),date:String(payment.date||new Date().toISOString()).slice(0,10),type:'Entrada',desc:'Pagamento orçamento '+q.id+' · '+(q.client||'Cliente'),method:payment.method||q.paymentMethod||'Outro',value:Number(payment.amount)||0,source:'quote_payment',quoteId:q.id,paymentId:payment.id});
+ db.cash.push({id:uid('CASH'),date,type:'Entrada',desc:'Pagamento orçamento '+q.id+' · '+(q.client||'Cliente'),method:payment.method||q.paymentMethod||'Outro',value:Number(payment.amount)||0,source:'quote_payment',quoteId:q.id,paymentId:payment.id});
 }
 
 function addOrderPaymentCash(o,payment){
+ // Sem o módulo diário, manter o instante completo para a leitura em Lisboa.
+ const stamp=payment.date||new Date().toISOString();
+ const date=globalThis.aeDailyCashV1?.dayOf(stamp)??stamp;
  db.cash=db.cash||[];
  if(db.cash.some(c=>c.source==='order_payment'&&c.paymentId===payment.id))return;
  db.cash.push({
    id:uid('CASH'),
-   date:String(payment.date||new Date().toISOString()).slice(0,10),
+   date,
    type:'Entrada',
    desc:'Pagamento encomenda '+o.id+' · '+(o.client||'Cliente'),
    method:payment.method||'Outro',
@@ -13792,21 +13847,25 @@ function addOrderPaymentCash(o,payment){
 }
 function settleOrderAndDeliver(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
- const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0),remaining=Math.max(0,total-current);
+ const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0);
+ // A ficha mostra a diferença dos dois montantes já em cêntimos.
+ const totalCents=Math.round(total*100),paidCents=Math.round(current*100);
+ if(!Number.isSafeInteger(totalCents)||!Number.isSafeInteger(paidCents)||totalCents<0)return toast('Confirma o total e os recebimentos antes de continuar.');
+ const remaining=Math.max(0,totalCents-paidCents)/100;
  if(remaining<=0.001){setOrderStatus(id,'Entregue');return}
  const method=document.getElementById('deliveryPayMethod')?.value||'Dinheiro';
  if(o.status!=='Pronta'||(!isOrderProduced(id)&&!(o.items?.some(i=>i.fulfillment==='ready')&&productionReadyOnlyV1(o))))return viewOrderProductionV1915(id);
  if(!confirm('Receber e entregar '+id+' a '+o.client+'?\nEntrada na Caixa de '+euro(remaining)+' · '+method+'. A encomenda fica entregue.'))return;
  if(o.items?.some(i=>i.fulfillment==='ready'))return window.readyOrderActionV1(o,'collect',remaining,method);
  const payId=uid('PAY'),payment={id:payId,date:new Date().toISOString(),amount:remaining,method,type:'payment',note:'Pagamento no ato da entrega'};
- o.paid=current+remaining;o.payment=method;o.paymentHistory=o.paymentHistory||[];o.paymentHistory.push(payment);addOrderPaymentCash(o,payment);
+ o.paid=totalCents/100;o.payment=method;o.paymentHistory=o.paymentHistory||[];o.paymentHistory.push(payment);addOrderPaymentCash(o,payment);
  if(save()===false){orderDialog.close();return}
  if(setOrderStatus(id,'Entregue')!==true)return;
  queueOrderBusinessSyncV1757(o,'pagamento na entrega');toast('Pagamento recebido e encomenda entregue');
 }
 function deliverWithBalance(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return;
- const remaining=Math.max(0,calcOrder(o).total-(Number(o.paid)||0));
+ const remaining=Math.max(0,Math.round(calcOrder(o).total*100)-Math.round((Number(o.paid)||0)*100))/100;
  if(remaining>0.001&&!confirm('Ainda faltam '+euro(remaining)+'. Confirmar entrega com saldo pendente?'))return;
  setOrderStatus(id,'Entregue');
 }
@@ -13817,10 +13876,14 @@ function registerOrderPayment(id,fullBalance=false){
  const o=db.orders.find(x=>x.id===id),field=document.getElementById('detailNewPaid');
  if(!o||!field||document.getElementById('orderReceiptReview'))return;
  if(o.promoReconciliationPending?.newOrder)return toast('Confirma primeiro o voucher. O recebimento anterior mantém-se.');
- const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0),remaining=Math.max(0,total-current);
+ const total=calcOrder(o).total,current=Math.max(0,Number(o.paid)||0);
+ // A ficha mostra a diferença dos dois montantes já em cêntimos.
+ const totalCents=Math.round(total*100),paidCents=Math.round(current*100);
+ if(!Number.isSafeInteger(totalCents)||!Number.isSafeInteger(paidCents)||totalCents<0)return toast('Confirma o total e os recebimentos antes de continuar.');
+ const remaining=Math.max(0,totalCents-paidCents)/100;
  const methodField=document.getElementById(fullBalance?'deliveryPayMethod':'detailPayMethod');
  const amount=fullBalance?remaining:field.valueAsNumber,method=methodField?.value||o.payment||'Outro';
- if(!Number.isFinite(amount)||(!fullBalance&&!field.validity.valid)||amount<=0||amount>remaining+0.001)
+ if(!Number.isFinite(amount)||(!fullBalance&&!field.validity.valid)||amount<=0||amount>remaining||Math.round(amount*100)/100!==amount)
   return orderFieldErrorV2(field,remaining>0?'Indica um valor entre 0,01 € e '+euro(remaining)+', com até duas casas decimais.':'Não há saldo por receber.');
  const d=document.createElement('dialog');d.id='orderReceiptReview';d.className='ae-edit-dialog ae-edit-sheet';d.setAttribute('aria-labelledby','orderReceiptTitle');
  d.innerHTML='<form class="ae-edit-frame"><div class="ae-edit-scroll"><h2 id="orderReceiptTitle">Registar recebimento na Caixa</h2><p data-order></p><strong data-entry></strong><p data-balance></p></div><div class="ae-edit-actions"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn primary">Registar recebimento</button></div></form>';
@@ -13842,7 +13905,7 @@ function registerOrderPayment(id,fullBalance=false){
   }
   if(now.items?.some(i=>i.fulfillment==='ready'))return window.readyOrderActionV1(now,'pay',amount,method);
   const payment={id:uid('PAY'),date:new Date().toISOString(),amount,method,type:'payment'};
-  now.paid=current+amount;now.payment=method;now.paymentHistory=now.paymentHistory||[];now.paymentHistory.push(payment);addOrderPaymentCash(now,payment);
+  now.paid=(paidCents+Math.round(amount*100))/100;now.payment=method;now.paymentHistory=now.paymentHistory||[];now.paymentHistory.push(payment);addOrderPaymentCash(now,payment);
   if(save()===false){
    suspendOrderEditorV2(el=>el.id!=='detailNewPaid'&&el.id!=='detailPayMethod');
    document.querySelector('#localSaveRecoveryV1926 button:last-child')?.focus();return
@@ -13895,7 +13958,7 @@ function correctOrderPaid(id){
  o.paymentHistory=o.paymentHistory||[];
  o.paymentHistory.push(payment);
  db.cash=db.cash||[];
- db.cash.push({id:uid('CASH'),date:todayISO(),type:delta>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,
+ db.cash.push({id:uid('CASH'),date:globalThis.aeDailyCashV1?.dayOf?.(payment.date)||todayISO(),type:delta>0?'Entrada':'Saída',desc:'Correção pagamento encomenda '+o.id,
   method,value:Math.abs(delta),source:'order_payment_correction',orderId:o.id,paymentId:payment.id});
  if(save()===false){orderDialog.close();return}
  queueOrderBusinessSyncV1757(o,'correção de pagamento');
@@ -18817,7 +18880,7 @@ function csvEscape(v){v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g
 function downloadCSV(name,headers,rows){const body='\ufeff'+[headers,...rows].map(r=>r.map(csvEscape).join(';')).join('\n'),blob=new Blob([body],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'_'+todayISO()+'.csv';a.click();URL.revokeObjectURL(a.href)}
 function exportOrdersCSV(){const rows=db.orders.map(o=>{const c=reportOrderFinanceV20261202(o);return[o.id,o.created,o.delivery,o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'']});downloadCSV('ArtEssencia_encomendas',['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo','Lucro','Margem'],rows)}
 function exportPurchasesCSV(){downloadCSV('ArtEssencia_compras',['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]))}
-function exportCashCSV(){downloadCSV('ArtEssencia_caixa',['Data','Tipo','Descrição','Meio','Valor','Origem'],db.cash.map(c=>[c.date,c.type,c.desc,c.method,c.value,c.source||'manual']))}
+function exportCashCSV(){downloadCSV('ArtEssencia_caixa',['Data','Tipo','Descrição','Meio','Valor','Origem'],db.cash.map(globalThis.aeDailyCashV1?.reportRow||(c=>c)).map(c=>[c.date,c.type,c.desc,c.method,c.value??'Por confirmar',c.source||'manual']))}
 // Report filters are independent from Dashboard and never modify business data.
 let reportSelectionV1927=null;
 function reportModeChangedV1927(){
@@ -18892,7 +18955,11 @@ async function exportReportCSVV1927(kind){
    if(selected.some(o=>o.discountTotal>0&&(o.campaignPromo?.code||o.promoCode)))await loadReportPromos(selected.filter(completed));
    const rows=selected.map(o=>{const c=reportOrderFinanceV20261202(o),x=reportDiscounts(c.excluded?[]:[o]);return[o.id,o.created,r.orderDay(o),o.client,o.contact,o.status,o.payment,c.qty,c.total,o.paid,c.cost??'',c.profit??'',c.margin??'',c.excluded?'Excluída':c.missing?'Custo em falta':c.estimated?'Estimado':'Registado',c.materialVariance??'',x.used,x.reserved,x.other,x.unknown,x.total]});downloadCSV('ArtEssencia_encomendas_'+suffix,['Nº','Criada','Entrega','Cliente','Contacto','Estado','Pagamento','Unidades','Total','Pago','Custo calculado','Lucro calculado','Margem calculada','Estado do custo','Desvio materiais','Vouchers utilizados','Vouchers reservados','Outros descontos','Por classificar','Total de reduções'],rows)}
  if(kind==='purchases')downloadCSV('ArtEssencia_compras_'+suffix,['Data encomenda','Data receção','Fornecedor','Artigo','Quantidade','Total','Custo médio','Estado','Pagamento','Notas'],db.purchases.filter(p=>r.matchDate(p.receivedDate||p.date)).map(p=>[p.date,p.receivedDate||'',p.supplier,p.item,p.qty,p.total,p.unitCost,purchaseIsTestVoidedV1770(p)?'Anulada - teste':(purchaseStatusV135(p)==='ordered'?'Encomendada':'Recebida'),p.method,p.note]));
- if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor com sinal','Origem','Fundo da saída'],db.cash.filter(c=>r.matchDate(c.date)).map(c=>[globalThis.aeDailyCashV1?.dayOf(c.date)||c.date,c.type,c.desc||c.description,c.method,c.type==='Entrada'?c.value:-Number(c.value),c.source||'manual',c.type==='Entrada'||c.source==='order_payment_correction'?'':reportFundLabel(c)]));
+ if(kind==='cash')downloadCSV('ArtEssencia_caixa_'+suffix,['Data','Tipo','Descrição','Meio','Valor com sinal','Origem','Fundo da saída'],db.cash
+   .filter(c=>r.matchDate(c.date)).map(globalThis.aeDailyCashV1?.reportRow||(c=>c))
+   .map(c=>[globalThis.aeDailyCashV1?.dayOf(c.date)||c.date,c.type,c.desc||c.description,c.method,
+    c.value==null?'Por confirmar':c.type==='Entrada'?c.value:-Number(c.value),c.source||'manual',
+    c.type==='Entrada'||c.source==='order_payment_correction'?'':reportFundLabel(c)]));
 }
 const costPagesV1927={materials:1,products:1,packaging:1};
 function showCostTabV1927(key){
@@ -19034,7 +19101,8 @@ function reportPeriodData(){
   const orders=validOrders.filter(o=>o.status==='Entregue');
   const openOrders=validOrders.filter(o=>o.status!=='Entregue');
   const purchases=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='received'&&matchDate(p.receivedDate||p.date));
-  const cash=(db.cash||[]).filter(c=>matchDate(c.date));
+  const cash=(db.cash||[]).filter(c=>matchDate(c.date)).map(globalThis.aeDailyCashV1?.reportRow||(c=>c));
+  const cashUnconfirmed=cash.some(c=>c.value==null);
   const d=summarizeReportFinanceV20261202(orders),booked=summarizeReportFinanceV20261202(validOrders);
   const qty=orders.reduce((a,o)=>a+calcOrder(o).qty,0),pending=orders.reduce((a,o)=>a+Math.max(0,calcOrder(o).total-Math.min(Math.max(Number(o.paid)||0,0),calcOrder(o).total)),0);
 
@@ -19047,17 +19115,21 @@ function reportPeriodData(){
   const receivedPeriod=Math.round((customerIn-correctionsOut)*100)/100;
   const purchaseCash=cash.filter(c=>c.type!=='Entrada'&&c.source==='purchase');
   const gatewayCash=cash.filter(c=>c.type!=='Entrada'&&c.source==='gateway_fee');
-  const manualIn=cash.filter(c=>c.type==='Entrada'&&!['order_payment','quote_payment','order_payment_correction'].includes(c.source)).reduce((a,c)=>a+Math.round((Number(c.value)||0)*100)/100,0);
-  const manualOut=cash.filter(c=>c.type!=='Entrada'&&!['purchase','gateway_fee','order_payment_correction'].includes(c.source)).reduce((a,c)=>a+Math.round((Number(c.value)||0)*100)/100,0);
+  const manualIn=sumCash(cash.filter(c=>c.type==='Entrada'&&!['order_payment','quote_payment','order_payment_correction'].includes(c.source)));
+  const manualOut=sumCash(cash.filter(c=>c.type!=='Entrada'&&!['purchase','gateway_fee','order_payment_correction'].includes(c.source)));
   const cashIn=sumCash(cash.filter(c=>c.type==='Entrada'));
   const cashOut=sumCash(cash.filter(c=>c.type!=='Entrada'));
   const cashNet=Math.round((cashIn-cashOut)*100)/100;
   const byMethod=Object.create(null);
-  paymentCash.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)+Math.round((Number(c.value)||0)*100)/100});
-  paymentCorrectionsOut.forEach(c=>{const method=c.method||'Outro';byMethod[method]=(byMethod[method]||0)-Math.round((Number(c.value)||0)*100)/100});
-  Object.keys(byMethod).forEach(k=>{if(Math.abs(byMethod[k])<0.005)delete byMethod[k]});
+  for(const c of [...paymentCash,...paymentCorrectionsOut]){
+   const method=c.method||'Outro';
+   byMethod[method]=(byMethod[method]||0)+(c.type==='Entrada'?1:-1)*Math.round(Number(c.value)*100);
+  }
+  for(const key of Object.keys(byMethod)){
+   if(!byMethod[key]||cashUnconfirmed)delete byMethod[key];else byMethod[key]/=100;
+  }
 
-  return {paymentGroups:reportPaymentGroups(paymentCash,orders),funds:typeof window==='undefined'?[]:window.aeReportFunds?.(reportPeriodV1927())||[],discounts:reportDiscounts(orders),openDiscounts:reportDiscounts(openOrders),y,m,pref,orders,validOrders,openOrders,purchases,cash,d,booked,qty,pending,byMethod,receivedPeriod,cashIn,cashOut,cashNet,customerIn,correctionsOut,purchaseCashTotal:sumCash(purchaseCash),gatewayFees:sumCash(gatewayCash),manualIn,manualOut};
+  return {cashUnconfirmed,paymentGroups:cashUnconfirmed?[]:reportPaymentGroups(paymentCash,orders),funds:typeof window==='undefined'?[]:window.aeReportFunds?.(reportPeriodV1927())||[],discounts:reportDiscounts(orders),openDiscounts:reportDiscounts(openOrders),y,m,pref,orders,validOrders,openOrders,purchases,cash,d,booked,qty,pending,byMethod,receivedPeriod,cashIn,cashOut,cashNet,customerIn,correctionsOut,purchaseCashTotal:sumCash(purchaseCash),gatewayFees:sumCash(gatewayCash),manualIn,manualOut};
 }
 function managementProducts(r){
  const productMap=Object.create(null);
@@ -19087,6 +19159,7 @@ function pdfRect(x,y,w,h,gray=.96,stroke=.86){
 }
 function makeManagementPDF(){
  const r=reportPeriodData(),d=r.d;
+ const cashLabel=n=>r.cashUnconfirmed?'Por confirmar':euro(n);
  const purchaseTotal=(r.purchases||[]).reduce((a,p)=>a+(Number(p.total)||0),0);
  const period=reportPeriodV1927();
  const waiting=db.purchases.filter(p=>!purchaseIsTestVoidedV1770(p)&&purchaseStatusV135(p)==='ordered'&&period.matchDate(p.date));
@@ -19094,7 +19167,7 @@ function makeManagementPDF(){
  const sources={purchase:'Compra',gateway_fee:'Taxa online',order_payment:'Encomenda',quote_payment:'Orçamento',order_payment_correction:'Correção',manual:'Manual'};
  const cashRows=incoming=>r.cash.filter(c=>(c.type==='Entrada')===incoming)
    .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
-   .map(c=>[date(c.date),!incoming&&(!c.source||c.source==='manual')?reportFundLabel(c):sources[c.source]||c.source||'Manual',c.desc||'-',c.orderId||c.purchaseId||c.quoteId||c.id||'-',c.method||'-',euro(incoming?c.value:-Number(c.value))]);
+   .map(c=>[date(c.date),!incoming&&(!c.source||c.source==='manual')?reportFundLabel(c):sources[c.source]||c.source||'Manual',c.desc||'-',c.orderId||c.purchaseId||c.quoteId||c.id||'-',c.method||'-',c.value==null?'Por confirmar':euro(incoming?c.value:-Number(c.value))]);
  const purchaseRows=list=>list.map(p=>[date(p.date),date(p.receivedDate),p.supplier||'-',p.item||'-',displayQuantityV1(p.purchaseQtyEntered??p.qty,p.purchaseQtyEntered!=null?p.purchaseUnit:p.baseUnit),p.method||'-',euro(p.total)]);
  const orderRows=list=>list.map(o=>{
    const c=calcOrder(o);
@@ -19175,15 +19248,15 @@ function makeManagementPDF(){
  note(d.missingOrders+' sem custo · '+d.estimatedOrders+' com estimativas · Desvio de materiais '+(d.varianceOrders?euro(d.variance):'N/D')+' · N/D indica valor indisponível.');
  y-=16;
  section('Clientes · pagamentos pela data do movimento');
- cards([['Recebimentos brutos',euro(r.customerIn)],['Devoluções e correções (-)',euro(r.correctionsOut)],['Recebimentos líquidos',euro(r.receivedPeriod)]]);
+ cards([['Recebimentos brutos',cashLabel(r.customerIn)],['Devoluções e correções (-)',cashLabel(r.correctionsOut)],['Recebimentos líquidos',cashLabel(r.receivedPeriod)]]);
  note('Inclui vendas, encomendas e sinais, mesmo que a entrega ocorra noutro período. Inclui correções a favor.');
  y-=12;
  section('Caixa · movimentos do período');
- cards([['Saldo do período',euro(r.cashNet)],['Entradas brutas',euro(r.cashIn)],['Saídas totais',euro(r.cashOut)]]);
- note('Entradas menos saídas = '+euro(r.cashIn)+' - '+euro(r.cashOut)+' = '+euro(r.cashNet)+'. Esta variação não representa o lucro.');
- note('Entradas: clientes '+euro(r.customerIn)+' + outras entradas '+euro(r.manualIn)+'.');
- note('As saídas já incluem '+euro(r.correctionsOut)+' de devoluções e correções de clientes, além dos valores abaixo.');
- cards([['Via ficha de compra',euro(r.purchaseCashTotal)],['Taxas online',euro(r.gatewayFees)],['Saídas avulsas',euro(r.manualOut)]]);
+ cards([['Saldo do período',cashLabel(r.cashNet)],['Entradas brutas',cashLabel(r.cashIn)],['Saídas totais',cashLabel(r.cashOut)]]);
+ note('Entradas menos saídas = '+cashLabel(r.cashIn)+' - '+cashLabel(r.cashOut)+' = '+cashLabel(r.cashNet)+'. Esta variação não representa o lucro.');
+ note('Entradas: clientes '+cashLabel(r.customerIn)+' + outras entradas '+cashLabel(r.manualIn)+'.');
+ note('As saídas já incluem '+cashLabel(r.correctionsOut)+' de devoluções e correções de clientes, além dos valores abaixo.');
+ cards([['Via ficha de compra',cashLabel(r.purchaseCashTotal)],['Taxas online',cashLabel(r.gatewayFees)],['Saídas avulsas',cashLabel(r.manualOut)]]);
 
 
 
@@ -19194,7 +19267,7 @@ function makeManagementPDF(){
 
  y-=16;
  newPage();
- table('Recebimentos brutos por estado da encomenda · '+euro(r.customerIn),['Estado (n.º de movimentos)','Valor'],r.paymentGroups.map(([label,value])=>[label,euro(value)]),[395,116]);
+ table('Recebimentos brutos por estado da encomenda · '+cashLabel(r.customerIn),['Estado (n.º de movimentos)','Valor'],r.paymentGroups.map(([label,value])=>[label,euro(value)]),[395,116]);
  if(!r.funds.length)note('Mapa de fundos indisponível. Volte a carregar a aplicação para obter os saldos por fundo.');
  if(r.funds.length){
    ensure(240);
@@ -19221,8 +19294,8 @@ function makeManagementPDF(){
  table('Produtos vendidos antes de descontos globais',['Produto','Qtd.','Valor','Custo'],
    managementProducts(r).map(([name,v])=>[name,displayQuantityV1(v.qty,'un'),euro(v.total),v.missing?'N/D':euro(v.cost)]),[270,59,91,91]);
  const cashHeaders=['Data','Origem / fundo','Descrição','Referência','Meio','Valor'],cashWidths=[61,73,157,83,67,70];
- table('Saídas de Caixa · '+euro(r.cashOut),cashHeaders,cashRows(false),cashWidths);
- table('Entradas de Caixa · '+euro(r.cashIn),cashHeaders,cashRows(true),cashWidths);
+ table('Saídas de Caixa · '+cashLabel(r.cashOut),cashHeaders,cashRows(false),cashWidths);
+ table('Entradas de Caixa · '+cashLabel(r.cashIn),cashHeaders,cashRows(true),cashWidths);
  const purchaseHeaders=['Pedido','Receção','Fornecedor','Artigo','Qtd.','Meio','Total'],purchaseWidths=[60,60,90,110,60,65,66];
  table('Compras recebidas · '+euro(purchaseTotal),purchaseHeaders,purchaseRows(r.purchases),purchaseWidths);
  table('Compras do período ainda por receber',purchaseHeaders,purchaseRows(waiting),purchaseWidths);
@@ -19247,7 +19320,7 @@ function makeManagementPDF(){
  out+=`trailer\n<< /Size ${objs.length} /Root ${catalog} 0 R >>\nstartxref\n${xref}\n%%EOF`;
  return new Blob([out],{type:'application/pdf'});
 }
-function managementReportLines(){const r=reportPeriodData(),title='ArtEssencia ATELIÊ ARTESANAL - RELATÓRIO DE GESTÃO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO',...[...reportDiscountLines(r),...openDiscountLines(r)].map(([k,v])=>k+': '+v),'Já pago nas entregues (todas as datas): '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','CAIXA POR DATA DO MOVIMENTO','Recebimentos brutos: '+euro(r.customerIn),'Devoluções e correções em saída: '+euro(r.correctionsOut),'Recebimentos líquidos: '+euro(r.receivedPeriod),'Outras entradas: '+euro(r.manualIn),'Entradas brutas: '+euro(r.cashIn),'Compras pagas: '+euro(r.purchaseCashTotal),'Taxas online: '+euro(r.gatewayFees),'Outras saídas: '+euro(r.manualOut),'Saídas totais: '+euro(r.cashOut),'Saldo do período (entradas menos saídas): '+euro(r.cashNet),'','CLIENTES POR MEIO APÓS CORREÇÕES'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
+function managementReportLines(){const r=reportPeriodData(),cashLabel=n=>r.cashUnconfirmed?'Por confirmar':euro(n),title='ArtEssencia ATELIÊ ARTESANAL - RELATÓRIO DE GESTÃO '+r.pref;const lines=[title,'Gerado em: '+new Date().toLocaleString('pt-PT'),'','RESUMO',...[...reportDiscountLines(r),...openDiscountLines(r)].map(([k,v])=>k+': '+v),'Já pago nas entregues (todas as datas): '+euro(r.d.paid),'Por receber das entregues: '+euro(r.pending),'Carteira total do periodo: '+euro(r.booked.total),'Encomendas em aberto: '+r.openOrders.length,'Custo estimado: '+reportCostLabelV20261202(r.d.cost),'Lucro estimado: '+reportCostLabelV20261202(r.d.profit),'Margem estimada: '+reportCostLabelV20261202(r.d.margin,true),'Encomendas sem custo: '+r.d.missingOrders,'Encomendas com estimativas: '+r.d.estimatedOrders,'Encomendas entregues: '+r.orders.length,'Unidades entregues: '+r.qty,'','CAIXA POR DATA DO MOVIMENTO','Recebimentos brutos: '+cashLabel(r.customerIn),'Devoluções e correções em saída: '+cashLabel(r.correctionsOut),'Recebimentos líquidos: '+cashLabel(r.receivedPeriod),'Outras entradas: '+cashLabel(r.manualIn),'Entradas brutas: '+cashLabel(r.cashIn),'Compras pagas: '+cashLabel(r.purchaseCashTotal),'Taxas online: '+cashLabel(r.gatewayFees),'Outras saídas: '+cashLabel(r.manualOut),'Saídas totais: '+cashLabel(r.cashOut),'Saldo do período (entradas menos saídas): '+cashLabel(r.cashNet),'','CLIENTES POR MEIO APÓS CORREÇÕES'];Object.entries(r.byMethod).forEach(([k,v])=>lines.push(k+': '+euro(v)));lines.push('','ENCOMENDAS');r.orders.forEach(o=>{const c=calcOrder(o);lines.push(`${o.id} | ${o.client||'-'} | ${o.delivery||o.created||'-'} | ${c.qty} un | ${euro(c.total)} | ${o.status||'-'}`)});lines.push('','COMPRAS');r.purchases.forEach(p=>lines.push(`${p.date||'-'} | ${p.supplier||'-'} | ${p.item||'-'} | ${euro(Number(p.total)||0)}`));return lines}
 async function exportManagementPDF(){if(reportPromoRequest)await reportPromoRequest;const r=reportPeriodData(),blob=makeManagementPDF(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ArtEssencia_Relatorio_'+r.pref+'.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 async function previewManagementReport(){
  const waiting=reportPromoRequest;
@@ -19816,6 +19889,7 @@ async function loadDigitalStatsV1795(showToast=false){
 
 function renderReports(skipLookup=false){
  const r=reportPeriodData();
+ const cashLabel=n=>r.cashUnconfirmed?'Por confirmar':euro(n);
  if(skipLookup!==true&&(r.discounts.unknown||r.openDiscounts.unknown)&&!reportPromoRequest&&document.getElementById('reports')?.classList.contains('active')){
    const selection=r.validOrders.map(reportPromoKey).join();
    loadReportPromos(r.validOrders).then(()=>renderReports(selection===reportPeriodData().validOrders.map(reportPromoKey).join()));
@@ -19826,11 +19900,11 @@ function renderReports(skipLookup=false){
  const kpis=document.getElementById('reportKpis');
  if(kpis)kpis.innerHTML=[
    ['Faturação realizada',euro(d.total),'Encomendas entregues no período'],
-   ['Saldo do período',euro(r.cashNet),'Entradas '+euro(r.cashIn)+' menos saídas '+euro(r.cashOut)],
+   ['Saldo do período',cashLabel(r.cashNet),'Entradas '+cashLabel(r.cashIn)+' menos saídas '+cashLabel(r.cashOut)],
    ['Lucro estimado',reportCostLabelV20261202(d.profit),d.missingOrders?'Custos históricos em falta':'Faturação menos custos calculados'],
    ['Margem estimada',reportCostLabelV20261202(d.margin,true),'Margem das entregues; não certificada'],
-   ['Recebimentos líquidos',euro(r.receivedPeriod),'Pela data do pagamento, incluindo sinais e devoluções'],
-   ['Saídas totais',euro(r.cashOut),'Incluem devoluções e correções'],
+   ['Recebimentos líquidos',cashLabel(r.receivedPeriod),'Pela data do pagamento, incluindo sinais e devoluções'],
+   ['Saídas totais',cashLabel(r.cashOut),'Incluem devoluções e correções'],
    ['Unidades',r.qty,'Unidades entregues']
  ].map(([label,value,note])=>`<div class="card report-kpi"><span>${label}</span><strong>${value}</strong><small>${note}</small></div>`).join('');
 
@@ -19849,24 +19923,24 @@ function renderReports(skipLookup=false){
    ['Encomendas com custos estimados',d.estimatedOrders],
    ['Desvio de materiais (registado − previsto)',d.varianceOrders?euro(d.variance):'N/D'],
    ['Compras recebidas',euro(purchasesTotal)],
-   ['Recebimentos brutos, incluindo sinais e correções positivas',euro(r.customerIn)],
+   ['Recebimentos brutos, incluindo sinais e correções positivas',cashLabel(r.customerIn)],
    ...r.paymentGroups.map(([label,value])=>[label,euro(value)]),
-   ['Devoluções e correções em saída',euro(r.correctionsOut)],
-   ['Recebimentos líquidos',euro(r.receivedPeriod)],
-   ['Outras entradas',euro(r.manualIn)],
-   ['Entradas brutas (clientes e outras entradas)',euro(r.cashIn)],
-   ['Pagamentos ligados a fichas de compra',euro(r.purchaseCashTotal)],
-   ['Taxas de pagamento online',euro(r.gatewayFees)],
-   ['Saídas avulsas (incluem retiradas dos fundos)',euro(r.manualOut)],
-   ['Saídas totais, incluindo devoluções e correções',euro(r.cashOut)],
-   ['Saldo do período (entradas menos saídas)',euro(r.cashNet)],
+   ['Devoluções e correções em saída',cashLabel(r.correctionsOut)],
+   ['Recebimentos líquidos',cashLabel(r.receivedPeriod)],
+   ['Outras entradas',cashLabel(r.manualIn)],
+   ['Entradas brutas (clientes e outras entradas)',cashLabel(r.cashIn)],
+   ['Pagamentos ligados a fichas de compra',cashLabel(r.purchaseCashTotal)],
+   ['Taxas de pagamento online',cashLabel(r.gatewayFees)],
+   ['Saídas avulsas (incluem retiradas dos fundos)',cashLabel(r.manualOut)],
+   ['Saídas totais, incluindo devoluções e correções',cashLabel(r.cashOut)],
+   ['Saldo do período (entradas menos saídas)',cashLabel(r.cashNet)],
    ...(!r.funds.length?[['Mapa de fundos indisponível','Recarregar a aplicação']]:[]),
    ...r.funds.map(([name,start,added,used,end])=>['Fundo · '+name+' · inicial '+euro(start)+' + atribuído '+euro(added)+' − utilizado '+euro(used),euro(end)])
  ].map(([l,v])=>`<div class="report-line"><span>${l}</span><strong>${v}</strong></div>`).join('');
 
  const methods=document.getElementById('reportMethods');
  const methodRows=Object.entries(r.byMethod||{}).sort((a,b)=>b[1]-a[1]);
- if(methods)methods.innerHTML=methodRows.length?methodRows.map(([m,v])=>`<div class="report-line"><span>${escapeHtml(m)}</span><strong>${euro(v)}</strong></div>`).join(''):'<div class="empty">Sem pagamentos recebidos no período</div>';
+ if(methods)methods.innerHTML=r.cashUnconfirmed?'<div class="empty">Revê os valores na Caixa.</div>':methodRows.length?methodRows.map(([m,v])=>`<div class="report-line"><span>${escapeHtml(m)}</span><strong>${euro(v)}</strong></div>`).join(''):'<div class="empty">Sem pagamentos recebidos no período</div>';
 
  const products=document.getElementById('reportProducts');
  const prodRows=managementProducts(r);
