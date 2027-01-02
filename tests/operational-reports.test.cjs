@@ -70,6 +70,37 @@ test('Embalagem sem custo, anulação e promoção pendente não aparecem com lu
  assert.equal(c.csv[0][13],'Custo em falta');
  for(const row of c.csv.slice(1))assert.equal(row[13],'Excluída');
 });
+for(const withReview of [true,false]){
+ test(`Embalagem em branco e custo zero confirmado no mesmo período e nos dois CSV, ${withReview?'com':'sem'} módulo de rentabilidade`,async()=>{
+  const missing={...sample(),boxCostSnapshot:'  '},free={...sample(),id:'ENS-02',boxCostSnapshot:0};
+  const {c,db}=setup([missing,free]);
+  if(!withReview)delete c.aeOrderReportCostV1;
+  db.packaging=[{name:'Caixa',cost:2}];
+  const before=structuredClone(db);
+  const report=c.reportPeriodData();
+  for(const summary of [report.d,report.booked]){
+   assert.deepEqual([summary.total,summary.paid,summary.due,summary.missingOrders],[32,30,2,1]);
+   assert.deepEqual([summary.cost,summary.profit,summary.margin],[null,null,null]);
+  }
+  const dashboard=c.dashboardProfitabilityV1769();
+  assert.deepEqual([dashboard.sales,dashboard.paid,dashboard.due,dashboard.missingOrders],[32,30,2,1]);
+  assert.deepEqual([dashboard.costTotal,dashboard.profit,dashboard.margin],[null,null,null]);
+  function checkRows(rows){
+   assert.equal(rows.length,2);
+   const byId=new Map(rows.map(row=>[row[0],row]));
+   assert.deepEqual(Array.from(byId.get(missing.id).slice(8,13)),[16,15,'','','']);
+   assert.deepEqual(Array.from(byId.get(free.id).slice(8,13)),[16,15,11,5,5/16]);
+   return byId;
+  }
+  c.exportOrdersCSV();
+  checkRows(c.csv);
+  await c.exportReportCSVV1927('orders');
+  const byId=checkRows(c.csv);
+  assert.equal(byId.get(missing.id)[13],'Custo em falta');
+  assert.equal(byId.get(free.id)[13],'Estimado');
+  assert.deepEqual(db,before);
+ });
+}
 test('Caixa · procura por origem e referência, sinónimos de pagamento, comissão e data local',()=>{
  const {c,db,elements:e}=setup();
  const row={type:'Entrada',method:'mbway',value:8,date:'2027-06-30T23:15:00Z',id:'M-1',source:'quote_payment',quoteId:'ORC-1',paymentId:'PG-1'};

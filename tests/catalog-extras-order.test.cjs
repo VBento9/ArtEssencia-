@@ -34,7 +34,7 @@ test('Mapa de fundos e painel registam o custo dos extras uma única vez',()=>{
   calcOrder,historicalLineCost:()=>({materials:6,labor:2,fixed:1,expenses:1,total:10})
  });
  const dashboard=evaluate(fx(html,'function dashboardOrderCostComponentsV1769(','function dashboardCashPeriodV1769(')+';dashboardOrderCostComponentsV1769',{
-  dashboardLineCostComponentsV1769:()=>({materials:6,labor:2,fixed:1,other:1}),dashboardProductionMaterialCostV1769:()=>({found:true,cost:6})
+  calcOrder,dashboardLineCostComponentsV1769:()=>({materials:6,labor:2,fixed:1,other:1}),dashboardProductionMaterialCostV1769:()=>({found:true,cost:6})
  });
  assert.equal(reserve(order).materials,6.85);
  assert.equal(dashboard(order).total,10.85);

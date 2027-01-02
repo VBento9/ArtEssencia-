@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.400">
+<meta name="artessencia-version" content="1.9.401">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.400';
+const APP_VERSION='1.9.401';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9245,7 +9245,7 @@ function dashboardProductionMaterialCostV1769(order){
  }
  return {found,cost,includesPackaging,incomplete};
 }
-function dashboardOrderCostComponentsV1769(order){
+function dashboardOrderCostComponentsV1769(order,calculated=calcOrder(order)){
  let materials=0,labor=0,fixed=0,other=0,estimated=false,missing=false;
  for(const [index,line] of (order?.items||[]).entries()){
  const verified=(typeof window==='undefined'?undefined:window.aeFundsVerifiedLineCostV20261206)?.(line,order,index);
@@ -9253,8 +9253,10 @@ function dashboardOrderCostComponentsV1769(order){
  const c=verified?{materials:verified.materials,labor:verified.labor,fixed:verified.fixed,other:verified.expenses,estimated:!!verified.estimated,missing:false}:unknown?{materials:0,labor:0,fixed:0,other:0,estimated:true,missing:true}:dashboardLineCostComponentsV1769(line);
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
- const boxes=Math.max(0,Number(order?.boxes)||0);
- const boxCost=boxes&&(!order?.catalogExtrasV1||!catalogReplacesBoxV1(order))?Math.max(0,Number(order?.boxCostSnapshot)||0)*boxes:0;
+ // O consumo da produção não comprova o preço da caixa à data da encomenda.
+ if(calculated.missingBoxCost)return {materials:null,labor,fixed,other,total:null,estimated:true,productionMaterials:false,
+  missing:true,plannedMaterials:null,recordedMaterials:null,materialVariance:null};
+ const boxCost=calculated.boxCost;
  const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
  const recordedMaterials=prod.found&&!prod.incomplete?prod.cost+(prod.includesPackaging?0:boxCost):null;
  let usedProduction=false;
@@ -9265,7 +9267,7 @@ function dashboardOrderCostComponentsV1769(order){
    else{materials=snapshotMaterials;estimated=true}
  }else materials+=boxCost;
  // Os extras são custos da encomenda, fora das fichas e do desvio da produção.
- materials+=Math.max(0,Number(order?.catalogExtrasV1?.cost_cents)||0)/100;
+ materials+=calculated.catalogExtraCost;
  const total=materials+labor+fixed+other;
  return {materials,labor,fixed,other,total,estimated:estimated||!usedProduction,productionMaterials:usedProduction,missing,plannedMaterials,recordedMaterials,materialVariance:recordedMaterials===null||missing?null:recordedMaterials-plannedMaterials};
 }
@@ -9286,7 +9288,7 @@ function dashboardProfitabilityV1769(){
  let costTotal=0,partialBreakdown=false;
  const read=globalThis.aeOrderReportCostV1;
  for(const o of orders){
-  const c=calcOrder(o),b=dashboardOrderCostComponentsV1769(o);
+  const c=calcOrder(o),b=dashboardOrderCostComponentsV1769(o,c);
   sales+=c.total;paid+=Math.min(Math.max(Number(o.paid)||0,0),c.total);
   const review=read?read(o,c,b):b.missing?null:{cost:b.total,estimated:b.estimated,materialVariance:b.materialVariance};
   if(!review){missingOrders++;continue}
@@ -9297,7 +9299,8 @@ function dashboardProfitabilityV1769(){
   if(b.productionMaterials&&review.materialVariance!==null)productionActual++;
   if(review.materialVariance!==null){varianceOrders++;materialVariance+=review.materialVariance;observedPlanned+=b.plannedMaterials;observedRecorded+=b.recordedMaterials;}
  }
- const profit=sales-costTotal,margin=sales?profit/sales:null,cash=dashboardCashPeriodV1769();
+ if(missingOrders)costTotal=null;
+ const profit=missingOrders?null:sales-costTotal,margin=missingOrders||!sales?null:profit/sales,cash=dashboardCashPeriodV1769();
  return {orders:orders.length,sales,paid,due:Math.max(0,sales-paid),materials,labor,fixed,other,costTotal,profit,margin,partialBreakdown,legacyOrders,productionActual,missingOrders,varianceOrders,materialVariance,observedPlanned,observedRecorded,cash};
 }
 function renderDashboardProfitabilityV1769(data=dashboardProfitabilityV1769()){
@@ -9665,11 +9668,20 @@ function calcOrder(o){
   return sum+(Number(line?.qty)||0)*(Number(line?.cost)||0);
  },0);
  const boxReplaced=!!o?.catalogExtrasV1&&catalogReplacesBoxV1(o);
- const boxes=Math.max(0,Number(o?.boxes)||0),boxCost=Math.max(0,Number(o?.boxCostSnapshot)||0)*boxes;
- const effectiveBoxCost=boxReplaced?0:boxCost;
- const cost=itemCost+effectiveBoxCost+catalogExtraCost,profit=total-cost;
+ // Usar só o histórico. Uma caixa sem custo confirmado é diferente de uma caixa gratuita.
+ let boxCost=0;
+ if(!boxReplaced&&(o?.box||o?.boxes!=null)){
+  const raw=o.boxes,unit=o.boxCostSnapshot;
+  const boxes=typeof raw==='string'&&/^\d+$/.test(raw.trim())?Number(raw):raw;
+  const price=typeof unit==='string'&&/^\d+(?:[.,]\d+)?$/.test(unit.trim())?Number(unit.trim().replace(',','.')):unit;
+  if(!Number.isSafeInteger(boxes)||boxes<0||(o.box&&boxes===0))boxCost=null;
+  else if(boxes>0)boxCost=Number.isFinite(price)&&price>=0&&Number.isSafeInteger(Math.round(price*boxes*100))?price*boxes:null;
+ }
+ const missingBoxCost=boxCost===null;
+ missingCost=missingCost||missingBoxCost;
+ const cost=missingCost?null:itemCost+boxCost+catalogExtraCost,profit=missingCost?null:total-cost;
  const qty=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:Math.max(0,Number(line?.qty)||0)),0);
- return {qty,total,cost,profit,margin:total?profit/total:0,missingCost,itemCost,boxCost:effectiveBoxCost,boxReplaced,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,catalogExtraTotal:extraCents/100,catalogExtraCost,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+ return {qty,total,cost,profit,margin:missingCost?null:total?profit/total:0,missingCost,missingBoxCost,itemCost,boxCost,boxReplaced,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,catalogExtraTotal:extraCents/100,catalogExtraCost,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
 }
 function catalogReplacesBoxV1(o){
  const choices=o?.catalogExtrasV1?.items,box=String(o?.box||'').trim();
@@ -19081,7 +19093,7 @@ function costPageRowsV1927(kind,rows,describe){
 }
 
 function reportOrderFinanceV20261202(order){
- const c=calcOrder(order),b=dashboardOrderCostComponentsV1769(order);
+ const c=calcOrder(order),b=dashboardOrderCostComponentsV1769(order,c);
  const excluded=!!order.voidedAt||!!order.promoReconciliationPending?.newOrder||['Cancelado','Cancelada'].includes(order.status);
  const read=globalThis.aeOrderReportCostV1;
  const review=excluded||c.missingCost||b.missing?null:read?read(order,c,b):{

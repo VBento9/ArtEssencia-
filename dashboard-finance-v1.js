@@ -32,8 +32,7 @@
    if(day<period.from||day>period.until)continue;
    if(!effective)approx++;
    const f=reportOrderFinanceV20261202(o),amount=cents(f.total);
-   const incomplete=f.missing||f.cost==null||!Number.isFinite(f.cost)||!(o.items||[]).length||
-    (Number(o.boxes)>0&&!f.boxReplaced&&(o.boxCostSnapshot==null||o.boxCostSnapshot===''||!Number.isFinite(Number(o.boxCostSnapshot))));
+   const incomplete=f.missing||!Number.isFinite(f.cost)||!(o.items||[]).length;
    if(incomplete)missing++;else cost+=cents(f.cost);
    sales+=amount;
    delivered.push({o,day,amount,cost:incomplete?null:cents(f.cost),approx:!effective});

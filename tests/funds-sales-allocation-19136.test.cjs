@@ -13,7 +13,7 @@ function make({order,orders,products}={}){
  const ctx={
   db:{orders:orders||[base],products:products||[],costMeta:{}},
   calcOrder:o=>({
-   total:Number(o.total),
+   total:Number(o.total),boxCost:(Number(o.boxes)||0)*(Number(o.boxCostSnapshot)||0),
    cost:(o.items||[]).reduce((a,l)=>a+(Number(l.qty)||0)*(Number(l.cost)||0),0)+
     (Number(o.boxes)||0)*(Number(o.boxCostSnapshot)||0)
   }),
