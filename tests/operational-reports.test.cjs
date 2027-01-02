@@ -91,3 +91,21 @@ test('Encomendas · levantamento marcado, pesquisa por orçamento e pagamento po
  assert.match(c.orderAttentionLabelV1915(o),/verificar pagamento/);
  o.paid=16;assert.match(c.orderAttentionLabelV1915(o),/Pronta para entrega/);
 });
+test('Caixa · painel, relatório e CSV usam o dia de Lisboa e o mesmo valor por movimento',async()=>{
+ const {c,db}=setup([]);c.reportFundLabel=()=> 'Extras';
+ const payment={id:'A',date:'2027-06-30T23:15:00Z',type:'Entrada',source:'order_payment',method:'mbway',value:'3,01'};
+ const fee={...payment,type:'Despesa',method:'Gateway',source:'gateway_fee',value:0.1771};
+ db.cash=[payment,{...payment,id:'B',type:'Saída',method:'MB Way',source:'order_payment_correction',value:'0,11'},
+  {...fee,id:'C'},{...fee,id:'D'},{...payment,id:'E',type:'Despesa',source:'manual',value:'1,10'},
+  {...payment,id:'F',date:'2027-06-30T22:59:59Z'}];
+ const before=structuredClone(db);
+ const r=c.reportPeriodData(),d=c.dashboardCashPeriodV1769();
+ assert.deepEqual([r.customerIn,r.correctionsOut,r.byMethod['MB Way'],r.gatewayFees,r.manualOut],[3.01,.11,2.9,.36,1.10]);
+ assert.deepEqual([r.cashIn,r.cashOut,r.cashNet],[3.01,1.57,1.44]);
+ assert.deepEqual([d.incoming,d.outgoing,d.balance],[r.cashIn,r.cashOut,r.cashNet]);
+ assert.deepEqual(r.cash.map(x=>x.value),[3.01,.11,.18,.18,1.10]);
+ await c.exportReportCSVV1927('cash');
+ assert.deepEqual(c.csv.map(x=>x[4]),[3.01,-.11,-.18,-.18,-1.10]);
+ assert.ok(c.csv.every(row=>row[0]==='2027-07-01'));
+ assert.deepEqual(db,before);
+});

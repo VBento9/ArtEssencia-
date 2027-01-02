@@ -21,7 +21,7 @@
   // Excluir da caixa, dos fundos e das metas os mesmos movimentos inválidos.
   const {r,coverage,pending,isPayment}=root.aeFundsSnapshotV1(period,({c,date})=>
    !!dayOf(date)&&['Entrada','Saída','Despesa'].includes(c.type)&&c.value!=null&&String(c.value).trim()!==''&&
-   Number.isFinite(Number(c.value))&&Number(c.value)>=0);
+   (root.aeDailyCashV1?.amountCents?root.aeDailyCashV1.amountCents(c)!==null:Number.isFinite(Number(c.value))&&Number(c.value)>=0));
   const orders=(db.orders||[]).filter(o=>o&&!o.voidedAt&&!['Cancelado','Cancelada'].includes(o.status));
   const delivered=[];
   let sales=0,cost=0,missing=0,badDate=0,approx=0;

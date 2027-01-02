@@ -30,6 +30,14 @@
   const value=Number(match[1]+(match[2]||'').padEnd(2,'0'));
   return Number.isSafeInteger(value)?value:null;
  }
+ // A comissão automática inclui IVA sem arredondamento no livro.
+ // Arredondar cada comissão antes de somar, sem reescrever o movimento.
+ function amountCents(item){
+  const raw=item?.value;
+  if(text(item?.source)!=='gateway_fee'||typeof raw!=='number')return money(raw);
+  const cents=Math.round(raw*100);
+  return raw>=0&&Number.isSafeInteger(cents)?cents:null;
+ }
  // Uma data civil já representa o dia local. Um instante com fuso é convertido
  // antes de escolher o dia. A validação explícita impede normalizar 31 de abril.
  function dayOf(value){
@@ -42,6 +50,12 @@
   if(match[2]!=='Z'&&!/^[+-](?:(?:0\d|1[0-3]):?[0-5]\d|14:?00)$/.test(match[2]))return '';
   const instant=new Date(raw.replace(' ','T'));
   return Number.isFinite(instant.getTime())?lisbon.format(instant):'';
+ }
+ // A consulta e as exportações usam uma cópia e conservam o instante no livro.
+ function reportRow(item){
+  const n=amountCents(item);
+  return {...item,date:dayOf(item.date)||item.date,method:methodOf(item)||item.method,
+   desc:item.desc||item.description,value:n===null?null:n/100};
  }
  function paymentKey(c){
   // Um sinal convertido em pagamento tem a mesma referência. Uma comissão
@@ -72,10 +86,7 @@
    const issue=message=>result.issues.push('Movimento '+(i+1)+' · '+message);
    if(!date){issue('data por confirmar.');continue}
    const id=text(item.id),type=text(item.type),source=text(item.source)||'manual';
-   // A comissão automática inclui IVA sem arredondamento no livro.
-   // Seguir o Mapa de Fundos e arredondar cada comissão antes da soma.
-   const amount=source==='gateway_fee'&&typeof item.value==='number'
-    ?Math.round(item.value*100):money(item.value);
+   const amount=amountCents(item);
    if(!id){issue('falta a referência.');continue}
    if(ids.get(id)>1||payments.get(paymentKey(item))>1||
       purchases.get(text(item.purchaseId))>1||records.get(text(item._rid))>1){issue('referência repetida.');continue}
@@ -118,7 +129,7 @@
    return terms.every(t=>index.includes(t));
   });
  }
- const api=Object.freeze({summary,filter,money,methods,dayOf,methodOf,sourceOf});
+ const api=Object.freeze({summary,filter,money,amountCents,reportRow,methods,dayOf,methodOf,sourceOf});
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.aeDailyCashV1=api;
 })(typeof window==='undefined'?null:window);

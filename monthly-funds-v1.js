@@ -53,9 +53,12 @@
  function sum(list){return list.reduce(add,0)}
  function validMovement(m){
   const {date,c,signed,amounts}=m||{};
-  if(!c||!clean(c.id)||!/^\d{4}-\d\d-\d\d$/.test(date)||date!==String(c.date).slice(0,10)||
-     !['Entrada','Saída','Despesa'].includes(c.type)||!cents(signed)||!signed||
-     signed!==(c.type==='Entrada'?1:-1)*money(c.value,c.source))return false;
+  if(!c||!clean(c.id)||!/^\d{4}-\d\d-\d\d$/.test(date)||
+     !['Entrada','Saída','Despesa'].includes(c.type)||!cents(signed)||!signed)return false;
+  const daily=globalThis.aeDailyCashV1;
+  const day=daily?.dayOf?daily.dayOf(c.date):String(c.date).slice(0,10);
+  const amount=daily?.amountCents?daily.amountCents(c):money(c.value,c.source);
+  if(date!==day||amount===null||signed!==(c.type==='Entrada'?1:-1)*amount)return false;
   const d=new Date(date+'T12:00:00Z');
   if(!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==date)return false;
   return !!amounts&&Object.keys(amounts).every(k=>all.includes(k))&&sum(Object.values(amounts))===signed&&

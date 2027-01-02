@@ -26,7 +26,7 @@ const payment=(value,changes={})=>move('P','Entrada',value,'order_payment',{orde
 function summary(data,month='2026-12'){
  const db={orders:[],cash:[],settings:{},products:[],productionRuns:[],...data};
  const before=structuredClone(db);
- const context=vm.createContext({db,module:{exports:{}},document:{readyState:'loading',addEventListener(){}}});
+ const context=vm.createContext({db,aeDailyCashV1:require('../daily-cash-v1.js'),module:{exports:{}},document:{readyState:'loading',addEventListener(){}}});
  context.window=context;
  vm.runInContext(helpers,context);
  for(const file of ['funds-ledger-v1.js','dashboard-finance-v1.js'])vm.runInContext(source(file),context,{filename:file});
@@ -186,4 +186,12 @@ test('Finanças · a compra registada como Despesa é uma única saída em caixa
  const cash=[move('A','Despesa',13.49,'purchase'),move('B','Saída',2,'manual')];
  const {r,inflow,outflow,expenses,net}=summary({cash});
  assert.deepEqual([r.invalid.length,inflow,outflow,expenses,net,r.outflow.materials],[0,0,1549,1549,-1549,1349]);
+});
+
+test('Finanças · a data local, a vírgula e a comissão são comuns ao Mapa de Fundos',()=>{
+ const date='2027-06-30T23:15:00Z';
+ const cash=[move('A','Entrada','3,01','manual',{date}),move('B','Saída','0,11','manual',{date}),
+  move('C','Despesa',0.1771,'gateway_fee',{date}),move('D','Entrada',7,'manual',{date:'2027-06-30'})];
+ const {inflow,outflow,net,r}=summary({cash},'2027-07');
+ assert.deepEqual([inflow,outflow,net,r.invalid.length],[301,29,272,0]);
 });

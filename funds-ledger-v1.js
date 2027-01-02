@@ -139,8 +139,18 @@ function orderReserveCosts(o){
  if(Math.abs(calculated.cost-cost)>0.04)return null;
  return sums;
 }
-function paymentBreakdown(c){
- const n=cents(c.value)*(c.type==='Entrada'?1:-1),o=matchedOrder(c);
+// A Caixa diária é carregada depois do Mapa. Consultá-la só na leitura dos movimentos.
+function movementDay(c){
+ const daily=globalThis.aeDailyCashV1;
+ return daily?.dayOf?daily.dayOf(c.date):date(c.date);
+}
+function signedCents(c){
+ const daily=globalThis.aeDailyCashV1;
+ const amount=daily?.amountCents?daily.amountCents(c):cents(c.value);
+ return amount===null?null:amount*(c.type==='Entrada'?1:-1);
+}
+function paymentBreakdown(c,n=signedCents(c)){
+ const o=matchedOrder(c);
  // Preservar a classificação histórica de uma venda presencial integralmente devolvida.
  const refundedDirect=o?.source==='direct_sale'&&o.status==='Cancelado'&&!!o.voidedAt&&Number(o.paid)===0&&
    Array.isArray(o.paymentHistory)&&o.paymentHistory.length===2&&o.paymentHistory[0].type==='payment'&&o.paymentHistory[1].type==='correction'&&
@@ -161,9 +171,9 @@ function paymentBreakdown(c){
 function movements(){
  const cash=Array.isArray(db?.cash)?db.cash:[];
  return cash.map((c,i)=>{
-  const day=date(c.date),signed=cents(c.value)*(c.type==='Entrada'?1:-1),source=String(c.source||'manual');
-  if(!day)return {c,i,date:'',signed,amounts:{unclassified:signed},why:'Data inválida'};
-  if(SOURCES.has(source))return {c,i,date:day,signed,...paymentBreakdown(c)};
+  const day=movementDay(c),signed=signedCents(c),source=String(c.source||'manual');
+  if(!day||signed===null)return {c,i,date:'',signed,amounts:{unclassified:signed},why:!day?'Data inválida':'Valor inválido'};
+  if(SOURCES.has(source))return {c,i,date:day,signed,...paymentBreakdown(c,signed)};
   const previous=c.fundsDepartmentV1929==='extras'?'expenses':c.fundsDepartmentV1929;
   const dept=source==='purchase'?'materials':source==='gateway_fee'?'expenses':DEPTS.includes(previous)?previous:'unclassified';
   return {c,i,date:day,signed,amounts:{[dept]:signed},why:source==='purchase'?'Compra de materiais':source==='gateway_fee'?'Taxa de pagamento':dept==='unclassified'?'Movimento sem classificação':'Classificado manualmente'};
@@ -253,7 +263,7 @@ function renderCoverage(r,kpi){
     (v.labor.goal===null?((v.fixed.goal===null?' e ':'')+(v.hourly?'o valor da hora e as horas produtivas':'o rendimento mensal pretendido')):'')+
     ' em Configuração → Precificação.'+(v.fixed.goal===null?' Sem a meta das despesas fixas não se calcula a cobertura da remuneração.':'')+'</p>':'')+
   (v.hourly&&v.labor.goal!==null?'<p>'+reference+'</p>':'')+
-  (v.pending||r.invalid.length?'<p>Há movimentos por conciliar ou sem data válida. Estes valores estão fora da simulação.</p>':'')+
+  (v.pending||r.invalid.length?'<p>Há movimentos por conciliar ou com data ou valor inválidos. Estes valores estão fora da simulação.</p>':'')+
   '<p class="funds-reserves"><b>Saldos do mapa</b> · Custos fixos '+euroC(r.closing.fixed)+' · Mão de obra '+euroC(r.closing.labor)+'. Esta simulação não reserva dinheiro nem altera a Caixa.</p>'+
   '<details'+(opened?' open':'')+'><summary>Como se calcula a cobertura?</summary>'+
   '<p>Metas mensais da Precificação atual × '+v.months+(v.months===1?' mês. ':' meses. ')+
@@ -285,14 +295,17 @@ function pendingHistoricalOrders(){
  const groups=new Map();
  for(const c of Array.isArray(db?.cash)?db.cash:[]){
   if(!SOURCES.has(String(c?.source||'')))continue;
-  const result=paymentBreakdown(c);
+  const signed=signedCents(c);
+  if(signed===null)continue;
+  const result=paymentBreakdown(c,signed);
   if(!result.amounts.unclassified)continue;
   const o=matchedOrder(c);
   const key=o?.id?'order:'+historicalKey(o):'cash:'+String(c?.id||groups.size);
   if(!groups.has(key))groups.set(key,{key,order:o,payments:0,amount:0,lastDate:'',reason:result.why});
   const row=groups.get(key);
   row.payments++;row.amount+=result.amounts.unclassified;
-  row.lastDate=date(c.date)>row.lastDate?date(c.date):row.lastDate;
+  const day=movementDay(c);
+  if(day>row.lastDate)row.lastDate=day;
  }
  return Array.from(groups.values()).sort((a,b)=>b.lastDate.localeCompare(a.lastDate));
 }
@@ -467,7 +480,7 @@ function render(){
   if(r.closing.unclassified)parts.push('O valor de '+euroC(r.closing.unclassified)+' aguarda conciliação e fica fora do total distribuído.');
   if(uncertain)parts.push(uncertain===1?'1 pagamento com dados históricos insuficientes.':uncertain+' pagamentos com dados históricos insuficientes.');
   if(manual)parts.push(manual===1?'1 movimento avulso por conciliar.':manual+' movimentos avulsos por conciliar.');
-  if(r.invalid.length)parts.push(r.invalid.length===1?'Foi excluído 1 movimento com data inválida.':'Foram excluídos '+r.invalid.length+' movimentos com data inválida.');
+  if(r.invalid.length)parts.push(r.invalid.length===1?'Foi excluído 1 movimento com data ou valor inválido.':'Foram excluídos '+r.invalid.length+' movimentos com data ou valor inválido.');
   parts.push('Esta estimativa interna não comprova o saldo bancário nem o lucro fiscal.');
   note.textContent=parts.join(' ');
  }

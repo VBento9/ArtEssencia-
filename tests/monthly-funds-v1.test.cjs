@@ -80,7 +80,7 @@ test('Mapa · sem objetivo é diferente de um objetivo de custos fixos de zero',
  const next=report({settings:{...settings,pricingFixedCosts:[{name:'Espaço',value:0}]}});
  assert.equal(next.coverage.missing,96000);
 });
-test('Mapa · rejeita valores, datas e referências incoerentes sem devolver saldos parciais',()=>{
+test('Mapa · sem a Caixa diária rejeita valores, datas e referências incoerentes sem devolver saldos parciais',()=>{
  for(const bad of [
   move('b',null),move('b',0),move('b',-1),move('b',1.001),move('b','1,50'),move('b',1,{type:'X'}),move('b',1,{date:'2026-02-29'}),
   move('',1),move('a',1),move('b',1,{date:'2026-11-30',paymentId:'P2',source:'quote_payment'})]){
@@ -137,4 +137,42 @@ test('Mapa · comissões com IVA seguem os cêntimos do livro e da Caixa diária
  assert.equal(map.outflow,17);assert.equal(map.net,1483);assert.equal(map.net,daily.net);
  assert.equal(report({cash:[move('X',0.1722)]}).ok,false);
  assert.equal(report({cash:[move('Y',0.1+0.2)]}).inflow,30);
+});
+function withDaily(db){
+ const ctx=vm.createContext({db,document:{readyState:'loading',addEventListener(){}}});
+ ctx.window=ctx;
+ vm.runInContext(dependencies,ctx);
+ // A ordem de carregamento é a mesma do Backoffice.
+ for(const file of ['funds-ledger-v1.js','daily-cash-v1.js','monthly-funds-v1.js'])vm.runInContext(read(file),ctx);
+ return ctx;
+}
+test('Mapa · a viragem do mês em Lisboa e os cêntimos coincidem na Caixa, nas rubricas e no relatório',()=>{
+ const date='2027-06-30T23:15:00Z';
+ const cash=[
+  move('A','2,30',{date:'2027-06-30',method:'Dinheiro'}),
+  move('B','20,00',{date,method:'Cartão',source:'order_payment',orderId:'V',paymentId:'P'}),
+  move('C',0.125,{date,method:'gateway',type:'Despesa',source:'gateway_fee',paymentId:'P'}),
+  move('D','0,10',{date:'2027-07-01',method:'Dinheiro',type:'Saída',source:'purchase',purchaseId:'K'})
+ ];
+ const orders=[{id:'V',status:'Entregue',items:[{name:'Peça',qty:1,price:20,cost:12,
+  costBreakdownSnapshotV1769:{materials:3,labor:5,fixed:3,other:1,total:12}}]}];
+ const db={cash,orders,settings:{pricingSalaryMonthly:8}},before=structuredClone(db);
+ const ctx=withDaily(db);
+ const daily=ctx.aeDailyCashV1.summary(cash,'2027-07-01',true);
+ const june=ctx.aeMonthlyFundsV1.summary('2027-06',true),july=ctx.aeMonthlyFundsV1.summary('2027-07',true);
+ assert.ok(daily.ok,daily.error);assert.ok(june.ok,june.error);assert.ok(july.ok,july.error);
+ assert.equal(june.balance,230);assert.equal(july.opening,june.balance);
+ assert.deepEqual([july.inflow,july.outflow,july.net,july.balance],[2000,23,1977,2207]);
+ assert.equal(july.net,daily.net);assert.equal(july.pending[0].day,'2027-06-30');
+ const rows=ctx.aeReportFunds({start:'2027-07-01',end:'2027-07-31'});
+ assert.deepEqual(Array.from(rows,r=>Math.round(r[4]*100)),[290,500,87,300,800,230]);
+ assert.deepEqual(structuredClone(db),before);
+});
+test('Mapa · um valor ou uma data recusados pela Caixa não passam pela conversão antiga',()=>{
+ for(const bad of [move('X',1.001),move('X',2,{date:'2026-12-25T25:00Z'})]){
+  const db={cash:[bad],orders:[],settings:{}},ctx=withDaily(db);
+  const r=ctx.aeMonthlyFundsV1.summary(month,true);
+  assert.equal(r.ok,false);assert.equal(r.balance,null);
+  assert.equal(ctx.aeFundsCalculateV1929().invalid.length,1);
+ }
 });
