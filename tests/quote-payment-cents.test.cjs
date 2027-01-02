@@ -210,3 +210,37 @@ test('Orçamentos · voltar a conferir a Caixa se o movimento mudar enquanto se 
  assert.equal(s.db.cash.length,1);
  assert.equal(s.db.cash[0].value,3);
 });
+const packName='Caixa de ensaio';
+async function convertBoxes(n,fields){
+ const s=scenario(n,10);
+ s.db.packaging=[{name:packName,cost:.75,capacity:5}];
+ s.ctx.stockByName=name=>name===packName?{name,qty:3,unit:'un'}:null;
+ vm.runInContext(part('function orderPackagingStockNeedV1757(','function productionNeedsSnapshotV148('),s.ctx);
+ Object.assign(s.q,{box:packName,boxes:1,boxCostSnapshot:.75,depositPaid:9,paymentHistory:[{id:'P-'+n,amount:9,method:'MB Way',type:'payment',date:'2027-07-12'}]},fields);
+ const o=await s.convert();
+ if(o){
+  const stored=(await pg.query('select data from public.artessencia_v1_orders where user_id=$1 and data->>\'id\'=$2',[owner,o.id])).rows[0].data;
+  const result={boxes:stored.boxes,cost:s.ctx.calcOrder(o).boxCost,stockNeed:s.ctx.orderPackagingStockNeedV1757(o)?.qty||0};
+  return {s,result};
+ }
+ return {s};
+}
+for(const [n,boxes] of [[61,1.5],[62,0],[63,-1],[64,''],[65,9007199254740992]]){
+ test('Orçamentos · travar quantidade antiga inválida antes da conversão SQL '+JSON.stringify(boxes),async()=>{
+  const {s}=await convertBoxes(n,{boxes});
+  assert.equal(s.calls.length,0);
+  assert.equal(s.db.orders.length,0);
+ });
+}
+test('Orçamentos · converter duas caixas com o custo histórico em vez do atual',async()=>{
+ const {result}=await convertBoxes(66,{boxes:2,boxCostSnapshot:.59});
+ assert.deepEqual(result,{boxes:2,cost:1.18,stockNeed:2});
+});
+test('Orçamentos · converter sem embalagem extra',async()=>{
+ const {result}=await convertBoxes(67,{box:'',boxes:0,boxCostSnapshot:0});
+ assert.deepEqual(result,{boxes:0,cost:0,stockNeed:0});
+});
+test('Orçamentos · validar o custo vazio em vez de tratar a caixa como gratuita',async()=>{
+ const {s}=await convertBoxes(68,{boxCostSnapshot:''});
+ assert.equal(s.calls.length,0);assert.equal(s.db.orders.length,0);
+});
