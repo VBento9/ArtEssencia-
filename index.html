@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.398">
+<meta name="artessencia-version" content="1.9.399">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.398';
+const APP_VERSION='1.9.399';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6853,6 +6853,8 @@ async function completeProductionAtomicV1926(run,orders){
  if(cloudMeta().dirty||cloudMeta().conflict||localStorage.getItem(REL_DIRTY)==='1'||relOrderPendingSet().size){scheduleCloudPushV1860(100);return toast('Existem alterações por sincronizar. Aguarda a confirmação Cloud e volta a concluir.')}
  productionBusyV1926=true;productionOverlayV1926('A validar encomendas, fichas técnicas e stock na Cloud…');
  try{
+  const review=orders.some(o=>o.box)?productionPackagingReviewV1(orders,db.stock,run.deliveryDateV1,db.orders):{};
+  if(review.issue)throw Error('Produção bloqueada · '+review.issue);
   const user=await ensureCloudSession();if(!user)throw new Error('Inicia sessão na Cloud para concluir a produção');
   const reviewAgain='A sessão mudou. Revê a produção antes de confirmar.';
   if(!productionSessionMatchesV2(session,user))throw new Error(reviewAgain);
@@ -6867,6 +6869,16 @@ async function completeProductionAtomicV1926(run,orders){
   }
   const snapshots=orders.map(order=>{const row=remoteOrders.find(r=>r.id===order._rid);if(!row||productionComparableV1926(row.data)!==productionComparableV1926(order))throw new Error('A encomenda '+order.id+' mudou ou ainda não está sincronizada. Recebe os dados da Cloud.');return row});
   const used=new Map();for(const order of orders)for(const line of order.items||[]){if(productionLineIgnoredV148(line))continue;const product=productionProductForLineV130(line);const row=remoteProducts.find(r=>r.id===product?._rid);if(!row||productionComparableV1926(row.data,'product')!==productionComparableV1926(product,'product'))throw new Error('Um produto mudou ou ainda não está sincronizado. Recebe os dados da Cloud.');used.set(row.id,row)}
+  // Comparar com o que foi confirmado, mesmo se a leitura também atualizou os dados locais.
+  if(review.signature){
+   const current=orders.map(o=>db.orders.find(item=>item._rid===o._rid));
+   const changed='As embalagens ou as reservas mudaram. Sincroniza e revê a produção.';
+   if(current.some(o=>!o))throw Error(changed);
+   const local=productionPackagingReviewV1(current,db.stock,run.deliveryDateV1,db.orders);
+   const remote=productionPackagingReviewV1(snapshots.map(row=>row.data),state.data?.stock,run.deliveryDateV1,remoteOrders.map(row=>row.data));
+   if(local.issue||remote.issue)throw Error('Produção bloqueada · '+(local.issue||remote.issue));
+   if(local.signature!==review.signature||remote.signature!==review.signature)throw Error(changed);
+  }
   const pending={userId:user.id,args:{p_revision:state.revision,p_run:run,p_orders:snapshots,p_products:[...used.values()],p_device:getDeviceId()}};
   // Persist before issuing the RPC: a lost response/restart must reuse this id.
   localStorage.setItem(PRODUCTION_PENDING_V1926,JSON.stringify(pending));
@@ -11142,6 +11154,39 @@ function catalogBagProblemV1(orders){
 function catalogBagStockLockedV1(name){
  return !!catalogReservedBagsV1()[name];
 }
+function productionPackagingReviewV1(orders,stock,day,allOrders){
+ // A referência tem de coincidir exatamente com a usada no desconto em Stock.
+ const count=v=>typeof v==='number'?v:typeof v==='string'&&/^\d+$/.test(v.trim())?Number(v):NaN;
+ const selected=new Set(orders.map(o=>String(o.id))),tracked=new Map(),reservations=[];
+ const activeBox=o=>o.catalogExtrasV1&&catalogReplacesBoxV1(o)?'':String(o.box||'').trim();
+ const quantityIssue=o=>'Encomenda '+o.id+' · '+activeBox(o)+' · Confirma o número de caixas inteiras na encomenda.';
+ for(const o of orders){
+  const name=activeBox(o);
+  if(!name)continue;
+  const boxes=count(o.boxes);
+  if(!Number.isSafeInteger(boxes)||boxes<1)return {issue:quantityIssue(o)};
+  if(tracked.has(name))continue;
+  const label='Encomenda '+o.id+' · '+name+' · ';
+  if(!Array.isArray(stock))return {issue:label+'Confirma os artigos em Stock.'};
+  const rows=stock.filter(item=>item?.name===name);
+  if(!rows.length)continue; // Sem artigo de stock, a embalagem é apenas um custo.
+  if(rows.length!==1)return {issue:label+'Há mais de um artigo com este nome em Stock.'};
+  const item=rows[0],qty=count(item.qty);
+  if(!['un','uni','unidade','unidades'].includes(String(item.unit||'').trim().toLowerCase()))
+   return {issue:label+'Confirma em Stock uma embalagem medida em unidades.'};
+  if(!Number.isSafeInteger(qty)||qty<0)return {issue:label+'Confirma a quantidade de embalagens em Stock.'};
+  tracked.set(name,qty);
+ }
+ // Usar o mesmo limite de entrega aplicado no cálculo dos compromissos.
+ if(tracked.size)for(const o of productionActiveCommitmentOrdersV136(day,allOrders)){
+  if(selected.has(String(o.id))||!tracked.has(activeBox(o)))continue;
+  const boxes=count(o.boxes);
+  if(!Number.isSafeInteger(boxes)||boxes<1)return {issue:quantityIssue(o)};
+  reservations.push(stableStringify([o.id,activeBox(o),boxes]));
+ }
+ const choices=orders.map(o=>[o.id,o.box||'',o.boxes??0,o.catalogExtrasV1?.items||[]]);
+ return {signature:stableStringify([choices,[...tracked],reservations.sort()])};
+}
 function orderPackagingStockNeedV1757(o){
  if(o?.catalogExtrasV1&&catalogReplacesBoxV1(o))return null;
  const name=String(o?.box||'').trim(),qty=Math.max(0,Number(o?.boxes)||0);
@@ -11444,9 +11489,9 @@ async function buildProductionDailyPdfBlobV12653(){
 function previewProductionPDFV12653(){return openPdfBlob(buildProductionDailyPdfBlobV12653)}
 function downloadProductionPDFV12653(){const d=prodDate.value||productionLisbonTodayV1();return downloadPdfBlob(buildProductionDailyPdfBlobV12653,'ArtEssencia_Ordem_Producao_'+d+'.pdf')}
 
-function productionActiveCommitmentOrdersV136(cutoffDate){
+function productionActiveCommitmentOrdersV136(cutoffDate,orders=db.orders){
  const done=orderAlreadyProducedIds();
- return (db.orders||[]).filter(o=>{
+ return (orders||[]).filter(o=>{
   if(!o||o.voidedAt||o.source==='direct_sale'||done.has(o.id))return false;
   if(!['Confirmada','Em produção','Produção'].includes(o.status))return false;
   if(!o.delivery)return false;
@@ -17244,6 +17289,8 @@ async function consumeProduction(confirmation=null){
  if(productionPendingV1926())return resumeProductionV1926();
  const d=prodDate.value||productionLisbonTodayV1(),selection=productionSelectionV2(d),ords=selection.orders;
  if(!ords.length)return toast(selection.reason||'Sem encomendas em produção para concluir');
+ const packaging=ords.some(o=>o.box)?productionPackagingReviewV1(ords,db.stock,d,db.orders):{};
+ if(packaging.issue)return toast('Produção bloqueada · '+packaging.issue);
  const bagProblem=ords.some(o=>o.catalogExtrasV1)&&catalogBagProblemV1(ords);if(bagProblem)return toast(bagProblem);
  const unresolved=productionUnresolvedLinesV148(ords);if(unresolved.length)return toast('Produção bloqueada — produto não encontrado no catálogo: '+unresolved.map(x=>x.name+' ('+x.orderId+')').join(' · '));
  const products=new Map();ords.forEach(o=>(o.items||[]).forEach(line=>{if(productionLineIgnoredV148(line))return;const p=productionProductForLineV130(line),key=p?.code||line.code||line.name,cur=products.get(key)||{p,name:p?.name||line.name||'Produto',qty:0};cur.qty+=(Number(line.qty)||0);products.set(key,cur)}));const manufactured=[...products.values()].filter(x=>x.p&&productManufacturedV130(x.p)),missing=productionMissingRecipesV1757(ords);if(missing.length)return toast('Produção bloqueada — falta a ficha técnica de: '+missing.map(x=>x.name+' ('+x.orderId+')').join(' · '));
@@ -17257,7 +17304,7 @@ async function consumeProduction(confirmation=null){
   }).join(' · ');
   return toast('Produção bloqueada — verifica o stock. '+msg);
  }
- const signature=stableStringify({generation:productionReviewGenerationV2,owner:cloudUser?.id,scope:selection.id,delivery:d,orders:ords.map(o=>[o._rid,o.client,productionComparableV1926(o)]),needs});
+ const signature=stableStringify({generation:productionReviewGenerationV2,owner:cloudUser?.id,scope:selection.id,delivery:d,packaging:packaging.signature,orders:ords.map(o=>[o._rid,o.client,productionComparableV1926(o)]),needs});
  if(!confirmation){
   const actualDate=await requestProductionActualDateV1(ords,d,needs);
   if(!actualDate)return false;
