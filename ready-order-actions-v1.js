@@ -6,13 +6,57 @@
   !cloudHydrating&&!cloudBusy&&!cloudApplying&&!cloudForegroundRunningV19231&&
   !cloudValidationFailureV19131&&!orderWritesV1&&!productSyncBusyV19104&&!productionBlockedV1926()&&
   !operationalLocalPendingV1949()&&!relOrderPendingSet().size&&cloudMeta().verified===true&&!aeStockReadPendingV1();
+ // A confirmação exige que o histórico recebido e o livro local estejam de acordo.
+ const reserved=p=>typeof p?.id==='string'&&p.id.startsWith('PAY-')&&p.id.endsWith('-RES');
+ function receiptsMatch(order,found,cash){
+  const remote=order.paymentHistory??[],local=found.paymentHistory??[];
+  if(!Array.isArray(remote)||!Array.isArray(local))return false;
+  const expected=remote.filter(reserved),actual=local.filter(reserved);
+  if(!expected.length&&!actual.length)return true;
+  const api=window.aeDailyCashV1;
+  if(!api||!Array.isArray(cash)||expected.length!==actual.length)return false;
+  const receiptDay=p=>p.localDate!=null
+   ? (typeof p.localDate==='string'&&p.localDate.length===10?api.dayOf(p.localDate):'')
+   : (typeof p.date==='string'&&/(?:Z|[+-]\d{2}:?\d{2})$/.test(p.date)?api.dayOf(p.date):'');
+  const byId=new Map(actual.map(p=>[p.id,p]));
+  const movements=new Map(),ids=new Map();
+  for(const entry of cash){
+   const id=typeof entry?.id==='string'?entry.id.trim():'';
+   if(id)ids.set(id,(ids.get(id)||0)+1);
+   const paymentId=typeof entry?.paymentId==='string'?entry.paymentId.trim():'';
+   if(!byId.has(paymentId))continue;
+   if(entry.paymentId!==paymentId||movements.has(paymentId))return false;
+   movements.set(paymentId,entry);
+  }
+  for(const p of expected){
+   const q=byId.get(p.id);
+   if(!q||!['payment','correction'].includes(p.type)||p.type!==q.type||
+     !Number.isFinite(p.amount)||!Number.isFinite(q.amount)||p.amount!==q.amount||!p.amount||
+     (p.type==='payment'&&p.amount<0))return false;
+   byId.delete(p.id);
+   const m=movements.get(p.id);
+   if(m?.id!=='CASH-'+p.id||ids.get(m.id)!==1)return false;
+   const value=api.money(Math.abs(p.amount)),method=api.methodOf(p),day=receiptDay(p);
+   if(!value||!method||!day||m.orderId!==order.id||api.money(m.value)!==value||api.money(Number(m.value))!==value||
+     m.type!==(p.amount<0?'Saída':'Entrada')||m.source!==(p.type==='correction'?'order_payment_correction':'order_payment')||
+     api.dayOf(m.date)!==day||receiptDay(q)!==day||api.methodOf(m)!==method||api.methodOf(q)!==method)return false;
+  }
+  return !byId.size;
+ }
  window.refreshReadyOrdersV1=async result=>{
   const owner=cloudUser?.id,c=cloudClient,order=result?.order;
   if(!order?._rid||!owner||!clean())return false;
-  if(!await cloudPullNow(false,{verifyStock:true})||!unlocked||cloudUser?.id!==owner||c!==cloudClient)return false;
+  if(!Array.isArray(order.paymentHistory??[]))return false;
+  let confirmed=!(order.paymentHistory||[]).some(reserved);
+  const verifyReservationCash=confirmed?null:cash=>{
+   confirmed=receiptsMatch(order,order,cash);
+   return confirmed;
+  };
+  if(!await cloudPullNow(false,{verifyStock:true,verifyReservationCash})||!confirmed||
+     !unlocked||cloudUser?.id!==owner||c!==cloudClient)return false;
   const found=db.orders.find(x=>x._rid===order._rid);
   if(!found||found.id!==order.id||found.status!==order.status||Number(found.paid)!==Number(order.paid))return false;
-  if((order.paymentHistory||[]).some(p=>p.id?.endsWith('-RES')&&(db.cash||[]).filter(m=>m.paymentId===p.id).length!==1))return false;
+  if(!receiptsMatch(order,found,db.cash))return false;
   if(order.readyIssueV1&&!db.productionRuns.some(r=>r.readyIssueV1===order.readyIssueV1))return false;
   renderOrders();
   return true;
