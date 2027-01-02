@@ -110,6 +110,52 @@ test('Passkey válida da mesma conta desbloqueia',async()=>{
  assert.ok(events.includes('passkey-validation'));
  assert.equal(el('lockScreen').classList.contains('hidden'),true);
 });
+for(const [name,code] of [['QuotaExceededError',22],['SecurityError',18]]){
+ for(const correct of [true,false]){
+  test('PIN '+(correct?'correto':'incorreto')+' · '+name+' preserva o bloqueio e as tentativas anteriores',async()=>{
+   const {ctx,el}=setup();
+   const original={pinHash:'example-hash',lockMinutes:0,failCount:3,blockedUntil:0};
+   let stored=JSON.stringify(original),blocked=true;
+   ctx.sec=()=>JSON.parse(stored);
+   ctx.hashPin=async pin=>pin==='3456'?original.pinHash:'wrong-hash';
+   ctx.localStorage.setItem=(key,value)=>{
+    assert.equal(key,ctx.SEC);
+    if(blocked)throw Object.assign(Error('falha simulada'),{name,code});
+    stored=value;
+   };
+   ctx.configureLock();
+   const submit=pin=>{el('pinInput').value=pin;return ctx.submitPin()};
+   assert.equal(await submit(correct?'3456':'9999'),false);
+   assert.equal(ctx.unlocked,false);
+   assert.equal(el('app').inert,true);
+   assert.equal(el('lockScreen').classList.contains('hidden'),false);
+   assert.equal(el('pinInput').value,'');
+   const message=el('lockErrorV19135').textContent;
+   assert.match(message,/armazenamento|espaço|guardar|gravar|dados locais/i);
+   assert.doesNotMatch(message,/PIN (?:in)?correto|tentativa [0-9]/i);
+   assert.equal(await submit(correct?'9999':'3456'),false);
+   assert.equal(el('lockErrorV19135').textContent,message);
+   assert.deepEqual(ctx.sec(),original);
+
+   blocked=false;
+   if(correct){
+    assert.equal(await submit('3456'),true);
+    assert.equal(ctx.unlocked,true);
+    assert.equal(el('app').inert,false);
+    assert.deepEqual(ctx.sec(),{...original,failCount:0});
+   }else{
+    assert.equal(await submit('9999'),false);
+    assert.equal(ctx.sec().failCount,4);
+    assert.equal(ctx.sec().blockedUntil,0);
+    assert.equal(await submit('9999'),false);
+    assert.ok(ctx.sec().blockedUntil>Date.now());
+    assert.equal(await submit('3456'),false);
+    assert.equal(ctx.unlocked,false);
+    assert.equal(el('app').inert,true);
+   }
+  });
+ }
+}
 test('Ausência prolongada volta a bloquear a interface',()=>{
  const {ctx,el,listeners}=setup();
  ctx.configureLock();

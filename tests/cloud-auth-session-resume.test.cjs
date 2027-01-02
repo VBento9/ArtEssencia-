@@ -57,6 +57,62 @@ test('Sem sessão guardada mantém o ecrã de entrada',async()=>{
  assert.ok(events.includes('show'));
  assert.ok(!events.includes('cloudStartup'));
 });
+for(const [name,code] of [['QuotaExceededError',22],['SecurityError',18]]){
+ test('Entrada sem sessão · '+name+' ao guardar o email permite nova tentativa',async()=>{
+  const {ctx,events,inputs}=setup({session:null});
+  ctx.cloudCfg=()=>({email:''});
+  assert.equal(await ctx.authGateStartupV1880(),false);
+  const password=inputs.authGatePasswordV1880.value;
+  const messages=[],writes=[];
+  ctx.authGateMessageV1880=m=>messages.push(m);
+  ctx.authGateShowV1880=m=>messages.push(m);
+  let blocked=true;
+  ctx.localStorage.setItem=(key,value)=>{
+   writes.push([key,value]);
+   if(blocked)throw Object.assign(Error('falha simulada'),{name,code});
+  };
+  assert.equal(await ctx.authGateLoginV1880(),false);
+  assert.equal(ctx.cloudUser,null);
+  assert.equal(writes.length,1);
+  assert.equal(writes[0][0],ctx.CLOUD_CFG);
+  assert.match(messages.at(-1),/armazenamento|espaço|guardar|gravar|dados locais/i);
+  assert.ok(!messages.at(-1).includes(password));
+  assert.equal(inputs.authGatePasswordV1880.value,'');
+  assert.equal(inputs.authGateButtonV1880.disabled,false);
+  assert.equal(inputs.authGateEmailV1880.value,'atelier@example.test');
+  assert.ok(!events.some(e=>['signInWithPassword','hide','unlock','cloudStartup'].includes(e)));
+
+  blocked=false;
+  inputs.authGatePasswordV1880.value=password;
+  assert.equal(await ctx.authGateLoginV1880(),true);
+  assert.equal(ctx.cloudUser.id,'valid-user');
+  assert.deepEqual(events.filter(e=>['signInWithPassword','unlock','cloudStartup'].includes(e)),
+   ['signInWithPassword','unlock','cloudStartup']);
+  assert.equal(inputs.authGatePasswordV1880.value,'');
+  assert.equal(writes.length,2);
+  assert.equal(JSON.parse(writes[1][1]).email,inputs.authGateEmailV1880.value);
+  assert.ok(writes.every(([k,v])=>k===ctx.CLOUD_CFG&&!v.includes(password)));
+ });
+}
+test('Uma falha ao iniciar o cliente deixa a entrada disponível para nova tentativa',async()=>{
+ const {ctx,events,inputs}=setup({session:null});
+ const init=ctx.initCloudClient,password=inputs.authGatePasswordV1880.value;
+ let message;
+ ctx.authGateMessageV1880=m=>{message=m};
+ for(const fail of [()=>null,()=>{throw Error('cliente indisponível')}]){
+  ctx.initCloudClient=fail;
+  inputs.authGatePasswordV1880.value=password;
+  assert.equal(await ctx.authGateLoginV1880(),false);
+  assert.match(message,/autenticação/);
+  assert.equal(inputs.authGatePasswordV1880.value,'');
+  assert.equal(inputs.authGateButtonV1880.disabled,false);
+  assert.ok(!events.includes('signInWithPassword'));
+ }
+ ctx.initCloudClient=init;
+ inputs.authGatePasswordV1880.value=password;
+ assert.equal(await ctx.authGateLoginV1880(),true);
+ assert.equal(events.filter(x=>x==='signInWithPassword').length,1);
+});
 test('Identidade divergente não restaura a sessão',async()=>{
  const {ctx,events}=setup({validUser:{id:'different-user'}});
  assert.equal(await ctx.authGateStartupV1880(),false);
