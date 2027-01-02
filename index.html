@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.396">
+<meta name="artessencia-version" content="1.9.397">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -5533,13 +5533,13 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
         <div class="settings-card-head">
           <div>
             <div class="section-title" style="margin:0">Embalagens e apresentações</div>
-            <small>Define as embalagens base e o custo interno de cada uma.</small>
+            <small>Indica quantas peças cabem em cada embalagem e quanto custa uma unidade. A quantidade disponível é gerida no Stock.</small>
           </div>
         </div>
         <div class="form-grid settings-form-grid-v1732">
           <div class="field span2"><label for="packName">Nome</label><input id="packName" placeholder="Ex.: Caixa presente"></div>
-          <div class="field"><label for="packCapacity">Capacidade</label><input id="packCapacity" type="number"></div>
-          <div class="field"><label for="packCost">Custo €</label><input id="packCost" type="number" step="0.01"></div>
+          <div class="field"><label for="packCapacity">Capacidade</label><input id="packCapacity" type="number" min="1" step="1" inputmode="numeric" required></div>
+          <div class="field"><label for="packCost">Custo unitário (€)</label><input id="packCost" type="text" inputmode="decimal" placeholder="0,00" required></div>
           <div class="field"><label>&nbsp;</label><button class="btn primary" onclick="savePackaging()">Guardar embalagem</button></div>
         </div>
         <div id="packList" class="settings-pack-list" style="margin-top:9px"></div>
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.396';
+const APP_VERSION='1.9.397';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -14491,14 +14491,37 @@ async function syncShopPackagingCloud(){
 }
 
 function savePackaging(){
- const n=packName.value.trim(),cap=Math.floor(Number(packCapacity.value)||0),cost=Number(packCost.value);
- if(!n)return operationWarning('Indique o nome da embalagem');
- if(cap<1)return toast('A capacidade da embalagem tem de ser pelo menos 1');
- if(!Number.isFinite(cost)||cost<0)return toast('O custo da embalagem não pode ser negativo');
- const ex=db.packaging.find(p=>p.name.toLowerCase()===n.toLowerCase());ex?Object.assign(ex,{name:n,capacity:cap,cost}):db.packaging.push({name:n,capacity:cap,cost});
- save();packName.value=packCapacity.value=packCost.value='';syncPackagingSelect();toast('Embalagem guardada')
+ const name=packName.value.trim(),units=String(packCapacity.value).trim(),price=String(packCost.value).trim();
+ const capacity=Number(units),cost=Number(price.replace(',','.'));
+ if(!name)return operationWarning('Indica o nome da embalagem.');
+ if(!/^\d+$/.test(units)||!Number.isSafeInteger(capacity)||capacity<1)
+  return operationWarning('Indica uma capacidade inteira de pelo menos 1 unidade.');
+ // O custo de uma embalagem comprada em lote pode ser uma fração de cêntimo.
+ if(!/^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(price)||!Number.isFinite(cost)||cost<0||(cost===0&&/[1-9]/.test(price)))
+  return operationWarning('Indica o custo de uma embalagem. Se for gratuita, escreve 0.');
+ const previous=db.packaging;
+ const same=p=>String(p.name||'').trim().toLowerCase()===name.toLowerCase();
+ const found=previous.filter(same);
+ if(found.length>1)return operationWarning('Há mais de uma embalagem com este nome. Confirma a referência antes de guardar.');
+ // O nome identifica a embalagem no Stock, nas encomendas e nas caixas temáticas.
+ db.packaging=found.length?previous.map(p=>p===found[0]?{...p,capacity,cost}:p):[...previous,{name,capacity,cost}];
+ const result={persisted:false};
+ if(save('all',null,result)===false){
+  if(!result.persisted){
+   db.packaging=previous;
+   return operationWarning('Não foi possível guardar a embalagem. Os campos foram mantidos.');
+  }
+  syncPackagingSelect();
+  return operationWarning('A embalagem ficou neste dispositivo. Confirma a sincronização antes de voltar a guardar.');
+ }
+ packName.value=packCapacity.value=packCost.value='';
+ syncPackagingSelect();toast('Embalagem guardada');
 }
-function editPack(i){const p=db.packaging[i];packName.value=p.name;packCapacity.value=p.capacity;packCost.value=p.cost}
+function editPack(i){
+ const p=db.packaging[i];if(!p)return;
+ packName.value=p.name;packCapacity.value=p.capacity;
+ packCost.value=String(p.cost??'').replace('.',',');
+}
 function syncPackagingSelect(){
  const select=document.getElementById('quoteBox');
  if(!select)return;
@@ -18828,7 +18851,7 @@ function renderSettings(){renderOperatingModeV1420();
    ['Horas produtivas',pricingProductiveHoursMonthV1744().toLocaleString('pt-PT',{maximumFractionDigits:1})+' h','Por mês']
  ].map(([a,b,c])=>`<div class="card settings-kpi"><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`).join('');
 
- packList.innerHTML=packs.length?packs.map((p,i)=>`<div class="settings-pack-row"><div><strong>${escapeHtml(p.name)}</strong><small>${Number(p.capacity)||0} un.</small></div><strong>${euro(p.cost)}</strong><button class="btn" onclick="editPack(${i})">Editar</button></div>`).join(''):'<div class="empty">Sem embalagens configuradas.</div>';
+ packList.innerHTML=packs.length?packs.map((p,i)=>`<div class="settings-pack-row"><div><strong>${escapeHtml(p.name)}</strong><small>${Number(p.capacity)||0} un.</small></div><strong>${p.cost==null||String(p.cost).trim()===''||!Number.isFinite(Number(p.cost))||Number(p.cost)<0?'Por apurar':formatUnitCostV145(p.cost)}</strong><button class="btn" onclick="editPack(${i})">Editar</button></div>`).join(''):'<div class="empty">Sem embalagens configuradas.</div>';
 
 
  const cp=document.getElementById('settingsCostPreview');
