@@ -51,7 +51,7 @@ function scenario(n,price=10.01){
   items:[{type:'free',name:'Ensaio',qty:1,price,cost:2}],depositPaid:0,paymentHistory:[],discountType:'percent',discountValue:10};
  const db={quotes:[q],orders:[],cash:[]},calls=[],messages=[];let serial=0,saves=0;
  const ctx=vm.createContext({db,aeDailyCashV1:api,uid:()=>String(++serial),todayISO:()=> '2027-07-01',
-  knownLineCostV20261202:()=>true,pendingQuoteConversions:new Set(),euro:n=>n.toFixed(2),toast:m=>messages.push(m),
+  knownLineCostV20261202:()=>true,euro:n=>n.toFixed(2),toast:m=>messages.push(m),
   confirm:()=>true,navigator:{onLine:true},cloudUser:{id:owner},nextManualOrderId:()=> 'E-'+n,
   cloudClient:{rpc:async(name,params)=>{
    calls.push({name,params:structuredClone(params)});
@@ -243,4 +243,97 @@ test('Orçamentos · converter sem embalagem extra',async()=>{
 test('Orçamentos · validar o custo vazio em vez de tratar a caixa como gratuita',async()=>{
  const {s}=await convertBoxes(68,{boxCostSnapshot:''});
  assert.equal(s.calls.length,0);assert.equal(s.db.orders.length,0);
+});
+
+function conversionActions(s){
+ const noop=()=>{};
+ Object.assign(s.ctx,{renderQuotes:noop,destructiveDeleteAllowedV1420:()=>true,ensureCloudSession:async()=>null,cloudLogMsg:noop,cloudErrText:e=>e.message});
+ vm.runInContext(part('function setQuoteStatus(','function registerQuotePayment(')+part('async function deleteQuote(','function quoteConversion('),s.ctx);
+}
+test('Conversão · enquanto a Cloud responde só o orçamento em causa fica bloqueado',async()=>{
+ const s=scenario(71,10);s.pay('9');conversionActions(s);
+ const other={id:'OUTRO',status:'Rascunho'};s.db.quotes.push(other);
+ let answer,started;
+ const waiting=new Promise(resolve=>started=resolve),finish=new Promise(resolve=>answer=resolve);
+ const send=s.ctx.cloudClient.rpc;
+ s.ctx.cloudClient.rpc=async(...args)=>{started();await finish;return send(...args)};
+ const result=s.convert();await waiting;
+ let confirmations=0;s.ctx.confirm=()=>{confirmations++;return false};
+ try{
+  s.ctx.setQuoteStatus(s.q.id,'Enviado');s.ctx.setQuoteStatus(other.id,'Enviado');
+  await s.ctx.deleteQuote(s.q.id);await s.ctx.convertQuoteToOrder(s.q.id);
+  assert.equal(s.q.status,'Aceite');assert.equal(other.status,'Enviado');
+  assert.equal(confirmations,0);
+ }finally{answer();await result}
+ assert.equal(s.db.orders.length,1);assert.equal(s.calls.length,1);
+ assert.equal(s.q.status,'Convertido');assert.equal(s.q.statusHistory.at(-1).source,'conversion');
+});
+test('Conversão · impedir envio após troca de conta ou de sessão durante a atribuição do número',async()=>{
+ for(const n of [72,73]){
+  const s=scenario(n,10);s.pay('9');
+  s.ctx.nextManualOrderId=async()=>{
+   if(n===72)s.ctx.cloudUser={id:'different'};
+   else s.ctx.cloudClient={...s.ctx.cloudClient};
+   return 'E-'+n;
+  };
+  await s.convert();assert.equal(s.calls.length,0);assert.equal(s.db.orders.length,0);assert.equal(s.q.status,'Aceite');
+  assert.match(s.messages.at(-1),/sessão|conta/i);
+ }
+});
+test('Conversão · não anunciar estado guardado se a escrita local falhar',()=>{
+ const s=scenario(74,10);conversionActions(s);
+ s.ctx.save=()=>false;s.ctx.setQuoteStatus(s.q.id,'Enviado');
+ assert.doesNotMatch(s.messages.join(' '),/Estado atualizado/);
+});
+for(const key of ['app','pending'])test('Conversão · repetir só a gravação local depois de falhar '+key,async()=>{
+ const s=scenario(key==='app'?75:76,10);s.pay('9');
+ const {JSDOM}=require('jsdom'),dom=new JSDOM('<body></body>');
+ const doc=dom.window.document,store=new Map(),noop=()=>{};
+ let fail=true,opened=0;
+ Object.assign(s.ctx,{document:doc,KEY:'app',CLOUD_META:'meta',REL_DIRTY:'pending',
+  localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>{if(k===key&&fail)throw Error('Ensaio');store.set(k,v)},removeItem:k=>store.delete(k)},
+  localSaveFailedV1926:false,cloudApplying:false,historyCopyV1:noop,relDetectChangedOrders:noop,
+  cloudMeta:()=>JSON.parse(store.get('meta')||'{}'),setCloudMeta:v=>store.set('meta',JSON.stringify(v)),planProductSaveV1:()=>s.db,
+  stableStringify:JSON.stringify,renderAfterSaveV1800:noop,scheduleCloudPushV1860:noop,showOrder:()=>opened++});
+ vm.runInContext(part('function save(scope=', 'function saveFromCloud(')+part('function showLocalSaveRecoveryV1926(', "window.addEventListener('beforeunload'"),s.ctx);
+ const order=await s.convert();
+ assert.equal(s.q.orderId,order.id);assert.equal(s.calls.length,1);assert.equal(opened,0);
+ assert.equal(s.db.cash.length,1);assert.equal(s.ctx.localSaveFailedV1926,true);
+ assert.doesNotMatch(s.messages.at(-1),/Orçamento convertido em|Conversão por confirmar/);
+ const dialog=doc.querySelector('#localSaveRecoveryV1926');
+ assert.match(dialog.textContent,/Cloud/);assert.ok(dialog.textContent.includes(order.id));
+ if(key==='pending')assert.equal(s.ctx.cloudMeta().dirty,true);
+ fail=false;dialog.querySelector('button:last-child').click();
+ assert.equal(s.ctx.localSaveFailedV1926,false);assert.equal(dialog.isConnected,false);
+ const persisted=JSON.parse(store.get('app'));
+ assert.equal(persisted.orders.length,1);assert.equal(persisted.quotes[0].orderId,order.id);
+ assert.equal(persisted.cash.length,1);assert.equal(s.calls.length,1);
+ await s.ctx.convertQuoteToOrder(s.q.id);assert.equal(s.calls.length,1);
+});
+test('Conversão · após troca de sessão a resposta não entra na cópia local de outra sessão',async()=>{
+ const s=scenario(77,10);s.pay('9');
+ const send=s.ctx.cloudClient.rpc,before=structuredClone(s.db),writes=s.saves();
+ s.ctx.cloudClient.rpc=async(...args)=>{
+  const result=await send(...args);
+  s.ctx.cloudClient={...s.ctx.cloudClient};
+  return result;
+ };
+ await s.convert();
+ assert.equal(s.calls.length,1);assert.equal(s.saves(),writes);assert.deepEqual(structuredClone(s.db),before);
+ s.ctx.cloudClient.rpc=send;
+ await s.ctx.convertQuoteToOrder(s.q.id);
+ assert.equal(s.db.orders.length,1);assert.equal(s.db.cash.length,1);
+ assert.equal(s.db.orders[0].id,s.q.orderId);assert.match(s.messages.at(-1),/já existente/);
+});
+test('Conversão · uma eliminação pendente impede a conversão e liberta o orçamento se for recusada',async()=>{
+ const s=scenario(78,10);s.pay('9');conversionActions(s);
+ let release;const result=new Promise(resolve=>release=resolve);
+ s.ctx.destructiveDeleteAllowedV1420=()=>true;
+ s.ctx.REL_TABLES={quotes:'quotes'};
+ s.ctx.cloudClient.from=()=>({select:()=>({eq:()=>({eq:()=>result})})});
+ const attempt=s.ctx.deleteQuote(s.q.id);
+ await s.ctx.convertQuoteToOrder(s.q.id);
+ assert.equal(s.calls.length,0);assert.equal(s.q.status,'Aceite');
+ release({error:new Error('Ensaio de recusa')});await attempt;
+ await s.convert();assert.equal(s.calls.length,1);assert.equal(s.q.status,'Convertido');
 });

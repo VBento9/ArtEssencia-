@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.399">
+<meta name="artessencia-version" content="1.9.400">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.399';
+const APP_VERSION='1.9.400';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6751,7 +6751,7 @@ function productionOverlayV1926(message,retry=false){
  box.replaceChildren();const title=document.createElement('h2');title.textContent=productionPendingV1926()?.kind==='ready_sale'?'Conclusão da venda direta':'Conclusão da produção';const text=document.createElement('p');text.textContent=message;box.append(title,text);
  if(retry){const btn=document.createElement('button');btn.className='btn';btn.textContent='Verificar e concluir';btn.onclick=()=>resumeProductionV1926();box.append(btn);btn.focus()}
 }
-function showLocalSaveRecoveryV1926(error,retryEditor){
+function showLocalSaveRecoveryV1926(error,retryEditor,recoveryMessage){
  if(error?.productTabConflict){
   toast(error.message);
   return;
@@ -6766,6 +6766,7 @@ function showLocalSaveRecoveryV1926(error,retryEditor){
   if(save())toast('Alterações guardadas neste dispositivo');
  };
  if(retryEditor)text.textContent='Não foi possível concluir a gravação. Mantém a aplicação aberta e tenta novamente. Os campos do formulário ainda por guardar não estão na cópia de segurança.';
+ if(recoveryMessage)text.textContent=recoveryMessage;
  box.append(text,backup,retry);document.body.append(box);
 }
 window.addEventListener('beforeunload',event=>{if(localSaveFailedV1926||productionBusyV1926||window.hasProductionDateDraftV2?.()||aeSaleDraftV1()||manualOrderDraftsV1.size||hasOrderDraftV2()){event.preventDefault();event.returnValue=''}});
@@ -7598,7 +7599,7 @@ function save(scope='all',editorIntent=null,writeResult=null){
     trackLocalProductEditsV19102(previousSerializedV19102,intent,candidate.products,true);
    }
    // Um orçamento escrito deve ficar pendente mesmo se a escrita seguinte de REL_DIRTY falhar.
-   const pending=writeResult?.retryEditor&&!cloudApplying?{dirty:true,verified:false,localChangedAt:new Date().toISOString()}:null;
+   const pending=(writeResult?.retryEditor||writeResult?.recoveryMessage)&&!cloudApplying?{dirty:true,verified:false,localChangedAt:new Date().toISOString()}:null;
    if(pending&&!undo.some(([key])=>key===CLOUD_META))undo.push([CLOUD_META,localStorage.getItem(CLOUD_META)]);
    localStorage.setItem(CLOUD_META,JSON.stringify({...meta,...pending,pendingOwnerV1:meta.pendingOwnerV1||(!cloudApplying&&typeof cloudUser!=='undefined'?cloudUser?.id:undefined),productOnlyV19107:!!onlyProducts&&(!meta.dirty||meta.productOnlyV19107===true)}));
    localStorage.setItem(KEY,serialized);
@@ -7615,12 +7616,12 @@ function save(scope='all',editorIntent=null,writeResult=null){
   }
   if(error?.productTabConflict)save.productTabWarningV1=error.message;
   else localSaveFailedV1926=true;
-  showLocalSaveRecoveryV1926(error,writeResult?.retryEditor);
+  showLocalSaveRecoveryV1926(error,writeResult?.retryEditor,writeResult?.recoveryMessage);
   if(!error?.productTabConflict&&!cloudApplying&&hasChanges)scheduleCloudPushV1860(650);
   return false;
  }
  if(!cloudApplying&&hasChanges){
-  try{localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false,productOnlyV19107:cloudMeta().productOnlyV19107===true,localChangedAt:new Date().toISOString()})}catch(error){localSaveFailedV1926=true;showLocalSaveRecoveryV1926(error,writeResult?.retryEditor)}
+  try{localStorage.setItem(REL_DIRTY,'1');setCloudMeta({dirty:true,verified:false,productOnlyV19107:cloudMeta().productOnlyV19107===true,localChangedAt:new Date().toISOString()})}catch(error){localSaveFailedV1926=true;showLocalSaveRecoveryV1926(error,writeResult?.retryEditor,writeResult?.recoveryMessage)}
   scheduleCloudPushV1860(650);
  }else if(!cloudApplying&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1')){
   scheduleCloudPushV1860(650);
@@ -19526,6 +19527,13 @@ function quotePackagingV1(box,raw,original){
 function quoteOpenBalanceDateV1(q){
  return quoteDepositPct(q)===100?'':quoteBalanceDueDate({...q,balanceDays:q.balanceDays??3});
 }
+// Uma operação remota só bloqueia a edição do orçamento a que pertence.
+const pendingQuoteWritesV1=new Set();
+function quoteWriteBusyV1(id){
+ if(!pendingQuoteWritesV1.has(id))return false;
+ toast('Aguarda a conclusão da operação neste orçamento.');
+ return true;
+}
 function quoteStatusOptions(cur){return ['Rascunho','Enviado','Aceite','Recusado','Expirado'].map(x=>`<option ${x===cur?'selected':''}>${x}</option>`).join('')}
 
 /* ArtEssencia V12.7.6 — Pedidos ArtEssencia para Eventos (aditivo ao módulo Orçamentos) */
@@ -19648,7 +19656,7 @@ function focusQuoteEditor(){
  title.focus({preventScroll:true});
  title.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 }
-function editQuoteV1279(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;if(q.orderId)return toast('Este orçamento já foi convertido em encomenda');clearQuoteForm();editingQuoteIdV1279=id;currentEventRequestV1277=q.eventRequestId||null;currentEventRequestedQtyV1279=Math.max(0,Number(q.eventRequestedQty)||0);currentEventLeadDecisionV1283=q.eventLeadDecision?{...q.eventLeadDecision}:null;const qtyGuardEditV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardEditV1280)qtyGuardEditV1280.dataset.requestedQty=String(currentEventRequestedQtyV1279);quoteClient.value=q.client||'';quoteContact.value=q.contact||'';if(document.getElementById('quoteEmail'))quoteEmail.value=q.email||'';quoteEventDate.value=q.eventDate||'';quoteValidUntil.value=q.validUntil||'';quoteCart=(q.items||[]).map(x=>({...x}));eventQtyDifferenceReasonV1282=String(q.eventQtyDifferenceReason||'');allowDifferentEventQtyV1279=!!q.allowDifferentEventQty&&!!eventQtyDifferenceReasonV1282;confirmedEventQtySignatureV1282=allowDifferentEventQtyV1279?String(q.eventQtyOverrideSignature||quoteEventQtySignatureV1282(currentEventRequestedQtyV1279,quoteCountedQtyV1279())):'';quoteNotes.value=q.notes||'';quotePaymentTerms.value=q.paymentTerms||'50_50';document.getElementById('quoteDepositPct').value=quoteDepositPct(q);quoteBalanceDays.value=q.balanceDays??3;quotePaymentMethod.value=q.paymentMethod||'MB Way';syncPackagingSelect();if(document.getElementById('quoteBox'))quoteBox.value=q.box||'';if(document.getElementById('quoteBoxes')){quoteBoxes.value=q.box?(q.boxes??''):'';quoteBoxes.disabled=!q.box;}if(document.getElementById('quoteDiscountType'))quoteDiscountType.value=quoteCalc(q).discountType;if(document.getElementById('quoteDiscount'))quoteDiscount.value=quoteCalc(q).discountValue;syncQuotePaymentFields(true);focusQuoteEditor();toast('Orçamento carregado para edição. Ao guardar, o mesmo orçamento será atualizado.')}
+function editQuoteV1279(id){if(quoteWriteBusyV1(id))return;const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;if(q.orderId)return toast('Este orçamento já foi convertido em encomenda');clearQuoteForm();editingQuoteIdV1279=id;currentEventRequestV1277=q.eventRequestId||null;currentEventRequestedQtyV1279=Math.max(0,Number(q.eventRequestedQty)||0);currentEventLeadDecisionV1283=q.eventLeadDecision?{...q.eventLeadDecision}:null;const qtyGuardEditV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardEditV1280)qtyGuardEditV1280.dataset.requestedQty=String(currentEventRequestedQtyV1279);quoteClient.value=q.client||'';quoteContact.value=q.contact||'';if(document.getElementById('quoteEmail'))quoteEmail.value=q.email||'';quoteEventDate.value=q.eventDate||'';quoteValidUntil.value=q.validUntil||'';quoteCart=(q.items||[]).map(x=>({...x}));eventQtyDifferenceReasonV1282=String(q.eventQtyDifferenceReason||'');allowDifferentEventQtyV1279=!!q.allowDifferentEventQty&&!!eventQtyDifferenceReasonV1282;confirmedEventQtySignatureV1282=allowDifferentEventQtyV1279?String(q.eventQtyOverrideSignature||quoteEventQtySignatureV1282(currentEventRequestedQtyV1279,quoteCountedQtyV1279())):'';quoteNotes.value=q.notes||'';quotePaymentTerms.value=q.paymentTerms||'50_50';document.getElementById('quoteDepositPct').value=quoteDepositPct(q);quoteBalanceDays.value=q.balanceDays??3;quotePaymentMethod.value=q.paymentMethod||'MB Way';syncPackagingSelect();if(document.getElementById('quoteBox'))quoteBox.value=q.box||'';if(document.getElementById('quoteBoxes')){quoteBoxes.value=q.box?(q.boxes??''):'';quoteBoxes.disabled=!q.box;}if(document.getElementById('quoteDiscountType'))quoteDiscountType.value=quoteCalc(q).discountType;if(document.getElementById('quoteDiscount'))quoteDiscount.value=quoteCalc(q).discountValue;syncQuotePaymentFields(true);focusQuoteEditor();toast('Orçamento carregado para edição. Ao guardar, o mesmo orçamento será atualizado.')}
 function renderQuoteCart(){const el=document.getElementById('quoteCart');if(!el)return;el.innerHTML=quoteCart.length?quoteCart.map((i,n)=>`<div class="cart-row" style="grid-template-columns:1fr 80px 100px 80px"><span>${escapeHtml(i.name||'')}</span><strong>${Number(i.qty)||0} un.</strong><strong>${euro(i.qty*i.price)}</strong><button class="btn danger" onclick="removeQuoteLine(${n})">Remover</button></div>`).join(''):'<div class="empty">Adicione produtos ou linhas personalizadas.</div>';const type=document.getElementById('quoteDiscountType')?.value||'none',raw=Math.max(0,Number(document.getElementById('quoteDiscount')?.value)||0),{sub,disc,total}=quoteCalc({items:quoteCart,discountType:type,discountValue:raw}),terms=document.getElementById('quotePaymentTerms')?.value||'50_50',dp=terms==='100_upfront'?100:terms==='50_50'?50:Math.min(100,Math.max(0,Number(document.getElementById('quoteDepositPct')?.value)||0));if(document.getElementById('quoteSubtotal'))quoteSubtotal.textContent=euro(sub);if(document.getElementById('quoteDiscountView'))quoteDiscountView.textContent=type==='percent'?`${raw.toLocaleString('pt-PT')}% · ${euro(disc)}`:euro(disc);if(document.getElementById('quoteSavingView'))quoteSavingView.textContent=euro(disc);if(document.getElementById('quoteTotal'))quoteTotal.textContent=euro(total);if(document.getElementById('quoteDepositView'))quoteDepositView.textContent=quoteAmountTextV1(quoteInitialAmountV1(total,dp));const hint=document.getElementById('quoteDiscountHint'),sg=quoteDiscountSuggestionV1277();if(hint)hint.innerHTML=sg?`Sugestão para esta quantidade: <b>${sg}%</b>. É apenas uma referência — aplica somente se a margem permitir. <button class="btn" style="padding:5px 9px;margin-left:6px" onclick="quoteDiscountType.value='percent';quoteDiscount.value=${sg};renderQuoteCart()">Aplicar ${sg}%</button>`:'Sem sugestão automática para esta quantidade. Podes aplicar manualmente % ou €.'};renderQuoteEventQtyGuardV1279()
 let pendingQuoteEventV1=null;
 function clearQuoteForm(){pendingQuoteEventV1=null;document.getElementById('quoteEditorTitle').textContent='Criar orçamento';quoteCart=[];currentEventRequestV1277=null;editingQuoteIdV1279=null;currentEventRequestedQtyV1279=0;currentEventLeadDecisionV1283=null;allowDifferentEventQtyV1279=false;eventQtyDifferenceReasonV1282='';confirmedEventQtySignatureV1282='';closeQuoteQtyDifferenceV1282();const qtyGuardV1280=document.getElementById('quoteEventQtyGuardV1279');if(qtyGuardV1280)qtyGuardV1280.dataset.requestedQty='0';['quoteClient','quoteContact','quoteEmail','quoteEventDate','quoteValidUntil','quoteNotes','quoteUnitPrice','quoteFreeDesc','quoteFreePrice','quoteFreeCost'].forEach(id=>{const e=document.getElementById(id);if(e)e.value=''});if(document.getElementById('quoteDiscountType'))quoteDiscountType.value='none';if(document.getElementById('quoteDiscount'))quoteDiscount.value=0;if(document.getElementById('quotePaymentTerms'))quotePaymentTerms.value='50_50';if(document.getElementById('quoteDepositPct'))document.getElementById('quoteDepositPct').value=50;if(document.getElementById('quoteBalanceDays'))quoteBalanceDays.value=3;if(document.getElementById('quotePaymentMethod'))quotePaymentMethod.value='MB Way';if(document.getElementById('quoteBox'))quoteBox.value='';if(document.getElementById('quoteBoxes'))quoteBoxes.value='';syncPackagingSelect();syncQuotePaymentFields();renderQuoteCart()}
@@ -19667,6 +19675,7 @@ function saveQuote(){if(!quoteClient.value.trim())return operationWarning('Indiq
   const found=(db.quotes||[]).filter(q=>q.id===editingQuoteIdV1279);
   if(found.length!==1)return operationWarning('Confirma a referência do orçamento antes de guardar.');
   editing=found[0];
+  if(quoteWriteBusyV1(editing.id))return;
   if(editing.orderId||editing.status==='Convertido'||(db.orders||[]).some(o=>o.sourceQuoteId===editing.id))
    return operationWarning('Este orçamento já foi convertido em encomenda.');
   const received=quoteReceivedV1(editing);
@@ -19719,10 +19728,15 @@ function saveQuote(){if(!quoteClient.value.trim())return operationWarning('Indiq
  toast(editing?'Orçamento atualizado com sucesso.':'Orçamento guardado. Já podes gerar PDF e enviar ao cliente.');
 }
 
-function setQuoteStatus(id,status){const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId)return;const previous=q.status||'Rascunho';if(previous===status)return;if(status==='Recusado'){const reason=prompt('Motivo da recusa (opcional): preço, data, apenas consulta, desistência, outra opção...',q.refusalReason||'');if(reason===null){renderQuotes();return}q.refusalReason=reason.trim()}q.status=status;q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status,from:previous,to:status,source:'manual',reason:status==='Recusado'?(q.refusalReason||''):''});save();toast('Estado atualizado')}
+function setQuoteStatus(id,status){
+ if(quoteWriteBusyV1(id)){renderQuotes();return}
+ const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId)return;const previous=q.status||'Rascunho';if(previous===status)return;if(status==='Recusado'){const reason=prompt('Motivo da recusa (opcional): preço, data, apenas consulta, desistência, outra opção...',q.refusalReason||'');if(reason===null){renderQuotes();return}q.refusalReason=reason.trim()}q.status=status;q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status,from:previous,to:status,source:'manual',reason:status==='Recusado'?(q.refusalReason||''):''});
+ if(save()===false)return;
+ toast('Estado atualizado')
+}
 function registerQuotePayment(id){
  const q=(db.quotes||[]).find(x=>x.id===id);
- if(!q||q.orderId||pendingQuoteConversions.has(id))return;
+ if(!q||q.orderId||quoteWriteBusyV1(id))return;
  if(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926)return toast('Confirma a gravação pendente antes de registar outro pagamento.');
  const total=quoteCalc(q).total,current=quoteReceivedV1(q);
  const totalCents=Math.round(total*100),money=globalThis.aeDailyCashV1?.money;
@@ -19879,9 +19893,8 @@ async function previewQuotePDF(id){const q=(db.quotes||[]).find(x=>x.id===id);if
 async function quotePDF(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;try{const blob=await buildQuotePdfBlob(q),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=quoteFileName(q);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2500);toast('PDF guardado')}catch(e){operationWarning('Não foi possível gerar o PDF')}}
 async function shareQuotePDF(id){const q=(db.quotes||[]).find(x=>x.id===id);if(!q)return;try{const blob=await buildQuotePdfBlob(q),file=new File([blob],quoteFileName(q),{type:'application/pdf'}),text=`Olá ${q.client||''}! Segue em anexo o orçamento ${q.id} da ${db.settings.businessName||'ArtEssencia'}.`;if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:'Orçamento '+q.id,text,files:[file]});if(q.status==='Rascunho'){const prev=q.status;q.status='Enviado';q.statusHistory=Array.isArray(q.statusHistory)?q.statusHistory:[];q.statusHistory.push({date:new Date().toISOString(),status:'Enviado',from:prev,to:'Enviado',source:'share'});save()}toast('Orçamento partilhado')}else{await quotePDF(id);toast('O dispositivo não permite anexar diretamente. O PDF foi guardado para anexares no WhatsApp ou email.')}}catch(e){if(e.name!=='AbortError')operationWarning('Não foi possível partilhar o PDF')}}
 function quotePdfLines(q){const c=quoteCalc(q),lines=['ArtEssencia ATELIÊ ARTESANAL - ORCAMENTO',q.id,'Emitido em: '+q.created,'Cliente: '+(q.client||'-'),'Contacto cliente: '+(q.contact||'-'),q.eventDate?'Data do evento: '+q.eventDate:'',q.validUntil?'Valido ate: '+q.validUntil:'','','ITENS'];(q.items||[]).forEach(i=>lines.push(`${i.qty} x ${i.name} | ${euro(i.price)}/un | ${euro(i.qty*i.price)}`));lines.push('','Subtotal: '+euro(c.sub));if(c.disc)lines.push('Desconto'+(q.discountType==='percent'?' ('+Number(q.discountValue||0).toLocaleString('pt-PT')+'%)':'')+': '+euro(c.disc));if(q.box)lines.push('Embalagem: '+q.box+' x '+Math.max(1,Number(q.boxes)||1));lines.push('TOTAL: '+euro(c.total),'','Pagamento: '+quotePaymentLabel(q),'Para confirmar: '+quoteInitialTextV1(q));const due=quoteOpenBalanceDateV1(q);if(due)lines.push('Saldo ate: '+due);if(db.settings.businessPhone)lines.push('Contacto / MB Way: '+db.settings.businessPhone);if(db.settings.iban)lines.push('IBAN: '+db.settings.iban);if(db.settings.paymentNote)lines.push(db.settings.paymentNote);if(q.notes)lines.push('','Observacoes: '+q.notes);lines.push('','Estado: '+(q.orderId?'Convertido':q.status),'Este documento e um orcamento e nao substitui fatura.');return lines.filter(Boolean)}
-const pendingQuoteConversions=new Set();
 async function convertQuoteToOrder(id){
- const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId||pendingQuoteConversions.has(id))return;
+ const q=(db.quotes||[]).find(x=>x.id===id);if(!q||q.orderId||quoteWriteBusyV1(id))return;
  if(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926)return toast('Confirma a gravação pendente antes de converter o orçamento.');
  if(q.status!=='Aceite')return toast('Marque primeiro o orçamento como Aceite');
  if(!q.eventDate)return toast('Defina a data do evento/entrega no orçamento antes de converter em encomenda');
@@ -19902,11 +19915,13 @@ Recebido: ${euro(paid)}
 O orçamento ficará ligado à nova encomenda e deixa de poder ser alterado.`))return;
  if(!navigator.onLine)return toast('Ligue-se à internet para confirmar a conversão nos seus dispositivos.');
  const confirmedQuote=JSON.stringify(q);
- pendingQuoteConversions.add(id);
+ pendingQuoteWritesV1.add(id);
  try{
  const user=cloudUser||await ensureCloudSession();
  if(!user||!cloudClient)return toast('Entre na Cloud para converter o orçamento.');
+ const client=cloudClient;
  const oid=await nextManualOrderId();
+ if(cloudUser?.id!==user.id||cloudClient!==client)return toast('A sessão mudou. Revê o orçamento antes de converter.');
  if(!(db.quotes||[]).includes(q)||JSON.stringify(q)!==confirmedQuote)return toast('O orçamento mudou. Reveja os dados antes de converter.');
  if(!quoteCashMatchesV1(q)||(typeof localSaveFailedV1926!=='undefined'&&localSaveFailedV1926))return toast('Confere a gravação e os movimentos da Caixa antes de converter.');
  const missing=(q.items||[]).find(item=>item.type!=='free'&&!db.products.some(product=>product.code===item.code));
@@ -19917,26 +19932,28 @@ O orçamento ficará ligado à nova encomenda e deixa de poder ser alterado.`))r
  const current=items.reduce((a,i)=>a+i.qty*i.price,0),roundAdjust=Math.round((target-current)*100)/100;if(Math.abs(roundAdjust)>0.009)items.push({code:'ORC-AJUSTE',name:'Ajuste do orçamento',qty:1,price:roundAdjust,cost:0,type:'quote_adjustment'});
  const newOrder={id:oid,clientId:q.clientId,client:q.client,contact:q.contact,delivery:q.eventDate||'',payment:q.paymentMethod||'MB Way',...packaging,paid,status:'Confirmada',created:todayISO(),items,sourceQuoteId:q.id,notes:q.notes||'',quotePaymentTerms:q.paymentTerms,quoteBalanceDue:quoteBalanceDueDate(q),paymentHistory:(q.paymentHistory||[]).map(x=>({...x,source:'quote'})),statusHistory:[{date:new Date().toISOString(),from:'—',to:'Confirmada',status:'Confirmada',source:'quote_conversion',quoteId:q.id}]};
  captureOrderTechnicalSnapshotV1757(newOrder,false);
- const {data,error}=await cloudClient.rpc('artessencia_convert_quote_once_v1',{
+ const {data,error}=await client.rpc('artessencia_convert_quote_once_v1',{
    p_account:user.id,p_quote:JSON.parse(confirmedQuote),p_order:newOrder
  });
  if(error)throw error;
- if(cloudUser?.id!==user.id)return;
+ if(cloudUser?.id!==user.id||cloudClient!==client)return;
  const order=data.order,linked=data.quote;
  if(order.sourceQuoteId!==id||linked.id!==id||linked.orderId!==order.id)throw new Error('Resposta de conversão inválida.');
- const local=db.orders.find(item=>item.id===order.id||item._rid===order._rid);
+ const local=db.orders.find(item=>item.id===order.id||(order._rid&&item._rid===order._rid));
  if(local&&local.sourceQuoteId!==id)throw new Error('Conflito de referência. Sincronize as encomendas.');
  if(!local)db.orders.push(order);
  const localQuote=db.quotes.find(item=>item.id===id);
  if(localQuote)Object.assign(localQuote,linked);else db.quotes.push(linked);
  ensureOrderPaymentCashLedger(db);
- save();
+ // A Cloud já confirmou a encomenda. A retoma deve repetir apenas a gravação local.
+ const recoveryMessage='A encomenda '+order.id+' está confirmada na Cloud. Falta concluir a gravação neste dispositivo. Mantém a aplicação aberta e tenta guardar novamente.';
+ if(save('all',null,{recoveryMessage})===false)return toast(recoveryMessage);
  toast(data.reused?'Encomenda já existente: '+order.id:'Orçamento convertido em '+order.id);
  go('orders');
  showOrder(order.id);
  }catch(error){
    toast('Conversão por confirmar. '+(error?.message||'Verifique a ligação e volte a tentar.'));
- }finally{pendingQuoteConversions.delete(id)}
+ }finally{pendingQuoteWritesV1.delete(id)}
 }
 
 function showQuoteHistory(id){
@@ -19972,6 +19989,12 @@ async function fetchQuoteDeletionIdsV19189(userId){
  }
 }
 async function deleteQuote(id){
+ if(quoteWriteBusyV1(id))return;
+ pendingQuoteWritesV1.add(id);
+ try{return await deleteQuoteConfirmedV1(id)}
+ finally{pendingQuoteWritesV1.delete(id)}
+}
+async function deleteQuoteConfirmedV1(id){
  if(!destructiveDeleteAllowedV1420('o orçamento'))return;
  const matching=(db.quotes||[]).filter(x=>x.id===id);
  if(matching.length!==1)return toast(matching.length?'Existem referências duplicadas. Sincronize antes de eliminar.':'Orçamento não encontrado');
