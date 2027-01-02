@@ -5,6 +5,8 @@
   Number.isFinite(Date.parse(d+'T12:00Z'))&&new Date(d+'T12:00Z').toISOString().slice(0,10)===d;
  const week=t=>{const d=new Date(t+'T12:00Z');d.setUTCDate(d.getUTCDate()+6);return d.toISOString().slice(0,10)};
  const clean=n=>Number(n.toFixed(9));
+ const supplierText=v=>typeof v==='string'||typeof v==='number'?String(v).trim():'';
+ const reference=x=>Object.hasOwn(x,'supplierReference')?supplierText(x.supplierReference):supplierText(x.reference)||supplierText(x.code);
  const insufficient=(stock,need)=>stock+1e-9<need;
  const due=source=>valid(source.day)?source.day:'';
  const number=x=>['number','string'].includes(typeof x)&&String(x).trim()!==''&&Number.isFinite(Number(x));
@@ -78,7 +80,10 @@
    const review=!known||(incoming>0&&(gap>0||topUp>0));
    const buy=review?0:rounded(gap+topUp,unit);
    const state=!known?'invalid':gap?'gap':incoming?'pending':low?'low':'ok';
-   rows.push({name,supplier:entries.length===1?String(x.preferredSupplier||'').trim():'',unit,stock,need,balance,gap,low,minimum,target,saved,topUp,incoming,buy,review,
+   const supplier=entries.length===1?String(x.preferredSupplier||'').trim():'';
+   const supplierReference=entries.length===1?reference(x):'';
+   const supplierDimensions=entries.length===1&&typeof x.supplierDimensions==='string'?x.supplierDimensions.trim():'';
+   rows.push({name,supplier,supplierReference,supplierDimensions,unit,stock,need,balance,gap,low,minimum,target,saved,topUp,incoming,buy,review,
     warnings,lines,sources,state,invalid,known,firstGap});
   }
   const rank={gap:0,invalid:1,low:2,pending:3,ok:4};
@@ -87,6 +92,10 @@
  }
  if(typeof module==='object'&&module.exports){module.exports={forecast};return}
  const esc=s=>escapeHtml(String(s??''));
+ function supplierHtml(r){
+  const details=[r.supplierReference&&'Ref. '+r.supplierReference,r.supplierDimensions&&'Medidas '+r.supplierDimensions].filter(Boolean);
+  return details.length?'<small>'+esc(details.join(' · '))+'</small>':'';
+ }
  const pt=d=>valid(d)?d.split('-').reverse().join('/'):'Sem data';
  const fmt=(n,u)=>(n>0&&n<1e-9?'menos de 0,000000001':clean(n).toLocaleString('pt-PT',{maximumFractionDigits:9}))+'\u00a0'+(u==='un'?'un.':u);
  const amount=(row,n)=>esc(fmt(n,row.unit));
@@ -129,7 +138,7 @@
   const name=esc(r.name);
   const wide=[actual,value,left,state].some(s=>/[0-9,\u00a0]{7}/.test(s));
   return '<article data-sp-row="'+name+'" data-supply="'+r.state+'"'+(wide?' data-sp-wide':'')+'><button type="button" class="sp-line" data-sp-detail="'+name+'" aria-expanded="'+isOpen+'">'+
-   '<strong class="sp-name">'+name+(r.supplier?'<small>'+esc(r.supplier)+'</small>':'')+(r.gap&&r.incoming?'<small>'+amount(r,r.incoming)+' a caminho</small>':'')+'</strong>'+
+   '<strong class="sp-name">'+name+(r.supplier?'<small>'+esc(r.supplier)+'</small>':'')+supplierHtml(r)+(r.gap&&r.incoming?'<small>'+amount(r,r.incoming)+' a caminho</small>':'')+'</strong>'+
    '<span class="sp-val"><small>Em stock</small>'+actual+'</span><span class="sp-val"><small>Necessário</small>'+value+'</span>'+
    '<span class="sp-val sp-left"><small>Saldo livre</small>'+left+'<i><i style="width:'+bar+'%"></i></i></span>'+
    '<span class="sp-state">'+state+'</span>'+icon('arrow')+'</button>'+(isOpen?detail(r):'')+'</article>';
@@ -154,7 +163,7 @@
    <div class="sp-warnings" role="status"></div>
    <div class="sp-actions">
     <div><h4>Materiais e embalagens</h4><small class="sp-caption" aria-live="polite"></small></div>
-    <label>${icon('find')}<input id="aeSupplySearch" type="search" autocomplete="off" placeholder="Material ou fornecedor…" aria-label="Pesquisar material, embalagem, fornecedor ou unidade"><button type="button" data-sp-reset aria-label="Limpar pesquisa e filtros">${icon('close')}</button></label>
+    <label>${icon('find')}<input id="aeSupplySearch" type="search" autocomplete="off" placeholder="Material, fornecedor, referência ou medidas…" aria-label="Pesquisar material, embalagem, fornecedor, referência, medidas ou unidade"><button type="button" data-sp-reset aria-label="Limpar pesquisa e filtros">${icon('close')}</button></label>
    </div>
    <div class="sp-grid">
     <div class="sp-labels" aria-hidden="true"><span>Material</span><span>Em stock</span><span>Necessário</span><span>Saldo livre</span><span>Estado</span><span></span></div>
@@ -199,10 +208,10 @@
    }
    el('.sp-buy-items').innerHTML=list.map(({r,qty,key})=>{
     const why=full&&r.topUp?(r.gap?amount(r,r.gap)+' em falta + ':'')+amount(r,r.topUp)+' para repor'+(r.saved?'':' · Objetivo sugerido'):'Para encomendas';
-    return '<label data-sp-buy="'+esc(r.name)+'"><input type="checkbox" data-sp-check '+(marks.has(key)?'checked':'')+'><span><b>'+esc(r.name)+'</b><small>'+why+'</small></span><strong>'+amount(r,qty)+'</strong></label>';
+    return '<label data-sp-buy="'+esc(r.name)+'"><input type="checkbox" data-sp-check '+(marks.has(key)?'checked':'')+'><span><b>'+esc(r.name)+'</b>'+supplierHtml(r)+'<small>'+why+'</small></span><strong>'+amount(r,qty)+'</strong></label>';
    }).join('')||'<p class="sp-empty">'+(held.length?'Confirma os artigos abaixo antes de comprar.':'Sem artigos a comprar para esta seleção.')+'</p>';
    el('.sp-review').innerHTML=held.length?'<h4>Confirmar antes de comprar</h4>'+held.map(r=>
-    '<div><b>'+esc(r.name)+'</b><small>'+(r.invalid?esc(r.warnings.join(' · ')):
+    '<div><b>'+esc(r.name)+'</b>'+supplierHtml(r)+'<small>'+(r.invalid?esc(r.warnings.join(' · ')):
      (r.gap?amount(r,r.gap)+' em falta · ':'')+amount(r,r.incoming)+' a caminho · '+r.lines.map(t=>t.when+(t.day?' '+pt(t.day):'')).join(' / '))+'</small></div>').join(''):'';
    updateChecks();
   }
@@ -213,7 +222,7 @@
    select('range',range);select('filter',filter);
    const terms=normalized(field.value).split(/\s+/).filter(Boolean);
    const matchMaterial=materialQueryV1(field.value);
-   const result=model.rows.filter(r=>matches(r,filter)&&matchMaterial(r.name,r.supplier,r.unit));
+   const result=model.rows.filter(r=>matches(r,filter)&&matchMaterial(r.name,r.supplier,r.unit,r.supplierReference,r.supplierDimensions));
    el('.sp-dates').textContent=period(range,today)+' · '+quantity(model.orders,'encomenda','encomendas');
    for(const b of panel.querySelectorAll('[data-sp-filter]')){
     const key=b.dataset.spFilter;

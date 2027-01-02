@@ -19,6 +19,7 @@ const source=[
  extract('function stockMatchesLevelV1(', 'function normalizePhone('),
  extract('function dashboardKpiGo(', 'function dashboardDailyOpen('),
  extract('function productBelowMarginV1(', 'function renderDashboard(){'),
+ extract('function stockSupplierReferenceV1(', 'let stockEditSourceV1='),
  extract('function formatUnitCostV145(', 'function stockGoPurchase('),
  extract('function productArchivedV1803(', 'async function archiveProductV1803('),
  extract('function artessenciaPriceHealthV1251(', '\n'),
