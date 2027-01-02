@@ -102,6 +102,73 @@ test('Sem Internet, a palavra-passe não é aceite localmente',async()=>{
  assert.equal(ctx.unlocked,false);
  assert.ok(!events.includes('password-validation'));
 });
+function networkLock({preview=false}={}){
+ const {ctx,el,events,listeners}=setup({offline:true});
+ if(preview)ctx.location.hostname='art-essencia-ensaio.vercel.app';
+ const client=ctx.cloudClient;
+ ctx.initCloudClient=()=>{events.push('init');return client};
+ for(const method of ['getUser','getSession'])client.auth[method]=async()=>{events.push(method)};
+ ctx.cloudStartup=async()=>{events.push('sync')};
+ ctx.configureLock();
+ const hidden=id=>el(id).classList.contains('hidden');
+ const change=async online=>{
+  ctx.navigator.onLine=online;
+  const type=online?'online':'offline';
+  const listener=listeners['window:'+type];
+  assert.equal(typeof listener,'function','Falta a atualização ao receber '+type);
+  await listener({type});
+  assert.deepEqual(events,[],'A mudança de rede não deve iniciar a autenticação');
+  assert.equal(ctx.unlocked,false);
+  assert.equal(el('app').inert,true);
+  assert.equal(hidden('lockScreen'),false);
+ };
+ return {ctx,el,hidden,change};
+}
+test('A ligação recupera a biometria e retira o aviso sem reenviar a palavra-passe',async()=>{
+ const {ctx,el,hidden,change}=networkLock();
+ const error=el('lockErrorV19135');
+ assert.equal(hidden('unlockBiometricButtonV19135'),true);
+ el('cloudUnlockPasswordV19135').value='exemplo-fictício';
+ assert.equal(await ctx.unlockWithCloudPasswordV19135(),false);
+ assert.match(error.textContent,/Sem internet/i);
+ await change(true);
+ assert.doesNotMatch(error.textContent,/Sem internet/i);
+ assert.equal(hidden('unlockBiometricButtonV19135'),false);
+ await change(false);
+ assert.equal(hidden('unlockBiometricButtonV19135'),true);
+ assert.equal(hidden('authGatePasskeyV20261008'),true);
+ assert.equal(hidden('lockPinPanelV19135'),false);
+});
+test('O regresso da rede conserva os avisos de PIN e de falha de gravação',async()=>{
+ for(const message of ['PIN bloqueado durante 5 minutos. Usa a palavra-passe da conta.',
+   'Não foi possível guardar a tentativa neste dispositivo.']){
+  const {el,change}=networkLock();
+  el('lockErrorV19135').textContent=message;
+  await change(true);
+  assert.equal(el('lockErrorV19135').textContent,message);
+  await change(false);
+  assert.equal(el('lockErrorV19135').textContent,message);
+ }
+});
+test('A pré-visualização não oferece biometria em nenhum ecrã mesmo com o método disponível',async()=>{
+ const {hidden,change}=networkLock({preview:true});
+ for(const online of [true,false,true]){
+  await change(online);
+  assert.equal(hidden('unlockBiometricButtonV19135'),true);
+  assert.equal(hidden('authGatePasskeyV20261008'),true);
+ }
+});
+test('Sem sessão na origem oficial, a ligação só disponibiliza biometria no início de sessão',async()=>{
+ const {ctx,el,hidden,change}=networkLock();
+ ctx.cloudUser=null;
+ el('authGateV1880').classList.remove('hidden');
+ await change(true);
+ assert.equal(hidden('authGateV1880'),false);
+ assert.equal(hidden('authGatePasskeyV20261008'),false);
+ assert.equal(hidden('unlockBiometricButtonV19135'),true);
+ await change(false);
+ assert.equal(hidden('authGatePasskeyV20261008'),true);
+});
 test('Passkey válida da mesma conta desbloqueia',async()=>{
  const {ctx,el,events}=setup();
  ctx.configureLock();

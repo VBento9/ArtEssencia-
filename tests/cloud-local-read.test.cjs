@@ -844,3 +844,84 @@ test('O histórico vazio adicionado pelo ecrã da Caixa não adia a próxima lei
  assert.equal(await f.pullOnlineOrders(),false);
  assert.equal(JSON.parse(f.localStorage.getItem('data')).orders[0].paymentHistory[0].amount,17);
 });
+
+test('Regresso da rede · atualizar os valores sem reabrir, sem envio e com um único toque efetivo',async()=>{
+ const f=dashboardFixture();await f.receiveCloudForegroundV19231();
+ f.navigator.onLine=false;f.offline();f.calls.length=0;
+ assert.ok(!f.notice.button);
+ f.navigator.onLine=true;f.online();
+ assert.deepEqual(f.calls,[]);
+ assert.equal(f.daily.dataset.confirmed,'false');
+ assert.doesNotMatch(f.daily.textContent,/volta a abrir/i);
+ const button=f.notice.button;
+ assert.equal(button?.textContent,'Atualizar dados');
+ assert.equal(f.notice.hidden,false);
+ const [first,second]=await Promise.all([button.onclick(),button.onclick()]);
+ assert.equal(first,true);assert.equal(second,false);
+ assert.deepEqual(f.calls,['stock','clients','orders','quotes','history']);
+ assert.equal(f.daily.dataset.confirmed,'true');
+ assert.equal(f.cloud.textContent,f.daily.textContent);
+ assert.ok(!f.notice.button);
+ assert.equal(await button.onclick(),false);
+});
+test('Arranque sem rede · atualização disponível só após desbloqueio e leitura integral da conta',async()=>{
+ const f=dashboardFixture();f.unlocked=false;f.cloudChannel=null;
+ f.navigator.onLine=false;f.offline();f.navigator.onLine=true;f.online();
+ assert.ok(!f.notice.button);assert.deepEqual(f.calls,[]);
+ assert.equal(f.finishAppUnlockV19135(),true);
+ assert.equal(f.notice.button?.textContent,'Atualizar dados');
+ assert.deepEqual(f.calls,[]);
+ assert.equal(await f.notice.button.onclick(),true);
+ assert.deepEqual(f.calls,['stock','clients','orders','quotes','history','subscribe']);
+ assert.equal(f.daily.dataset.confirmed,'true');
+});
+test('Atualização manual indisponível se surgir uma alteração local, mudança de sessão ou nova leitura',async()=>{
+ for(const prevent of [f=>f.cloudClient={},f=>f.cloudUser={id:'outra'},f=>f.localAccountMismatchV1=()=>true,
+  f=>f.m.dirty=true,f=>f.m.conflict=true,f=>f.unlocked=false,f=>f.orderWritesV1=1,f=>f.cloudBusy=true,
+  f=>f.cloudForegroundRunningV19231=true,f=>f.navigator.onLine=false,f=>f.hasRestorePendingV12645=()=>true,
+  f=>f.localStorage.setItem('orders','["LOCAL"]'),f=>f.localStorage.setItem('products','{'),
+  f=>f.db.orders.push({promoReconciliationPending:{}}),f=>f.productionBlockedV1926=()=>true]){
+  const f=dashboardFixture();f.m.verified=true;f.renderCloudUI();
+  const button=f.notice.button;
+  assert.equal(button?.textContent,'Atualizar dados');
+  prevent(f);
+  assert.equal(await button.onclick(),false);
+  assert.deepEqual(f.calls,[]);
+  assert.equal(f.daily.dataset.confirmed,'false');
+ }
+});
+test('Receção interrompida ao atualizar a cópia local permite recuperar sem confirmar valores incompletos',async()=>{
+ const f=dashboardFixture();f.m.verified=true;f.renderCloudUI();
+ const button=f.notice.button;
+ assert.equal(button?.textContent,'Atualizar dados');
+ f.onHistory=()=>{throw Error('Rede interrompida')};
+ assert.equal(await button.onclick(),false);
+ assert.equal(f.daily.dataset.confirmed,'false');
+ assert.equal(f.notice.button?.textContent,'Voltar a receber dados');
+ assert.equal(await button.onclick(),false);
+ f.onHistory=null;
+ assert.equal(await f.notice.button.onclick(),true);
+ assert.equal(f.daily.dataset.confirmed,'true');
+});
+test('Uma segunda perda de rede durante o histórico mantém o botão de recuperação',async()=>{
+ const f=dashboardFixture();f.m.verified=true;f.renderCloudUI();
+ const button=f.notice.button;
+ f.onHistory=()=>{f.navigator.onLine=false;f.offline()};
+ assert.equal(await button.onclick(),false);
+ assert.equal(f.daily.dataset.confirmed,'false');assert.ok(f.aeStockReadPendingV1());
+ assert.equal(f.notice.button?.disabled,true);
+ f.onHistory=null;f.navigator.onLine=true;f.online();
+ assert.equal(f.notice.button?.textContent,'Voltar a receber dados');
+ assert.equal(await f.notice.button.onclick(),true);
+ assert.equal(f.daily.dataset.confirmed,'true');
+ assert.equal(f.calls.filter(x=>x==='stock').length,2);
+});
+test('Uma atualização concorrente durante a receção mantém a cópia e permite uma nova tentativa',async()=>{
+ const f=dashboardFixture();f.m.verified=true;f.renderCloudUI();otherTab(f);
+ assert.equal(await f.notice.button.onclick(),false);
+ assert.equal(f.daily.dataset.confirmed,'false');
+ assert.equal(JSON.parse(f.localStorage.getItem('data')).products[0].code,'FICT-01');
+ assert.equal(f.notice.button?.textContent,'Voltar a receber dados');
+ assert.equal(await f.notice.button.onclick(),true);
+ assert.equal(f.daily.dataset.confirmed,'true');
+});

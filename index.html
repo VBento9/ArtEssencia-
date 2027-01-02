@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.391">
+<meta name="artessencia-version" content="1.9.392">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -3766,6 +3766,7 @@ th{background:#493324;color:#f8efe4;font-size:10px;letter-spacing:.04em}td{borde
       <input id="cloudUnlockPasswordV19135" disabled type="password" autocomplete="current-password" placeholder="Palavra-passe" onkeydown="if(event.key==='Enter'){event.preventDefault();unlockWithCloudPasswordV19135()}">
       <button class="btn primary" id="unlockCloudButtonV19135" disabled type="button" onclick="unlockWithCloudPasswordV19135()">Desbloquear com palavra-passe</button>
       <button class="btn unlock-bio-v19135 hidden" id="unlockBiometricButtonV19135" type="button" onclick="unlockWithBiometricsV19135()">Desbloquear com biometria / passkey</button>
+      <button id="retryEntryV1" type="button" class="btn primary hidden" hidden onclick="location.reload()">Tentar novamente</button>
       <span id="lockErrorV19135" class="unlock-error-v19135" role="status" aria-live="polite">A preparar a entrada…</span>
     </div>
     <div id="lockPinPanelV19135" class="unlock-pin-v19135 hidden">
@@ -6690,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.391';
+const APP_VERSION='1.9.392';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -6727,7 +6728,8 @@ const REL_DIRTY='artessencia_v10_rel_dirty',
       REL_ORDER_SHADOW='artessencia_v12_order_shadow',
       REL_TABLES={clients:'artessencia_v1_clients',products:'artessencia_v1_products',orders:'artessencia_v1_orders',quotes:'artessencia_v1_quotes',sales:'artessencia_v1_sales'};
 const PRODUCT_PENDING_V19102='artessencia_product_edits_pending_v19102';
-let db=load(), cart=[], quoteCart=[], unlocked=true, deferredPrompt=null, idleTimer=null, editingPurchaseId=null, editingCashId=null, editingStockIndex=null;
+// A aplicação começa bloqueada, mesmo que a primeira leitura não termine.
+let db=load(), cart=[], quoteCart=[], unlocked=false, deferredPrompt=null, idleTimer=null, editingPurchaseId=null, editingCashId=null, editingStockIndex=null;
 let cloudClient=null, cloudUser=null, cloudChannel=null, cloudPushTimer=null, cloudApplying=false, cloudBusy=false, cloudPushRunning=false, cloudPushPending=false, cloudConflict=null, cloudStartupDone=false, cloudHydrating=false, cloudValidationStartedV19129=0, cloudValidationStageV19131='', cloudValidationFailureV19131='';
 
 function stableStringify(v){
@@ -7247,7 +7249,10 @@ function importAprecoDataV1753(){
 function meaningfulState(s){return !!(s&&((s.orders||[]).length||(s.quotes||[]).length||(s.clients||[]).length||(s.purchases||[]).length||(s.cash||[]).length||(s.productionRuns||[]).length||(s.themedBoxes||[]).length||(s.stock||[]).some(x=>Number(x.qty)>0)))}
 function load(){
  try{
-   const s=parseLocal(KEY);
+   // Distinguir uma instalação nova de uma cópia local que não conseguimos ler.
+   const raw=localStorage.getItem(KEY);
+   const s=raw===null?null:JSON.parse(raw);
+   if(raw!==null&&(!s||typeof s!=='object'||Array.isArray(s)))throw new Error('Dados locais inválidos');
    historyCopyV1.seen=historyCopyV1(s);
    if(s&&typeof s==='object'){
     // A ficha apresentada recebe valores por omissão. O envio usa o original
@@ -7266,7 +7271,9 @@ function load(){
     load.openingDrafts=snapshots;
     return normalized;
    }
- }catch(e){console.error(e)}
+ }catch(e){
+   load.entryFailureV1=e?.name==='SecurityError'?'storage':'data';
+ }
  return normalizeImportedDb({settings:{yield:1,minMargin:.65,laborRate:8,laborMinutes:30,wasteRate:.10,electricityRate:.20,equipmentWearRate:0,consumablesHourlyRate:0,businessName:SEED.businessName,businessPhone:'',iban:'',paymentNote:''},products:[],orders:[],clients:[],quotes:[],stock:[
  {name:'Cera de soja APF',qty:0,unit:'g',min:1000,unitCost:0},
  {name:'Cera de colza',qty:0,unit:'g',min:1000,unitCost:0},
@@ -7701,17 +7708,49 @@ function startEntryValidationV1(){
   setTimeout(authGateStartupV1880,250,()=>{entryReadyV1=null;resolve()});
  });
 }
+function stopEntryV1(reason){
+ load.entryFailureV1=reason;
+ unlocked=false;
+ document.querySelector('.app').inert=true;
+ document.getElementById('lockScreen').classList.remove('hidden');
+ document.getElementById('lockText').textContent='Não foi possível preparar a entrada.';
+ document.getElementById('lockErrorV19135').textContent=reason==='storage'
+  ?'Permite o armazenamento deste site no navegador e tenta novamente. Não apagues os dados do Backoffice.'
+  :reason==='data'?'Não foi possível ler os dados no armazenamento local. Mantém a cópia neste dispositivo e pede apoio se o problema continuar.'
+  :'Verifica a ligação e tenta novamente. Se o problema continuar, preserva os dados neste dispositivo e pede apoio.';
+ for(const node of document.querySelectorAll('#lockScreen label, #lockScreen input, #lockScreen button, #lockScreen .unlock-hint-v19135, #lockPinPanelV19135')){
+  node.classList.add('hidden');
+  if('disabled' in node)node.disabled=true;
+ }
+ const retry=document.getElementById('retryEntryV1');
+ retry.disabled=false;retry.hidden=false;retry.classList.remove('hidden');
+}
+const lockOfflineV1='Sem internet. Utiliza o PIN local, se estiver configurado.';
+const loginOfflineV1='É necessária ligação à internet para iniciar sessão.';
 function refreshLockMethodsV19135(){
+ if(globalThis.load?.entryFailureV1)return;
  const s=sec(),pin=document.getElementById('lockPinPanelV19135');
  if(pin)pin.classList.toggle('hidden',!s.pinHash);
  const c=cloudClient,biometric=document.getElementById('unlockBiometricButtonV19135');
  const available=!!(navigator.onLine&&location.protocol==='https:'&&
    location.hostname==='art-essencia.vercel.app'&&
-   PASSKEY_PREVIEW_V20261008&&typeof c?.auth?.signInWithPasskey==='function'&&cloudUser?.id);
- if(biometric)biometric.classList.toggle('hidden',!available);
+   PASSKEY_PREVIEW_V20261008&&typeof c?.auth?.signInWithPasskey==='function');
+ if(biometric)biometric.classList.toggle('hidden',!available||!cloudUser?.id);
+ document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!available);
 }
+function refreshEntryNetworkV1(){
+ if(globalThis.load?.entryFailureV1)return;
+ refreshLockMethodsV19135();
+ if(!navigator.onLine)return;
+ // Limpar apenas os avisos que deixaram de se aplicar. Nunca repetir a entrada.
+ const lock=document.getElementById('lockErrorV19135');
+ if(lock?.textContent===lockOfflineV1)lock.textContent='';
+ const gate=document.getElementById('authGateMessageV1880');
+ if(gate?.textContent===loginOfflineV1)gate.textContent='';
+}
+for(const event of ['online','offline'])window.addEventListener(event,refreshEntryNetworkV1);
 function finishAppUnlockV19135(){
- if(entryReadyV1||globalThis.localAccountMismatchV1?.())return false;
+ if(globalThis.load?.entryFailureV1||entryReadyV1||globalThis.localAccountMismatchV1?.())return false;
  const gate=document.getElementById('authGateV1880');
  if(gate&&!gate.classList.contains('hidden'))return false;
  const ls=document.getElementById('lockScreen');
@@ -7729,13 +7768,14 @@ function finishAppUnlockV19135(){
  catch{window.toast?.('Entrada confirmada. Verifica o rascunho antes de continuar a editar.')}
  if(typeof resumeRequestPushV1==='function')queueMicrotask(resumeRequestPushV1);
  // Uma leitura pode ter terminado com o ecrã bloqueado. Apenas atualizar o aviso.
- if(typeof canRepeatReadV1==='function'&&canRepeatReadV1())
+ if(typeof canRepeatReadV1==='function'&&(canRepeatReadV1()||globalThis.canUpdateReadV1?.()))
   renderCloudUICore(cloudPresentationV1(cloudMeta()));
  try{window.aeResumeDashboardListsV1?.()}
  catch{window.toast?.('Entrada confirmada. Atualiza a lista no painel.')}
  return true;
 }
 function configureLock(){
+ if(globalThis.load?.entryFailureV1)return;
  document.getElementById('purchaseReceiptV1')?.close?.();
  window.ReadyOrdersV1?.close();
  lockRevisionV1++;
@@ -7778,7 +7818,7 @@ async function unlockWithCloudPasswordV19135(){
  const err=document.getElementById('lockErrorV19135');
  if(unlocked)return true;
  if(btn?.disabled)return false;
- if(!navigator.onLine){if(err)err.textContent='Sem internet. Utiliza o PIN local, se estiver configurado.';return false}
+ if(!navigator.onLine){if(err)err.textContent=lockOfflineV1;return false}
  if(!field?.value){if(err)err.textContent='Introduz a palavra-passe da conta.';return false}
  const revision=lockRevisionV1;
  const current=()=>revision===lockRevisionV1&&!unlocked;
@@ -8673,8 +8713,9 @@ async function showNewEmailNoticeV1710(messages){
   }
  }catch(e){console.warn('ArtEssencia email notification',e)}
 }
-async function syncImapNowV1710(c){
+async function syncImapNowV1710(c,owner,current){
  const {data:s}=await c.auth.getSession(),token=s?.session?.access_token||'';
+ if(!current()||s?.session?.user?.id!==owner)return false;
  if(!token)throw new Error('Sessão Cloud sem token');
  const rr=await fetch('/api/email-sync',{
   method:'POST',
@@ -8686,12 +8727,17 @@ async function syncImapNowV1710(c){
  return rj
 }
 async function checkNewEmailsV1710(force=false){
- if(emailAutoCheckingV1710||(!force&&document.hidden))return false;
+ // O foco inicial do campo da palavra-passe também dispara o evento da janela.
+ // O Email usa a sessão já validada e nunca inicia a recuperação da conta.
+ const c=cloudClient,owner=cloudUser?.id;
+ const current=()=>c&&owner&&c===cloudClient&&owner===cloudUser?.id&&unlocked&&
+  !entryReadyV1&&cloudStartupDone&&!cloudHydrating&&navigator.onLine!==false&&!localAccountMismatchV1();
+ if(emailAutoCheckingV1710||(!force&&document.hidden)||!current())return false;
  emailAutoCheckingV1710=true;
  try{
-  const c=initCloudClient(),u=await ensureCloudSession();if(!c||!u)return false;
-  await syncImapNowV1710(c);
-  const {data,error}=await c.from('artessencia_email_log').select('*').eq('user_id',u.id).order('created_at',{ascending:false}).limit(EMAIL_LOAD_LIMIT_V1800);
+  if(!await syncImapNowV1710(c,owner,current)||!current())return false;
+  const {data,error}=await c.from('artessencia_email_log').select('*').eq('user_id',owner).order('created_at',{ascending:false}).limit(EMAIL_LOAD_LIMIT_V1800);
+  if(!current())return false;
   if(error)throw error;
   const rows=data||[];
   if(!emailAutoInitializedV1710){
@@ -12771,17 +12817,45 @@ function simpleHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.c
 function backupPayload(){const data=JSON.parse(JSON.stringify({...db,visualCatalogsV1935:visualCatalogSnapshotV1935()})),raw=JSON.stringify(data);return{app:'ArtEssencia',version:APP_VERSION,schema:7,exportedAt:new Date().toISOString(),checksum:simpleHash(raw),data}}
 function backupBlob(){return new Blob([JSON.stringify(backupPayload(),null,2)],{type:'application/json'})}
 function backupFileName(prefix='ArtEssencia_backup'){return `${prefix}_${todayISO()}_${new Date().toTimeString().slice(0,5).replace(':','')}.json`}
-function recordBackup(kind){const meta=JSON.parse(localStorage.getItem(BACKUP_META)||'[]');meta.unshift({at:new Date().toISOString(),kind,orders:db.orders.length,quotes:(db.quotes||[]).length,clients:(db.clients||[]).length});localStorage.setItem(BACKUP_META,JSON.stringify(meta.slice(0,10)));localStorage.setItem(LAST,new Date().toISOString());renderBackupInfo()}
+function backupHistoryV1(){
+ try{
+  const raw=localStorage.getItem(BACKUP_META);
+  if(raw===null)return [];
+  const rows=JSON.parse(raw);
+  if(Array.isArray(rows)&&rows.every(x=>typeof x?.at==='string'&&Number.isFinite(Date.parse(x.at))&&
+     typeof x.kind==='string'&&Number.isSafeInteger(x.orders)&&x.orders>=0&&Number.isSafeInteger(x.quotes)&&x.quotes>=0))return rows;
+ }catch{}
+ return null;
+}
+function recordBackup(kind){
+ const meta=backupHistoryV1();
+ if(!meta)return false; // Não substituir um histórico ilegível por uma lista nova.
+ const at=new Date().toISOString();
+ meta.unshift({at,kind,orders:db.orders.length,quotes:(db.quotes||[]).length,clients:(db.clients||[]).length});
+ localStorage.setItem(BACKUP_META,JSON.stringify(meta.slice(0,10)));
+ localStorage.setItem(LAST,at);renderBackupInfo();return true;
+}
 function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function exportBackup(){
  downloadBlob(backupBlob(),backupFileName());
- try{recordBackup('Manual')}catch(e){
+ try{if(!recordBackup('Manual'))return toast('Confirma o ficheiro em Descargas. Não foi possível atualizar o histórico local.')}catch(e){
+  if(e?.name==='SecurityError')return toast('Confirma o ficheiro em Descargas. O navegador bloqueou o histórico local.');
   if(e?.name!=='QuotaExceededError'&&e?.code!==22)throw e;
   return toast('Confirma o ficheiro em Descargas. Sem espaço para atualizar o histórico local.')
  }
  toast('Backup criado')
 }
-async function shareBackup(){const file=new File([backupBlob()],backupFileName(),{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:'Backup ArtEssencia',files:[file]});recordBackup('Partilhado')}else exportBackup()}catch(e){if(e.name!=='AbortError')exportBackup()}}
+async function shareBackup(){
+ const file=new File([backupBlob()],backupFileName(),{type:'application/json'});
+ let canShare=false;
+ try{canShare=navigator.canShare?.({files:[file]})}catch{}
+ if(!canShare)return exportBackup();
+ try{await navigator.share({title:'Backup ArtEssencia',files:[file]})}
+ catch(e){if(e.name!=='AbortError')return exportBackup();return}
+ // A partilha já terminou. Uma falha no histórico não deve iniciar outra descarga.
+ try{if(recordBackup('Partilhado'))return}catch{}
+ toast('Cópia partilhada. Não foi possível atualizar o histórico local.');
+}
 function validateBackupPayload(x){const d=x&&x.data?x.data:x;if(!d||typeof d!=='object'||Array.isArray(d))return{ok:false,msg:'Estrutura inválida'};const required=['orders','stock','products'];for(const k of required)if(!Array.isArray(d[k]))return{ok:false,msg:'Falta a área '+k};if(d.visualCatalogsV1935!==undefined&&!visualCatalogStateValidV1935(d.visualCatalogsV1935))return{ok:false,msg:'Rascunhos de catálogos inválidos'};const optionalArrays=['quotes','clients','purchases','cash','stockMoves','productionRuns','packaging','themedBoxes'];for(const k of optionalArrays)if(d[k]!=null&&!Array.isArray(d[k]))return{ok:false,msg:'Área '+k+' com formato inválido'};if(d.settings!=null&&(typeof d.settings!=='object'||Array.isArray(d.settings)))return{ok:false,msg:'Configurações inválidas'};if(d.orders.some(o=>!o||typeof o!=='object'||!o.id||!Array.isArray(o.items)||o.items.some(i=>!i||typeof i!=='object'||!Number.isFinite(Number(i.qty))||!Number.isFinite(Number(i.price)))))return{ok:false,msg:'Existem encomendas com estrutura inválida'};if(d.stock.some(i=>!i||typeof i!=='object'||!i.name||!Number.isFinite(Number(i.qty))))return{ok:false,msg:'Existem artigos de stock inválidos'};if(d.products.some(p=>!p||typeof p!=='object'||!p.code||!p.name||!Number.isFinite(Number(p.price))))return{ok:false,msg:'Existem produtos inválidos'};if((d.quotes||[]).some(q=>!q||typeof q!=='object'||!q.id||!Array.isArray(q.items)))return{ok:false,msg:'Existem orçamentos inválidos'};if(x&&x.data&&x.checksum&&simpleHash(JSON.stringify(d))!==x.checksum)return{ok:false,msg:'Falha de integridade: o conteúdo do backup foi alterado ou está corrompido'};const schema=Number(x?.schema||1);if(schema>7)return{ok:false,msg:'Backup criado por uma versão mais recente da app'};return{ok:true,data:d,version:x?.version||'antiga',schema,exportedAt:x?.exportedAt||'',summary:{orders:d.orders.length,quotes:(d.quotes||[]).length,clients:(d.clients||[]).length,purchases:(d.purchases||[]).length,stock:d.stock.length,production:(d.productionRuns||[]).length,cash:(d.cash||[]).length}}}
 function inspectBackupFile(){const f=backupFile.files[0],el=document.getElementById('backupPreview');if(!f){el.textContent='Escolha um backup para o verificar antes da reposição.';return}const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result),v=validateBackupPayload(x);if(!v.ok){el.innerHTML='<strong style="color:#990000">Ficheiro inválido:</strong> '+v.msg;backupFile.dataset.valid='';return}backupFile.dataset.valid='1';backupFile.dataset.summary=JSON.stringify(v.summary);el.innerHTML=`<strong>Backup válido</strong><br>Versão: ${v.version} · schema ${v.schema}${v.exportedAt?' · '+new Date(v.exportedAt).toLocaleString('pt-PT'):''}<br>${v.summary.orders} encomendas · ${v.summary.quotes} orçamentos · ${v.summary.clients} clientes · ${v.summary.purchases} compras · ${v.summary.stock} artigos de stock.`}catch(e){backupFile.dataset.valid='';el.innerHTML='<strong style="color:#990000">Ficheiro JSON inválido.</strong>'}};r.readAsText(f)}
 function safetyBackupBeforeRestore(){const payload=backupPayload();localStorage.setItem(RESTORE_SAFETY,JSON.stringify(payload));try{downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),backupFileName('ArtEssencia_ANTES_RESTAURAR'))}catch(e){}recordBackup('Segurança pré-restauro');return true}
@@ -12866,9 +12940,10 @@ function renderBackupInfo(){
  }
  const bytes=new Blob([JSON.stringify(db)]).size;
  if(document.getElementById('storageInfo'))storageInfo.textContent='Dados locais: '+(bytes/1024).toFixed(1).replace('.',',')+' KB · '+db.orders.length+' encomendas · '+(db.quotes||[]).length+' orçamentos · '+(db.clients||[]).length+' clientes.';
- const hist=JSON.parse(localStorage.getItem(BACKUP_META)||'[]');
+ const hist=backupHistoryV1();
  const h=document.getElementById('backupHistory');
- if(h)h.innerHTML=hist.length?hist.slice(0,5).map(x=>`<div class="backup-history-row"><div><strong>${new Date(x.at).toLocaleDateString('pt-PT')}</strong><small>${new Date(x.at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})} · ${escapeHtml(x.kind)}</small></div><span>${x.orders} enc.</span><span>${x.quotes} orç.</span></div>`).join(''):'<div class="empty">Ainda sem backups registados.</div>';
+ if(h&&!hist)h.textContent='Não foi possível ler o histórico local de cópias de segurança. Verifica os ficheiros guardados.';
+ else if(h)h.innerHTML=hist.length?hist.slice(0,5).map(x=>`<div class="backup-history-row"><div><strong>${new Date(x.at).toLocaleDateString('pt-PT')}</strong><small>${new Date(x.at).toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit'})} · ${escapeHtml(x.kind)}</small></div><span>${x.orders} enc.</span><span>${x.quotes} orç.</span></div>`).join(''):'<div class="empty">Ainda sem backups registados.</div>';
  const hero=document.getElementById('backupHeroStatus');
  if(hero){
    let state='SEM BACKUP',cls='warn';
@@ -12876,6 +12951,7 @@ function renderBackupInfo(){
      const days=(Date.now()-new Date(v).getTime())/86400000;
      state=days>7?'ATUALIZAR BACKUP':'PROTEGIDO';cls=days>7?'warn':'ok';
    }
+   if(!hist||v&&!Number.isFinite(Date.parse(v))){state='POR CONFIRMAR';cls='warn'}
    hero.textContent=state;hero.className='backup-status '+cls;
  }
  const sum=document.getElementById('backupProSummary');
@@ -19829,8 +19905,11 @@ function setCloudMeta(patch){if(patch.dirty!==undefined&&!Object.prototype.hasOw
  if(e?.name!=='QuotaExceededError'&&e?.code!==22)throw e;
  cloudValidationFailureV19131=cloudErrText(e);renderCloudUI();throw e
 }renderCloudUI();return m}
-function cloudLogMsg(msg){const stamp=new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const key=CLOUD_LOG;let arr=[];try{arr=JSON.parse(localStorage.getItem(key))||[]}catch(e){}arr.unshift(stamp+' · '+msg);arr=arr.slice(0,40);try{localStorage.setItem(key,JSON.stringify(arr))}catch(e){if(e?.name!=='QuotaExceededError'&&e?.code!==22)throw e}renderCloudUI()}
-function cloudLogData(){try{return JSON.parse(localStorage.getItem(CLOUD_LOG))||[]}catch(e){return[]}}
+function cloudLogMsg(msg){const stamp=new Date().toLocaleTimeString('pt-PT',{hour:'2-digit',minute:'2-digit',second:'2-digit'});const key=CLOUD_LOG;let arr=cloudLogData();arr.unshift(stamp+' · '+msg);arr=arr.slice(0,40);try{localStorage.setItem(key,JSON.stringify(arr))}catch(e){if(e?.name!=='QuotaExceededError'&&e?.code!==22)throw e}renderCloudUI()}
+function cloudLogData(){
+ const rows=parseLocal(CLOUD_LOG);
+ return Array.isArray(rows)?rows.filter(row=>typeof row==='string'):[];
+}
 function startCloudValidationNoticeV19129(){
  const marker=Date.now();cloudValidationStartedV19129=marker;
  setTimeout(()=>{
@@ -19903,10 +19982,10 @@ function cloudPresentationV1(m){
   if(typeof stockReadQueuesEmptyV1==='function'&&!stockReadQueuesEmptyV1())
    return failed('Não foi possível confirmar a fila de alterações. Preserva a cópia local e consulta a atividade na Cloud.');
   if(typeof fullReadConfirmedV1==='function'&&!fullReadConfirmedV1())
-   return result('Leitura por confirmar','pending','A cópia deste separador ainda não foi confirmada na íntegra.');
+   return {...result('Leitura por confirmar','pending','A cópia deste separador ainda não foi confirmada na íntegra.'),offerRead:true};
   return result('Sincronizado','ok');
  }
- return result('Cloud por validar','pending');
+ return {...result('Cloud por validar','pending'),offerRead:true};
 }
 let retryOrderSyncV2=false;
 function orderSyncRetryAvailableV2(state){
@@ -19928,7 +20007,8 @@ function renderSyncNoticesV1(state){
  for(const node of [document.getElementById('syncNoticeV1'),document.querySelector('#orderDetail .order-sync-notice')]){
   if(!node)continue;
   const detail=node.classList.contains('order-sync-notice');
-  node.hidden=!(state.waiting||state.error)||(detail&&!state.error&&!state.ids.includes(document.getElementById('orderDetail')?.dataset.orderId));
+  const update=!detail&&state.offerRead&&canUpdateReadV1();
+  node.hidden=!(state.waiting||state.error||update)||(detail&&!state.error&&!state.ids.includes(document.getElementById('orderDetail')?.dataset.orderId));
   node.dataset.error=String(state.error);
   const currentPromo=detail&&state.promoIds?.includes(document.getElementById('orderDetail')?.dataset.orderId);
   const advice=[state.error?sendFailureV1:'',navigator.onLine===false?'Sem ligação.':'','Não repitas a encomenda nem o recebimento.'].filter(Boolean).join(' ');
@@ -19937,6 +20017,17 @@ function renderSyncNoticesV1(state){
   const readRetry=!!text&&!detail&&!retry&&state.error&&!state.waiting&&
     typeof canRepeatReadV1==='function'&&canRepeatReadV1();
   const old=node.querySelector('button');
+  if(update){
+   const owner=cloudUser.id,client=cloudClient;
+   const button=old||document.createElement('button');
+   button.type='button';button.className='btn';button.disabled=false;
+   button.textContent='Atualizar dados';
+   button.onclick=()=>updateReadV1(owner,client);
+   if(!old||node.firstChild?.nodeValue!==text){
+    node.replaceChildren(document.createTextNode(text));node.append(' ',button);
+   }
+   continue;
+  }
   if(node.firstChild?.nodeValue===text&&!!old===!!(retry||readRetry)&&
      (!old||old.disabled===(navigator.onLine===false)&&old.onclick===(retry?retryPendingOrdersV2:repeatReadV1)))continue;
   node.replaceChildren(document.createTextNode(text));
@@ -20153,7 +20244,7 @@ function authGateShowV1880(message=''){
  for(const id of ['aeNavDialog','aeSaleDialog','aeCashDialog','aeFundsDialog','aePricingDialog','aeQuoteDialog','aeClientDialog','aeProductDialog','aeFinanceDialog','aeBuyDialog']){
   const modal=document.getElementById(id);if(modal?.open)modal.close();
  }
- document.getElementById('authGatePasskeyV20261008')?.classList.toggle('hidden',!PASSKEY_PREVIEW_V20261008);
+ refreshLockMethodsV19135();
  setTimeout(()=>{(email?.value?password:email)?.focus()},80)
 }
 function authGateHideV1880(){
@@ -20208,7 +20299,7 @@ function resetGateLoginV1(){
  if(field)field.value='';
 }
 async function authGatePasskeyLoginV20261008(){
- if(gateLoginV1)return;
+ if(gateLoginV1||globalThis.load?.entryFailureV1||navigator.onLine===false)return;
  if(!PASSKEY_PREVIEW_V20261008)return;
  if(location.protocol!=='https:'||location.hostname!=='art-essencia.vercel.app'){authGateMessageV1880('Biometria disponível apenas no domínio oficial.');return}
  const c=initCloudClient();
@@ -20228,7 +20319,10 @@ async function authGatePasskeyLoginV20261008(){
  return resumeAuthenticatedCloudV19133();
 }
 async function authGateLoginV1880(){
- if(gateLoginV1)return false;
+ if(gateLoginV1||globalThis.load?.entryFailureV1)return false;
+ if(navigator.onLine===false){
+  resetGateLoginV1();authGateMessageV1880(loginOfflineV1);return false;
+ }
  const email=String(document.getElementById('authGateEmailV1880')?.value||'').trim();
  const password=String(document.getElementById('authGatePasswordV1880')?.value||'');
  const btn=document.getElementById('authGateButtonV1880');
@@ -20277,7 +20371,7 @@ async function authGateStartupV1880(onReady){
   const session=data?.session||null,expiresAt=Number(session?.expires_at||0)*1000;
   if(navigator.onLine===false){
    if(!session?.user?.id||!expiresAt||expiresAt<=Date.now()){
-    cloudUser=null;authGateShowV1880('É necessária ligação à internet para iniciar sessão.');
+    cloudUser=null;authGateShowV1880(loginOfflineV1);
     return false;
    }
    cloudUser=session.user;attachCloudAuthListenerV19134(c);authGateHideV1880();cloudStartupDone=true;refreshLockMethodsV19135();renderCloudUI();
@@ -21775,8 +21869,7 @@ function renderReadingTimeV1(state){
  const stamp=at>0&&at<=Date.now()?'Última leitura completa neste separador · '+
   new Date(at).toLocaleString('pt-PT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):
   'Sem leitura completa registada neste separador.';
- const guide=state.label==='Leitura por confirmar'?' Volta a abrir a aplicação para atualizar os valores.':'';
- const text=confirmed?stamp:'Cópia local · Valores por confirmar. '+stamp+guide;
+ const text=confirmed?stamp:'Cópia local · Valores por confirmar. '+stamp;
  if(daily){
   daily.dataset.confirmed=String(confirmed);
   if(daily.textContent!==text)daily.textContent=text;
@@ -21958,11 +22051,9 @@ async function confirmReadyAvailabilityV1(){
 
 // Uma consulta interrompida não é uma edição por enviar. A verificação de
 // disponibilidade continua independente. Só a ação explícita repete a leitura completa.
-function canRepeatReadV1(){
+function canReadNowV1(){
  try{
-  const e=cloudReadErrorV1;
-  return !!e&&!!e.message&&e.message===cloudValidationFailureV19131&&e.owner===cloudUser?.id&&
-   !!cloudClient&&e.client===cloudClient&&unlocked&&!localAccountMismatchV1()&&cloudStartupDone&&
+  return !!cloudUser?.id&&!!cloudClient&&unlocked&&!localAccountMismatchV1()&&cloudStartupDone&&
    !cloudHydrating&&!cloudBusy&&!cloudApplying&&!stockReadActiveV1()&&!cloudForegroundRunningV19231&&
    !orderWritesV1&&!productSyncBusyV19104&&!localSaveFailedV1926&&!productionBlockedV1926()&&
    !operationalLocalPendingV1949()&&stockReadQueuesEmptyV1()&&
@@ -21970,13 +22061,32 @@ function canRepeatReadV1(){
    Array.isArray(db.orders)&&!db.orders.some(o=>o.promoReconciliationPending);
  }catch{return false}
 }
+function canRepeatReadV1(){
+ const e=cloudReadErrorV1;
+ return !!e?.message&&e.message===cloudValidationFailureV19131&&e.owner===cloudUser?.id&&
+  e.client===cloudClient&&canReadNowV1();
+}
+function canUpdateReadV1(){
+ return navigator.onLine!==false&&!cloudValidationFailureV19131&&canReadNowV1()&&
+  !aeStockReadPendingV1()&&!fullReadConfirmedV1();
+}
+async function updateReadV1(owner,client){
+ if(owner!==cloudUser?.id||client!==cloudClient||!canUpdateReadV1())return false;
+ return readCurrentCopyV1(true);
+}
 async function repeatReadV1(){
  if(!canRepeatReadV1()||navigator.onLine===false)return false;
+ return readCurrentCopyV1();
+}
+async function readCurrentCopyV1(resumeSubscription=false){
  const read={owner:cloudUser.id,client:cloudClient,verifyOnly:true};
  stockReadsV1.add(read);
  try{
   renderCloudUI();
-  const ok=await cloudPullNow(false,{verifyStock:true});
+  const ok=await cloudPullNow(false,{verifyStock:true})&&fullReadConfirmedV1();
+  // Um arranque sem rede não instalou a escuta. Não duplicar a retoma de uma leitura interrompida.
+  if(ok&&resumeSubscription&&!cloudChannel&&read.owner===cloudUser?.id&&read.client===cloudClient)
+   void subscribeCloud().catch(error=>cloudLogMsg('Escuta Cloud adiada: '+cloudErrText(error)));
   if(!ok&&read.owner===cloudUser?.id&&read.client===cloudClient&&unlocked)
    toast('A leitura ficou incompleta. Verifica a ligação e a atividade na Cloud.');
   return ok;
@@ -21984,7 +22094,15 @@ async function repeatReadV1(){
   if(read.owner===cloudUser?.id&&read.client===cloudClient)
    cloudLogMsg('Repetição da leitura interrompida · '+cloudErrText(error));
   return false
- }finally{stockReadsV1.delete(read);renderCloudUI()}
+ }finally{
+  stockReadsV1.delete(read);
+  // A perda de rede invalida a leitura mesmo que a última resposta tenha chegado.
+  // Não substituir outro erro nem sugerir uma leitura por cima de edições locais.
+  if(read.owner===cloudUser?.id&&read.client===cloudClient&&!cloudValidationFailureV19131&&
+     aeStockReadPendingV1()&&canReadNowV1())
+   noteCloudReadErrorV1(cloudUser,new Error('A leitura completa foi interrompida.'));
+  renderCloudUI();
+ }
 }
 function noteCloudReadErrorV1(user,error){
  const message=cloudErrText(error);
@@ -22129,8 +22247,8 @@ async function cloudResolveConflict(choice){
  return false
 }
 function getDeviceId(){let id=localStorage.getItem(DEVICE_KEY);if(!id){id='DEV-'+Math.random().toString(36).slice(2,8)+'-'+Date.now().toString(36);localStorage.setItem(DEVICE_KEY,id)}return id}
-window.addEventListener('offline',()=>{fullReadV1=null;renderCloudUI()});
-window.addEventListener('online',()=>{void receiveProductsV19107();renderCloudUI();if(!hasRestorePendingV12645()&&cloudStartupDone&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending))scheduleCloudPushV1860(700)});
+window.addEventListener('offline',()=>{fullReadV1=null;if(!globalThis.load?.entryFailureV1)renderCloudUI()});
+window.addEventListener('online',()=>{if(globalThis.load?.entryFailureV1)return;void receiveProductsV19107();renderCloudUI();if(!hasRestorePendingV12645()&&cloudStartupDone&&(cloudMeta().dirty||localStorage.getItem(REL_DIRTY)==='1'||cloudPushPending))scheduleCloudPushV1860(700)});
 function flushCloudIfDirty(){try{clearTimeout(cloudPushTimer);/* pagehide não espera fetch; a alteração já está segura no localStorage e dirty=true */}catch(e){}}
 // Coordinate foreground reads: a successful full hydration already receives products.
 let cloudForegroundTimerV19231=null,cloudForegroundRunningV19231=false,cloudForegroundAgainV19231=false;
@@ -22165,7 +22283,7 @@ async function receiveCloudForegroundV19231(){
   if(cloudForegroundAgainV19231){cloudForegroundAgainV19231=false;scheduleCloudForegroundV19231()}
   // Durante a leitura automática o botão de recuperação fica bloqueado.
   // Atualizar o aviso quando a releitura manual já for segura, sem iniciar outra consulta.
-  if(userId===cloudUser?.id&&typeof canRepeatReadV1==='function'&&canRepeatReadV1())
+  if(userId===cloudUser?.id&&typeof canRepeatReadV1==='function'&&(canRepeatReadV1()||canUpdateReadV1()))
    renderCloudUICore(cloudPresentationV1(cloudMeta()));
  }
 }
@@ -23706,7 +23824,19 @@ function renderPublicationCenterV1812(){
 document.addEventListener('input',e=>{if(e.target&&['costPackQty','costPackPrice'].includes(e.target.id))updateCostPreview()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;installBtn.classList.remove('hidden');installBanner.classList.remove('hidden')});
 async function installApp(){if(!deferredPrompt)return toast('No Chrome: menu ⋮ → Adicionar ao ecrã principal / Instalar app');deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.classList.add('hidden');installBanner.classList.add('hidden')}
-ensureCostModel();syncPackagingSelect();go(businessAccountMode ? 'cash' : 'dashboard');configureLock();startEntryValidationV1();openPushEventRequestFromUrlV1285();setTimeout(openPushOrderFromUrlV12625,900);
+if(load.entryFailureV1)stopEntryV1(load.entryFailureV1);
+else{
+ try{
+  configureLock();
+  ensureCostModel();syncPackagingSelect();go(businessAccountMode ? 'cash' : 'dashboard');
+  startEntryValidationV1();
+ }catch(error){
+  stopEntryV1(error?.name==='SecurityError'?'storage':'setup');
+ }
+ if(!load.entryFailureV1){
+  openPushEventRequestFromUrlV1285();setTimeout(openPushOrderFromUrlV12625,900);
+ }
+}
 
 
 initStockImagePickerV1925();
