@@ -18,7 +18,12 @@ test('nova encomenda não exige embalagem global',()=>{
 });
 test('custo do produto preservado e legado de embalagem não alterado',()=>{
  assert.match(html,/items:cart\.map\(x=>\(\{\.\.\.ensureLineDetailedCostSnapshotV1769/);
- assert.match(html,/const boxes=Math\.max\(0,Number\(o\?\.boxes\)\|\|0\),boxCost=Math\.max\(0,Number\(o\?\.boxCostSnapshot\)\|\|0\)\*boxes/);
+ const source=html.slice(html.indexOf('function calcOrder(o){'),html.indexOf('function saleProductFilterOptionsV1754('));
+ const calcOrder=require('node:vm').runInNewContext(source+';calcOrder',{knownLineCostV20261202:Number.isFinite});
+ const order={items:[{qty:1,price:10,cost:4}],box:'Antiga',boxes:2,boxCostSnapshot:.75};
+ assert.equal(calcOrder(order).cost,5.50);
+ assert.equal(calcOrder({...order,boxCostSnapshot:0}).cost,4);
+ assert.equal(calcOrder({...order,boxCostSnapshot:null}).margin,null);
  assert.match(html,/function orderPackagingStockNeedV1757\(o\)/);
  assert.match(html,/const pkg=orderPackagingStockNeedV1757\(o\);if\(pkg\)add\(pkg\.name,pkg\.qty\)/);
 });

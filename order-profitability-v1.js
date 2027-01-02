@@ -83,9 +83,7 @@ function orderProblem(order){
 }
 function reviewedCost(order,c,b,verified){
  if(!c||!b)return unavailable('Faltam os valores da encomenda.');
- if(!c.boxReplaced&&((order.box&&(!value(order.boxes)||Number(order.boxes)<=0))||
-   (order.boxes!=null&&(!value(order.boxes)||!Number.isInteger(Number(order.boxes))))||
-   (Number(order.boxes)>0&&!value(order.boxCostSnapshot))))
+ if(c.missingBoxCost)
   return unavailable('Falta confirmar a quantidade ou o custo histórico da embalagem.');
 
  if(c.missingCost||b.missing||![c.total,c.cost,c.itemCost,c.boxCost,c.catalogExtraCost,b.total,b.plannedMaterials,b.labor,b.fixed,b.other].every(value))
@@ -123,7 +121,7 @@ function calculate(order,api){
  if(api.orders&&list(api.orders()).filter(o=>key(o?.id)===key(order.id)||
     key(order._rid)&&key(o?._rid)===key(order._rid)).length>1)
   return unavailable('A referência da encomenda está repetida. Confirma os registos antes de atribuir custos.');
- const online=order.source==='online_store',c=api.order(order),b=api.components(order);
+ const online=order.source==='online_store',c=api.order(order),b=api.components(order,c);
  const review=reviewedCost(order,c,b,api.verified);
  if(review.cost===null)return review;
  const {saved,item,box,extrasCost,split,residual,details,recorded,applied}=review;
@@ -215,7 +213,7 @@ const node=(tag,text,cls)=>{
 const amount=n=>reportCostLabelV20261202(n==null?null:n/100);
 const margin=n=>reportCostLabelV20261202(n,true);
 const api={
- orders:()=>db.orders,order:o=>calcOrder(o),components:o=>dashboardOrderCostComponentsV1769(o),discounts:rows=>reportDiscounts(rows),
+ orders:()=>db.orders,order:o=>calcOrder(o),components:(o,c)=>dashboardOrderCostComponentsV1769(o,c),discounts:rows=>reportDiscounts(rows),
  gateway:o=>orderGatewaySummaryV12621(o),verified:(...args)=>window.aeFundsVerifiedLineCostV20261206?.(...args),
  waste:o=>list(db.stockMoves).filter(m=>m?.type==='waste'&&!m.voidedAt&&m.orderId===o.id&&m.item&&value(m.qty)&&Number(m.qty)>0)
 };

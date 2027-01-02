@@ -195,3 +195,39 @@ test('Finanças · a data local, a vírgula e a comissão são comuns ao Mapa de
  const {inflow,outflow,net,r}=summary({cash},'2027-07');
  assert.deepEqual([inflow,outflow,net,r.invalid.length],[301,29,272,0]);
 });
+
+test('Embalagem por confirmar mantém o sinal e a correção na Caixa, fora do lucro e da cobertura',()=>{
+ const sale=order('A',{sourceQuoteId:'ORC-A',items:[line(2)],paid:6,box:'Caixa',boxes:1});
+ sale.items[0].cost=5;
+ Object.assign(sale.items[0].costBreakdownSnapshotV1769,{total:5,fixed:1.5,other:.5});
+ const cash=[move('S', 'Entrada',8,'quote_payment',{quoteId:'ORC-A'}),
+  move('C','Saída',2,'order_payment_correction',{orderId:'A'})];
+ const data={orders:[sale],cash,packaging:[{name:'Caixa',cost:.75}]};
+ for(const value of [undefined,null,'','  ',false,true,[],{},-1,NaN,Infinity,'0x1','1e2','inválido']){
+  sale.boxCostSnapshot=value;
+  const x=summary(data);
+  assert.deepEqual([x.sales,x.cost,x.profit,x.missing,x.receivables.total],[2000,null,null,1,1400]);
+  assert.deepEqual([x.inflow,x.outflow,x.net,x.coverage.pool,x.coverage.pending],[800,200,600,0,2]);
+  assert.deepEqual(x.r.closing,{materials:0,expenses:0,fixed:0,labor:0,profit:0,unclassified:600});
+  assert.deepEqual(x.pending.map(m=>m.amounts.unclassified),[800,-200]);
+  for(const m of x.pending)assert.match(m.why,/embalagem/);
+ }
+ sale.paid=0;
+ const unpaid=summary({...data,cash:[]});
+ assert.deepEqual([unpaid.net,unpaid.pending.length,unpaid.missing,unpaid.receivables.total],[0,0,1,2000]);
+});
+
+test('Embalagem confirmada conserva o custo da venda e reparte apenas os recebimentos válidos',()=>{
+ const a=order('A',{box:'Caixa',boxes:'2',paid:10});
+ const b=order('B',{box:'Caixa',boxes:1,boxCostSnapshot:' ',paid:10});
+ const cash=[payment(10),payment(10,{id:'P2',orderId:'B'})];
+ for(const [value,cost] of [[0,400],['0',400],['0,00',400],[' 0,75 ',550],[.75,550],['0.03026',406]]){
+  a.boxCostSnapshot=value;
+  const x=summary({orders:[a,b],cash,packaging:[{name:'Caixa',cost:3}]});
+  assert.deepEqual([x.sales,x.missing,x.cost,x.profit,x.net],[2000,1,null,null,2000]);
+  assert.deepEqual([x.r.closing.materials,x.r.closing.profit,x.r.closing.unclassified],[cost-200,1000-cost,1000]);
+  assert.deepEqual([x.coverage.pool,x.coverage.pending],[175,1]);
+  const valid=summary({orders:[a],cash:cash.slice(0,1)});
+  assert.deepEqual([valid.sales,valid.cost,valid.profit,valid.pending.length],[1000,cost,1000-cost,0]);
+ }
+});

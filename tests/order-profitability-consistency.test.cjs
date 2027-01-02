@@ -196,3 +196,42 @@ test('O relatório no navegador reconhece a mesma estimativa congelada que a fic
  assert.equal(Math.round(result.cost*100),883);
  assert.equal(check().detail.cost,883);
 });
+
+test('A produção e o preço atual não completam o custo em falta da embalagem',()=>{
+ const {order,db,api,check}=init();
+ db.packaging=[{name:'Caixa',cost:3}];
+ db.productionRuns.push({id:'R1',orders:[order.id],materials:{Cera:4,Caixa:1},materialUnitCosts:{Cera:1,Caixa:.1}});
+ for(const [boxes,unit] of [[1,undefined],[1,null],[1,false],[1,' '],[1,-.01],[1,Infinity],[2,Number.MAX_VALUE],
+  [undefined,.5],[null,.5],[0,.5],[.5,.5],[-1,.5],[' ',.5],[true,.5],[[],.5],[Number.MAX_SAFE_INTEGER+1,.5]]){
+  Object.assign(order,{boxes,boxCostSnapshot:unit});
+  const c=api.order(order),b=api.components(order);
+  assert.deepEqual([c.total,c.itemCost,c.boxCost,c.cost,c.profit,c.margin],[20,10,null,null,null,null]);
+  assert.equal(c.missingCost,true);
+  assert.deepEqual([b.missing,b.productionMaterials,b.materialVariance],[true,false,null]);
+  const {report,detail}=check();
+  assert.equal(report,null);
+  assert.equal(detail.margin,null);
+  assert.match(detail.notes[0],/embalagem/);
+ }
+});
+
+test('Custo unitário em euros, sem embalagem e substituição por extra dão a mesma margem na ficha e no relatório',()=>{
+ const {order,api,check}=init();
+ const verify=cost=>{
+  const c=api.order(order),{report,detail}=check();
+  assert.deepEqual([c.missingCost,c.cost,c.profit,c.margin],[false,cost,20-cost,(20-cost)/20]);
+  assert.equal(report.cost,cost);
+  assert.equal(detail.cost,Math.round(cost*100));
+ };
+ for(const value of [0,'0','0,00','0.00']){order.boxCostSnapshot=value;verify(10)}
+ order.boxes='2';order.boxCostSnapshot='0,75';verify(11.5);
+ order.boxCostSnapshot=.03026;verify(10+.03026*2);
+ delete order.boxCostSnapshot;delete order.box;delete order.boxes;verify(10);
+ order.boxes=0;verify(10);
+ order.box='Caixa';order.boxes=1;
+ const bag={id:'S',name:'Saco',qty:1,price_cents:0,cost_cents:25,stock_ref:'Saco'};
+ order.catalogExtrasV1={revision:3,items:[bag],total_cents:0,cost_cents:25};
+ assert.equal(check().report,null);
+ bag.replaces_box=true;verify(10.25);
+ bag.replaces_box=false;bag.stock_ref=order.box;verify(10.25);
+});
