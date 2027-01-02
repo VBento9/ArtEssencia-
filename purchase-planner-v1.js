@@ -4,6 +4,9 @@
  const items=value=>Array.isArray(value)?value:[];
  const clean=v=>String(v??'').trim();
  const norm=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-PT');
+ const supplierText=v=>typeof v==='string'||typeof v==='number'?clean(v):'';
+ const reference=x=>Object.hasOwn(x,'supplierReference')?supplierText(x.supplierReference):supplierText(x.reference)||supplierText(x.code);
+ const searchable=v=>norm(v).replace(/(\d)\s*[x×]\s*(?=\d)/g,'$1x').replace(/(\d),(?=\d)/g,'$1.');
  const numeric=v=>(typeof v==='number'||typeof v==='string'&&clean(v))?Number(v):NaN;
  const valid=n=>Number.isFinite(n)&&n>=0;
  const EPS=1e-9;
@@ -156,7 +159,8 @@
   const cost=valid(average)&&average>0?average:latest?numeric(latest.total)/numeric(latest.qty):null;
   const plan=incoming||batches.size?receiptPlan(numeric(stock.qty),batches.values(),arrivals,today):null;
   const schedule=incoming||plan?.review?plan:null;
-  return {incoming,schedule,supplier,previous:!!supplier&&!preferred,cost,fromHistory:cost!=null&&!(valid(average)&&average>0)};
+  return {incoming,schedule,supplier,previous:!!supplier&&!preferred,cost,fromHistory:cost!=null&&!(valid(average)&&average>0),
+   supplierReference:reference(stock),supplierDimensions:typeof stock.supplierDimensions==='string'?stock.supplierDimensions.trim():''};
  }
  function snapshot(state,api){
   if(!Array.isArray(state?.stock)||!Array.isArray(state?.orders)||!Array.isArray(state?.purchases))throw Error('Dados incompletos.');
@@ -242,10 +246,13 @@
   return out;
  }
  function groups(rows,search='',supplier='',view='plan'){
-  const query=norm(search),result=new Map(),rank=['short','low','wait','check','ok'];
+  const terms=searchable(search).split(/\s+/).filter(Boolean),result=new Map(),rank=['short','low','wait','check','ok'];
   for(const r of rows){
    if(supplier&&supplier!==r.supplier||supplier===null&&r.supplier)continue;
-   if(query&&!norm(r.name+' '+r.supplier).includes(query))continue;
+   if(terms.length){
+    const text=searchable([r.name,r.supplier,r.unit,r.supplierReference,r.supplierDimensions].join(' '));
+    if(!terms.every(term=>text.includes(term)))continue;
+   }
    if(view==='plan'&&r.kind==='ok'&&!r.schedule?.review||view==='short'&&r.short<=EPS||
       view==='incoming'&&r.incoming<=0||view==='deadline'&&!r.schedule?.review)continue;
    if(!result.has(r.supplier))result.set(r.supplier,[]);
@@ -352,7 +359,10 @@
    if(text.split(' ')[0].length>10)balances.classList.add('rp-long');
    const b=el('span','',caption);b.append(el('b','',text));balances.append(b);
   }
-  main.append(heading,balances,el('small','','Mínimo '+q(row.min,row.unit)+' · Objetivo '+
+  main.append(heading);
+  const details=[row.supplierReference&&'Ref. '+row.supplierReference,row.supplierDimensions&&'Medidas '+row.supplierDimensions].filter(Boolean);
+  if(details.length)main.append(el('small','',details.join(' · ')));
+  main.append(balances,el('small','','Mínimo '+q(row.min,row.unit)+' · Objetivo '+
     (row.target?q(row.target,row.unit)+(row.automatic?' (2 × mínimo)':''):'por definir')+
     (row.previous?' · Último fornecedor registado':'')));
   if(row.short>EPS)main.append(el('small','rp-warning','Faltam hoje '+q(row.short,row.unit)+' para produzir.'));
@@ -381,7 +391,7 @@
  }
  function panel(host,data){
   const controls=el('div','rp-controls'),edits=new Map();
-  const search=el('input');search.type='search';search.placeholder='Material ou fornecedor';
+  const search=el('input');search.type='search';search.placeholder='Material, fornecedor, referência ou medidas';
   const query=el('label','','Pesquisar');query.append(search);
   const names=unique(data.rows.map(row=>row.supplier)).sort(cmp);
   const supplier=choice('Fornecedor',[['','Todos'],...names.map((name,i)=>[String(i),name||'Sem fornecedor'])]);

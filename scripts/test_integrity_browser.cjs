@@ -103,27 +103,35 @@ async function verifyRebaseQuota(browser){
   await ctx.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<body></body>'}));
   await p.goto('http://127.0.0.1:8765/');
   const html=require('node:fs').readFileSync('index.html','utf8');
-  await p.addScriptTag({content:html.slice(html.indexOf('let shadowCacheV19245'),html.indexOf('function sec(){'))+
-   html.slice(html.indexOf('async function trySafeOperationalRebaseV19102'),html.indexOf('/* V1.9.103:'))});
+  await p.addScriptTag({content:[
+   html.slice(html.indexOf('let shadowCacheV19245'),html.indexOf('function sec(){')),
+   html.slice(html.indexOf('function normalizeBaseUnitV120('),html.indexOf('function ensureBaseUnitsV120(')),
+   html.slice(html.indexOf('function normalizeBaseStockV120('),html.indexOf('function normalizeImportedDb(')),
+   html.match(/^function relClone\(.*$/m)[0],
+   html.slice(html.indexOf('const CLOUD_OPERATIONAL_KEYS_V139='),html.indexOf('/* V1.9.103:'))
+  ].join('\n')});
   const result=await p.evaluate(async()=>{
-   const ops={stock:['X'.repeat(2100000)],settings:{v:1}};
+   const ops={stock:[{name:'Caixa de ensaio',unit:'un',qty:7,unitCost:.36,supplierReference:'CX-07',
+    supplierDimensions:'10 × 10 × 6,4 cm',imageUrl:'data:image/png;base64,'+'X'.repeat(2100000)}],settings:{v:1}};
+   const expectedStock=JSON.stringify(ops.stock);
    const original={...ops,orders:['A'.repeat(1300000)]};
    const remote={revision:2529,data:{...ops,settings:{v:2}}};
    Object.assign(window,{db:original,KEY:'work',REL_DIRTY:'dirty',CLOUD_SHADOW:'shadow',cloudUser:{id:'demo'},cloudConflict:null,
-    CLOUD_OPERATIONAL_KEYS_V139:['stock','settings'],stableStringify:JSON.stringify,relClone:x=>structuredClone(x),
-    operationalCloudSnapshotV139:()=>({stock:db.stock,settings:db.settings}),operationalCloudRowSnapshotV1858:r=>r.data,
-    parseLocal:()=>({revision:2301,data:ops}),cloudMeta:()=>({baseRevision:2301}),setCloudMeta:()=>{},
+    stableStringify:JSON.stringify,parseLocal:()=>({revision:2301,data:ops}),cloudMeta:()=>({baseRevision:2301}),setCloudMeta:()=>{},
     hasRestorePendingV12645:()=>false,productionBlockedV1926:()=>false,assertManualFragranceHistoryV1:()=>{},
     cloudLogMsg:()=>{},cloudErrText:String,dataFingerprint:()=>1});
    localStorage.work=JSON.stringify(original);
    let code;try{localStorage.duplicate=JSON.stringify(ops)}catch(e){code=e.code}
    const ok=await trySafeOperationalRebaseV19102(remote,2301);
+   if(!ok)throw Error('A reconciliação não recuperou da falta de espaço.');
    const id=JSON.parse(localStorage.artessencia_v9_pre_operational_rebase_v19186).indexedSnapshot;
    const copy=JSON.parse(await snapshotStoreV19245('get',id));
-   return [code,ok,copy.baseRevision,copy.remoteRevision,copy.operations.settings.v,JSON.parse(localStorage.work).settings.v,db.orders[0].length]
+   const work=JSON.parse(localStorage.work);
+   const preserved=[copy.operations.stock,work.stock,db.stock].every(stock=>JSON.stringify(stock)===expectedStock);
+   return [code,ok,copy.baseRevision,copy.remoteRevision,copy.operations.settings.v,work.settings.v,db.orders[0].length,preserved]
   });
-  assert.deepEqual(result,[22,true,2301,2529,1,2,1300000]);
-  console.log('PASS Chromium: rebase after quota 22 with verified prior state and preserved order.');
+  assert.deepEqual(result,[22,true,2301,2529,1,2,1300000,true]);
+  console.log('PASS Chromium: rebase after quota 22 with verified prior state, stock and order.');
  }finally{await ctx.close()}
 }
 

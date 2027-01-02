@@ -25,7 +25,8 @@ const isolatedProjectUrl = 'https://thqhyetvxledlgjdtmzp.supabase.co';
 const checksPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/compras-preparacao-20261224';
 const todayPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/hoje-fase1-20261229';
 const modulesPreview = ['ensaio/backoffice-modulos-19331','ensaio/backoffice-modulos-19332','ensaio/backoffice-modulos-19333','ensaio/backoffice-modulos-19334','ensaio/backoffice-modulos-19335','ensaio/backoffice-modulos-19336','ensaio/backoffice-modulos-19337','ensaio/backoffice-modulos-19338','ensaio/backoffice-modulos-19339','ensaio/backoffice-modulos-19340','ensaio/backoffice-modulos-19341','ensaio/backoffice-modulos-19342','ensaio/backoffice-foco-legibilidade-19343','ensaio/backoffice-modulos-19344','ensaio/backoffice-modulos-19345','ensaio/backoffice-modulos-19346','ensaio/backoffice-modulos-19347','ensaio/backoffice-modulos-19348','ensaio/backoffice-modulos-19349','ensaio/backoffice-modulos-19350','ensaio/backoffice-modulos-19351','ensaio/backoffice-modulos-19352','ensaio/backoffice-modulos-19353','ensaio/backoffice-modulos-19354','ensaio/backoffice-modulos-19355','ensaio/backoffice-modulos-19356','ensaio/backoffice-modulos-19357','ensaio/backoffice-modulos-19358','ensaio/backoffice-modulos-19359','ensaio/backoffice-modulos-19360','ensaio/backoffice-modulos-19361','ensaio/backoffice-modulos-19362','ensaio/backoffice-modulos-19363','ensaio/backoffice-modulos-19364','ensaio/backoffice-modulos-19365','ensaio/backoffice-modulos-19366','ensaio/backoffice-modulos-19367','ensaio/backoffice-modulos-19368','ensaio/backoffice-modulos-19369','ensaio/backoffice-modulos-19370','ensaio/backoffice-modulos-19371','ensaio/backoffice-modulos-19372','ensaio/backoffice-modulos-19373','ensaio/backoffice-modulos-19374','ensaio/backoffice-modulos-19375','ensaio/backoffice-modulos-19376','ensaio/backoffice-modulos-19377','ensaio/backoffice-modulos-19378','ensaio/backoffice-modulos-19379','ensaio/backoffice-modulos-19380','ensaio/backoffice-modulos-19381','ensaio/backoffice-modulos-19382','ensaio/backoffice-modulos-19383','ensaio/backoffice-modulos-19384','ensaio/backoffice-modulos-19385','ensaio/backoffice-modulos-19386','ensaio/backoffice-modulos-19387','ensaio/backoffice-modulos-19388'].includes(process.env.VERCEL_GIT_COMMIT_REF);
-const extrasPreview = modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
+const economatoPreview = process.env.VERCEL_GIT_COMMIT_REF==='ensaio/economato-19390';
+const extrasPreview = economatoPreview || modulesPreview || todayPreview || checksPreview || ['ensaio/embalagens-extras-20261223','ensaio/stock-sacos-20261223'].includes(process.env.VERCEL_GIT_COMMIT_REF);
 if (extrasPreview && (process.env.VERCEL_ENV !== 'preview' || process.env.VERCEL_TARGET_ENV === 'production'))
   throw Error('Este ensaio exige um ambiente de pré-visualização.');
 // Impedir que uma pasta de saída reutilizada retenha a demonstração de outro build.
@@ -77,8 +78,12 @@ if ((todayPreview || modulesPreview) && process.env.VERCEL==='1') {
   run(['--test','--test-reporter=spec',...tests.map(name=>'tests/'+name+'.test.cjs')]);
 } else if (extrasPreview && process.env.VERCEL==='1') {
   const tests=['catalog-packaging-profiles','packaging-simulator','preparation-pack','order-profitability','purchase-planner'];
+  if(economatoPreview)require('node:child_process').execFileSync(process.execPath,['scripts/check_pwa_release_versions.cjs'],{stdio:'inherit'});
   require('node:child_process').execFileSync(process.execPath,['--test','--test-reporter=spec',
     ...(checksPreview?['tests/preparation-checks-sql.test.cjs']:[]),
+    ...(economatoPreview?['stock-economato','stock-economato-sync','purchase-planner-economato','material-search-v1',
+      'dashboard-supplies-v1','stock-compact-functional','material-unit-cost-independent','stock-refresh-retry',
+      'cloud-operational-rebase-v19186','cloud-operational-hydration','indicator-scopes'].map(name=>'tests/'+name+'.test.cjs'):[]),
     ...tests.flatMap(test=>['tests/'+test+'.test.cjs','tests/'+test+'-ui.test.cjs'])],
     {stdio:'inherit',timeout:85000,env:{PATH:process.env.PATH,TZ:'Europe/Lisbon'}});
 }
