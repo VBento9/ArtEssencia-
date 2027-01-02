@@ -63,6 +63,54 @@ test('Arranque normal · uma validação da sessão, sem desbloqueio antecipado'
  assert.equal(s.disabled,false);
  assert.equal(s.retry,false);
 });
+test('Início de sessão · só o formulário em primeiro plano recebe o foco',()=>{
+ start(null,null,(w,get)=>{
+  const gate=get('authGateV1880'),lock=get('lockScreen'),app=w.document.querySelector('.app');
+  assert.equal(!!lock.inert,false);
+  w.authGateShowV1880();
+  assert.equal(gate.classList.contains('hidden'),false);
+  assert.equal(lock.inert,true);
+  assert.equal(app.inert,true);
+  w.configureLock();
+  w.authGateShowV1880('Tenta novamente.');
+  w.dispatchEvent(new w.Event('online'));
+  assert.equal(get('authGateMessageV1880').textContent,'Tenta novamente.');
+  assert.equal(lock.inert,true);
+  w.authGateHideV1880();
+  assert.equal(gate.classList.contains('hidden'),true);
+  assert.equal(lock.inert,false);
+  assert.equal(get('cloudUnlockPasswordV19135').disabled,false);
+  assert.equal(app.inert,true);
+  assert.equal(w.eval('unlocked'),false);
+ });
+});
+test('Conta diferente · o ecrã subjacente continua inerte até ser confirmada a conta correta',()=>{
+ start(null,null,(w,get,storage)=>{
+  storage.setItem(w.eval('CLOUD_META'),JSON.stringify({localOwnerV1:'origem'}));
+  w.eval("cloudUser={id:'outra'}");
+  w.authGateShowV1880();
+  w.authGateHideV1880();
+  assert.equal(get('authGateV1880').classList.contains('hidden'),false);
+  assert.equal(get('lockScreen').inert,true);
+  w.eval("cloudUser={id:'origem'}");
+  w.checkLocalAccountGateV1();
+  assert.equal(get('authGateV1880').classList.contains('hidden'),true);
+  assert.equal(get('lockScreen').inert,false);
+  assert.equal(w.document.querySelector('.app').inert,true);
+ });
+});
+test('Falha ao preparar a entrada · o botão de recuperação não fica atrás do início de sessão',()=>{
+ const state=start(null,null,(w,get)=>{
+  w.authGateShowV1880();
+  w.stopEntryV1('setup');
+  assert.equal(get('authGateV1880').classList.contains('hidden'),true);
+  assert.equal(get('lockScreen').inert,false);
+  assert.equal(w.document.querySelector('.app').inert,true);
+  assert.equal(w.finishAppUnlockV19135(),false);
+ });
+ assert.equal(state.retry,true);
+ assert.equal(state.disabled,true);
+});
 for(const [name,history] of [['JSON incompleto','['],['objeto em vez de lista','{"length":1}'],['elemento nulo','[null]']]){
  test('Arranque com histórico de backups ilegível · '+name,()=>{
   const s=start(null,history);
