@@ -41,24 +41,6 @@ function savedDetails(order,verified){
  }
  return {complete,manual,estimated,waste:hasWaste?cents(waste):null,packaging:hasPackaging?cents(packaging):null};
 }
-function extrasValid(extras){
- if(extras==null)return true;
- if(!Array.isArray(extras.items)||!money(extras.total_cents)||!money(extras.cost_cents))return false;
- const ids=new Set();
- let cost=0,price=0;
- for(const x of extras.items){
-  // Os registos antigos sem revisão podem não trazer identificadores.
-  if(extras.revision!=null||x?.id!==undefined){
-   const id=key(x?.id);
-   if(!id||ids.has(id))return false;
-   ids.add(id);
-  }
-  if(x?.replaces_box!==undefined&&typeof x.replaces_box!=='boolean')return false;
-  if(!money(x?.price_cents)||!money(x?.cost_cents)||!Number.isSafeInteger(x.qty)||x.qty<=0)return false;
-  cost+=x.qty*x.cost_cents;price+=x.qty*x.price_cents;
- }
- return cost===extras.cost_cents&&price===extras.total_cents;
-}
 function unavailable(reason){
  return {state:'missing',label:'Dados em falta',cost:null,profit:null,margin:null,notes:[reason],sales:[],costs:[],comparison:[]};
 }
@@ -72,7 +54,6 @@ function orderProblem(order){
  if(online&&(order.total===null||order.subtotal===null))return 'Confirma os valores guardados pela loja online.';
  if([order.discountTotal,...(online?[order.subtotal,order.total,order.thematicExtra,order.fulfillmentFee??order.deliveryFee]:[])].some(x=>x!=null&&!value(x)))
   return 'Revê os preços e descontos guardados na encomenda.';
- if(!extrasValid(order.catalogExtrasV1))return 'O preço ou o custo guardado dos extras não coincide com as quantidades.';
  for(const line of order.items){
   if(line.type==='quote_discount'&&Number(line.price)>0)return 'Confirma o sinal do desconto do orçamento.';
   // A importação antiga gravava zero quando não encontrava o produto.
@@ -83,6 +64,8 @@ function orderProblem(order){
 }
 function reviewedCost(order,c,b,verified){
  if(!c||!b)return unavailable('Faltam os valores da encomenda.');
+ if(order.catalogExtrasV1!=null&&c.invalidExtras!==false)
+  return unavailable('Confirma as quantidades, os preços e os custos históricos dos sacos e extras.');
  if(c.missingBoxCost)
   return unavailable('Falta confirmar a quantidade ou o custo histórico da embalagem.');
 

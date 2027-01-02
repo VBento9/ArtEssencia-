@@ -130,3 +130,47 @@ test('Materiais opcionais agregam linhas e preservam reservas e peças já conta
  assert.throws(()=>materialNeeds([{...a,readyStockTracked:true}],recipes,stock,{}),/ficha/);
  assert.equal(stock[0].qty,30);
 });
+
+test('Conciliação · uma referência duplicada depois de abrir o formulário impede a gravação',()=>{
+ const x=setup();
+ assert.match(x.t.historicEditor(x.order),/<form/);
+ x.db.orders.push(structuredClone(x.order));
+ const before=plain(x.db);
+ x.submit();
+ assert.equal(x.saves(),0);
+ assert.ok(x.note.textContent);
+ assert.deepEqual(plain(x.db),before);
+});
+test('Conciliação · a correção histórica não passa para outra venda com a mesma referência nem pode ser retificada',()=>{
+ const x=setup();
+ x.submit();
+ assert.equal(x.saves(),1);
+ assert.equal(x.calc(x.order).cost,5.07);
+ assert.match(x.t.historicEditor(x.order,'amend'),/<form/);
+ const duplicate=structuredClone(x.order);
+ x.db.orders.unshift(duplicate);
+ const before=plain(x.db);
+ for(const order of x.db.orders){
+  assert.equal(x.calc(order).missingCost,true);
+  assert.equal(x.report(order).profit,null);
+ }
+ assert.equal(x.t.verifiedHistoricalOrders().length,0);
+ assert.deepEqual(plain(x.t.paymentBreakdown(x.cash).amounts),{unclassified:1200});
+ x.submit(['3,21','1,62','0,24','0,10'],'Comprovativo revisto',true,'amend');
+ assert.equal(x.saves(),1);
+ assert.ok(x.note.textContent);
+ assert.deepEqual(plain(x.db),before);
+ x.db.orders.shift();
+ assert.equal(x.calc(x.order).cost,5.07);
+});
+test('Conciliação · se o recebimento perder a ligação à venda antes de guardar, os custos ficam por confirmar',()=>{
+ const x=setup();
+ assert.match(x.t.historicEditor(x.order),/<form/);
+ x.cash.orderId='OUTRA-VENDA';
+ const before=plain(x.db);
+ x.submit();
+ assert.equal(x.saves(),0);
+ assert.ok(x.note.textContent);
+ assert.deepEqual(plain(x.db),before);
+ assert.equal(x.calc(x.order).missingCost,true);
+});

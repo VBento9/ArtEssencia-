@@ -20,7 +20,30 @@ const fill=(a,b)=>DEPTS.forEach(k=>a[k]+=(b[k]||0));
 /* Conciliações históricas: guardadas em costMeta (já sincronizado pela Cloud),
    separadas da encomenda original, imutável para este efeito. */
 const HISTORY_KEY='__fundsHistoricalLineCostsV1';
-function historicalKey(order){return String(order?.id||'').trim()}
+function reference(value){
+ return typeof value==='string'||Number.isSafeInteger(value)?String(value).trim():'';
+}
+function historicalKey(order){return reference(order?.id)}
+function inactiveOrder(o){
+ return !o||o.voidedAt||o.promoReconciliationPending?.newOrder||['Cancelado','Cancelada'].includes(o.status);
+}
+// Índices temporários por leitura. Uma referência repetida nunca escolhe a primeira venda da lista.
+function orderLinks(){
+ const orders=new Map(),quotes=new Map(),records=new Map();
+ function add(map,key,order){
+  if(key)map.set(key,map.has(key)?null:order);
+ }
+ for(const o of Array.isArray(db?.orders)?db.orders:[]){
+  add(orders,historicalKey(o),o);
+  add(quotes,reference(o?.sourceQuoteId),o);
+  add(records,reference(o?._rid),o);
+ }
+ for(const [id,o] of orders){
+  const rid=reference(o?._rid);
+  if(rid&&records.get(rid)!==o)orders.set(id,null);
+ }
+ return {orders,quotes};
+}
 function historicalFingerprint(line){
  return JSON.stringify([String(line?.code??''),String(line?.name??''),Number(line?.qty)||0,Number(line?.price)||0,Number(line?.cost)||0,String(line?.type||'')]);
 }
@@ -56,6 +79,11 @@ function manualHistoricalLineCost(line,order,index){
  if(!order?.id||!Number.isInteger(index))return null;
  const rec=historicalRecords()?.[historicalKey(order)]?.[String(index)];
  if(!rec||rec.source!=='manual_historical_verified'||!verifiedHistoricalPriceFingerprintV19169(line,order,index,rec.fingerprint)||typeof rec.confirmedAt!=='string')return null;
+ // A conciliação manual é guardada pelo número da venda. Não a copiar para outra ficha.
+ const key=historicalKey(order),rid=reference(order._rid);
+ if(!key||!Array.isArray(db.orders))return null;
+ const matches=db.orders.filter(o=>historicalKey(o)===key||(rid&&reference(o?._rid)===rid));
+ if(matches.length!==1||historicalKey(matches[0])!==key||reference(matches[0]._rid)!==rid)return null;
  const qty=Number(line?.qty),cost=Number(line?.cost);
  if(!Number.isFinite(qty)||qty<=0)return null;
  const fields=['materials','labor','fixed','other'];
@@ -112,14 +140,17 @@ function historicalLineCost(line,order,index){
  if(!parts)return manualHistoricalLineCost(line,order,index);
  return {materials:parts.materials*qty,expenses:parts.expenses*qty,fixed:parts.fixed*qty,labor:parts.labor*qty,total:cost*qty,adjusted:parts.adjusted*qty};
 }
-function matchedOrder(c){
- const orders=Array.isArray(db?.orders)?db.orders:[];
- if(c.orderId){const o=orders.find(x=>String(x.id)===String(c.orderId));if(o)return o}
- if(c.quoteId)return orders.find(x=>String(x.sourceQuoteId||'')===String(c.quoteId))||null;
- return null;
+function matchedOrder(c,links=orderLinks()){
+ const hasOrder=c.orderId!=null&&c.orderId!=='',hasQuote=c.quoteId!=null&&c.quoteId!=='';
+ const order=hasOrder?links.orders.get(reference(c.orderId)):null;
+ const quote=hasQuote?links.quotes.get(reference(c.quoteId)):null;
+ // O orçamento só identifica a venda sozinho quando o movimento não indica encomenda.
+ if((hasOrder&&!order)||(hasQuote&&!quote)||(order&&quote&&order!==quote))return null;
+ const o=order||quote;
+ return o&&links.orders.get(historicalKey(o))===o?o:null;
 }
 function orderReserveCosts(o,calculated=calcOrder(o)){
- if(calculated.missingBoxCost||!Number.isFinite(calculated.cost))return null;
+ if(calculated.missingBoxCost||calculated.invalidExtras||!Number.isFinite(calculated.cost))return null;
  const items=Array.isArray(o.items)?o.items:[];
  const lines=items.map((line,index)=>({line,index})).filter(({line})=>!['quote_discount','quote_adjustment'].includes(line?.type)&&Number(line?.qty)>0);
  if(!lines.length)return null;
@@ -146,15 +177,17 @@ function signedCents(c){
  const amount=daily?.amountCents?daily.amountCents(c):cents(c.value);
  return amount===null?null:amount*(c.type==='Entrada'?1:-1);
 }
-function paymentBreakdown(c,n=signedCents(c)){
- const o=matchedOrder(c);
+function paymentBreakdown(c,n=signedCents(c),o=matchedOrder(c)){
+ if(!o)return {amounts:{unclassified:n},why:'As referências do pagamento não identificam uma única encomenda'};
+ if(o.promoReconciliationPending?.newOrder)return {amounts:{unclassified:n},why:'Encomenda por confirmar'};
  // Preservar a classificação histórica de uma venda presencial integralmente devolvida.
  const refundedDirect=o?.source==='direct_sale'&&o.status==='Cancelado'&&!!o.voidedAt&&Number(o.paid)===0&&
    Array.isArray(o.paymentHistory)&&o.paymentHistory.length===2&&o.paymentHistory[0].type==='payment'&&o.paymentHistory[1].type==='correction'&&
    cents(o.paymentHistory[0].amount)===cents(calcOrder(o).total)&&cents(o.paymentHistory[1].amount)===-cents(o.paymentHistory[0].amount)&&
    o.paymentHistory.some(p=>p.id===c.paymentId&&cents(p.amount)===n);
- if(!o||((o.status==='Cancelado'||o.voidedAt)&&!refundedDirect))return {amounts:{unclassified:n},why:'Sem encomenda histórica válida associada'};
+ if(inactiveOrder(o)&&!refundedDirect)return {amounts:{unclassified:n},why:'Encomenda anulada'};
  const calculated=calcOrder(o);
+ if(calculated.invalidExtras)return {amounts:{unclassified:n},why:'Confirma as quantidades, os preços e os custos históricos dos sacos e extras'};
  if(calculated.missingBoxCost)return {amounts:{unclassified:n},why:'Falta confirmar a quantidade ou o custo histórico da embalagem'};
  const gross=cents(calculated.total),cost=orderReserveCosts(o,calculated);
  if(gross<=0||!cost||Math.abs(n)>gross+1)return {amounts:{unclassified:n},why:'É necessária a conciliação dos custos históricos desta venda'};
@@ -168,11 +201,12 @@ function paymentBreakdown(c,n=signedCents(c)){
   why:cost.estimated?'Repartição estimada pela ficha técnica'+(profit<0?' · margem negativa':''):profit<0?'Venda com margem negativa':cost.adjusted>0?'Repartição automática; complemento histórico nos custos extras':'Repartição automática pelos custos históricos'};
 }
 function movements(){
+ const links=orderLinks();
  const cash=Array.isArray(db?.cash)?db.cash:[];
  return cash.map((c,i)=>{
   const day=movementDay(c),signed=signedCents(c),source=String(c.source||'manual');
   if(!day||signed===null)return {c,i,date:'',signed,amounts:{unclassified:signed},why:!day?'Data inválida':'Valor inválido'};
-  if(SOURCES.has(source))return {c,i,date:day,signed,...paymentBreakdown(c,signed)};
+  if(SOURCES.has(source))return {c,i,date:day,signed,...paymentBreakdown(c,signed,matchedOrder(c,links))};
   const previous=c.fundsDepartmentV1929==='extras'?'expenses':c.fundsDepartmentV1929;
   const dept=source==='purchase'?'materials':source==='gateway_fee'?'expenses':DEPTS.includes(previous)?previous:'unclassified';
   return {c,i,date:day,signed,amounts:{[dept]:signed},why:source==='purchase'?'Compra de materiais':source==='gateway_fee'?'Taxa de pagamento':dept==='unclassified'?'Movimento sem classificação':'Classificado manualmente'};
@@ -291,16 +325,20 @@ function controls(){
 /* Os recebimentos históricos são agrupados por encomenda, incluindo períodos
    anteriores ao filtro atual. Não se pode imputar um custo desconhecido ao lucro. */
 function pendingHistoricalOrders(){
- const groups=new Map();
+ const groups=new Map(),links=orderLinks();
  for(const c of Array.isArray(db?.cash)?db.cash:[]){
   if(!SOURCES.has(String(c?.source||'')))continue;
   const signed=signedCents(c);
   if(signed===null)continue;
-  const result=paymentBreakdown(c,signed);
+  const match=matchedOrder(c,links),result=paymentBreakdown(c,signed,match);
   if(!result.amounts.unclassified)continue;
-  const o=matchedOrder(c);
-  const key=o?.id?'order:'+historicalKey(o):'cash:'+String(c?.id||groups.size);
-  if(!groups.has(key))groups.set(key,{key,order:o,payments:0,amount:0,lastDate:'',reason:result.why});
+  const o=inactiveOrder(match)?null:match;
+  const key=o?'order:'+historicalKey(o):'cash:'+groups.size;
+  if(!groups.has(key)){
+   const refs=[reference(c.orderId),reference(c.quoteId)].filter(Boolean);
+   const name=o?'Encomenda '+historicalKey(o):['Pagamento por verificar',...refs].join(' · ');
+   groups.set(key,{key,name,order:o,payments:0,amount:0,lastDate:'',reason:result.why});
+  }
   const row=groups.get(key);
   row.payments++;row.amount+=result.amounts.unclassified;
   const day=movementDay(c);
@@ -312,6 +350,7 @@ function verifiedHistoricalOrders(){
  const records=historicalRecords();
  return (Array.isArray(db?.orders)?db.orders:[]).filter(order=>{
   const lines=Array.isArray(order.items)?order.items:[];
+  if(inactiveOrder(order))return false;
   const entry=records[historicalKey(order)];
   return entry&&typeof entry==='object'&&Object.keys(entry).some(key=>{
    const i=Number(key);
@@ -321,7 +360,9 @@ function verifiedHistoricalOrders(){
 }
 function historicEditor(order,mode='pending'){
  const lines=(Array.isArray(order.items)?order.items:[]).map((line,index)=>({line,index})).filter(({line,index})=>Number(line?.qty)>0&&!['quote_discount','quote_adjustment'].includes(line?.type)&&(mode==='amend'?!!manualHistoricalLineCost(line,order,index):!historicalLineCost(line,order,index)));
- if(!lines.length&&calcOrder(order).missingBoxCost)return '<p>Falta confirmar a quantidade ou o custo histórico da embalagem. O valor recebido fica em conciliação. Os custos dos artigos mantêm-se.</p>';
+ const calculated=calcOrder(order);
+ if(!lines.length&&calculated.invalidExtras)return '<p>Confirma as quantidades, os preços e os custos históricos dos sacos e extras. O valor recebido fica em conciliação.</p>';
+ if(!lines.length&&calculated.missingBoxCost)return '<p>Falta confirmar a quantidade ou o custo histórico da embalagem. O valor recebido fica em conciliação. Os custos dos artigos mantêm-se.</p>';
  if(!lines.length)return '<p>Esta encomenda não tem linhas por conciliar. Verifica a associação do pagamento ou o total da encomenda.</p>';
  const input=(index,k,label)=>{
   const prior=historicalRecords()[historicalKey(order)]?.[String(index)];
@@ -352,13 +393,12 @@ function renderHistoricalPanel(){
  if(panel.hidden){state.reconcileOrderId=null;return}
  const amount=outstanding.reduce((n,x)=>n+x.amount,0);
  panel.innerHTML='<div class="funds-card-head-v1929"><div><h3 class="section-title">Conciliação histórica</h3>'+
- '<small>'+outstanding.length+' encomenda(s) por verificar · '+euroC(amount)+' fora dos fundos disponíveis</small></div></div>'+
- '<p class="funds-history-intro-v1">O saldo não é perdido: mantém-se registado no Caixa até existirem custos históricos comprovados. Esta correção não modifica encomendas nem pagamentos.</p>'+
- '<div class="funds-history-list-v1">'+outstanding.map((x,i)=>{
-  const name=x.order?'Encomenda '+String(x.order.id):'Pagamento sem encomenda associada';
-  return '<div class="funds-history-row-v1"><div><strong>'+escapeHtml(name)+'</strong><small>'+escapeHtml(x.lastDate||'Data por confirmar')+' · '+x.payments+' movimento(s) · '+escapeHtml(x.reason)+'</small></div>'+
+ '<small>'+outstanding.length+' registo(s) por verificar · '+euroC(amount)+' fora dos fundos disponíveis</small></div></div>'+
+ '<p class="funds-history-intro-v1">Os valores mantêm-se na Caixa até confirmar a encomenda e os custos históricos. A conciliação preserva as encomendas e os pagamentos.</p>'+
+ '<div class="funds-history-list-v1">'+outstanding.map(x=>{
+  return '<div class="funds-history-row-v1"><div><strong>'+escapeHtml(x.name)+'</strong><small>'+escapeHtml(x.lastDate||'Data por confirmar')+' · '+x.payments+' movimento(s) · '+escapeHtml(x.reason)+'</small></div>'+
    '<div class="funds-history-row-actions-v1"><b>'+euroC(x.amount)+'</b>'+
-   (x.order?'<button type="button" class="btn ghost" data-funds-review="'+escapeAttr(historicalKey(x.order))+'">Conciliar</button>':'<small>Corrigir ligação em Encomendas</small>')+'</div></div>';
+   (x.order?'<button type="button" class="btn ghost" data-funds-review="'+escapeAttr(historicalKey(x.order))+'">Conciliar</button>':'<small>Verificar em Encomendas</small>')+'</div></div>';
  }).join('')+'</div>'+
  (state.reconcileOrderId?(()=>{const o=(state.reconcileMode==='amend'?verified:outstanding.map(x=>x.order)).find(x=>x&&historicalKey(x)===state.reconcileOrderId);return o?'<div class="funds-history-editor-v1"><h4>Verificar composição da venda</h4>'+historicEditor(o,state.reconcileMode)+'</div>':''})():'');
  if(verified.length)panel.insertAdjacentHTML('beforeend',
@@ -372,11 +412,13 @@ function historicalError(message){
  if(note){note.hidden=false;note.textContent=message}
 }
 function saveHistoricalReview(form){
- const key=String(form?.dataset.fundsOrder||''),o=(db?.orders||[]).find(x=>historicalKey(x)===key);
- if(!o||!key)return historicalError('A encomenda já não foi encontrada. Atualiza os dados antes de continuar.');
- if(o.status==='Cancelado'||o.voidedAt)return historicalError('Não é possível conciliar uma encomenda anulada.');
+ const key=reference(form?.dataset.fundsOrder),o=orderLinks().orders.get(key);
+ if(!o)return historicalError('A referência não identifica uma única encomenda. Atualiza os dados antes de continuar.');
+ if(inactiveOrder(o))return historicalError('Não é possível conciliar uma encomenda anulada ou por confirmar.');
  const mode=String(form.dataset.fundsMode||'pending');
  if(!['pending','amend'].includes(mode))return historicalError('Modo de conciliação inválido.');
+ if(mode==='pending'&&!pendingHistoricalOrders().some(row=>row.order===o))
+  return historicalError('O pagamento já não está pendente nesta encomenda. Atualiza o Mapa de Fundos.');
  const pending=(Array.isArray(o.items)?o.items:[]).map((line,index)=>({line,index})).filter(({line,index})=>
   Number(line?.qty)>0&&!['quote_discount','quote_adjustment'].includes(line?.type)&&
   (mode==='amend'?!!manualHistoricalLineCost(line,o,index):!historicalLineCost(line,o,index)));

@@ -100,6 +100,44 @@ for(const withReview of [true,false]){
   assert.equal(byId.get(free.id)[13],'Estimado');
   assert.deepEqual(db,before);
  });
+ test(`Extras por confirmar e saco de custo zero no relatório e nos dois CSV, ${withReview?'com':'sem'} módulo de rentabilidade`,async()=>{
+  const bag={id:'S',name:'Saco',qty:1,price_cents:100,cost_cents:25,replaces_box:true};
+  const extras={revision:3,standard:{name:'Normal'},items:[bag],total_cents:100,cost_cents:25};
+  const sale=(id,change)=>({...sample(),id,catalogExtrasV1:{...extras,...change}});
+  const orders=[
+   sale('CUSTO',{cost_cents:undefined}),
+   sale('PRECO',{items:[{...bag,price_cents:99}]}),
+   sale('DUPLO',{items:[bag,{...bag}],total_cents:200,cost_cents:50}),
+   sale('ZERO',{items:[{...bag,cost_cents:0}],cost_cents:0})
+  ];
+  const {c,db}=setup(orders);
+  if(!withReview)delete c.aeOrderReportCostV1;
+  const before=structuredClone(db),report=c.reportPeriodData(),dashboard=c.dashboardProfitabilityV1769();
+  for(const s of [report.d,report.booked]){
+   assert.deepEqual([s.total,s.paid,s.due,s.missingOrders],[69,60,9,3]);
+   assert.deepEqual([s.cost,s.profit,s.margin],[null,null,null]);
+  }
+  assert.deepEqual([dashboard.sales,dashboard.paid,dashboard.due,dashboard.missingOrders],[69,60,9,3]);
+  assert.deepEqual([dashboard.costTotal,dashboard.profit,dashboard.margin],[null,null,null]);
+  for(const o of orders.slice(0,3)){
+   const f=c.calcOrder(o);
+   assert.deepEqual([f.cost,f.profit,f.margin],[null,null,null]);
+  }
+  function checkRows(rows){
+   assert.equal(rows.length,4);
+   const byId=new Map(rows.map(row=>[row[0],row]));
+   for(const [id,total] of [['CUSTO',17],['PRECO',17],['DUPLO',18]])
+    assert.deepEqual(Array.from(byId.get(id).slice(8,13)),[total,15,'','','']);
+   assert.deepEqual(Array.from(byId.get('ZERO').slice(8,13)),[17,15,11,6,6/17]);
+   return byId;
+  }
+  c.exportOrdersCSV();checkRows(c.csv);
+  await c.exportReportCSVV1927('orders');
+  const byId=checkRows(c.csv);
+  for(const id of ['CUSTO','PRECO','DUPLO'])assert.equal(byId.get(id)[13],'Custo em falta');
+  assert.equal(byId.get('ZERO')[13],'Estimado');
+  assert.deepEqual(db,before);
+ });
 }
 test('Caixa · procura por origem e referência, sinónimos de pagamento, comissão e data local',()=>{
  const {c,db,elements:e}=setup();

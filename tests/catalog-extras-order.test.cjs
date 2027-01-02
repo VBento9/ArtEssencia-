@@ -71,9 +71,42 @@ test('A ficha e os documentos mostram quantidades e preços sem divulgar custos 
  for(const t of ['Extra · Saco <kraft>','Extra · Saco especial','25.00 €','−5.00 €','2.50 €','22.50 €','19.50 €'])assert.ok(drawn.some(value=>value.includes(t)),t);
  assert.doesNotMatch([render(order),message('ENS-1'),...drawn].join(' '),/RESERVADO|0\.85 €|0\.17 €|0\.51 €/);
  drawn.length=0;
- await pdf({...order,catalogExtrasV1:{...chosen,items:Array.from({length:30},(_,i)=>({...chosen.items[0],name:'Saco '+i})),total_cents:3000,cost_cents:1020}});
+ await pdf({...order,catalogExtrasV1:{...chosen,items:Array.from({length:30},(_,i)=>({...chosen.items[0],id:'S'+i,name:'Saco '+i})),total_cents:3000,cost_cents:1020}});
  assert.equal(drawn.filter(x=>x.startsWith('Extra · Saco')).length,30);
  assert.ok(drawn.includes('Página 2'));
+});
+test('A partilha exige preços e quantidades confirmados, mesmo quando falta o custo interno',async()=>{
+ const sale=structuredClone(order),db={orders:[sale]},drawn=[],notices=[];
+ const scope={db,calcOrder,euro:euros,escapeHtml:String,toast:msg=>notices.push(msg),
+  dashboardUniqueOrderV1:()=>sale,mbWayInstructionsForOrderV1800:()=>'',drawArtEssenciaHeader:()=>{},
+  createCatalogPrintCanvas:()=>({getContext:()=>({fillText:t=>drawn.push(t),fillRect(){}}),toBlob:fn=>fn({})}),
+  directOrderLineInstructionsV19158:()=>[],wrapCanvasText:(_,t)=>[t],jpegBlobsToPDF:pages=>pages.length};
+ const ui=evaluate([
+  fx(html,'function catalogOrderExtrasHtmlV1(','function printOrderCompleteV12634('),
+  fx(html,'function orderMessage(','function renderTrend('),
+  fx(html,'function copyOrderMessage(','function saveBusinessSettings('),
+  fx(details,'async function customerOrderPdf(','function materialPreview('),
+  '({catalogOrderExtrasHtmlV1,customerOrderPdf,orderMessage,sendWhatsApp,sendSMS,copyOrderMessage,shareOrderMessage,sendReadyPaymentWhatsAppV20261013})'
+ ].join('\n'),scope);
+ const bag=chosen.items[0];
+ for(const items of [null,[],[null],[{...bag,price_cents:null}],[{...bag,price_cents:100}],[{...bag,qty:0}],[bag,{...bag,price_cents:75}]]){
+  sale.catalogExtrasV1={...chosen,items};
+  assert.match(ui.catalogOrderExtrasHtmlV1(sale),/Confirma os preços/);
+  assert.equal(ui.orderMessage(sale.id),'');
+  await assert.rejects(ui.customerOrderPdf(sale),/preços/);
+  notices.length=0;
+  for(const action of ['sendWhatsApp','sendSMS','copyOrderMessage','shareOrderMessage','sendReadyPaymentWhatsAppV20261013'])
+   await ui[action](sale.id);
+  assert.equal(notices.length,5);
+ }
+ assert.equal(drawn.length,0);
+ sale.catalogExtrasV1={...chosen,cost_cents:null};
+ assert.equal(calcOrder(sale).margin,null);
+ assert.match(ui.catalogOrderExtrasHtmlV1(sale),/2 × Saco/);
+ assert.match(ui.orderMessage(sale.id),/22.50 €/);
+ assert.equal(await ui.customerOrderPdf(sale),1);
+ assert.ok(drawn.includes('22.50 €'));
+ assert.doesNotMatch(drawn.join(' '),/histórico|custo|RESERVADO/i);
 });
 test('Alterar ou retirar artigos mantém os sacos e atualiza os valores que seguem para a Cloud',()=>{
  const o={...structuredClone(order),campaignPromo:undefined,discountTotal:0};
