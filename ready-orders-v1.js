@@ -149,10 +149,24 @@
   const match=x=>!request||normText(x.name)===normText(request.review.client)&&
    customerPhoneKey(x.phone)===customerPhoneKey(request.review.contact);
   const checkedCustomer=()=>db.clients.filter(x=>uuid(x._rid)&&x.name?.trim()&&!isQuarantinedProductClient(x)&&!x.archived&&!x.deletedAt&&match(x));
-  const customers=checkedCustomer().sort(byName);
-  $('roClient').add(new Option('Selecionar cliente',''));
-  for(const x of customers)$('roClient').add(new Option(x.name+' · '+(x.phone||x.email||x.id)+
-   (request&&customers.length>1?' · '+(x.id||x._rid):''),x._rid));
+  // A sincronização pode atualizar a ficha no próprio objeto. Conservar os dados apresentados.
+  let customers;
+  function showCustomers(){
+   customers=checkedCustomer().map(({_rid,id,name,phone,email})=>({_rid,id,name,phone,email})).sort(byName);
+   const select=$('roClient');
+   select.replaceChildren(new Option('Selecionar cliente',''));
+   for(const x of customers)select.add(new Option(x.name+' · '+(x.phone||x.email||x.id)+
+    (request&&customers.length>1?' · '+(x.id||x._rid):''),x._rid));
+  }
+  function confirmCustomer(customer){
+   const matches=checkedCustomer().filter(x=>x._rid===customer._rid);
+   if(matches.length===1&&['id','name','phone','email'].every(k=>matches[0][k]===customer[k]))return true;
+   showCustomers();
+   msg(matches.length>1?'Há fichas com a mesma identificação. Revê os clientes antes de reservar.':
+    'A ficha do cliente mudou. Volta a selecionar o cliente e confirma os dados.');
+   return false;
+  }
+  showCustomers();
   $('roDate').min=todayISO();
   if(request){
    const r=request.review;
@@ -438,11 +452,21 @@
    if(busy||pending||stale||!loaded||!eligible||!form.reportValidity())return;
    const {items,paid,total,errors}=calculate();
    if(errors.length){msg(errors[0]);return}
-   const selected=$('roClient').value,customer=checkedCustomer().find(x=>x._rid===selected);
+   const selected=$('roClient').value,customer=customers.find(x=>x._rid===selected);
    if(!customer){msg('Seleciona um cliente sincronizado.');return}
+   if(!confirmCustomer(customer)){controls();return}
    const day=$('roDate').value;
-   if(day<todayISO()||deliveryClosureIsClosed(day)){msg('Escolhe um dia de levantamento disponível.');return}
-   const payment=$('roMethod').value;
+   function confirmDay(){
+    const today=todayISO();
+    if(day>=today&&!deliveryClosureIsClosed(day))return true;
+    $('roDate').min=today;
+    if(request)stale=true;
+    msg(request?'O dia de levantamento já não está disponível. Fecha a reserva e revê a data no pedido.':
+     'Escolhe um dia de levantamento disponível.');
+    controls();return false;
+   }
+   if(!confirmDay())return;
+   const payment=$('roMethod').value,receipt=$('roPaid').value;
    const notes=$('roNotes').value.trim();
    if(request){
     if(day!==request.review.delivery||!sameQuantities(request.review.items,items)){
@@ -454,26 +478,31 @@
      'Total '+money(total),paid?'Entrada na Caixa de '+money(paid)+' por '+payment+'.':'Sem recebimento.',
      'Confirmas os preços, as quantidades, a disponibilidade e o prazo?'].join('\n')))return;
    }else if(paid&&!confirm('Reservar para '+customer.name+' · '+money(total)+'?\nRegistar uma única entrada na Caixa de '+money(paid)+' por '+payment+'.'))return;
+   // Verificar antes de pedir o número e novamente antes da operação que reserva e recebe.
+   function stillConfirmed(){
+    if(!loaded)return false;
+    if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return false}
+    if(!confirmDay()||!confirmCustomer(customer))return false;
+    const formChanged=$('roClient').value!==selected||$('roDate').value!==day||
+     $('roMethod').value!==payment||$('roNotes').value.trim()!==notes;
+    if(request&&(formChanged||request.review.signature!==window.aePendingConversionV1.plan(request.data,'order').signature)){
+     stale=true;msg('Os dados mudaram. Fecha a reserva e volta a rever o pedido.');return false;
+    }
+    const revised=calculate();
+    if(formChanged||$('roPaid').value!==receipt||revised.errors.length||
+     revised.paid!==paid||revised.total!==total||JSON.stringify(revised.items)!==JSON.stringify(items)){
+     preview();msg('Os dados mudaram. Revê a reserva antes de confirmar.');return false;
+    }
+    return true;
+   }
    busy=true;controls();msg('A confirmar a reserva…');
    try{
     await verifySession();
-    if(!loaded)return;
-    if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return}
+    if(!stillConfirmed())return;
     const orderId=await nextManualOrderId();
     guard();
-    if(!loaded)return;
-    if(localStorage.getItem(storageKey)){pending=true;msg('Existe uma gravação por verificar.');return}
-    const revised=calculate();
-    if(request&&(request.review.signature!==window.aePendingConversionV1.plan(request.data,'order').signature||
-     $('roClient').value!==selected||$('roDate').value!==day||$('roMethod').value!==payment||
-     $('roNotes').value.trim()!==notes||deliveryClosureIsClosed(day))){
-     stale=true;msg('Os dados mudaram. Fecha a reserva e volta a rever o pedido.');return;
-    }
-    if(revised.errors.length||revised.paid!==paid||JSON.stringify(revised.items)!==JSON.stringify(items)||
-      !checkedCustomer().some(x=>x._rid===selected&&x.name===customer.name)){
-     msg('Os dados mudaram. Revê a reserva antes de confirmar.');return;
-    }
-    const p_order={id:orderId,client_id:selected,client:customer.name,delivery:day,payment,paid:paid/100,notes:$('roNotes').value.trim(),
+    if(!stillConfirmed())return;
+    const p_order={id:orderId,client_id:selected,client:customer.name,delivery:day,payment,paid:paid/100,notes,
      items:items.map(x=>x.fulfillment==='ready'?x:ensureLineDetailedCostSnapshotV1769(ensureLineCostSnapshotV134(x,'ready_order'),'ready_order'))};
     if(items.some(x=>x.fulfillment==='make')&&typeof captureOrderTechnicalSnapshotV1757==='function')captureOrderTechnicalSnapshotV1757(p_order,false);
     const token=crypto.randomUUID();

@@ -263,6 +263,109 @@ test('Uma alteração de stock enquanto se obtém o número impede enviar uma re
  assert.ok($('#roSubmit').disabled);assert.equal(calls.length,1);
  assert.equal($('#roClient').value,uuid);assert.equal(w.localStorage.length,0);
 });
+
+function assertNotSent({w,$,calls,updates}){
+ assert.deepEqual(calls.map(x=>x.name),['artessencia_ready_options_v1']);
+ assert.equal(updates.length,0);
+ assert.equal(w.localStorage.length,0);
+ assert.ok($('#readyOrderV1').open);
+ assert.ok($('#roMessage').textContent.trim());
+}
+
+test('Um dia encerrado durante a reserva manual permite corrigir a data sem perder o sinal nem duplicar a gravação',async t=>{
+ const ctx=await setup(t),{w,$,calls,fill,set,send,updates}=ctx;
+ fill();set('#roNotes','Guardar até ao levantamento');set('#roPaid','part');set('#roPaidValue','2.50');
+ w.nextManualOrderId=async()=>{
+  w.deliveryClosureIsClosed=day=>day==='2098-01-02';
+  return 'AS-2098-0124';
+ };
+ await send();
+ assertNotSent(ctx);
+ assert.equal($('#roClient').value,uuid);
+ assert.equal($('#roNotes').value,'Guardar até ao levantamento');
+ assert.equal($('#roPaidValue').valueAsNumber,2.5);
+ assert.equal($('[data-ro=aroma]').selectedOptions[0].row.id,'lav');
+ await send();assertNotSent(ctx);
+ set('#roDate','2098-01-04');await send();
+ assert.deepEqual(calls.map(x=>x.name),['artessencia_ready_options_v1','artessencia_reserve_ready_v1']);
+ assert.equal(updates.length,1);
+ assert.equal(updates[0].order.delivery,'2098-01-04');
+ assert.equal(updates[0].order.paid,2.5);
+ assert.equal(updates[0].order.notes,'Guardar até ao levantamento');
+ assert.equal(w.localStorage.length,0);
+});
+
+for(const [field,change] of [
+ ['nome alterado na própria ficha',({w})=>{w.db.clients[0].name='Outro nome'}],
+ ['telefone alterado na própria ficha',({w})=>{w.db.clients[0].phone='000000000'}],
+ ['cliente selecionado',({set})=>set('#roClient','00000000-0000-4000-8000-000000000013')],
+ ['data de levantamento',({set})=>set('#roDate','2098-01-04')],
+ ['meio de pagamento',({set})=>set('#roMethod','Dinheiro')],
+ ['notas',({set})=>set('#roNotes','Outra indicação')]
+])test('Reserva manual interrompida durante a atribuição do número · '+field,async t=>{
+ const ctx=await setup(t,false),{w,fill,set,form,send}=ctx;
+ w.db.clients.push({_rid:'00000000-0000-4000-8000-000000000013',name:'Segundo cliente',phone:'111111111'});
+ await form();fill();set('#roPaid','full');set('#roNotes','Nota confirmada');
+ w.nextManualOrderId=async()=>{change(ctx);return 'AS-2098-0124'};
+ await send();
+ assertNotSent(ctx);
+});
+
+for(const request of [false,true])test('A data de hoje fica no passado durante a espera · '+(request?'pedido confirmado':'reserva manual'),async t=>{
+ const ctx=request?await requestFixture(t):await setup(t,false);
+ const {w,set,send}=ctx;
+ w.todayISO=()=> '2098-01-02';
+ if(request){await ctx.openRequest();set('#roMethod','Dinheiro')}
+ else{await ctx.form();ctx.fill()}
+ w.nextManualOrderId=async()=>{w.todayISO=()=> '2098-01-03';return 'AS-2098-0124'};
+ await send();
+ assertNotSent(ctx);
+});
+
+test('A mudança de cliente antes de confirmar obriga a rever a ficha apresentada, preservando o formulário',async t=>{
+ const ctx=await setup(t),{w,$,fill,send,set,updates}=ctx;
+ fill();set('#roNotes','Nota de ensaio');
+ w.db.clients[0].name='Nome revisto';
+ await send();
+ assertNotSent(ctx);
+ assert.equal($('#roClient').value,'');
+ assert.match($('#roClient').options[1].text,/Nome revisto/);
+ assert.equal($('#roNotes').value,'Nota de ensaio');
+ set('#roClient',uuid);await send();
+ assert.equal(updates.length,1);
+ assert.equal(updates[0].order.client,'Nome revisto');
+});
+
+test('Um contacto alterado na validação da sessão interrompe a reserva antes de pedir o número',async t=>{
+ const ctx=await setup(t),{w,fill,send}=ctx;fill();
+ let numbers=0;
+ w.nextManualOrderId=async()=>{numbers++;return 'AS-2098-0125'};
+ w.cloudClient.auth.getUser=async()=>{
+  w.db.clients[0].email='novo@example.invalid';
+  return {data:{user:w.cloudUser}};
+ };
+ await send();assertNotSent(ctx);
+ assert.equal(numbers,0);
+});
+
+test('Uma identificação duplicada durante o envio impede escolher a ficha errada',async t=>{
+ const ctx=await setup(t),{w,$,fill,send}=ctx;fill();
+ w.nextManualOrderId=async()=>{
+  w.db.clients.push({...w.db.clients[0],name:'Outra ficha'});
+  return 'AS-2098-0126';
+ };
+ await send();assertNotSent(ctx);
+ assert.match($('#roMessage').textContent,/mesma identificação/);
+ assert.equal($('#roClient').value,'');
+});
+
+test('O fecho tardio do dia de levantamento de um pedido impede a conversão e a reserva manual',async t=>{
+ const ctx=await requestFixture(t),{w,openRequest,set,send}=ctx;
+ await openRequest();set('#roMethod','Dinheiro');
+ w.nextManualOrderId=async()=>{w.deliveryClosureIsClosed=()=>true;return 'AS-2098-0124'};
+ await send();await send();
+ assertNotSent(ctx);
+});
 test('A comparação distingue inventário em falta, ajustes e distribuição, sem inventar quantidades ou causas',async t=>{
  const {w,$,all,calls,form}=await inventoryExample(t,[standard[1]]);
  w.db.settings.readyShopsV1=[{id:'loja',name:'Local de ensaio',items:[{code:'LT',qty:1,signature:'0/3/0'}]}];

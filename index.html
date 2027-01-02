@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.390">
+<meta name="artessencia-version" content="1.9.391">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6690,7 +6690,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.390';
+const APP_VERSION='1.9.391';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -7873,22 +7873,28 @@ async function submitPin(){
  const h=await hashPin(p);
  if(revision!==lockRevisionV1||unlocked)return false;
  if(field)field.value='';
- if(h===s.pinHash){
+ const correct=h===s.pinHash;
+ if(correct){
   if(entryReadyV1){
    if(err)err.textContent='A verificar a sessão…';
    await entryReadyV1;
    if(revision!==lockRevisionV1||unlocked||!cloudUser?.id||globalThis.localAccountMismatchV1?.())return false;
   }
   s.failCount=0;s.blockedUntil=0;
-  localStorage.setItem(SEC,JSON.stringify(s));
-  return finishAppUnlockV19135();
+ }else{
+  s.failCount=(s.failCount||0)+1;
+  if(s.failCount>=5){s.failCount=0;s.blockedUntil=now+5*60000}
  }
- s.failCount=(s.failCount||0)+1;
- if(s.failCount>=5){
-  s.failCount=0;s.blockedUntil=now+5*60000;
+ // Não desbloquear nem indicar o resultado do PIN sem guardar o contador.
+ try{localStorage.setItem(SEC,JSON.stringify(s))}
+ catch{
+  if(err)err.textContent='Não foi possível guardar a tentativa neste dispositivo. Verifica o armazenamento ou usa a palavra-passe da conta.';
+  return false;
+ }
+ if(correct)return finishAppUnlockV19135();
+ if(s.blockedUntil>now){
   if(err)err.textContent='PIN bloqueado durante 5 minutos. Usa a palavra-passe da conta.';
  }else if(err)err.textContent='PIN incorreto · tentativa '+s.failCount+'/5';
- localStorage.setItem(SEC,JSON.stringify(s));
  return false;
 }
 function lockNow(){configureLock()}
@@ -20227,8 +20233,23 @@ async function authGateLoginV1880(){
  const password=String(document.getElementById('authGatePasswordV1880')?.value||'');
  const btn=document.getElementById('authGateButtonV1880');
  if(!email||!password){authGateMessageV1880('Indica o email e a palavra-passe.');return}
- const cfg=cloudCfg();localStorage.setItem(CLOUD_CFG,JSON.stringify({...cfg,email}));
- const c=initCloudClient();if(!c){authGateMessageV1880('Não foi possível iniciar a autenticação Cloud.');return}
+ try{
+  const cfg=cloudCfg();
+  localStorage.setItem(CLOUD_CFG,JSON.stringify({...cfg,email}));
+ }catch(error){
+  resetGateLoginV1();
+  authGateMessageV1880(error?.name==='QuotaExceededError'||error?.code===22
+   ?'Sem espaço para guardar a sessão. Liberta espaço sem apagar os dados do Backoffice e tenta novamente.'
+   :'Não foi possível guardar a sessão. Verifica se o navegador permite o armazenamento neste dispositivo e tenta novamente.');
+  return false;
+ }
+ let c;
+ try{c=initCloudClient()}catch{c=null}
+ if(!c){
+  resetGateLoginV1();
+  authGateMessageV1880('Não foi possível iniciar a autenticação Cloud. Verifica a ligação e tenta novamente.');
+  return false;
+ }
  const attempt=gateLoginV1={};
  if(btn){btn.disabled=true;btn.textContent='A autenticar…'}authGateMessageV1880('');
  try{
