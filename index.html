@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.393">
+<meta name="artessencia-version" content="1.9.394">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.393';
+const APP_VERSION='1.9.394';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -13696,6 +13696,20 @@ function directSaleCashRecordV19190(o,p){
  const correction=p.type==='correction';
  return {id:'CASH-'+p.id,date:p.localDate||String(p.date||o.created||'').slice(0,10),type:Number(p.amount)<0?'Saída':'Entrada',desc:(correction?'Devolução venda direta ':'Venda direta ')+o.id,method:p.method||o.payment||'Outro',value:Math.abs(Number(p.amount)),source:correction?'order_payment_correction':'order_payment',orderId:o.id,paymentId:p.id};
 }
+// Durante o arranque a Caixa diária ainda pode não estar carregada.
+function reservationPaymentDayV1(payment){
+ const civil=raw=>{
+  if(typeof raw!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(raw)||raw.startsWith('0000-'))return '';
+  const stamp=new Date(raw+'T12:00:00Z');
+  return Number.isFinite(stamp.getTime())&&stamp.toISOString().slice(0,10)===raw?raw:'';
+ };
+ if(payment.localDate!=null)return civil(payment.localDate);
+ const stamp=payment.date;
+ if(typeof stamp!=='string'||!civil(stamp.slice(0,10))||
+    !/^\d{4}-\d\d-\d\d[T ](?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-](?:(?:0\d|1[0-3]):?[0-5]\d|14:?00))$/.test(stamp))return '';
+ const instant=new Date(stamp.replace(' ','T'));
+ return Number.isFinite(instant.getTime())?productionLisbonTodayV1(instant):'';
+}
 function ensureOrderPaymentCashLedger(target){
  const d=target||db;d.cash=Array.isArray(d.cash)?d.cash:[];d.orders=Array.isArray(d.orders)?d.orders:[];
  let added=0;
@@ -13713,6 +13727,22 @@ function ensureOrderPaymentCashLedger(target){
   o.paymentHistory.forEach(p=>{
    const amount=Number(p.amount)||0;
    if(!p.id)p.id=uid('PAY');
+   // A reserva guarda o dia de Lisboa e uma referência estável para cada movimento.
+   // Um comprovativo já presente, mesmo divergente, precisa de revisão e nunca de duplicação.
+   if(typeof p.id==='string'&&p.id.startsWith('PAY-')&&p.id.endsWith('-RES')){
+    const correction=p.type==='correction';
+    if(!Number.isFinite(amount)||!amount||(!correction&&amount<0))return;
+    represented+=amount;
+    if(d.cash.some(c=>String(c?.paymentId||'').trim()===p.id||String(c?.id||'').trim()==='CASH-'+p.id))return;
+    const cents=Math.round(Math.abs(amount)*100);
+    if(!Number.isSafeInteger(cents)||!cents||Math.abs(cents-Math.abs(amount)*100)>=1e-6||
+      !p.method||(!correction&&p.type!=='payment'))return;
+    const day=reservationPaymentDayV1(p);
+    if(!day)return;
+    d.cash.push({id:'CASH-'+p.id,date:day,type:amount<0?'Saída':'Entrada',desc:'Pagamento encomenda '+o.id,
+     method:p.method,value:Math.abs(amount),source:correction?'order_payment_correction':'order_payment',orderId:o.id,paymentId:p.id});
+    added++;return;
+   }
    if(p.type==='correction'){
     represented+=amount;
     if(Math.abs(amount)<=0.005)return;
@@ -21168,7 +21198,7 @@ function applyOperationalCloudRowSafelyV1949(row,{force=false,verification=null}
  }
  return changed
 }
-async function pullOperationalCloudStateV139(user,{force=false,foreground=false,verification=null}={}){
+async function pullOperationalCloudStateV139(user,{force=false,foreground=false,verification=null,verifyReservationCash=null}={}){
  if(productionBlockedV1926())return false;
  if(!force&&operationalLocalPendingV1949()){cloudLogMsg('Receção operacional adiada: alterações locais pendentes');return false}
  const client=cloudClient;
@@ -21181,6 +21211,8 @@ async function pullOperationalCloudStateV139(user,{force=false,foreground=false,
    cloudLogMsg('Resposta Cloud adiada: dados locais alterados durante a consulta');
    return false
  }
+ // Um movimento recomposto localmente não comprova o que a Cloud devolveu.
+ if(verifyReservationCash&&!verifyReservationCash(row.data.cash))return false;
  if(row===confirmed){
   const current=confirmedForegroundV19248(user,client);
   if(!current||current.revision!==row.revision||current.updated_at!==row.updated_at||current.device_id!==row.device_id)
@@ -22118,7 +22150,7 @@ function noteCloudReadErrorV1(user,error){
   cloudValidationFailureV19131=message;
  }
 }
-async function cloudPullNow(force=false,{verifyStock=false}={}){
+async function cloudPullNow(force=false,{verifyStock=false,verifyReservationCash=null}={}){
  if(globalThis.localAccountMismatchV1?.())return false;
  if(productionBlockedV1926())return false;
  if(hasRestorePendingV12645()){
@@ -22135,7 +22167,7 @@ async function cloudPullNow(force=false,{verifyStock=false}={}){
  if(u)stockReadsV1.add(read);
  try{
  if(u)renderCloudUI();
- if(u){try{await pullOperationalCloudStateV139(u,{force,foreground:!force,verification})}catch(e){
+ if(u){try{await pullOperationalCloudStateV139(u,{force,foreground:!force,verification,verifyReservationCash})}catch(e){
    cloudLogMsg('Não foi possível receber dados operacionais: '+cloudErrText(e));
    if(cloudUser?.id===u.id&&client===cloudClient)noteCloudReadErrorV1(u,e);
    renderCloudUI();if(force)operationWarning(cloudErrText(e));return false
