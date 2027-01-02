@@ -63,10 +63,50 @@ test('Finanças · usa o horário de verão de Lisboa e identifica entregas sem 
 });
 
 test('Finanças · respeita o total online e substitui a caixa pelos extras uma única vez',()=>{
- const orders=[order('A',{source:'online_store',total:11.35,boxes:1,boxCostSnapshot:2,
-  catalogExtrasV1:{items:[{qty:1,replaces_box:true}],total_cents:135,cost_cents:50}})];
- const {sales,profit}=summary({orders});
+ const bag={id:'S',name:'Saco',qty:1,replaces_box:true,price_cents:135,cost_cents:50};
+ const orders=[order('A',{source:'online_store',total:11.35,paid:11.35,box:'Caixa',boxes:1,boxCostSnapshot:2,
+  catalogExtrasV1:{revision:3,standard:{name:'Normal'},items:[bag],total_cents:135,cost_cents:50}})];
+ const {sales,profit,r}=summary({orders,cash:[payment(11.35)]});
  assert.deepEqual([sales,profit],[1135,685]);
+ assert.deepEqual([r.closing.materials,r.closing.profit,r.closing.unclassified],[250,685,0]);
+});
+
+test('Finanças · extras sem valores comprovados mantêm o saldo e deixam os movimentos por conciliar',()=>{
+ const bag={id:'S',name:'Saco',qty:2,price_cents:50,cost_cents:25};
+ const extras={revision:3,standard:{name:'Normal'},items:[bag],total_cents:100,cost_cents:50};
+ const sale=order('A',{source:'online_store',total:11,paid:6});
+ const cash=[payment(8),move('C','Saída',2,'order_payment_correction',{orderId:'A'})];
+ const invalid=[
+  {cost_cents:undefined},{cost_cents:null},{cost_cents:' '},{cost_cents:false},{cost_cents:49},
+  {total_cents:undefined},{total_cents:101},{items:[{...bag,price_cents:undefined}]},
+  {items:[{...bag,cost_cents:null}]},{items:[{...bag,price_cents:51}]},{items:[{...bag,cost_cents:20}]},
+  {items:[{...bag,qty:1},{...bag,qty:1}]},
+  {items:[{...bag,qty:0.5,price_cents:200,cost_cents:100}]},
+  {items:[{...bag,qty:'2'}]},{items:[{...bag,replaces_box:'false'}]}
+ ];
+ for(const change of invalid){
+  sale.catalogExtrasV1={...extras,...change};
+  const x=summary({orders:[sale],cash});
+  assert.deepEqual([x.sales,x.cost,x.profit,x.missing,x.receivables.total],[1100,null,null,1,500]);
+  assert.deepEqual([x.inflow,x.outflow,x.net,x.coverage.pool,x.coverage.pending],[800,200,600,0,2]);
+  assert.deepEqual(x.r.closing,{materials:0,expenses:0,fixed:0,labor:0,profit:0,unclassified:600});
+  assert.deepEqual(x.pending.map(m=>m.amounts.unclassified),[800,-200]);
+  for(const m of x.pending)assert.match(m.why,/extras|sacos/i);
+ }
+});
+
+test('Finanças · apresentação incluída, sacos com custo zero e extras antigos mantêm os valores confirmados',()=>{
+ const included={revision:3,standard:{name:'Normal'},items:[],total_cents:0,cost_cents:0};
+ const bag={name:'Saco',qty:2,price_cents:50,cost_cents:25};
+ const free={...included,items:[{...bag,id:'S',cost_cents:0}],total_cents:100};
+ const legacy={items:[bag],total_cents:100,cost_cents:50};
+ for(const [extras,sale,cost] of [[included,10,400],[free,11,400],[legacy,11,450]]){
+  const orders=[order('A',{paid:sale,catalogExtrasV1:extras})];
+  const x=summary({orders,cash:[payment(sale)]});
+  assert.deepEqual([x.sales,x.cost,x.profit],[sale*100,cost,sale*100-cost]);
+  assert.deepEqual([x.r.closing.materials,x.r.closing.profit,x.r.closing.unclassified],[cost-200,x.profit,0]);
+  assert.deepEqual([x.coverage.pool,x.coverage.pending],[175,0]);
+ }
 });
 
 test('Finanças · embalagem sem custo e venda sem artigos deixam o lucro por apurar',()=>{

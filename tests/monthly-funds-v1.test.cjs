@@ -176,3 +176,60 @@ test('Mapa · um valor ou uma data recusados pela Caixa não passam pela convers
   assert.equal(ctx.aeFundsCalculateV1929().invalid.length,1);
  }
 });
+
+function sale(id,sourceQuoteId,cost=10){
+ return {id,sourceQuoteId,status:'Entregue',paid:6,items:[{name:'Peça de ensaio',qty:1,price:20,cost,
+  costBreakdownSnapshotV1769:{materials:cost-2,labor:1,fixed:1,other:0,total:cost}}]};
+}
+function paymentPair(link){
+ return [
+  move('P',8,{source:link.quoteId?'quote_payment':'order_payment',paymentId:'PG',...link}),
+  move('C',2,{source:'order_payment_correction',type:'Saída',paymentId:'CR',...link})
+ ];
+}
+function checkPending(orders,link){
+ const settings={pricingFixedCosts:[{name:'Espaço',value:1}],pricingSalaryMonthly:10};
+ const r=report({orders,cash:paymentPair(link),settings});
+ assert.ok(r.ok,r.error);
+ assert.deepEqual([r.inflow,r.outflow,r.net,r.balance,r.unclassified,r.distributed],[800,200,600,600,600,0]);
+ assert.deepEqual(r.pending.map(p=>[p.id,p.amount]),[['C',-200],['P',800]]);
+ assert.ok(r.departments.every(d=>!d.rows.length&&d.closing===0));
+ assert.deepEqual([r.coverage.pending,r.coverage.pool,r.coverage.fixed.covered,r.coverage.labor.covered],[2,0,0,0]);
+}
+test('Mapa · a ordem da lista não decide qual o custo de duas encomendas com o mesmo número',()=>{
+ const a=sale('A','Q1'),b=sale('A','Q2',18);
+ for(const orders of [[a,b],[b,a]])checkPending(orders,{orderId:'A'});
+ checkPending([a,{...b,id:' A '}],{quoteId:'Q1'});
+ checkPending([{...a,_rid:'REG-1'},{...b,id:'B',_rid:'REG-1'}],{orderId:'A'});
+});
+test('Mapa · um sinal com orçamento partilhado, encomenda inexistente ou referências cruzadas fica em conciliação',()=>{
+ const a=sale('A','Q1'),b=sale('B','Q2',18),c=sale('C','Q1',18);
+ checkPending([a,c],{quoteId:'Q1'});
+ checkPending([a,c],{orderId:'A',quoteId:'Q1'});
+ checkPending([a],{orderId:'inexistente',quoteId:'Q1'});
+ checkPending([a],{orderId:'A',quoteId:'inexistente'});
+ checkPending([a,b],{orderId:'A',quoteId:'Q2'});
+});
+test('Mapa · encomendas anuladas ou novas por confirmar não financiam custos, salário ou lucro',()=>{
+ for(const change of [{status:'Cancelada'},{status:'Cancelado'},{voidedAt:day},{promoReconciliationPending:{newOrder:true}}])
+  checkPending([{...sale('A','Q1'),...change}],{orderId:'A'});
+});
+test('Mapa · o sinal por orçamento único e a ligação concordante mantêm a repartição líquida da venda',()=>{
+ for(const link of [{quoteId:'Q1'},{orderId:'A',quoteId:'Q1'},{orderId:'A'}]){
+  const r=report({orders:[sale('B','Q2',18),sale('A','Q1')],cash:paymentPair(link)});
+  assert.ok(r.ok,r.error);
+  assert.deepEqual([r.balance,r.distributed,r.unclassified,r.coverage.pool,r.pending.length],[600,600,0,60,0]);
+  assert.deepEqual(r.departments.map(d=>d.closing),[240,0,30,30,300]);
+ }
+});
+test('Mapa · a anulação comprovada de uma venda direta reverte o recebimento nas rubricas originais',()=>{
+ const order={...sale('A'),status:'Cancelado',source:'direct_sale',voidedAt:day,paid:0,
+  paymentHistory:[{id:'PG',type:'payment',amount:20},{id:'CR',type:'correction',amount:-20}]};
+ const cash=paymentPair({orderId:'A'});
+ for(const row of cash)row.value=20;
+ const r=report({orders:[order],cash});
+ assert.ok(r.ok,r.error);
+ assert.deepEqual([r.inflow,r.outflow,r.balance,r.pending.length,r.coverage.pool],[2000,2000,0,0,0]);
+ const profit=r.departments.find(d=>d.key==='profit');
+ assert.deepEqual([profit.inflow,profit.outflow,profit.closing],[1000,1000,0]);
+});

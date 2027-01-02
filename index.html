@@ -9,7 +9,7 @@ if (/^\/conta\/?$/.test(location.pathname)) {
   document.head.append(base);
 }
 </script>
-<meta name="artessencia-version" content="1.9.401">
+<meta name="artessencia-version" content="1.9.402">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#3B281B">
 <style id="catalog-classification-v191">
@@ -6691,7 +6691,7 @@ document.addEventListener('input',e=>{
 });
 
 
-const APP_VERSION='1.9.401';
+const APP_VERSION='1.9.402';
 const OPERATING_MODE_TEST_V1420='test';
 const OPERATING_MODE_BUSINESS_V1420='business';
 function operatingModeV1420(){
@@ -9254,7 +9254,7 @@ function dashboardOrderCostComponentsV1769(order,calculated=calcOrder(order)){
  materials+=c.materials;labor+=c.labor;fixed+=c.fixed;other+=c.other;estimated=estimated||c.estimated;missing=missing||!!c.missing;
  }
  // O consumo da produção não comprova o preço da caixa à data da encomenda.
- if(calculated.missingBoxCost)return {materials:null,labor,fixed,other,total:null,estimated:true,productionMaterials:false,
+ if(calculated.missingBoxCost||calculated.invalidExtras)return {materials:null,labor,fixed,other,total:null,estimated:true,productionMaterials:false,
   missing:true,plannedMaterials:null,recordedMaterials:null,materialVariance:null};
  const boxCost=calculated.boxCost;
  const prod=dashboardProductionMaterialCostV1769(order),plannedMaterials=materials+boxCost;
@@ -9467,7 +9467,7 @@ function orderMessage(id){
  const matches=(db.orders||[]).filter(o=>o&&String(o.id)===String(id));
  if(matches.length!==1)return '';
  const o=matches[0],c=calcOrder(o),s=db.settings||{};
- if(o.voidedAt||o.promoReconciliationPending?.newOrder||['Cancelado','Cancelada'].includes(o.status))return '';
+ if(c.invalidExtraPrice||o.voidedAt||o.promoReconciliationPending?.newOrder||['Cancelado','Cancelada'].includes(o.status))return '';
  const raw=o.paid,paid=Math.round(Number(raw)*100);
  const valid=(typeof raw==='number'||typeof raw==='string'&&raw.trim())&&Number(raw)>=0&&Number.isSafeInteger(paid);
  const remaining=valid?Math.max(0,Math.round(c.total*100)-paid)/100:null;
@@ -9492,9 +9492,10 @@ function openWhatsAppBusinessV1801(phone,message){
    window.location.href=url;
  }else window.open(fallback,'_blank');
 }
-function sendWhatsApp(id){const o=dashboardUniqueOrderV1(id),message=o&&orderMessage(o.id);if(!message)return toast('Confirma a referência e o estado da encomenda.');let phone=normalizePhone(o.contact);if(phone.startsWith('9')&&phone.length===9)phone='351'+phone;if(!phone)return toast('Cliente sem número de telemóvel');openWhatsAppBusinessV1801(phone,message)}
+function sendWhatsApp(id){const o=dashboardUniqueOrderV1(id),message=o&&orderMessage(o.id);if(!message)return toast('Confirma a encomenda e os preços dos extras.');let phone=normalizePhone(o.contact);if(phone.startsWith('9')&&phone.length===9)phone='351'+phone;if(!phone)return toast('Cliente sem número de telemóvel');openWhatsAppBusinessV1801(phone,message)}
 function sendReadyPaymentWhatsAppV20261013(id){
  const o=dashboardUniqueOrderV1(id);if(!o||o.deliveredAt||o.source==='direct_sale')return toast('Confirma a referência e a entrega.');
+ if(calcOrder(o).invalidExtraPrice)return toast('Confirma os preços e as quantidades dos extras antes de pedir o pagamento.');
  const balance=orderPaymentPositionV19164(o).due;
  if(o.status!=='Pronta'||balance<=0.005)return toast('Aviso disponível apenas para encomendas prontas com pagamento pendente');
  let phone=normalizePhone(o.contact);if(phone.startsWith('9')&&phone.length===9)phone='351'+phone;
@@ -9508,7 +9509,7 @@ function sendReadyPaymentWhatsAppV20261013(id){
  'O pagamento ainda se encontra pendente.'+payment+'\n'+(cfg.paymentNote||'')+'\nObrigado pela preferência!';
  openWhatsAppBusinessV1801(phone,msg);
 }
-function sendSMS(id){const o=db.orders.find(x=>x.id===id);if(!o)return;const phone=normalizePhone(o.contact);if(!phone)return toast('Cliente sem número de telemóvel');location.href='sms:'+phone+'?body='+encodeURIComponent(orderMessage(id))}
+function sendSMS(id){const o=db.orders.find(x=>x.id===id),message=orderMessage(id);if(!o||!message)return toast('Confirma a encomenda e os preços dos extras.');const phone=normalizePhone(o.contact);if(!phone)return toast('Cliente sem número de telemóvel');location.href='sms:'+phone+'?body='+encodeURIComponent(message)}
 function renderTrend(){const el=document.getElementById('trendChart');if(!el)return;const now=new Date(),vals=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1),y=d.getFullYear(),m=d.getMonth();const os=db.orders.filter(o=>completed(o)&&o.status==='Entregue'&&(()=>{const x=dashboardOrderPeriodDateV1831(o);return !!x&&x.getFullYear()===y&&x.getMonth()===m})());const report=os.map(reportOrderFinanceV20261202),sales=report.reduce((a,o)=>a+o.total,0),profit=report.some(o=>o.missing)?null:report.reduce((a,o)=>a+o.profit,0);vals.push({label:d.toLocaleDateString('pt-PT',{month:'short'}),sales,profit})}const max=Math.max(1,...vals.map(x=>x.sales));el.innerHTML=vals.map(x=>`<div class="trend-col"><div class="trend-value">${x.sales?euro(x.sales):''}</div><div style="display:flex;align-items:flex-end;gap:3px;height:150px;width:100%;justify-content:center"><div class="trend-bar" title="Faturação ${euro(x.sales)}" style="height:${Math.max(2,x.sales/max*145)}px"></div>${x.profit===null?'':`<div class="trend-bar profit" title="Lucro ${euro(x.profit)}" style="height:${Math.max(2,x.profit/max*145)}px"></div>`}</div><div class="trend-label">${x.label}</div></div>`).join('')}
 function dashboardKpiGo(label){
  if(label==='A repor · sem stock e stock baixo'||label==='Stock baixo · a repor'||label==='Stock baixo')return openStockLevelV1('replenish');
@@ -9653,8 +9654,31 @@ function calcOrder(o){
  const directTotal=o?.campaignPromo?.code
   ?Math.max(0,Math.round(itemsTotal*100)-Math.round(discountTotal*100))/100
   :Math.max(0,itemsTotal-discountTotal);
+ // A ficha, os relatórios e os fundos usam os mesmos valores históricos em cêntimos.
+ function extrasProblem(extras){
+  if(extras==null)return '';
+  const cents=n=>Number.isSafeInteger(n)&&n>=0;
+  if(!Array.isArray(extras.items)||!cents(extras.total_cents))return 'price';
+  const ids=new Set();
+  let cost=0,price=0,costKnown=cents(extras.cost_cents);
+  for(const x of extras.items){
+   if(!cents(x?.price_cents)||!Number.isSafeInteger(x.qty)||x.qty<=0)return 'price';
+   // Os registos antigos sem revisão podem não trazer identificadores.
+   if(extras.revision!=null||x.id!==undefined){
+    const id=typeof x.id==='string'||Number.isSafeInteger(x.id)?String(x.id).trim():'';
+    if(!id||ids.has(id))return 'price';
+    ids.add(id);
+   }
+   price+=x.qty*x.price_cents;
+   if(!cents(x.cost_cents)||(x.replaces_box!==undefined&&typeof x.replaces_box!=='boolean'))costKnown=false;
+   else cost+=x.qty*x.cost_cents;
+  }
+  if(price!==extras.total_cents)return 'price';
+  return costKnown&&cost===extras.cost_cents?'':'cost';
+ }
+ const problem=extrasProblem(o?.catalogExtrasV1),invalidExtras=!!problem,invalidExtraPrice=problem==='price';
  const extraCents=Math.max(0,Number(o?.catalogExtrasV1?.total_cents)||0);
- const catalogExtraCost=Math.max(0,Number(o?.catalogExtrasV1?.cost_cents)||0)/100;
+ const catalogExtraCost=invalidExtras?null:(o?.catalogExtrasV1?.cost_cents??0)/100;
  // O desconto incide só nos artigos. O total final da Cloud já inclui os extras.
  const articleTotal=isOnline?calculatedOnlineTotal:directTotal;
  // Mesmo a apresentação incluída tem de coincidir ao cêntimo com o registo do Catálogo.
@@ -9678,10 +9702,10 @@ function calcOrder(o){
   else if(boxes>0)boxCost=Number.isFinite(price)&&price>=0&&Number.isSafeInteger(Math.round(price*boxes*100))?price*boxes:null;
  }
  const missingBoxCost=boxCost===null;
- missingCost=missingCost||missingBoxCost;
+ missingCost=missingCost||missingBoxCost||invalidExtras;
  const cost=missingCost?null:itemCost+boxCost+catalogExtraCost,profit=missingCost?null:total-cost;
  const qty=items.reduce((sum,line)=>sum+(['quote_discount','quote_adjustment'].includes(line?.type)?0:Math.max(0,Number(line?.qty)||0)),0);
- return {qty,total,cost,profit,margin:missingCost?null:total?profit/total:0,missingCost,missingBoxCost,itemCost,boxCost,boxReplaced,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,catalogExtraTotal:extraCents/100,catalogExtraCost,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
+ return {qty,total,cost,profit,margin:missingCost?null:total?profit/total:0,missingCost,missingBoxCost,invalidExtras,invalidExtraPrice,itemCost,boxCost,boxReplaced,itemsTotal,productsTotal:subtotal,subtotal,thematicExtra,catalogExtraTotal:extraCents/100,catalogExtraCost,discountTotal,fulfillmentFee,deliveryFee:fulfillmentFee};
 }
 function catalogReplacesBoxV1(o){
  const choices=o?.catalogExtrasV1?.items,box=String(o?.box||'').trim();
@@ -13068,8 +13092,8 @@ function renderBackupInfo(){
  ].map(([a,b,c])=>`<div class="card backup-kpi"><span>${a}</span><strong>${b}</strong><small>${c}</small></div>`).join('');
 }
 
-function copyOrderMessage(id){const txt=orderMessage(id);if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>toast('Mensagem copiada'))}else toast('Copiar não suportado neste dispositivo')}
-async function shareOrderMessage(id){const txt=orderMessage(id);try{if(navigator.share)await navigator.share({title:'ArtEssencia - Encomenda',text:txt});else copyOrderMessage(id)}catch(e){if(e.name!=='AbortError')copyOrderMessage(id)}}
+function copyOrderMessage(id){const txt=orderMessage(id);if(!txt)return toast('Confirma a encomenda e os preços dos extras.');if(navigator.clipboard){navigator.clipboard.writeText(txt).then(()=>toast('Mensagem copiada'))}else toast('Copiar não suportado neste dispositivo')}
+async function shareOrderMessage(id){const txt=orderMessage(id);if(!txt)return toast('Confirma a encomenda e os preços dos extras.');try{if(navigator.share)await navigator.share({title:'ArtEssencia - Encomenda',text:txt});else copyOrderMessage(id)}catch(e){if(e.name!=='AbortError')copyOrderMessage(id)}}
 function saveBusinessSettings(){
  const tax=(document.getElementById('businessTaxIdV140')?.value||'').replace(/\D/g,'');
  const email=(document.getElementById('businessEmailV140')?.value||'').trim();
@@ -13346,15 +13370,17 @@ function catalogOrderExtrasHtmlV1(o){
  const extras=o.catalogExtrasV1;
  if(!extras)return '';
  const label=extras.bag_choice?'<p><b>'+escapeHtml(catalogBagChoiceTextV1(extras))+'</b></p>':'';
- if(!extras.items.length)return label+'<p>'+escapeHtml(extras.standard.name)+' · incluída no preço</p>';
- const rows=extras.items.map(i=>`<div style="overflow-wrap:anywhere">${escapeHtml(String(i.qty))} × ${escapeHtml(i.name+(i.bag_size?' · tamanho '+i.bag_size:''))} · ${euro(i.price_cents/100)} por unidade · <b>${euro(i.qty*i.price_cents/100)}</b></div>`).join('');
  const c=calcOrder(o);
+ if(c.invalidExtraPrice)return '<p>Confirma os preços e as quantidades dos extras antes de partilhar a encomenda.</p>';
+ if(!extras.items.length)return label+'<p>'+escapeHtml(extras.standard?.name||'Apresentação padrão')+' · incluída no preço</p>';
+ const rows=extras.items.map(i=>`<div style="overflow-wrap:anywhere">${escapeHtml(String(i.qty))} × ${escapeHtml(i.name+(i.bag_size?' · tamanho '+i.bag_size:''))} · ${euro(i.price_cents/100)} por unidade · <b>${euro(i.qty*i.price_cents/100)}</b></div>`).join('');
  const summary='Artigos '+euro(c.subtotal)+(c.discountTotal?' · Desconto −'+euro(c.discountTotal):'')+' · Extras +'+euro(c.catalogExtraTotal);
  return label+rows+'<div style="margin-top:5px">'+summary+'<br><b>Total da encomenda · '+euro(c.total)+'</b></div>';
 }
 function printOrderCompleteV12634(id){
  const o=db.orders.find(x=>x.id===id);if(!o)return toast('Encomenda não encontrada');
  const c=calcOrder(o),remaining=Math.max(0,c.total-(Number(o.paid)||0),0);
+ if(c.invalidExtraPrice)return toast('Confirma os preços e as quantidades dos extras antes de imprimir.');
  const qty=(Array.isArray(o.items)?o.items:[]).reduce((sum,item)=>sum+Math.max(0,Number(item.qty)||0),0);
  const fmt=(v)=>productionFmtQtyV12632(v);
  const h=(v)=>escapeHtml(String(v==null?'':v));

@@ -5,6 +5,7 @@ async function customerOrderPdf(order){
  const items=(order.items||[]).filter(item=>!['quote_discount','quote_adjustment'].includes(item.type));
  if(!items.length)throw new Error('A encomenda não tem produtos.');
  const calculated=calcOrder(order),total=calculated.total;
+ if(calculated.invalidExtraPrice)throw new Error('Confirma os preços e as quantidades dos extras antes de criar o PDF.');
  const raw=order.paid,paid=Math.round(Number(raw)*100);
  const verified=(typeof raw==='number'||typeof raw==='string'&&raw.trim())&&Number(raw)>=0&&Number.isSafeInteger(paid)&&
   Number.isSafeInteger(Math.round(total*100))&&total>=0&&!order.voidedAt&&!['Cancelado','Cancelada'].includes(order.status)&&!order.promoReconciliationPending?.newOrder;
